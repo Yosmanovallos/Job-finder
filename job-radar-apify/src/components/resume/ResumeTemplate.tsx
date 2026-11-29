@@ -118,10 +118,10 @@ export function ResumeTemplate({ facts, templateId }: { facts: ResumeFacts; temp
         <Section title={t.experience} style={s}>
           {experience.map((item) => (
             <div key={item.id} style={{ marginBottom: templateId === "compacta" ? 6 : 10 }}>
-              <div>
-                <span style={s.itemTitle}>{item.role || "Cargo"}</span>
-                {item.company ? <span>{` · ${item.company}`}</span> : null}
-              </div>
+              {/* R4e: cargo and empresa on their own lines. Inline («Cargo · Empresa») they came
+                  out of the PDF glued («Cargo· Empresa») and ATS parsers filled one field with both. */}
+              <div style={s.itemTitle}>{item.role || "Cargo"}</div>
+              {item.company ? <div>{item.company}</div> : null}
               <div style={s.meta}>{joined(formatResumeRange(item.startDate, item.endDate, item.current, lang), item.city)}</div>
               {item.bullets.some((b) => b.text.trim()) ? (
                 <ul style={{ margin: "3px 0 0", paddingLeft: 18 }}>
@@ -141,8 +141,8 @@ export function ResumeTemplate({ facts, templateId }: { facts: ResumeFacts; temp
         <Section title={t.education} style={s}>
           {education.map((item) => (
             <div key={item.id} style={{ marginBottom: 6 }}>
-              <span style={s.itemTitle}>{item.degree || "Título"}</span>
-              {item.institution ? <span>{` · ${item.institution}`}</span> : null}
+              <div style={s.itemTitle}>{item.degree || "Título"}</div>
+              {item.institution ? <div>{item.institution}</div> : null}
               <div style={s.meta}>{joined(formatResumeRange(item.startDate, item.endDate, false, lang), item.city)}</div>
             </div>
           ))}
@@ -153,8 +153,8 @@ export function ResumeTemplate({ facts, templateId }: { facts: ResumeFacts; temp
         <Section title={t.certifications} style={s}>
           {certifications.map((item) => (
             <div key={item.id} style={s.body}>
-              <span style={s.itemTitle}>{item.name}</span>
-              <span style={s.meta}>{` ${joined(item.issuer, formatResumeMonth(item.date, lang)) ? `· ${joined(item.issuer, formatResumeMonth(item.date, lang))}` : ""}`}</span>
+              <div style={s.itemTitle}>{item.name}</div>
+              {joined(item.issuer, formatResumeMonth(item.date, lang)) ? <div style={s.meta}>{joined(item.issuer, formatResumeMonth(item.date, lang))}</div> : null}
             </div>
           ))}
         </Section>
