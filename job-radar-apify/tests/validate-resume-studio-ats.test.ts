@@ -156,3 +156,14 @@ test("R4E-ECHO phrases copied from the vacancy that the CV never says are caught
   assert.deepEqual(vacancyEcho("Validated Power BI reports by executing complex SQL queries to guarantee data integrity.", cvText, req), []);
   assert.deepEqual(vacancyEcho("Bilingual professional who validated Power BI reports.", cvText, "Recruiting professional"), []);
 });
+
+import { bestExperienceFor } from "../src/lib/resume-tailor/cards.js";
+import { realRelation } from "../src/resume-studio/ai/tailor-service.js";
+
+test("R4E-RELATION a bullet must share a real (non-generic) word root with the requirement; the best-matching job is suggested", () => {
+  assert.equal(realRelation("You have built AI tooling others rely on: agents, evals or multi-step workflows.", "Designed end-to-end RPA workflows using Power Automate."), 0);
+  assert.ok(realRelation("Coding experience — scripting, debugging, or log analysis", "Analyzed system logs to diagnose issues with executed scripts.") >= 2);
+  const f = cv();
+  f.experience.push({ id: "e2", source: "user", sourceSpan: null, role: "QA", company: "Otra S.A.S.", city: "", startDate: "2019-01", endDate: "2020-12", current: false, bullets: [{ id: "b9", source: "user", sourceSpan: null, text: "Analyzed business requirements to define scope and design test plans." }] } as any);
+  assert.equal(bestExperienceFor("Experience analyzing business requirements and translating them into test plans.", f)?.experienceId, "e2");
+});

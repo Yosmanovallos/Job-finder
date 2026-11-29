@@ -418,6 +418,25 @@ export function profileLoss(current: string, proposed: string, headline: string,
   return { weaker: summaryFocus(proposed, headline, jobTitle, targets) < summaryFocus(current, headline, jobTitle, targets), keep };
 }
 
+/** R4e: how many content words two texts share. */
+function sharedTerms(a: string, b: string): number {
+  const A = new Set(contentTerms(a));
+  return [...new Set(contentTerms(b))].filter((t) => A.has(t)).length;
+}
+
+// Words too general to prove a requirement on their own («workflows» made an RPA
+// bullet answer «AI tooling» in the live eval).
+const GENERIC_ROOTS = new Set(
+  "workf proce exper years strong abili skill knowl famil proven hands under team busin work task resul quali manag suppo respo envir solut proje compa custo servi".split(" ")
+);
+const root = (t: string) => (t.length > 5 ? t.slice(0, 5) : t.replace(/s$/, ""));
+
+/** R4e: requirement words (by root, generic ones out) the bullet also has. */
+export function realRelation(requirement: string, text: string): number {
+  const req = new Set(contentTerms(requirement).map(root).filter((r) => !GENERIC_ROOTS.has(r)));
+  return new Set(contentTerms(text).map(root).filter((r) => req.has(r))).size;
+}
+
 /** R4e: a «proposal» identical (or ≥ 90 % the same words) to what the CV already says is not a change: not shown as one. */
 function unchangedOr(current: string, result: CardResult): CardResult {
   const same = (v: string) => normalizeText(v).replace(/[^a-z0-9]+/g, " ").trim();
@@ -451,6 +470,12 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
         return { ...judged, text: source.text, why: "Esta viñeta de tu hoja de vida ya lo muestra: la subimos al primer lugar, sin cambiarle nada." };
       }
       if (echo.length) return { status: "question", claims: echo.map((value) => ({ kind: "new_word" as const, value })), question: "¿Hiciste algo de esto en esa experiencia? Cuéntalo con tus palabras y lo redactamos.", discardedText: judged.text };
+      // R4e: a REAL relation, not one shared word («workflows» made an RPA bullet answer
+      // «AI tooling» in the live eval). Same language only: an English requirement and a
+      // Spanish CV share no words by nature.
+      if (detectLanguage(request.requirement) === lang && realRelation(request.requirement, judged.text) < 1) {
+        return { status: "question", claims: [], question: "No encontramos en esta experiencia algo que muestre este requisito. ¿Lo hiciste aquí o en otro empleo? Cuéntalo con tus palabras.", discardedText: judged.text };
+      }
     }
     return judged;
   }
@@ -468,7 +493,15 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
   if (request.card === "headline") {
     const r = await writeInCvLanguage(gateway, CARD_HEADLINE, { jobTitle: request.jobTitle, facts: citableFacts(request.facts) }, lang, { ...ctx, purpose: "card_headline" });
     if (!r.ok) return { status: "unavailable", code: r.code };
-    return unchangedOr(request.facts.basics.headline, judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question));
+    const headline = unchangedOr(request.facts.basics.headline, judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question));
+    // R4e: the current title, only trimmed, that still doesn't name the role is not a
+    // change for THIS vacancy (the judge flagged 12 «QA Engineer» titles for sales, HR, legal…).
+    if (headline.status === "proposal" && request.facts.basics.headline.trim()) {
+      const current = new Set(contentTerms(request.facts.basics.headline));
+      const onlyTrimmed = contentTerms(headline.text).every((t) => current.has(t));
+      if (onlyTrimmed && sharedTerms(request.jobTitle, headline.text) === 0) return { status: "discarded", claims: [], reason: "unchanged" };
+    }
+    return headline;
   }
   if (request.card === "summary") {
     const input = { jobTitle: request.jobTitle, tasks: request.tasks, requirements: request.requirements, facts: citableFacts(request.facts) };

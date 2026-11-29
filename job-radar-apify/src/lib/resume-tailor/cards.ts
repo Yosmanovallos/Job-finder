@@ -114,6 +114,24 @@ export function toolCards(job: JobAnalysis, facts: ResumeFacts): Extract<Card, {
   }));
 }
 
+/** Most content words a bullet of `experienceId` shares with `requirement` (0 if none). */
+function overlapIn(experienceId: string | null, requirement: string, facts: ResumeFacts): number {
+  const exp = experienceId ? facts.experience.find((e) => e.id === experienceId) : null;
+  if (!exp) return 0;
+  const req = new Set(contentTerms(requirement));
+  return Math.max(0, ...exp.bullets.map((b) => new Set(contentTerms(b.text)).size && [...new Set(contentTerms(b.text))].filter((t) => req.has(t)).length));
+}
+
+/** R4e: the experience with the bullet that shares the most words (≥ 2) with the requirement. */
+export function bestExperienceFor(requirement: string, facts: ResumeFacts): { experienceId: string; overlap: number } | null {
+  let best: { experienceId: string; overlap: number } | null = null;
+  for (const e of facts.experience) {
+    const overlap = overlapIn(e.id, requirement, facts);
+    if (overlap >= 2 && (!best || overlap > best.overlap)) best = { experienceId: e.id, overlap };
+  }
+  return best;
+}
+
 export function buildQueue(input: { job: JobAnalysis; evidence: RequirementEvidence[]; facts: ResumeFacts; aiEnabled: boolean }): Card[] {
   const { job, evidence, facts, aiEnabled } = input;
   // R4d (report P0): the missing tools are ASKED first, one by one, so a
@@ -127,8 +145,13 @@ export function buildQueue(input: { job: JobAnalysis; evidence: RequirementEvide
   const parentOf = new Map(factTexts(facts).filter((f) => f.parentId).map((f) => [f.factId, f.parentId as string]));
   pending.forEach((r, i) => {
     const ev = level.get(r.id);
-    const suggested =
+    const fromEvidence =
       ev?.factIds.map((id) => (options.some((o) => o.experienceId === id) ? id : parentOf.get(id))).find((id): id is string => Boolean(id)) ?? null;
+    // R4e: the experience whose bullets share the most words with the requirement wins
+    // over a weaker cited one (live eval: «analyzing business requirements» was sent to
+    // a job without it while another job said «Analyzed business requirements…»).
+    const byWords = bestExperienceFor(r.text, facts);
+    const suggested = byWords && byWords.overlap > overlapIn(fromEvidence, r.text, facts) ? byWords.experienceId : fromEvidence ?? byWords?.experienceId ?? null;
     queue.push({
       id: `map-${r.id}`,
       type: "requirement_mapping",
