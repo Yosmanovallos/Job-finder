@@ -56,7 +56,12 @@ export const RS_CSS = `
 .rs-drop{border:2px dashed #b9c2b6;border-radius:16px;padding:18px;text-align:center;background:#fafafa}
 .rs-drop[data-drag=true]{border-color:#0f6b4f;background:#e2f4ec}
 @media (prefers-reduced-motion:reduce){.rs-root *,.rs-dialog,.rs-dialog *{animation:none!important;transition:none!important}}
-@media print{dialog{display:none!important}}
+.rs-result{display:grid;gap:16px;align-items:start}
+@media (min-width:1024px){.rs-result{grid-template-columns:minmax(0,1fr) 300px}.rs-result-side{position:sticky;top:16px}.rs-mobile-only{display:none}}
+.rs-btn-main{padding:10px 16px;font-size:16px}
+.rs-chip{padding:6px 14px}
+.rs-title{font-size:clamp(20px,2.4vw,26px);letter-spacing:-.02em}
+@media print{dialog{display:none!important}.rs-changed{background:none!important}}
 `;
 
 export function RsStyle() {

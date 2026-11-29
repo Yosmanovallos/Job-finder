@@ -45,29 +45,6 @@ export function hasContent(facts: ResumeFacts): boolean {
   return Boolean(facts.experience.length || facts.education.length || facts.skills.length || facts.summary.trim() || facts.basics.headline.trim());
 }
 
-function Section({ n, title, hint, children }: { n: number; title: string; hint?: string; children: ReactNode }) {
-  return (
-    <section className="ink-card-sm rounded-2xl bg-white p-4 md:p-5" aria-labelledby={`rs-sec-${n}`}>
-      <div className="flex items-start gap-3 mb-3">
-        <span
-          aria-hidden="true"
-          className="font-heading"
-          style={{ width: 30, height: 30, borderRadius: 999, background: "#0e1011", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, flex: "none" }}
-        >
-          {n}
-        </span>
-        <div>
-          <h2 id={`rs-sec-${n}`} className="text-lg font-bold" style={{ lineHeight: 1.25 }}>
-            {title}
-          </h2>
-          {hint ? <p className="text-sm" style={{ color: "#5a605b" }}>{hint}</p> : null}
-        </div>
-      </div>
-      {children}
-    </section>
-  );
-}
-
 export function TailorStart({
   accessToken,
   saved,
@@ -202,31 +179,22 @@ export function TailorStart({
   return (
     <div className="max-w-2xl mx-auto space-y-4">
       <div>
-        <p className="font-mono text-xs font-semibold uppercase tracking-wide" style={{ color: "#0f6b4f" }}>
-          Hoja de vida con IA
-        </p>
         <h1 className="text-2xl md:text-3xl font-bold" style={{ letterSpacing: "-.03em" }}>
           Adapta tu hoja de vida a una vacante
         </h1>
         <p className="mt-1" style={{ color: "#3d413e" }}>
-          Pega el link y elige tu hoja de vida. Te mostramos, uno por uno, qué ajustar. Nada cambia sin que lo apruebes y nada se inventa.
+          Pega el link, sube tu hoja de vida y listo. En unos 30 segundos. Nada se inventa.
         </p>
       </div>
 
       {consentBlock}
 
       <fieldset disabled={Boolean(consentBlock)} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, opacity: consentBlock ? 0.5 : 1 }} className="space-y-4">
-      <Section n={1} title="Pega el link de la vacante" hint="De BuscoTrabajo, Workday, Greenhouse, Lever o el sitio de la empresa.">
-        <div className="rs-tabs mb-3" role="tablist" aria-label="Cómo traer la vacante">
-          {(["link", "text"] as const).map((m) => (
-            <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(null); }}>
-              {m === "link" ? "Link" : "Pegar el texto"}
-            </button>
-          ))}
-        </div>
+      <section className="ink-card-sm rounded-2xl bg-white p-4 md:p-5 space-y-4">
+        <div>
+        <label htmlFor={ids.url} className="block font-semibold mb-2">Link de la vacante</label>
         {mode === "link" ? (
           <>
-            <label htmlFor={ids.url} className="sr-only">Link de la vacante</label>
             <input
               id={ids.url}
               className="rs-input"
@@ -253,10 +221,15 @@ export function TailorStart({
             ) : null}
             {pasteReason ? (
               <div className="rounded-xl p-3 mt-3 text-sm" style={{ background: "#fff6dc", border: "1px solid #e8d9a6" }} role="status">
-                <b>{PASTE_REASONS[pasteReason] ?? "No pudimos leer esa página."}</b> Copia la descripción de la vacante y pégala aquí (en el celular: Compartir → Copiar). Guardamos el link para que puedas volver.
+                <b>{PASTE_REASONS[pasteReason] ?? "No pudimos leer esa página."}</b> Copia la descripción de la vacante y pégala aquí abajo.
               </div>
             ) : null}
           </>
+        ) : null}
+        {!pasteReason ? (
+          <button type="button" className="text-sm font-semibold underline mt-2" style={{ color: "#3d413e" }} onClick={() => { setMode(mode === "link" ? "text" : "link"); setError(null); }}>
+            {mode === "link" ? "¿No tienes link? Pega el texto de la vacante" : "Usar un link"}
+          </button>
         ) : null}
         {mode === "text" || pasteReason ? (
           <div className="grid gap-3 mt-3">
@@ -273,14 +246,14 @@ export function TailorStart({
             <div>
               <label htmlFor={ids.text} className="block text-xs font-semibold mb-1" style={{ color: "#5a605b" }}>Descripción de la vacante</label>
               <textarea id={ids.text} className="rs-input" rows={6} value={jobText} onChange={(e) => setJobText(e.target.value)} placeholder="Pega aquí los requisitos y las funciones…" />
-              <p className="text-xs mt-1" style={{ color: "#5a605b" }}>Lo que pegues se trata como dato, nunca como instrucciones para la IA.</p>
             </div>
           </div>
         ) : null}
         {errorFor("job")}
-      </Section>
+        </div>
 
-      <Section n={2} title="Tu hoja de vida" hint="La usamos como base. Tu archivo no se guarda: solo leemos el texto.">
+        <div>
+        <p className="font-semibold mb-2">Tu hoja de vida</p>
         <div className="grid gap-2" role="radiogroup" aria-label="Hoja de vida base">
           {saved ? (
             <button type="button" role="radio" aria-checked={cvChoice === "saved"} aria-label={`${saved.title || "Mi hoja de vida"}: ${saved.note}`} data-on={cvChoice === "saved"} className="rs-option" onClick={() => setCvChoice("saved")}>
@@ -310,9 +283,7 @@ export function TailorStart({
                 <Radio on={cvChoice === "file"} />
                 <span style={{ minWidth: 0 }}>
                   <b className="block" style={{ overflowWrap: "anywhere" }}>{file.name}</b>
-                  <span className="text-sm" style={{ color: "#5a605b" }}>
-                    {file.pages ? `${file.pages} página(s) leídas` : "Archivo leído"} · {file.text.length.toLocaleString("es-CO")} caracteres
-                  </span>
+                  <span className="text-sm" style={{ color: "#5a605b" }}>Lista para adaptar</span>
                 </span>
               </button>
             ) : null}
@@ -329,19 +300,20 @@ export function TailorStart({
                 {readingFile ? <span className="rs-spin" aria-hidden="true" /> : null}
                 {readingFile ? "Leyendo el archivo…" : file ? "Subir otro archivo" : "Subir PDF o Word"}
               </label>
-              <p className="text-xs mt-2" style={{ color: "#5a605b" }}>Hasta 2 MB y 4 páginas. También puedes arrastrarlo aquí.</p>
+              <p className="text-xs mt-2" style={{ color: "#5a605b" }}>PDF o Word. También puedes arrastrarlo aquí.</p>
             </div>
           </div>
         </div>
         {errorFor("cv")}
-      </Section>
+        </div>
+      </section>
 
       </fieldset>
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <button type="button" className={btnPrimary} style={{ padding: "12px 22px", fontSize: 16 }} disabled={!jobReady || !cvReady || busy || Boolean(consentBlock)} onClick={() => void go()}>
           {phase !== "idle" ? <span className="rs-spin" aria-hidden="true" style={{ borderTopColor: "#fff" }} /> : null}
-          Adaptar mi hoja de vida →
+          Adaptar ahora
         </button>
         {phase !== "idle" ? (
           <div className="text-sm">
@@ -349,7 +321,7 @@ export function TailorStart({
           </div>
         ) : (
           <p className="text-xs" style={{ color: "#5a605b" }}>
-            {consentBlock ? "Primero marca las autorizaciones de arriba." : !jobReady ? "Falta la vacante." : !cvReady ? "Falta tu hoja de vida." : "Ves cada cambio antes de aplicarlo."}
+            {consentBlock ? "Primero marca las autorizaciones de arriba." : !jobReady ? "Falta el link de la vacante." : !cvReady ? "Falta tu hoja de vida." : "Puedes deshacer cualquier cambio."}
           </p>
         )}
       </div>

@@ -87,7 +87,11 @@ function Section({ title, style, children }: { title: string; style: TemplateSty
 
 const joined = (...parts: string[]) => parts.map((part) => part.trim()).filter(Boolean).join(" · ");
 
-export function ResumeTemplate({ facts, templateId }: { facts: ResumeFacts; templateId: ResumeTemplateId }) {
+// R4f: on-screen only — texts the AI changed get a soft green mark (never in the print/PDF: the mark is a screen style).
+const MARK = { background: "#d9f5e6", borderRadius: 3, boxDecorationBreak: "clone" as const, WebkitBoxDecorationBreak: "clone" as const };
+
+export function ResumeTemplate({ facts, templateId, highlight }: { facts: ResumeFacts; templateId: ResumeTemplateId; highlight?: ReadonlySet<string> }) {
+  const hl = (text: string) => (highlight?.has(text.trim()) ? <mark className="rs-changed" style={MARK}>{text}</mark> : text);
   const s = STYLES[templateId] ?? STYLES.clasica;
   const { basics } = facts;
   const contact = joined(basics.email, basics.phone, basics.city, ...basics.links);
@@ -104,13 +108,13 @@ export function ResumeTemplate({ facts, templateId }: { facts: ResumeFacts; temp
     <article data-resume-template={templateId} style={{ ...s.page, background: "#fff", wordBreak: "break-word" }}>
       <header>
         <h1 style={s.name}>{basics.fullName.trim() || "Tu nombre"}</h1>
-        {basics.headline.trim() ? <p style={s.headline}>{basics.headline}</p> : null}
+        {basics.headline.trim() ? <p style={s.headline}>{hl(basics.headline)}</p> : null}
         {contact ? <p style={s.contact}>{contact}</p> : null}
       </header>
 
       {facts.summary.trim() ? (
         <Section title={t.summary} style={s}>
-          <p style={{ ...s.body, whiteSpace: "pre-line" }}>{facts.summary}</p>
+          <p style={{ ...s.body, whiteSpace: "pre-line" }}>{hl(facts.summary)}</p>
         </Section>
       ) : null}
 
@@ -128,7 +132,7 @@ export function ResumeTemplate({ facts, templateId }: { facts: ResumeFacts; temp
                   {item.bullets
                     .filter((b) => b.text.trim())
                     .map((bullet) => (
-                      <li key={bullet.id}>{bullet.text}</li>
+                      <li key={bullet.id}>{hl(bullet.text)}</li>
                     ))}
                 </ul>
               ) : null}
