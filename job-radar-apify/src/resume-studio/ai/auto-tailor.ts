@@ -127,6 +127,15 @@ export async function autoTailor(
     const ok = r.status === "proposal" && score({ ...facts, summary: r.text }) >= score(facts);
     note("summary", r as { status: string; reason?: string; claims?: { kind: string }[] }, ok);
     if (ok && r.status === "proposal") push({ id: id("summary"), kind: "summary", text: r.text, before: facts.summary, why: r.why });
+    else {
+      // Live eval auto-5: 9 of 20 profiles came back as a question even with noAsk.
+      // Fallback that cannot invent: the person's OWN sentences, the vacancy's first.
+      const text = summaryInVacancyOrder(facts.summary, start.job.requirements);
+      if (text && score({ ...facts, summary: text }) >= score(facts)) {
+        notes.push({ step: "summary", status: "applied", reason: "own_sentences_reordered" });
+        push({ id: id("summary"), kind: "summary", text, before: facts.summary, why: "Tu mismo perfil, con primero lo que pide la vacante. No cambiamos ninguna palabra." });
+      }
+    }
   }
 
   // 4. One list of questions: the vacancy's tools first, then «¿con qué lo hiciste?», then the rest.
@@ -135,6 +144,19 @@ export async function autoTailor(
   );
   const questions = [...toolQs, ...acts.filter((q) => q.asked), ...reqQs, ...acts.filter((q) => !q.asked)].slice(0, MAX_AUTO_QUESTIONS);
   return { ops, questions, before: score(base), after: score(facts), notes };
+}
+
+/** The profile's own sentences, those covering a requirement (≥ 0.3) first; null when nothing moves. */
+export function summaryInVacancyOrder(summary: string, requirements: Requirement[]): string | null {
+  const sentences = summary.match(/[^.!?]+[.!?]+(\s+|$)|[^.!?]+$/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
+  if (sentences.length < 2) return null;
+  const weight = (s: string) => requirements.reduce((sum, r) => {
+    const c = coverage(r, s);
+    return c >= 0.3 ? sum + c : sum;
+  }, 0);
+  const sorted = sentences.map((s, i) => ({ s, w: weight(s), i })).sort((a, b) => b.w - a.w || a.i - b.i);
+  if (sorted.every((x, i) => x.i === i)) return null;
+  return sorted.map((x) => x.s).join(" ");
 }
 
 /**

@@ -6,7 +6,7 @@ import { applyConfirmed, replayOps, type AutoOp } from "../src/lib/resume-tailor
 import { parseResumeAiConfig } from "../src/resume-studio/ai/config.js";
 import { createGateway, type Transport } from "../src/resume-studio/ai/gateway.js";
 import { MemoryLedger } from "../src/resume-studio/ai/ledger.js";
-import { applyAnswers, autoTailor, relevanceOrder } from "../src/resume-studio/ai/auto-tailor.js";
+import { applyAnswers, autoTailor, relevanceOrder, summaryInVacancyOrder } from "../src/resume-studio/ai/auto-tailor.js";
 import { analyzeJob } from "../src/lib/resume-tailor/requirements.js";
 import { startTailor } from "../src/resume-studio/ai/tailor-service.js";
 import { newClaims } from "../src/lib/resume-tailor/factuality.js";
@@ -144,4 +144,12 @@ test("R4F-ORDER same words, the vacancy's order: the bullet that covers a requir
   const words = (f: ResumeFacts) => f.experience.flatMap((e) => e.bullets.map((b) => b.text)).sort();
   assert.deepEqual(words(out), words(base), "not one word changes");
   assert.equal(relevanceOrder(base, analyzeJob({ title: "Chef", description: "Requirements:\n- Cook pasta" }).requirements, "Chef pasta", "order-2"), null);
+});
+
+test("R4F-SUMMARY-FALLBACK the profile's own sentences, the vacancy's first; same words; null when nothing moves", () => {
+  const reqs = analyzeJob({ title: "Data Analyst", description: "Requirements:\n- Experience with SQL queries and Power BI reports" }).requirements;
+  const out = summaryInVacancyOrder("QA engineer with 4 years in web testing. Proficient in SQL queries and Power BI reports.", reqs);
+  assert.equal(out, "Proficient in SQL queries and Power BI reports. QA engineer with 4 years in web testing.");
+  assert.equal(summaryInVacancyOrder("Proficient in SQL queries and Power BI reports. QA engineer.", reqs), null);
+  assert.equal(summaryInVacancyOrder("One sentence only about SQL.", reqs), null);
 });

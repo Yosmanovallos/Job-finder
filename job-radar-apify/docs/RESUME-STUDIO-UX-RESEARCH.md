@@ -62,4 +62,4 @@ Entrar → marcar 1 casilla (solo la primera vez) → pegar link + subir CV → 
 | Inventado / puntaje bajado | 0 / 0 | 0 / 0 |
 | Lectura ATS (DOCX y PDF) | 20/20 | 20/20 |
 
-El puntaje promedio no cambia (40 → 40): reordenar no agrega evidencia, solo la pone donde un reclutador la ve primero. Pendiente: en 9 de 20 el perfil vuelve como pregunta pese a `noAsk`, y el título se descarta en 13 por quedar igual.
+El puntaje promedio no cambia (40 → 40): reordenar no agrega evidencia, solo la pone donde un reclutador la ve primero. En 17 de 20 el perfil quedaba igual (9 volvían como pregunta pese a `noAsk`); con el respaldo `summaryInVacancyOrder` (tus propias frases, primero la que responde a la vacante) 7 de esos 17 ya cambian (simulación sobre los datos guardados). El título sigue igual en 13.
