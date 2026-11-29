@@ -230,6 +230,15 @@ async function main() {
     res = await request("POST", "/api/resume/tailor/card", { token, body: { adaptationId, card: "headline", jobTitle: snapshot.title, facts } });
     assert.equal(res.status, 200, JSON.stringify(res.data));
 
+    // R4f: the automatic mode answers the adapted CV as ops + final questions, in the same start.
+    res = await request("POST", "/api/resume/tailor/start", { token, body: { facts, job: { title: snapshot.title, description: snapshot.description }, mode: "auto" } });
+    assert.equal(res.status, 200, JSON.stringify(res.data));
+    assert.ok(res.data.auto && Array.isArray(res.data.auto.ops) && Array.isArray(res.data.auto.questions), "auto result");
+    assert.ok(res.data.auto.after >= res.data.auto.before, "the automatic adaptation never lowers the score");
+    res = await request("POST", "/api/resume/tailor/answers", { token, body: { adaptationId: res.data.adaptationId, facts, items: [] } });
+    assert.equal(res.status, 200, JSON.stringify(res.data));
+    assert.deepEqual(res.data.ops, []);
+
     res = await request("POST", "/api/resume/checkout", { token, body: { passId: "pass_7d" } });
     assert.equal(res.status, 200, JSON.stringify(res.data));
     assert.equal(res.data.publicKey, DEV_ENV.WOMPI_PUBLIC_KEY);

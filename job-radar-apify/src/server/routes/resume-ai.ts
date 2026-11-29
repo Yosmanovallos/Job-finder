@@ -29,7 +29,31 @@ const startBody = z
     job: z.object({ title: z.string().min(1).max(200), description: z.string().min(1).max(20_000) }).strict(),
     // R4c: idempotency key made by the browser at click time. The same key
     // always answers the same adaptation and consumes the quota once.
-    clientKey: z.string().regex(UUID).optional()
+    clientKey: z.string().regex(UUID).optional(),
+    // R4f: «auto» runs every card on the server and answers the adapted CV as ops + final questions.
+    mode: z.enum(["cards", "auto"]).optional()
+  })
+  .strict();
+
+// R4f: the final card's answers, all at once (the question comes back from the page as it was sent).
+const answersBody = z
+  .object({
+    adaptationId: z.string().regex(UUID),
+    facts: resumeFactsSchema,
+    items: z
+      .array(
+        z
+          .object({
+            question: z.union([
+              z.object({ id: text(80), kind: z.literal("tool"), question: text(300), skill: text(80), requirement: text(400).nullable(), suggested: text(60).nullable(), asked: z.literal(true) }).strict(),
+              z.object({ id: text(80), kind: z.literal("activity"), question: text(300), label: text(120), options: z.array(text(60)).max(8), suggested: text(60).nullable(), asked: z.boolean() }).strict(),
+              z.object({ id: text(80), kind: z.literal("requirement"), question: text(300), requirement: text(400), suggested: text(60).nullable(), asked: z.literal(true) }).strict()
+            ]),
+            answer: z.object({ id: text(80), tool: text(60).optional(), experienceId: text(60).nullable(), text: z.string().max(600).optional() }).strict()
+          })
+          .strict()
+      )
+      .max(10)
   })
   .strict();
 
@@ -127,7 +151,7 @@ export async function handleResumeAi(res: http.ServerResponse, route: string, us
   if (route === "/tailor/start") {
     const parsed = startBody.safeParse(value);
     if (!parsed.success) return json(res, 400, { error: "Faltan tu hoja de vida o la vacante." });
-    const { clientKey, facts, job } = parsed.data;
+    const { clientKey, facts, job, mode } = parsed.data;
     const adaptationId = clientKey ? adaptationIdFor(userId, clientKey) : randomUUID();
     const answer = await memoStart(`${userId}:${adaptationId}`, async (): Promise<StartAnswer> => {
       // Claim the id first (atomic). Not new → a retry of a start that already
@@ -169,6 +193,12 @@ export async function handleResumeAi(res: http.ServerResponse, route: string, us
       }
       // A cost cap stopped the AI before it helped: give the adaptation back.
       if (grant && !start.aiAvailable) await releaseAdaptation(grant);
+      // R4f: the automatic adaptation, same quota (one start), same caps.
+      let auto = null;
+      if (mode === "auto" && start.aiAvailable) {
+        const { autoTailor } = await import("../../resume-studio/ai/auto-tailor.js");
+        auto = await autoTailor(gateway, { userId, adaptationId }, start, facts, job);
+      }
       return {
         status: 200,
         body: {
@@ -176,11 +206,22 @@ export async function handleResumeAi(res: http.ServerResponse, route: string, us
           ...start,
           quota: grant ? { source: grant.source, used: start.aiAvailable ? grant.used : grant.used - 1, limit: grant.limit } : null,
           aiMessage: start.aiNotice ? FAILURE_MESSAGES[start.aiNotice] : null,
+          auto,
           disclaimer: COMPATIBILITY_DISCLAIMER
         }
       };
     });
     return json(res, answer.status, answer.body);
+  }
+
+  if (route === "/tailor/answers") {
+    const parsedAnswers = answersBody.safeParse(value);
+    if (!parsedAnswers.success) return json(res, 400, { error: "Respuestas no válidas." });
+    const { adaptationId: aid, facts: current, items } = parsedAnswers.data;
+    if (!(await ledger.ownsAdaptation(userId, aid))) return json(res, 404, { error: "Adaptación no encontrada." });
+    if (!gateway.enabled) return failure(res, json, "ai_off");
+    const { applyAnswers } = await import("../../resume-studio/ai/auto-tailor.js");
+    return json(res, 200, await applyAnswers(gateway, { userId, adaptationId: aid }, current, items));
   }
 
   const parsed = cardBody.safeParse(value);

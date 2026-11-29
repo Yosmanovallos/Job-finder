@@ -236,9 +236,9 @@ export async function handleResumeRoute(
     }
 
     // AI (R3): CV → JSON and the card agent (doc 11 §5.2) ------------------
-    if (route === "/extract" || route === "/tailor/start" || route === "/tailor/card") {
+    if (route === "/extract" || route === "/tailor/start" || route === "/tailor/card" || route === "/tailor/answers") {
       if (method !== "POST") return json(res, 405, { error: "Método no permitido" });
-      const limit = route === "/tailor/card" ? AI_CARD_LIMIT : AI_START_LIMIT;
+      const limit = route === "/tailor/card" || route === "/tailor/answers" ? AI_CARD_LIMIT : AI_START_LIMIT;
       if (!checkRateLimit(`resume-ai${route}:${userId}`, limit, WRITE_WINDOW_MS, "resume-ai")) {
         return json(res, 429, { error: "Muchas solicitudes seguidas. Intenta en unos minutos." }, { "Retry-After": "600" });
       }

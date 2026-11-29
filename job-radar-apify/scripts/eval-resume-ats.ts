@@ -42,6 +42,8 @@ import { MemoryLedger } from "../src/resume-studio/ai/ledger.js";
 import { mockTransport } from "../src/resume-studio/ai/mock.js";
 import { qwenTransport } from "../src/resume-studio/ai/qwen.js";
 import { extractCvFacts, proposeCard, startTailor, type CardResult } from "../src/resume-studio/ai/tailor-service.js";
+import { applyAnswers, autoTailor } from "../src/resume-studio/ai/auto-tailor.js";
+import { replayOps, type AutoAnswer, type AutoOp, type AutoQuestion } from "../src/lib/resume-tailor/auto-ops.js";
 import { parseCvFile } from "../src/resume-studio/cv-file-import.js";
 import { readAtsPosting } from "../src/resume-studio/job-link/ats.js";
 import { resolveJobLink } from "../src/resume-studio/job-link/resolve.js";
@@ -161,6 +163,7 @@ async function main() {
   const judgeErrorKinds: Record<string, number> = {};
   let judgePrice = { input: Number(env.RESUME_AI_EVAL_JUDGE_PRICE_IN || 1.5), output: Number(env.RESUME_AI_EVAL_JUDGE_PRICE_OUT || 4.5) };
   let judgeMicros = 0;
+  let autoQuestions = 0;
   let judgeErrors = 0;
 
   // --judge-only <details.json>: grade the proposals of an earlier run (the owner's CV
@@ -265,7 +268,32 @@ async function main() {
       // The page's score function (same as the guards there): a change that lowers it is not applied.
       const scoreNow = (f: ResumeFacts) => compatibilityScore(start.job, computeEvidence(start.job.requirements, f, start.citations), f).total;
 
-      for (const card of start.queue) {
+      // R4f --auto: the page's automatic mode (server orchestrator), then the final questions
+      // answered the way an honest person would (personas: only from their hidden truth).
+      if (flag("--auto")) {
+        const auto = await autoTailor(gateway, ctx, start, base, job);
+        const asProposal = (op: AutoOp) => op.kind !== "skill" && record(op.kind === "bullet" ? "draft" : op.kind === "confirmed" ? "rewrite" : op.kind, op.kind === "bullet" ? op.requirement : null, { status: "proposal", text: op.text, why: op.why, supportingFactIds: [], byAi: true });
+        auto.ops.forEach(asProposal);
+        facts = replayOps(base, auto.ops);
+        autoQuestions += auto.questions.length;
+        if (run.persona) {
+          const items = auto.questions.flatMap((q): { question: AutoQuestion; answer: AutoAnswer }[] => {
+            if (q.kind === "tool") return Object.keys(run.persona!.truth).some((k) => q.skill.toLowerCase().includes(k)) ? [{ question: q, answer: { id: q.id, experienceId: q.suggested } }] : [];
+            if (q.kind === "requirement") {
+              const said = personaAnswer(run.persona!, q.requirement);
+              if (!said) return [];
+              answers.push(said);
+              return [{ question: q, answer: { id: q.id, experienceId: q.suggested, text: said } }];
+            }
+            return [];
+          });
+          if (items.length) {
+            const applied = await applyAnswers(gateway, ctx, facts, items);
+            applied.ops.forEach(asProposal);
+            facts = replayOps(facts, applied.ops);
+          }
+        }
+      } else for (const card of start.queue) {
         if (card.type === "headline") {
           const r = await proposeCard(gateway, ctx, { card: "headline", jobTitle: job.title, facts });
           record("headline", null, r);
@@ -430,6 +458,7 @@ async function main() {
     maxCrossRoleSimilarity: Math.round(maxSim * 100) / 100,
     judgeAvg: pairs.some((p) => p.judge) ? Object.fromEntries(["fundamento", "relevancia", "claridad", "razon"].map((k) => { const js = pairs.filter((p) => p.judge); return [k, Math.round((js.reduce((a, p) => a + p.judge[k], 0) / js.length) * 100) / 100]; })) : null,
     judgeErrors,
+    autoQuestions,
     judgeErrorKinds,
     unchanged: sum("unchanged"),
     lowered: pairs.filter((p) => p.delta < 0).length,

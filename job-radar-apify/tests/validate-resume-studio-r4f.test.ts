@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { emptyResumeFacts, type ResumeFacts } from "../src/lib/resume-studio.js";
+import { activityQuestions } from "../src/lib/resume-tailor/activity-tools.js";
+import { applyConfirmed, replayOps, type AutoOp } from "../src/lib/resume-tailor/auto-ops.js";
+import { parseResumeAiConfig } from "../src/resume-studio/ai/config.js";
+import { createGateway, type Transport } from "../src/resume-studio/ai/gateway.js";
+import { MemoryLedger } from "../src/resume-studio/ai/ledger.js";
+import { applyAnswers, autoTailor } from "../src/resume-studio/ai/auto-tailor.js";
+import { startTailor } from "../src/resume-studio/ai/tailor-service.js";
+import { newClaims } from "../src/lib/resume-tailor/factuality.js";
+import { factTexts } from "../src/lib/resume-tailor/evidence.js";
+
+// R4f — the automatic adaptation: everything on the server with the R4e guards,
+// questions at the end, every change undoable. Synthetic data only.
+
+function cv(): ResumeFacts {
+  const f = emptyResumeFacts();
+  f.basics.fullName = "Ana Prueba";
+  f.basics.email = "ana@example.com";
+  f.basics.city = "Bogotá";
+  f.basics.headline = "QA Analyst";
+  f.summary = "QA analyst with experience in manual and automated testing of web applications.";
+  f.experience = [
+    {
+      id: "e1", source: "user", sourceSpan: null, role: "QA Analyst", company: "Demo S.A.S.", city: "", startDate: "2021-01", endDate: "", current: true,
+      bullets: [
+        { id: "b1", source: "user", sourceSpan: null, text: "Executed performance testing of the payments API to find bottlenecks." },
+        { id: "b2", source: "user", sourceSpan: null, text: "Designed test cases for the web checkout with Postman." }
+      ]
+    }
+  ] as any;
+  f.skills = [{ id: "s1", source: "user", sourceSpan: null, name: "Postman" }] as any;
+  return f;
+}
+
+test("R4F-ACTIVITY «performance testing» without a tool asks «¿con qué?» with JMeter first when the vacancy asks it; a family the CV already names is not asked", () => {
+  const qs = activityQuestions(cv(), "QA Engineer\nExperience with JMeter for load tests.");
+  const perf = qs.find((q) => q.id === "act-performance");
+  assert.ok(perf, "performance is asked");
+  assert.equal(perf!.options[0], "JMeter");
+  assert.equal(perf!.asked, true);
+  assert.equal(perf!.experienceId, "e1");
+  // Postman is already in the CV: no «¿con qué hiciste pruebas de API?».
+  assert.equal(qs.find((q) => q.id === "act-api"), undefined);
+});
+
+test("R4F-OPS undo = not replaying: the CV with an op off is exactly the CV without it", () => {
+  const base = cv();
+  const ops: AutoOp[] = [
+    { id: "h", kind: "headline", text: "QA Analyst · Performance Testing", before: base.basics.headline, why: "x" },
+    { id: "s", kind: "skill", name: "SQL", why: "x" }
+  ];
+  const all = replayOps(base, ops);
+  assert.equal(all.basics.headline, "QA Analyst · Performance Testing");
+  assert.ok(all.skills.some((s) => s.name === "SQL"));
+  const withoutTitle = replayOps(base, ops, new Set(["h"]));
+  assert.equal(withoutTitle.basics.headline, "QA Analyst");
+  assert.ok(withoutTitle.skills.some((s) => s.name === "SQL"));
+});
+
+test("R4F-CONFIRMED a confirmed tool goes INTO the bullet it rephrases; an unconfirmed new tool makes it a new bullet", () => {
+  const base = cv();
+  const withJmeter = applyConfirmed(base, "e1", "Executed performance testing of the payments API with JMeter to find bottlenecks.", ["JMeter"]);
+  assert.equal(withJmeter.experience[0].bullets.length, 2, "replaced, not duplicated");
+  assert.match(withJmeter.experience[0].bullets[0].text, /JMeter/);
+  const sneaky = applyConfirmed(base, "e1", "Executed performance testing of the payments API with JMeter and Selenium to find bottlenecks.", ["JMeter"]);
+  assert.equal(sneaky.experience[0].bullets.length, 3, "Selenium was not confirmed: added apart, the original stays");
+});
+
+const answer = (text: string, ids: string[] = []) => ({
+  content: JSON.stringify({ text, supportingFactIds: ids, why: "Muestra el requisito.", question: "", reply: "" }),
+  usage: { promptTokens: 100, completionTokens: 30, cachedTokens: 0 },
+  finishReason: "stop"
+});
+function gatewayWith(transport: Transport) {
+  return createGateway({ config: parseResumeAiConfig({ RESUME_AI_PROVIDER: "mock" }), ledger: new MemoryLedger(), transport });
+}
+const ctx = { userId: "c0000000-0000-4000-8000-000000000001", adaptationId: "c0000000-0000-4000-8000-000000000002" };
+
+test("R4F-AUTO the whole adaptation runs on the server: every applied text is backed by the CV; the score never goes down; questions come at the end", async () => {
+  const base = cv();
+  const job = { title: "QA Engineer", description: "Requirements:\n- Experience with performance testing of APIs\n- Experience with Docker\n- Experience with JMeter\nResponsibilities:\n- Test web applications" };
+  // A model that rewrites with the CV's own words (or tries to invent «Docker»).
+  const g = gatewayWith(async (req) => {
+    if (req.promptId === "card_draft") return answer("Executed performance testing of the payments API to find bottlenecks and validate response times.", ["b1"]);
+    if (req.promptId === "card_headline") return answer("QA Analyst", ["headline"]);
+    if (req.promptId === "card_summary") return answer("QA analyst with experience in performance testing of APIs and manual and automated testing of web applications.", ["summary", "b1"]);
+    if (req.promptId === "job_requirements" || req.promptId === "evidence_map") return { content: "{}", usage: { promptTokens: 10, completionTokens: 5, cachedTokens: 0 }, finishReason: "stop" };
+    return answer("", []);
+  });
+  const start = await startTailor(g, ctx, { facts: base, title: job.title, description: job.description });
+  const r = await autoTailor(g, ctx, start, base, job);
+  const finalFacts = replayOps(base, r.ops);
+  const sources = [factTexts(base).map((f) => f.text).join("\n")];
+  for (const op of r.ops) {
+    if (op.kind === "skill") continue;
+    assert.deepEqual(newClaims(op.text, sources), [], `nothing new in «${op.text}»`);
+  }
+  assert.ok(r.after >= r.before, "never lower");
+  assert.equal(replayOps(base, r.ops).experience[0].bullets.length, finalFacts.experience[0].bullets.length);
+  assert.ok(r.questions.some((q) => q.kind === "tool" && q.skill === "Docker"), "Docker is ASKED, never written");
+  assert.ok(!finalFacts.skills.some((s) => s.name === "Docker"));
+  assert.ok(r.questions.length <= 7);
+});
+
+test("R4F-ANSWERS «No» writes nothing; «Sí, JMeter, en esa experiencia» adds the skill and a bullet backed by the answer", async () => {
+  const base = cv();
+  const g = gatewayWith(async (req) => (req.promptId === "card_rewrite" ? answer("Executed performance testing of the payments API with JMeter to find bottlenecks.", ["b1"]) : answer("")));
+  const q = { id: "act-performance", kind: "activity" as const, question: "¿Con qué herramienta?", label: "pruebas de performance", options: ["JMeter", "k6"], suggested: "e1", asked: true };
+  const none = await applyAnswers(g, ctx, base, []);
+  assert.deepEqual(none.ops, []);
+  const yes = await applyAnswers(g, ctx, base, [{ question: q, answer: { id: q.id, tool: "JMeter", experienceId: "e1" } }]);
+  const after = replayOps(base, yes.ops);
+  assert.ok(after.skills.some((s) => s.name === "JMeter"));
+  assert.match(after.experience[0].bullets[0].text, /JMeter/);
+  assert.equal(after.experience[0].bullets.length, 2, "the performance bullet was rewritten, not duplicated");
+});

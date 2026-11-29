@@ -4,7 +4,7 @@ import { Download, Plus, Save, Undo2, X } from "lucide-react";
 import { useAuth } from "../auth/auth-provider.js";
 import { AuthSpinner } from "../components/AuthShell.js";
 import { ResumeTemplate } from "../components/resume/ResumeTemplate.js";
-import { TailorAgent } from "../components/resume/TailorAgent.js";
+import { AutoTailor } from "../components/resume/AutoTailor.js";
 import { hasContent, TailorStart, type StartInput } from "../components/resume/TailorStart.js";
 import { ResumePass } from "../components/resume/ResumePass.js";
 import { ApplicationsBoard } from "../components/resume/ApplicationsBoard.js";
@@ -642,7 +642,7 @@ function ResumeStudioApp({ userId, accessToken }: { userId: string; accessToken:
       ) : null}
 
       {view === "agent" && run && !needsConsent ? (
-        <TailorAgent
+        <AutoTailor
           key={run.clientKey}
           accessToken={accessToken ?? ""}
           baseFacts={run.facts}
