@@ -87,3 +87,15 @@ test("R4G-EDIT-REPLAY an edit finds its bullet by text, so it survives the autom
   const out = applyEdits(replayed, [{ type: "bullet", experienceId: "e1", from: "Designed test cases with Postman.", text: "Designed API test cases with Postman." }]);
   assert.equal(out.experience[0].bullets[1].text, "Designed API test cases with Postman.");
 });
+
+test("R4G-DRAG a dragged bullet lands before the target position, in the same job or another one", () => {
+  const base = cv();
+  base.experience.push({ id: "e2", source: "user", sourceSpan: null, role: "Tester", company: "Otra", city: "", startDate: "", endDate: "", current: false, bullets: [{ id: "c1", source: "user", sourceSpan: null, text: "Ran smoke tests." }] } as any);
+  const texts = (f: any, i = 0) => f.experience[i].bullets.map((b: any) => b.text);
+  const down = applyEdit(base, { type: "place", experienceId: "e1", bullet: "Tested the payments API.", toExperienceId: "e1", toIndex: 2 });
+  assert.deepEqual(texts(down), ["Designed test cases with Postman.", "Tested the payments API.", "Reported bugs in Jira."]);
+  const other = applyEdit(base, { type: "place", experienceId: "e1", bullet: "Reported bugs in Jira.", toExperienceId: "e2", toIndex: 0 });
+  assert.deepEqual(texts(other, 1), ["Reported bugs in Jira.", "Ran smoke tests."]);
+  assert.equal(texts(other).length, 2);
+  assert.equal(applyEdit(base, { type: "place", experienceId: "e1", bullet: "Tested the payments API.", toExperienceId: "zz", toIndex: 0 }), base);
+});

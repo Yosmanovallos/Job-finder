@@ -372,6 +372,8 @@ export function AutoTailor(props: Props) {
                     <p className="text-sm">
                       {edit.type === "move"
                         ? `Moviste una viñeta ${edit.dir < 0 ? "hacia arriba" : "hacia abajo"}.`
+                        : edit.type === "place"
+                          ? `Moviste de lugar: ${edit.bullet}`
                         : edit.type === "bullet" && !edit.text.trim()
                           ? <s>{edit.from}</s>
                           : edit.text}

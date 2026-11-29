@@ -73,6 +73,9 @@ export const RS_CSS = `
 .rs-tools button{min-width:30px;height:28px;border-radius:6px;color:#0e1011}
 .rs-tools button:hover:not(:disabled){background:#e2f4ec}
 .rs-tools button:disabled{opacity:.35}
+.rs-drag{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:28px;cursor:grab;color:#0e1011;border-radius:6px}
+.rs-drag:hover{background:#e2f4ec}
+.rs-drop-before{box-shadow:0 -3px 0 #0f6b4f}
 @media print{.rs-tools{display:none!important}.rs-editable{background:none!important;box-shadow:none!important}}
 .rs-chip{padding:6px 14px}
 .rs-title{font-size:clamp(20px,2.4vw,26px);letter-spacing:-.02em}

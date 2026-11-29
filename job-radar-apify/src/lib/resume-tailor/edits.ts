@@ -11,7 +11,9 @@ export type ResumeEdit =
   | { type: "item"; field: "role" | "company"; experienceId: string; text: string }
   /** Rewrite a bullet; empty text deletes it. */
   | { type: "bullet"; experienceId: string; from: string; text: string }
-  | { type: "move"; experienceId: string; bullet: string; dir: -1 | 1 };
+  | { type: "move"; experienceId: string; bullet: string; dir: -1 | 1 }
+  /** Drag and drop: the bullet goes before position `toIndex` of `toExperienceId` (end when past it). */
+  | { type: "place"; experienceId: string; bullet: string; toExperienceId: string; toIndex: number };
 
 const LIMITS = { fullName: 120, headline: 120, summary: 1200, role: 120, company: 120, bullet: 300 } as const;
 const clean = (text: string, max: number) => text.replace(/\s+/g, " ").trim().slice(0, max);
@@ -32,6 +34,15 @@ export function applyEdit(facts: ResumeFacts, edit: ResumeEdit): ResumeFacts {
   const key = (edit.type === "bullet" ? edit.from : edit.bullet).trim();
   const i = exp.bullets.findIndex((b) => b.text.trim() === key);
   if (i < 0) return facts;
+  if (edit.type === "place") {
+    const dest = next.experience.find((e) => e.id === edit.toExperienceId);
+    if (!dest) return facts;
+    const [moved] = exp.bullets.splice(i, 1);
+    // Same list and dropped below itself: the removal shifted the target one up.
+    const at = Math.max(0, Math.min(dest === exp && edit.toIndex > i ? edit.toIndex - 1 : edit.toIndex, dest.bullets.length));
+    dest.bullets.splice(at, 0, moved);
+    return next;
+  }
   if (edit.type === "bullet") {
     const text = clean(edit.text, LIMITS.bullet);
     if (!text) exp.bullets.splice(i, 1);

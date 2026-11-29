@@ -105,8 +105,27 @@ export function useSheetEditing({
       );
       if (target.kind !== "bullet") return editable;
       const id = `${target.experienceId}:${text}`;
+      const DRAG = "application/x-rs-bullet";
       return (
-        <>
+        <span
+          // Drop a dragged bullet here: it goes before this one (any job).
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes(DRAG)) {
+              e.preventDefault();
+              e.currentTarget.classList.add("rs-drop-before");
+            }
+          }}
+          onDragLeave={(e) => e.currentTarget.classList.remove("rs-drop-before")}
+          onDrop={(e) => {
+            e.currentTarget.classList.remove("rs-drop-before");
+            const raw = e.dataTransfer.getData(DRAG);
+            if (!raw) return;
+            e.preventDefault();
+            const from = JSON.parse(raw) as { experienceId: string; text: string };
+            if (from.experienceId === target.experienceId && from.text === text) return;
+            onEdit({ type: "place", experienceId: from.experienceId, bullet: from.text, toExperienceId: target.experienceId, toIndex: target.index });
+          }}
+        >
           {editable}
           <span className="rs-tools" contentEditable={false} aria-label="Acciones de la viñeta">
             <button type="button" title="Subir" aria-label="Subir viñeta" disabled={target.index === 0} onMouseDown={keep} onClick={() => onEdit({ type: "move", experienceId: target.experienceId, bullet: text, dir: -1 })}>↑</button>
@@ -131,8 +150,20 @@ export function useSheetEditing({
               </button>
             ) : null}
             <button type="button" title="Quitar" aria-label="Quitar viñeta" onMouseDown={keep} onClick={() => onEdit({ type: "bullet", experienceId: target.experienceId, from: text, text: "" })}>✕</button>
+            <span
+              className="rs-drag"
+              draggable
+              title="Arrastra para moverla a otro lugar u otro trabajo"
+              aria-label="Arrastrar viñeta"
+              onDragStart={(e) => {
+                e.dataTransfer.setData(DRAG, JSON.stringify({ experienceId: target.experienceId, text }));
+                e.dataTransfer.effectAllowed = "move";
+              }}
+            >
+              ⠿
+            </span>
           </span>
-        </>
+        </span>
       );
     },
     [onEdit, onAi, busy]
