@@ -4,7 +4,8 @@ import { guardOps, replayOps, type AutoAnswer, type AutoOp, type AutoQuestion } 
 import { computeEvidence, type Citation } from "../../lib/resume-tailor/evidence.js";
 import type { JobAnalysis } from "../../lib/resume-tailor/requirements.js";
 import { compatibilityScore } from "../../lib/resume-tailor/score.js";
-import { ResumeTemplate } from "./ResumeTemplate.js";
+import { ResumeViewer } from "./ResumeViewer.js";
+import type { Density } from "../../lib/resume-designs.js";
 import { TailorAgent, type TailorJob } from "./TailorAgent.js";
 import { once, Steps, useStagedSteps } from "./ui.js";
 
@@ -38,10 +39,15 @@ const OP_LABEL: Record<AutoOp["kind"], string> = {
   order: "Orden"
 };
 
-type Props = Parameters<typeof TailorAgent>[0];
+type Props = Parameters<typeof TailorAgent>[0] & {
+  /** R4g: the viewer changes the design and spacing for the whole page (preview, PDF). */
+  onTemplate?: (id: ResumeTemplateId) => void;
+  density?: Density;
+  onDensity?: (d: Density) => void;
+};
 
 export function AutoTailor(props: Props) {
-  const { accessToken, baseFacts, templateId, job, clientKey, onClose, onDownload, onUse, onSeePasses } = props;
+  const { accessToken, baseFacts, templateId, job, clientKey, onClose, onDownload, onUse, onSeePasses, onTemplate, density = "normal", onDensity } = props;
 
   const [start, setStart] = useState<StartAuto | null>(null);
   const [error, setError] = useState<{ text: string; quota: boolean } | null>(null);
@@ -225,9 +231,7 @@ export function AutoTailor(props: Props) {
 
       <div className="rs-result">
         {/* The CV itself: the result IS the screen. */}
-        <div className="rounded-2xl border-2 border-foreground bg-white overflow-hidden ink-card-sm">
-          <ResumeTemplate facts={facts} templateId={templateId as ResumeTemplateId} highlight={changed} />
-        </div>
+        <ResumeViewer facts={facts} templateId={templateId as ResumeTemplateId} onTemplate={onTemplate} density={density} onDensity={onDensity} highlight={changed} />
 
         {/* Side: one primary action; the rest is optional. Sticky on desktop. */}
         <div className="space-y-3 rs-result-side">

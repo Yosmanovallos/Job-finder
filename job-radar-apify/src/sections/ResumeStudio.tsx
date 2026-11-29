@@ -3,7 +3,8 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Download, Plus, Save, Undo2, X } from "lucide-react";
 import { useAuth } from "../auth/auth-provider.js";
 import { AuthSpinner } from "../components/AuthShell.js";
-import { ResumeTemplate } from "../components/resume/ResumeTemplate.js";
+import { ResumePages, ResumeTemplate } from "../components/resume/ResumeTemplate.js";
+import { ResumeViewer, useResumeDensity } from "../components/resume/ResumeViewer.js";
 import { AutoTailor } from "../components/resume/AutoTailor.js";
 import { hasContent, TailorStart, type StartInput } from "../components/resume/TailorStart.js";
 import { ResumePass } from "../components/resume/ResumePass.js";
@@ -126,7 +127,11 @@ const PRINT_CSS = `@media print {
   #${PRINT_SCROLL_ID} { max-height: none !important; overflow: visible !important; box-shadow: none !important; border: 0 !important; }
   #${PRINT_AREA_ID}, #${PRINT_AREA_ID} * { visibility: visible !important; }
   #${PRINT_AREA_ID} { position: absolute !important; left: 0; top: 0; width: 100%; }
-  @page { margin: 0; }
+  /* R4g: one printed page per sheet of the viewer, so the PDF matches the preview. */
+  #${PRINT_AREA_ID} .rs-sheet { box-shadow: none !important; margin: 0 !important; break-after: page; page-break-after: always; }
+  #${PRINT_AREA_ID} .rs-sheet:last-child { break-after: auto; page-break-after: auto; }
+  .rs-measure, .rs-sheet-no { display: none !important; }
+  @page { size: A4; margin: 0; }
 }`;
 
 function PreviewWatermark() {
@@ -277,6 +282,7 @@ function ResumeStudioApp({ userId, accessToken }: { userId: string; accessToken:
   const [view, setView] = useState<"start" | "agent" | "editor">("start");
   const [run, setRun] = useState<StartInput | null>(null);
   const [download, setDownload] = useState<ResumeFacts | null>(null);
+  const [density, setDensity] = useResumeDensity();
   const [consentOpen, setConsentOpen] = useState(false);
   const [confirmElement, confirm] = useConfirm();
   const location = useLocation();
@@ -647,6 +653,9 @@ function ResumeStudioApp({ userId, accessToken }: { userId: string; accessToken:
           accessToken={accessToken ?? ""}
           baseFacts={run.facts}
           templateId={draft.templateId}
+          onTemplate={(id) => { setDraft({ ...draft, templateId: id }); setDirty(true); }}
+          density={density}
+          onDensity={setDensity}
           job={run.job}
           clientKey={run.clientKey}
           cvNotes={run.cvNotes}
@@ -718,26 +727,15 @@ function ResumeStudioApp({ userId, accessToken }: { userId: string; accessToken:
             </div>
             <div className={mobileTab === "preview" ? "" : "hidden md:block"}>
               <div className="space-y-3">
-                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Plantilla">
-                  {RESUME_TEMPLATES.map((t) => (
-                    <button
-                      key={t.id}
-                      role="radio"
-                      aria-checked={draft.templateId === t.id}
-                      title={t.description}
-                      className={`rounded-full border-2 px-3 py-1 text-sm font-semibold ${draft.templateId === t.id ? "border-foreground bg-foreground text-white" : "border-border bg-white"}`}
-                      onClick={() => { setDraft({ ...draft, templateId: t.id }); setDirty(true); }}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="ink-card-sm rounded-2xl overflow-hidden bg-white max-h-[70vh] overflow-y-auto">
-                  <div style={{ position: "relative" }}>
-                    <ResumeTemplate facts={draft.facts} templateId={draft.templateId} />
-                    {passActive ? null : <PreviewWatermark />}
-                  </div>
-                </div>
+                <ResumeViewer
+                  facts={draft.facts}
+                  templateId={draft.templateId}
+                  onTemplate={(id) => { setDraft({ ...draft, templateId: id }); setDirty(true); }}
+                  density={density}
+                  onDensity={setDensity}
+                  overlay={passActive ? null : <PreviewWatermark />}
+                  maxHeight="75vh"
+                />
               </div>
             </div>
           </div>
@@ -758,9 +756,8 @@ function ResumeStudioApp({ userId, accessToken }: { userId: string; accessToken:
         {download ? (
           <div className="grid gap-4 md:grid-cols-2 items-start">
             <div className="ink-card-sm rounded-2xl overflow-hidden bg-white overflow-y-auto" style={{ maxHeight: "48vh" }} aria-label="Vista previa">
-              <div style={{ position: "relative", zoom: 0.8 }}>
-                <ResumeTemplate facts={download} templateId={draft.templateId} />
-                {passActive ? null : <PreviewWatermark />}
+              <div style={{ padding: 10, background: "#e9ebe7" }}>
+                <ResumePages facts={download} templateId={draft.templateId} density={density} overlay={passActive ? null : <PreviewWatermark />} />
               </div>
             </div>
             <ResumePass
@@ -778,8 +775,7 @@ function ResumeStudioApp({ userId, accessToken }: { userId: string; accessToken:
       {download ? (
         <div id={PRINT_SCROLL_ID} aria-hidden="true" style={{ position: "fixed", left: -10000, top: 0, width: 794 }}>
           <div id={PRINT_AREA_ID} style={{ position: "relative" }}>
-            <ResumeTemplate facts={download} templateId={draft.templateId} />
-            {passActive ? null : <PreviewWatermark />}
+            <ResumePages facts={download} templateId={draft.templateId} density={density} fit={false} overlay={passActive ? null : <PreviewWatermark />} />
           </div>
         </div>
       ) : null}

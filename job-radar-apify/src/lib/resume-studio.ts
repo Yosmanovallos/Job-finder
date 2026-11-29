@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DESIGN_ORDER, DESIGNS, type DesignId } from "./resume-designs.js";
 
 // AI Resume Studio — R1 (ADR 0017): the base CV, written and edited by hand.
 // Shared by the server (validation) and the lazy /hoja-de-vida chunk (form,
@@ -16,12 +17,10 @@ export const RESUME_BODY_MAX_BYTES = 64 * 1024;
 export const RESUME_VERSIONS_KEPT = 50;
 export const RESUME_TITLE_MAX = 80;
 
-export const RESUME_TEMPLATES = [
-  { id: "clasica", label: "Clásica", description: "Serif sobria, secciones con línea. Para cualquier cargo." },
-  { id: "moderna", label: "Moderna", description: "Sans serif con acento verde. Para perfiles comerciales y tecnológicos." },
-  { id: "compacta", label: "Compacta", description: "Letra menor y márgenes cortos. Para mucha experiencia en una página." }
-] as const;
-export type ResumeTemplateId = (typeof RESUME_TEMPLATES)[number]["id"];
+// R4g: the designs live in one token table (resume-designs.ts), shared by the
+// screen/PDF renderer and the Word export.
+export const RESUME_TEMPLATES = DESIGN_ORDER.map((id) => ({ id, label: DESIGNS[id].label, description: DESIGNS[id].description }));
+export type ResumeTemplateId = DesignId;
 export const RESUME_TEMPLATE_IDS = RESUME_TEMPLATES.map((t) => t.id) as [ResumeTemplateId, ...ResumeTemplateId[]];
 
 export type ConsentPurpose = "cv_processing" | "terms" | "cloud_storage";

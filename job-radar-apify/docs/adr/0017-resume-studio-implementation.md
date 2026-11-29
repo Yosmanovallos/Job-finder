@@ -177,3 +177,21 @@ es correcto: en `main` no hay nada del Resume Studio.
 - Después de R5: `RESUME_STUDIO_ENABLED=false` (404 en todo el módulo),
   `RESUME_STUDIO_PAYMENTS=false`, `RESUME_AI_PROVIDER=none`. Las tablas `rs_*`
   se conservan (migraciones aditivas).
+
+## Enmienda R4g (2026-11-29): visor por hojas y 12 diseños
+
+- **Diseños:** de 3 a 12, todos de una columna, definidos en una sola tabla de tokens
+  (`src/lib/resume-designs.ts`) que leen la vista previa/PDF y el Word. Comprobado que
+  el texto de los 12 se extrae completo y en orden de PDF y DOCX (nombre, cargos,
+  empresas, viñetas, títulos de sección); el espaciado entre letras queda ≤ 0.1em
+  porque uno mayor salía del PDF letra por letra.
+- **Base de datos:** el `CHECK (template_id IN (...))` de `rs_resumes` pasa a la lista
+  de 12. No es una migración aditiva: las tablas `rs_*` solo existen en la base
+  desechable local (antes de R5). **En R5** hará falta un `ALTER TABLE rs_resumes
+  DROP CONSTRAINT …; ADD CONSTRAINT … CHECK (template_id IN (...))` explícito y
+  aprobado, nunca automático.
+- **Hojas:** la vista previa, el resultado, el diálogo de descarga y la impresión
+  usan el mismo componente paginado (A4, 794×1123 px); el PDF imprime una página por
+  hoja, así el número de hojas mostrado es el del archivo. El Word pasa de Carta a A4.
+- **Espaciado** (Compacto/Normal/Amplio) es una preferencia del navegador: aplica a
+  la vista previa y al PDF; el Word usa el espaciado por defecto del diseño.

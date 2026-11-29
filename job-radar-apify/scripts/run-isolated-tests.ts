@@ -95,7 +95,8 @@ const suites: Record<string, string[]> = {
     "validate-resume-studio-r4c.test.ts",
     "validate-resume-studio-r4d.test.ts",
     "validate-resume-studio-ats.test.ts",
-    "validate-resume-studio-r4f.test.ts"
+    "validate-resume-studio-r4f.test.ts",
+    "validate-resume-studio-r4g.test.ts"
   ],
   integration: [
     "validate-isolated-database.ts",
@@ -165,6 +166,7 @@ const suites: Record<string, string[]> = {
     "validate-resume-studio-r4d.test.ts",
     "validate-resume-studio-ats.test.ts",
     "validate-resume-studio-r4f.test.ts",
+    "validate-resume-studio-r4g.test.ts",
     "validate-resume-studio.ts",
     "validate-resume-studio-r2.ts",
     "validate-resume-studio-r3.ts",

@@ -1103,7 +1103,7 @@ CREATE TABLE IF NOT EXISTS rs_resumes (
     user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     kind         VARCHAR(16) NOT NULL DEFAULT 'base' CHECK (kind IN ('base')),
     title        VARCHAR(80) NOT NULL,
-    template_id  VARCHAR(32) NOT NULL CHECK (template_id IN ('clasica', 'moderna', 'compacta')),
+    template_id  VARCHAR(32) NOT NULL CHECK (template_id IN ('clasica', 'moderna', 'compacta', 'ejecutiva', 'minimalista', 'harvard', 'tecnica', 'elegante', 'profesional', 'creativa', 'academica', 'impacto')),
     facts_json   JSONB NOT NULL,
     version_no   INTEGER NOT NULL DEFAULT 1 CHECK (version_no >= 1),
     created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
