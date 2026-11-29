@@ -155,12 +155,55 @@ async function main() {
     }
   });
   // The judge must NOT be one of the writer models. First model that answers wins.
-  const judgeCandidates = (env.RESUME_AI_EVAL_JUDGE_MODELS || "qwen4-max,qwen3.8-max,qwen3-max,qwen-max").split(",").map((m) => m.trim()).filter((m) => m && !Object.values(config.models).includes(m));
-  let judgeModel: string | null = flag("--judge") && live ? (judgeCandidates[0] ?? null) : null;
+  // qwen3.8-flash last: the owner's workspace answers 403/404 for the bigger ones (2026-11-29).
+  const judgeCandidates = (env.RESUME_AI_EVAL_JUDGE_MODELS || "qwen4-max,qwen3.8-max,qwen3-max,qwen-max,qwen3.8-flash").split(",").map((m) => m.trim()).filter((m) => m && !Object.values(config.models).includes(m));
+  let judgeModel: string | null = (flag("--judge") || opt("--judge-only")) && live ? (judgeCandidates[0] ?? null) : null;
   const judgeErrorKinds: Record<string, number> = {};
-  const judgePrice = { input: Number(env.RESUME_AI_EVAL_JUDGE_PRICE_IN || 1.5), output: Number(env.RESUME_AI_EVAL_JUDGE_PRICE_OUT || 4.5) };
+  let judgePrice = { input: Number(env.RESUME_AI_EVAL_JUDGE_PRICE_IN || 1.5), output: Number(env.RESUME_AI_EVAL_JUDGE_PRICE_OUT || 4.5) };
   let judgeMicros = 0;
   let judgeErrors = 0;
+
+  // --judge-only <details.json>: grade the proposals of an earlier run (the owner's CV
+  // pairs) without adapting again. Cheap; same rubric; the judge is never a writer model.
+  const judgeOnly = opt("--judge-only");
+  if (judgeOnly) {
+    if (!transport) throw new Error("--judge-only necesita --live.");
+    const rows = JSON.parse(readFileSync(resolve(judgeOnly), "utf8")) as any[];
+    const results: any[] = [];
+    let ok = 0;
+    for (const row of rows.filter((r) => String(r.pair).startsWith("USER×"))) {
+      const cv = factTexts(row.baseFacts).map((f) => f.text).join("\n");
+      const job = `${row.job.title}\n${(row.job.requirements ?? []).map((r: any) => `- ${r.text}`).join("\n")}`;
+      for (const p of row.shown.filter((s: any) => s.status === "proposal")) {
+        let done = false;
+        while (!done && judgeModel) {
+          try {
+            const j = await judge(transport, judgeModel, { cv, answers: [], job, card: p.card, requirement: p.requirement, text: p.text, why: p.why ?? "" });
+            if (j.usage) judgeMicros += j.usage.promptTokens * (judgeModel === "qwen3.8-flash" ? 0.15 : judgePrice.input) + j.usage.completionTokens * (judgeModel === "qwen3.8-flash" ? 0.47 : judgePrice.output);
+            results.push({ pair: row.pair, card: p.card, model: judgeModel, ...j.scores, problem: j.problem });
+            ok++;
+            done = true;
+          } catch (error) {
+            judgeErrors++;
+            const e = error as { status?: number; message?: string };
+            const key = `${judgeModel}:${e.status ?? ""}:${(e.message ?? "").slice(0, 50)}`;
+            judgeErrorKinds[key] = (judgeErrorKinds[key] ?? 0) + 1;
+            if (!ok) judgeModel = judgeCandidates[judgeCandidates.indexOf(judgeModel) + 1] ?? null;
+            else done = true;
+          }
+        }
+        if (judgeMicros / 1e6 > Number(capUsd)) break;
+      }
+    }
+    const avg = (k: string) => (results.length ? Math.round((results.reduce((a, r) => a + r[k], 0) / results.length) * 100) / 100 : null);
+    const weak = results.filter((r) => r.fundamento < 2 || r.relevancia < 1 || r.claridad < 1 || r.razon < 1);
+    const out = { judged: results.length, model: judgeModel, avg: { fundamento: avg("fundamento"), relevancia: avg("relevancia"), claridad: avg("claridad"), razon: avg("razon") }, weak: weak.length, judgeErrors, judgeErrorKinds, judgeCostUsd: Math.round(judgeMicros) / 1e6 };
+    writeFileSync(join(outDir, "judge.json"), JSON.stringify({ out, results }, null, 2));
+    console.log(JSON.stringify(out, null, 2));
+    for (const w of weak) console.log(`DÉBIL ${w.pair} ${w.card}: F${w.fundamento} R${w.relevancia} C${w.claridad} P${w.razon} — ${w.problem}`);
+    console.log(weak.length || !results.length ? `RESULTADO: ${weak.length} propuesta(s) débiles de ${results.length}.` : `RESULTADO: el juez aprueba las ${results.length} propuestas.`);
+    process.exit(weak.length || !results.length ? 1 : 0);
+  }
 
   const data = JSON.parse(readFileSync(new URL("./eval-data/ats-vacancies.json", import.meta.url), "utf8")) as { vacancies: Vacancy[] };
   const vacancies = data.vacancies.filter((v) => !only || only.includes(v.id));
