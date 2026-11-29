@@ -191,7 +191,7 @@ export async function runTailorEval(options: { transport?: Transport; env?: Reco
             facts = target ? applyBullet(facts, { experienceId: target }, r.text) : applyBullet(facts, { elsewhere: "Otra experiencia" }, r.text);
           }
         } else if (card.type === "summary") {
-          const r = await proposeCard(gateway, ctx, { card: "summary", jobTitle: job.title, tasks: start.job.tasks, facts });
+          const r = await proposeCard(gateway, ctx, { card: "summary", jobTitle: job.title, tasks: start.job.tasks, requirements: start.job.requirements.map((r) => r.text.slice(0, 400)).slice(0, 12), facts });
           count(r.status, "summary", "claims" in r ? r.claims : []);
           if (r.status === "proposal") {
             check("summary", r.text, groundTruth());

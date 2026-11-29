@@ -249,6 +249,7 @@ export const proposalOutput = z
   .object({ text: text(1200), supportingFactIds: supporting, why: text(300), question: text(300) })
   .refine((o) => o.text.length > 0 || o.question.length > 0);
 export type ProposalOutput = z.infer<typeof proposalOutput>;
+export const draftOutput = z.object({ text: text(1200), supportingFactIds: supporting, why: text(300), question: text(300) });
 
 const ASK_INSTEAD =
   "Si para cumplir la tarea necesitas un dato que no está (una cifra, una herramienta, un logro), NO lo escribas: deja \"text\" con la mejor versión sin ese dato " +
@@ -309,7 +310,8 @@ export const CARD_DRAFT: PromptSpec<{ requirement: string; experience: FactText[
   alias: "rewrite",
   maxInputTokens: 2500,
   maxOutputTokens: 300,
-  schema: proposalOutput,
+  // R4e: no refine — an answer with neither text nor question becomes a question in the service, not an error.
+  schema: draftOutput,
   render: ({ requirement, experience, language }) => ({
     system: system(
       "Tu tarea: elegir LA viñeta de esa experiencia que DEMUESTRA el requisito de la vacante y REESCRIBIRLA (máximo 220 caracteres) para que un reclutador vea de inmediato que cumple ese requisito. " +
@@ -326,7 +328,7 @@ export const CARD_DRAFT: PromptSpec<{ requirement: string; experience: FactText[
   })
 };
 
-export const CARD_SUMMARY: PromptSpec<{ jobTitle: string; tasks: string[]; facts: FactText[]; language: WritingLanguage; keep?: string[] }, ProposalOutput> = {
+export const CARD_SUMMARY: PromptSpec<{ jobTitle: string; tasks: string[]; facts: FactText[]; language: WritingLanguage; keep?: string[]; requirements?: string[] }, ProposalOutput> = {
   id: "card_summary",
   // v6 (R4e): lead with — and never drop — the CV facts that match this vacancy;
   // the live eval had the same summary for a QA and a backend vacancy.
@@ -335,7 +337,7 @@ export const CARD_SUMMARY: PromptSpec<{ jobTitle: string; tasks: string[]; facts
   maxInputTokens: 5000,
   maxOutputTokens: 600,
   schema: proposalOutput,
-  render: ({ jobTitle, tasks, facts, language, keep }) => ({
+  render: ({ jobTitle, tasks, facts, language, keep, requirements }) => ({
     system: system(
       (keep?.length ? `OBLIGATORIO: el perfil debe conservar estas palabras que la vacante pide y el perfil actual ya tiene: ${keep.join(", ")}. ` : "") +
       "Redacta un perfil profesional de 2 a 4 frases (máximo 500 caracteres) enfocado en el cargo y las tareas de la vacante, usando SOLO lo que dicen los hechos del CV. " +
@@ -351,7 +353,7 @@ export const CARD_SUMMARY: PromptSpec<{ jobTitle: string; tasks: string[]; facts
       language
     ),
     user:
-      `Cargo y tareas de la vacante:\n${fence("VACANTE", `${jobTitle}\n${tasks.slice(0, 8).map((t) => `- ${t}`).join("\n")}`)}\n\n` +
+      `Cargo, tareas y requisitos de la vacante:\n${fence("VACANTE", `${jobTitle}\n${[...tasks.slice(0, 8), ...(requirements ?? []).slice(0, 8)].map((t) => `- ${t}`).join("\n")}`)}\n\n` +
       `Hechos del CV:\n${fence("CV", clip(factLines(facts), 10000))}\n\nDevuelve el JSON.`
   })
 };

@@ -288,7 +288,7 @@ export function citableFacts(facts: ResumeFacts): FactText[] {
 
 export type CardRequest =
   | { card: "headline"; jobTitle: string; facts: ResumeFacts }
-  | { card: "summary"; jobTitle: string; tasks: string[]; facts: ResumeFacts }
+  | { card: "summary"; jobTitle: string; tasks: string[]; facts: ResumeFacts; /** R4e: the vacancy's requirement lines, so the profile never loses its focus score. */ requirements?: string[] }
   | { card: "rewrite"; requirement: string; facts: ResumeFacts; experienceId: string | null; answer: string }
   // R4c «Que la IA lo redacte»: no answer; only that experience's facts.
   | { card: "draft"; requirement: string; facts: ResumeFacts; experienceId: string }
@@ -392,11 +392,29 @@ async function writeInCvLanguage<I extends object, O extends { text: string }>(
   return again.ok ? again : first;
 }
 
-/** R4e: words of the vacancy (title + tasks) the current text has and the proposal dropped. */
-export function lostVacancyTerms(current: string, proposed: string, jobTitle: string, tasks: string[]): string[] {
-  const asked = new Set(contentTerms(`${jobTitle}\n${tasks.join("\n")}`));
+/**
+ * R4e: the «Resumen enfocado en el cargo» part of the compatibility score
+ * (score.ts), for one profile text: it names the role area, and it touches ≥ 2
+ * of the vacancy's tasks/requirements. `targets` = tasks + requirement lines.
+ */
+export function summaryFocus(summary: string, headline: string, jobTitle: string, targets: string[]): number {
+  const focus = new Set(contentTerms(`${headline}\n${summary}`));
+  const names = contentTerms(jobTitle).some((t) => focus.has(t));
+  const own = new Set(contentTerms(summary));
+  const hits = targets.filter((target) => contentTerms(target).some((t) => own.has(t))).length;
+  return (names ? 0.5 : 0) + (hits >= 2 ? 0.5 : 0);
+}
+
+/**
+ * R4e: what a proposed profile must not lose. `weaker` = it scores less focus
+ * than the current one (the live eval had 47 → 42 from exactly this); `keep` =
+ * the vacancy's words the current profile has and the proposal dropped.
+ */
+export function profileLoss(current: string, proposed: string, headline: string, jobTitle: string, targets: string[]): { weaker: boolean; keep: string[] } {
+  const asked = new Set(contentTerms(`${jobTitle}\n${targets.join("\n")}`));
   const now = new Set(contentTerms(proposed));
-  return [...new Set(contentTerms(current))].filter((t) => asked.has(t) && !now.has(t));
+  const keep = [...new Set(contentTerms(current))].filter((t) => asked.has(t) && !now.has(t)).slice(0, 10);
+  return { weaker: summaryFocus(proposed, headline, jobTitle, targets) < summaryFocus(current, headline, jobTitle, targets), keep };
 }
 
 /** R4e: a «proposal» identical to what the CV already says is not a change: not shown as one. */
@@ -417,6 +435,10 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
     }
     const r = await writeInCvLanguage(gateway, CARD_DRAFT, { requirement: request.requirement, experience }, lang, { ...ctx, purpose: "card_draft" });
     if (!r.ok) return { status: "unavailable", code: r.code };
+    // The model found nothing and didn't ask: ask the person (never an error card).
+    if (!r.data.text.trim() && !r.data.question.trim()) {
+      return { status: "question", claims: [], question: "¿Hiciste algo de esto en esa experiencia? Cuéntalo con tus palabras y lo redactamos.", discardedText: "" };
+    }
     const judged = judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question);
     // R4e: a rewrite that drops or adds a tool/number of the bullet it rephrases
     // is not shown as is: the original bullet (true by definition) goes up instead.
@@ -445,21 +467,23 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
     return unchangedOr(request.facts.basics.headline, judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question));
   }
   if (request.card === "summary") {
-    const input = { jobTitle: request.jobTitle, tasks: request.tasks, facts: citableFacts(request.facts) };
+    const input = { jobTitle: request.jobTitle, tasks: request.tasks, requirements: request.requirements, facts: citableFacts(request.facts) };
     const r = await writeInCvLanguage(gateway, CARD_SUMMARY, input, lang, { ...ctx, purpose: "card_summary" });
     if (!r.ok) return { status: "unavailable", code: r.code };
     let result = unchangedOr(request.facts.summary, judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question));
     // R4e: the vacancy's words the current profile already has must survive (the
     // live eval had a summary that dropped them and LOWERED the score). One retry
     // naming them; if they still go missing, the proposal is not offered.
-    const lost = result.status === "proposal" ? lostVacancyTerms(request.facts.summary, result.text, request.jobTitle, request.tasks) : [];
-    if (lost.length) {
-      const again = await writeInCvLanguage(gateway, CARD_SUMMARY, { ...input, keep: lost }, lang, { ...ctx, purpose: "card_summary_keep" });
-      if (!again.ok) return { status: "unavailable", code: again.code };
-      result = unchangedOr(request.facts.summary, judge(again.data.text, again.data.why, again.data.supportingFactIds, request, true, undefined, again.data.question));
-      if (result.status === "proposal" && lostVacancyTerms(request.facts.summary, result.text, request.jobTitle, request.tasks).length) {
-        return { status: "discarded", claims: [], reason: "weaker" };
-      }
+    const targets = [...request.tasks, ...(request.requirements ?? [])];
+    const loss = (text: string) => profileLoss(request.facts.summary, text, request.facts.basics.headline, request.jobTitle, targets);
+    const first = result.status === "proposal" ? loss(result.text) : null;
+    if (first && (first.weaker || first.keep.length)) {
+      const again = await writeInCvLanguage(gateway, CARD_SUMMARY, { ...input, keep: first.keep }, lang, { ...ctx, purpose: "card_summary_keep" });
+      if (!again.ok) return first.weaker ? { status: "discarded", claims: [], reason: "weaker" } : result;
+      const retried = unchangedOr(request.facts.summary, judge(again.data.text, again.data.why, again.data.supportingFactIds, request, true, undefined, again.data.question));
+      // Keep the better of the two; never offer one that lowers the focus.
+      if (retried.status === "proposal" && !loss(retried.text).weaker) return retried;
+      if (first.weaker) return { status: "discarded", claims: [], reason: "weaker" };
     }
     return result;
   }

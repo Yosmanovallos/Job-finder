@@ -512,7 +512,7 @@ function ActiveCard({
           "/tailor/card",
           isHeadline
             ? { adaptationId: start.adaptationId, card: "headline", jobTitle: job.title, facts }
-            : { adaptationId: start.adaptationId, card: "summary", jobTitle: job.title, tasks: start.job.tasks, facts },
+            : { adaptationId: start.adaptationId, card: "summary", jobTitle: job.title, tasks: start.job.tasks, requirements: start.job.requirements.map((r) => r.text.slice(0, 400)).slice(0, 12), facts },
           signal
         )
       }

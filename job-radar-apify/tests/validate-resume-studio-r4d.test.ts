@@ -597,7 +597,8 @@ test("R4E-SUMMARY an identical profile is «unchanged»; one that drops the vaca
     return answer("QA engineer with experience in functional testing of web applications.", ["summary"]);
   });
   const w = await proposeCard(weak.gateway, ctx, { card: "summary", jobTitle: "QA Engineer", tasks: ["Regression testing and test automation"], facts: cv });
-  assert.deepEqual(w, { status: "discarded", claims: [], reason: "weaker" });
+  // Words lost but the focus score is the same: retried once, then still offered (only a LOWER focus discards; see R4E-FOCUS).
+  assert.equal(w.status, "proposal");
   assert.deepEqual(seen, ["first", "keep"], "exactly one retry, naming the words to keep");
   // The retry keeps them: offered.
   let n = 0;
@@ -619,4 +620,15 @@ test("R4E-DRAFT-SERVICE a draft that drops a tool of the bullet it rephrases sho
   const r = await proposeCard(g.gateway, ctx, { card: "draft", requirement: "test automation", facts: cv, experienceId: cv.experience[0].id });
   assert.equal(r.status, "proposal");
   assert.equal(r.status === "proposal" && r.text, original);
+});
+
+test("R4E-FOCUS a profile that keeps its words but drops the vacancy's requirements is weaker; the draft with nothing to say asks", async () => {
+  const cv = englishCv();
+  // The current profile touches 2 requirement lines (regression, automation); the proposal touches none.
+  const reqs = ["Experience with regression testing of web applications", "Hands-on test automation of suites"];
+  const weak = gatewayWith(async () => answer("QA engineer with experience in functional testing.", ["summary"]));
+  assert.deepEqual(await proposeCard(weak.gateway, ctx, { card: "summary", jobTitle: "QA Engineer", tasks: [], requirements: reqs, facts: cv }), { status: "discarded", claims: [], reason: "weaker" });
+  const empty = gatewayWith(async () => ({ content: JSON.stringify({ text: "", supportingFactIds: [], why: "", question: "" }), usage: { promptTokens: 10, completionTokens: 5, cachedTokens: 0 }, finishReason: "stop" }));
+  const q = await proposeCard(empty.gateway, ctx, { card: "draft", requirement: "test automation", facts: cv, experienceId: cv.experience[0].id });
+  assert.equal(q.status, "question");
 });

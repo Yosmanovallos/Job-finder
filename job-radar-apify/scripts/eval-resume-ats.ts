@@ -150,7 +150,7 @@ async function main() {
     ledger,
     transport: transport ?? mockTransport(),
     onInvalid: (info) => {
-      const key = `${info.promptId}:${info.kind}`;
+      const key = `${info.promptId}:${info.kind}${info.paths.length ? `:${info.paths.join("|")}` : ""}`;
       invalidReasons[key] = (invalidReasons[key] ?? 0) + 1;
     }
   });
@@ -244,7 +244,7 @@ async function main() {
             if (r.status === "proposal") facts = applyDraft(facts, target, r.text);
           }
         } else if (card.type === "summary") {
-          const r = await proposeCard(gateway, ctx, { card: "summary", jobTitle: job.title, tasks: start.job.tasks, facts });
+          const r = await proposeCard(gateway, ctx, { card: "summary", jobTitle: job.title, tasks: start.job.tasks, requirements: start.job.requirements.map((r) => r.text.slice(0, 400)).slice(0, 12), facts });
           record("summary", null, r);
           if (r.status === "proposal") facts = applySummary(facts, r.text);
         }
