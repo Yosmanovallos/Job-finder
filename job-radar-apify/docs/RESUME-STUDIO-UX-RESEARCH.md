@@ -51,3 +51,15 @@ Entrar → marcar 1 casilla (solo la primera vez) → pegar link + subir CV → 
 - **Autorización sin casilla** («al tocar Adaptar ahora autorizas…»): Ley 1581 admite conductas inequívocas, pero los datos van a un proveedor en EE. UU.; requiere revisión legal (D4).
 - Traducir el CV al idioma de la vacante sería el siguiente cambio más visible (muchas vacantes están en español y el CV en inglés).
 - Verificación visual compilada pendiente de reiniciar el servidor local.
+
+## 6. Medición en vivo con Qwen (`ats-live-auto-5`, CV real × 20 vacantes, USD 0,02)
+
+| | Antes (`auto-3`) | Ahora (`auto-5`) |
+|---|---|---|
+| Vacantes con cambio visible | 8/20 | 11/20 |
+| Trabajos con nueva primera viñeta | 5 | 25 |
+| Viñetas reescritas | 3 | 5 |
+| Inventado / puntaje bajado | 0 / 0 | 0 / 0 |
+| Lectura ATS (DOCX y PDF) | 20/20 | 20/20 |
+
+El puntaje promedio no cambia (40 → 40): reordenar no agrega evidencia, solo la pone donde un reclutador la ve primero. Pendiente: en 9 de 20 el perfil vuelve como pregunta pese a `noAsk`, y el título se descarta en 13 por quedar igual.
