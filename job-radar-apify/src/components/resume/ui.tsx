@@ -61,7 +61,8 @@ export const RS_CSS = `
 @media (min-width:768px){.rs-sticky-dl{bottom:0}}
 @media (max-width:1023px){.rs-result-side{order:-1}.rs-desktop-only{display:none!important}body:has(.rs-sticky-dl) a[aria-label^="Califícanos"]{display:none}}
 @media (min-width:1024px){.rs-result{grid-template-columns:minmax(0,1fr) 300px}.rs-result-side{position:sticky;top:16px}.rs-mobile-only{display:none}}
-.rs-btn-main{padding:10px 16px;font-size:16px}
+.rs-btn-main{padding:10px 16px;font-size:16px;min-height:48px}
+.rs-quiet{min-height:44px}
 .rs-chip{padding:6px 14px}
 .rs-title{font-size:clamp(20px,2.4vw,26px);letter-spacing:-.02em}
 @media print{dialog{display:none!important}.rs-changed{background:none!important}}

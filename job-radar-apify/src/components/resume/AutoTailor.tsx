@@ -15,7 +15,8 @@ import { once, Steps, useStagedSteps } from "./ui.js";
 // questions to raise the score (one at a time), the list of changes to undo.
 
 const primary = "inline-flex items-center justify-center gap-2 rounded-xl border-2 border-foreground bg-primary text-white font-semibold ink-lift rs-btn-main";
-const quiet = "inline-flex items-center justify-center gap-1 rounded-xl px-2 py-1 text-sm font-semibold underline";
+// rs-quiet: 44 px touch target (UI UX Pro Max / WCAG 2.5.5), the look stays a quiet link.
+const quiet = "inline-flex items-center justify-center gap-1 rounded-xl px-2 py-1 text-sm font-semibold underline rs-quiet";
 const chip = (on: boolean) =>
   `inline-flex items-center rounded-full border-2 text-sm font-semibold rs-chip ${on ? "border-foreground bg-primary text-white" : "border-border bg-white"}`;
 
@@ -270,7 +271,7 @@ export function AutoTailor(props: Props) {
                 ) : (
                   <div className="w-full space-y-2">
                     <textarea
-                      className="w-full rounded-xl border-2 border-foreground bg-white px-3 py-2 text-sm"
+                      className="rs-input"
                       rows={3}
                       maxLength={600}
                       placeholder="Qué hiciste, con qué y dónde"
