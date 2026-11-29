@@ -120,7 +120,7 @@ export function AutoTailor(props: Props) {
           card: "chat",
           cardType: "rewrite",
           current: text,
-          instruction: "Hazla más clara y concreta para esta vacante, con las palabras de la vacante cuando la hoja de vida lo respalde. No inventes nada.",
+          instruction: "Reescribe solo esta viñeta, más clara y con las palabras de la vacante cuando la hoja de vida lo respalde. Conserva sus herramientas, cifras y resultados; no traigas frases de otras viñetas; no inventes nada.",
           facts,
           experienceId,
           answer: ""
