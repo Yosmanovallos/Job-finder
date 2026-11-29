@@ -2,7 +2,8 @@ import type { ResumeFacts } from "../../lib/resume-studio.js";
 import { activityQuestions } from "../../lib/resume-tailor/activity-tools.js";
 import { applyOp, type AutoAnswer, type AutoOp, type AutoQuestion } from "../../lib/resume-tailor/auto-ops.js";
 import { applyDraft, bestExperienceFor, guardedDraft, KEPT_ORIGINAL_WHY, rephraseSource } from "../../lib/resume-tailor/cards.js";
-import { computeEvidence, factTexts } from "../../lib/resume-tailor/evidence.js";
+import { computeEvidence, coverage, factTexts } from "../../lib/resume-tailor/evidence.js";
+import type { Requirement } from "../../lib/resume-tailor/requirements.js";
 import { compatibilityScore } from "../../lib/resume-tailor/score.js";
 import { findSkills, textMentionsSkill } from "../../lib/resume-tailor/skills.js";
 import type { CallContext, ResumeAiGateway } from "./gateway.js";
@@ -60,6 +61,11 @@ export async function autoTailor(
             ? { reason: [...new Set((r.claims ?? []).map((c) => c.kind))].sort().join("+") || "model_asked" }
             : {})
     });
+
+  // 0. Same words, the vacancy's order (owner, 2026-11-29: «no hace nada» — the live
+  // eval changed 0–1 of 26 bullets). Deterministic, invents nothing, visible.
+  const order = relevanceOrder(base, start.job.requirements, `${job.title}\n${job.description}`, id("order"));
+  if (order && score(applyOp(facts, order)) >= score(facts)) push(order);
 
   // 1. Tools: the CV already names it → just shown in Skills; otherwise a question.
   for (const card of start.queue) {
@@ -129,6 +135,42 @@ export async function autoTailor(
   );
   const questions = [...toolQs, ...acts.filter((q) => q.asked), ...reqQs, ...acts.filter((q) => !q.asked)].slice(0, MAX_AUTO_QUESTIONS);
   return { ops, questions, before: score(base), after: score(facts), notes };
+}
+
+/**
+ * Per experience, the bullets that cover the vacancy's requirements go first
+ * (stable for ties: an unrelated CV keeps its order); skills the vacancy
+ * names go first in Habilidades. Null when nothing moves.
+ */
+export function relevanceOrder(facts: ResumeFacts, requirements: Requirement[], jobText: string, opId: string): Extract<AutoOp, { kind: "order" }> | null {
+  // Only real evidence moves a bullet: the same ≥ 0.3 «parcial» line the score uses.
+  const weight = (text: string) => requirements.reduce((sum, r) => {
+    const c = coverage(r, text);
+    return c >= 0.3 ? sum + c : sum;
+  }, 0);
+  const sortIds = <T extends { id: string }>(items: T[], w: (item: T) => number) =>
+    items.map((item, i) => ({ id: item.id, w: w(item), i })).sort((a, b) => b.w - a.w || a.i - b.i).map((x) => x.id);
+  let moved = 0;
+  const bullets: Record<string, string[]> = {};
+  for (const e of facts.experience) {
+    const ids = sortIds(e.bullets, (b) => weight(b.text));
+    const n = ids.filter((bid, i) => e.bullets[i]?.id !== bid).length;
+    if (n) {
+      bullets[e.id] = ids;
+      moved += n;
+    }
+  }
+  const skillIds = sortIds(facts.skills, (s) => (textMentionsSkill(jobText, s.name) ? 2 : 0) + weight(s.name));
+  const skillsMoved = skillIds.some((sid, i) => facts.skills[i]?.id !== sid);
+  if (!moved && !skillsMoved) return null;
+  return {
+    id: opId,
+    kind: "order",
+    bullets,
+    skills: skillsMoved ? skillIds : [],
+    moved,
+    why: "Pusimos primero lo que pide la vacante, en tu experiencia y tus habilidades. No cambiamos ninguna palabra."
+  };
 }
 
 /**

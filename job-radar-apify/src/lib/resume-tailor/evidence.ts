@@ -56,7 +56,7 @@ export function verifyCitations(facts: ResumeFacts, citations: Citation[]): Cita
   });
 }
 
-function coverage(req: Requirement, text: string): number {
+export function coverage(req: Requirement, text: string): number {
   const skillHits = req.skills.filter((s) => textMentionsSkill(text, s)).length;
   const terms = new Set(contentTerms(text));
   const termHits = req.terms.filter((t) => terms.has(t)).length;

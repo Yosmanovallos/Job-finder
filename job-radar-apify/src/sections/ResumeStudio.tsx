@@ -978,6 +978,38 @@ function ConsentStep({
     onDone();
   };
 
+  // Start screen: ONE box for the required items (same texts and version, recorded per
+  // purpose); the optional «guardar» lives in the «Autorizaciones» dialog.
+  if (!inDialog) {
+    const required = consent.items.filter((i) => i.required);
+    const all = required.every((i) => checked[i.purpose]);
+    return (
+      <section className="ink-card-sm rounded-2xl bg-white p-4 space-y-2" aria-label="Autorizaciones">
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4"
+            checked={all}
+            disabled={busy}
+            onChange={(e) => setChecked({ ...checked, ...Object.fromEntries(required.map((i) => [i.purpose, e.target.checked])) })}
+          />
+          <span>
+            Autorizo el tratamiento de mis datos y acepto los términos.{" "}
+            <button type="button" className="underline text-primary" onClick={() => setOpen(open ? null : "all")}>Ver detalles</button>
+          </span>
+        </label>
+        {open ? (
+          <div className="pl-6 space-y-2">
+            {required.map((i) => <p key={i.purpose} className="text-xs text-[#3d413e] bg-[#f1f2f0] rounded-lg p-3">{i.text}</p>)}
+            <p className="text-xs text-muted-foreground">Versión del texto: {consent.policyVersion}</p>
+          </div>
+        ) : null}
+        {busy ? <p className="text-sm" role="status">Guardando…</p> : null}
+        {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+      </section>
+    );
+  }
+
   return (
     <section className={inDialog ? "space-y-3" : "ink-card-sm rounded-2xl bg-white p-4 md:p-5 space-y-3"} aria-label="Autorizaciones">
       {inDialog ? null : (

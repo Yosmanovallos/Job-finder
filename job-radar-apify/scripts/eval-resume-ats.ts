@@ -274,7 +274,7 @@ async function main() {
       if (flag("--auto")) {
         const auto = await autoTailor(gateway, ctx, start, base, job);
         autoNotes.push(...auto.notes.map((n) => `${n.step}:${n.status}${n.reason ? `:${n.reason}` : ""}`));
-        const asProposal = (op: AutoOp) => op.kind !== "skill" && record(op.kind === "bullet" ? "draft" : op.kind === "confirmed" ? "rewrite" : op.kind, op.kind === "bullet" ? op.requirement : null, { status: "proposal", text: op.text, why: op.why, supportingFactIds: [], byAi: true });
+        const asProposal = (op: AutoOp) => op.kind !== "skill" && op.kind !== "order" && record(op.kind === "bullet" ? "draft" : op.kind === "confirmed" ? "rewrite" : op.kind, op.kind === "bullet" ? op.requirement : null, { status: "proposal", text: op.text, why: op.why, supportingFactIds: [], byAi: true });
         auto.ops.forEach(asProposal);
         facts = replayOps(base, auto.ops);
         autoQuestions += auto.questions.length;

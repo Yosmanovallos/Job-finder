@@ -6,7 +6,8 @@ import { applyConfirmed, replayOps, type AutoOp } from "../src/lib/resume-tailor
 import { parseResumeAiConfig } from "../src/resume-studio/ai/config.js";
 import { createGateway, type Transport } from "../src/resume-studio/ai/gateway.js";
 import { MemoryLedger } from "../src/resume-studio/ai/ledger.js";
-import { applyAnswers, autoTailor } from "../src/resume-studio/ai/auto-tailor.js";
+import { applyAnswers, autoTailor, relevanceOrder } from "../src/resume-studio/ai/auto-tailor.js";
+import { analyzeJob } from "../src/lib/resume-tailor/requirements.js";
 import { startTailor } from "../src/resume-studio/ai/tailor-service.js";
 import { newClaims } from "../src/lib/resume-tailor/factuality.js";
 import { factTexts } from "../src/lib/resume-tailor/evidence.js";
@@ -94,7 +95,7 @@ test("R4F-AUTO the whole adaptation runs on the server: every applied text is ba
   const finalFacts = replayOps(base, r.ops);
   const sources = [factTexts(base).map((f) => f.text).join("\n")];
   for (const op of r.ops) {
-    if (op.kind === "skill") continue;
+    if (op.kind === "skill" || op.kind === "order") continue;
     assert.deepEqual(newClaims(op.text, sources), [], `nothing new in «${op.text}»`);
   }
   assert.ok(r.after >= r.before, "never lower");
@@ -129,4 +130,18 @@ test("R4F-GUARD an answer that would lower the score as a replacement goes in as
   assert.equal(replayOps(base, [kept]).experience[0].bullets.length, 3);
   const strict = (f: ResumeFacts) => (f.experience[0].bullets.length > 2 ? 1 : score(f));
   assert.deepEqual(guardOps(base, [replace], strict), [], "still lower: dropped");
+});
+
+test("R4F-ORDER same words, the vacancy's order: the bullet that covers a requirement goes first; skills it names go first; nothing moves for an unrelated vacancy", () => {
+  const base = cv();
+  base.skills = [{ id: "s0", source: "user", sourceSpan: null, name: "Excel" }, ...base.skills] as any;
+  const job = analyzeJob({ title: "QA Engineer", description: "Requirements:\n- Experience designing test cases with Postman for web checkout" });
+  const op = relevanceOrder(base, job.requirements, "QA Engineer Postman web checkout", "order-1");
+  assert.ok(op, "something moves");
+  const out = replayOps(base, [op!]);
+  assert.equal(out.experience[0].bullets[0].id, "b2", "the Postman bullet goes first");
+  assert.equal(out.skills[0].name, "Postman");
+  const words = (f: ResumeFacts) => f.experience.flatMap((e) => e.bullets.map((b) => b.text)).sort();
+  assert.deepEqual(words(out), words(base), "not one word changes");
+  assert.equal(relevanceOrder(base, analyzeJob({ title: "Chef", description: "Requirements:\n- Cook pasta" }).requirements, "Chef pasta", "order-2"), null);
 });

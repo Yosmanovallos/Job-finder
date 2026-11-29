@@ -13,7 +13,25 @@ export type AutoOp =
   | { id: string; kind: "bullet"; experienceId: string; text: string; before: string | null; why: string; requirement: string }
   /** The person confirmed it (an answer): may name the confirmed tools, nothing else new. */
   | { id: string; kind: "confirmed"; experienceId: string | null; text: string; before: string | null; why: string; tools: string[]; place: string; /** Added as a new bullet (replacing would lower the score). */ add?: boolean }
-  | { id: string; kind: "skill"; name: string; why: string };
+  | { id: string; kind: "skill"; name: string; why: string }
+  /** Same words, new order: per experience the bullet ids most relevant first; skills too. */
+  | { id: string; kind: "order"; bullets: Record<string, string[]>; skills: string[]; moved: number; why: string };
+
+/** Ids listed first, in that order; the rest keep their relative order after them. */
+function byIds<T extends { id: string }>(items: T[], ids: string[]): T[] {
+  const rank = new Map(ids.map((id, i) => [id, i]));
+  return items
+    .map((item, i) => ({ item, r: rank.get(item.id) ?? ids.length + i }))
+    .sort((a, b) => a.r - b.r)
+    .map((x) => x.item);
+}
+
+export function applyOrder(facts: ResumeFacts, bullets: Record<string, string[]>, skills: string[]): ResumeFacts {
+  const next = structuredClone(facts);
+  for (const e of next.experience) if (bullets[e.id]) e.bullets = byIds(e.bullets, bullets[e.id]);
+  if (skills.length) next.skills = byIds(next.skills, skills);
+  return next;
+}
 
 /** One question of the final «Mejóralo aún más» card (answered with chips). */
 export type AutoQuestion =
@@ -71,6 +89,8 @@ export function applyOp(facts: ResumeFacts, op: AutoOp): ResumeFacts {
       return op.add ? applyBullet(facts, op.experienceId ? { experienceId: op.experienceId } : { elsewhere: op.place }, op.text) : applyConfirmed(facts, op.experienceId, op.text, op.tools, op.place);
     case "skill":
       return applySkills(facts, [op.name], [op.name]);
+    case "order":
+      return applyOrder(facts, op.bullets, op.skills);
   }
 }
 

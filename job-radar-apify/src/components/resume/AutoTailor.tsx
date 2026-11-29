@@ -33,7 +33,8 @@ const OP_LABEL: Record<AutoOp["kind"], string> = {
   summary: "Perfil",
   bullet: "Experiencia",
   confirmed: "Lo que nos contaste",
-  skill: "Habilidad"
+  skill: "Habilidad",
+  order: "Orden"
 };
 
 type Props = Parameters<typeof TailorAgent>[0];
@@ -97,12 +98,12 @@ export function AutoTailor(props: Props) {
   );
   const before = useMemo(() => scoreOf(baseFacts), [scoreOf, baseFacts]);
   const now = useMemo(() => scoreOf(facts), [scoreOf, facts]);
-  const changed = useMemo(() => new Set(ops.flatMap((o) => (!off.has(o.id) && o.kind !== "skill" ? [o.text.trim()] : []))), [ops, off]);
+  const changed = useMemo(() => new Set(ops.flatMap((o) => (!off.has(o.id) && o.kind !== "skill" && o.kind !== "order" ? [o.text.trim()] : []))), [ops, off]);
 
 
 
   // ATS legal names come with internal codes («1083 Amadeus IT Group Colombia, S.A.S.»): show the plain name.
-  const company = (job.company ?? "").replace(/^d+s+/, "").replace(/,?s*S.?A.?S.?$/i, "").trim();
+  const company = (job.company ?? "").replace(/^\d+\s+/, "").replace(/,?\s*S\.?A\.?S\.?$/i, "").trim();
   const box = "max-w-xl mx-auto rounded-2xl border-2 border-foreground bg-white p-5 ink-card-sm space-y-3";
 
   if (error) {
@@ -185,6 +186,17 @@ export function AutoTailor(props: Props) {
   };
   const q = questions[qIndex];
   const visibleOps = ops.filter((o) => o.kind !== "skill");
+  const rewritten = visibleOps.filter((o) => o.kind !== "order" && !off.has(o.id)).length;
+  const reordered = visibleOps.some((o) => o.kind === "order" && !off.has(o.id));
+  // One plain sentence of what happened (Kickresume-style report, not a to-do list).
+  const doneLine =
+    rewritten && reordered
+      ? `Listo. Pusimos primero lo que pide la vacante y mejoramos ${rewritten} ${rewritten === 1 ? "parte" : "partes"} (en verde). Nada inventado.`
+      : reordered
+        ? "Listo. Pusimos primero lo que pide la vacante. No cambiamos ninguna palabra."
+        : rewritten
+          ? `Listo. Mejoramos ${rewritten} ${rewritten === 1 ? "parte" : "partes"} (en verde). Nada inventado.`
+          : "Tu hoja de vida ya está lista para esta vacante.";
 
   return (
     <div className="mx-auto" style={{ maxWidth: 1024 }}>
@@ -197,10 +209,12 @@ export function AutoTailor(props: Props) {
             {company ? <span style={{ color: "#5a605b", fontWeight: 600 }}> · {company}</span> : null}
           </h2>
         </div>
-        <div className="rounded-full border-2 border-foreground bg-white px-3 py-1 text-sm font-semibold" aria-label={now > before ? `Compatibilidad de ${before} a ${now}` : `Compatibilidad ${now}`}>
-          {/* «49 → 49» reads as «nothing happened»: an unchanged score shows once. */}
-          Compatibilidad {now > before ? <><span className="rs-num">{before}%</span> → </> : null}<span className="rs-num" style={{ color: now > before ? "#0f6b4f" : undefined }}>{now}%</span>
-        </div>
+        {/* Only a rise is news; a flat number is noise on this screen. */}
+        {now > before ? (
+          <div className="rounded-full border-2 border-foreground bg-white px-3 py-1 text-sm font-semibold" aria-label={`Compatibilidad de ${before} a ${now}`}>
+            Compatibilidad <span className="rs-num">{before}%</span> → <span className="rs-num" style={{ color: "#0f6b4f" }}>{now}%</span>
+          </div>
+        ) : null}
       </div>
 
       <div className="rs-result">
@@ -213,31 +227,21 @@ export function AutoTailor(props: Props) {
         <div className="space-y-3 rs-result-side">
           <div className="rounded-2xl border-2 border-foreground bg-white p-4 ink-card-sm space-y-3">
             <button className={`${primary} w-full rs-desktop-only`} onClick={() => onDownload(facts)}>Descargar</button>
-            <p className="text-xs" style={{ color: "#5a605b" }}>
-              {visibleOps.length
-                ? `Resaltamos en verde ${visibleOps.length} cambio(s). Solo usamos lo que dice tu hoja de vida.`
-                : "Tu hoja de vida ya muestra lo que esta vacante pide con lo que tiene."}
-            </p>
-            <div className="flex flex-wrap gap-1">
+            <p className="text-sm" style={{ color: "#3d413e" }}>{doneLine}</p>
+            {/* Everything else is optional and behind quiet links. */}
+            <div className="flex flex-wrap gap-1" style={{ marginLeft: -8 }}>
               {visibleOps.length ? (
-                <button className={quiet} onClick={() => setShowChanges((v) => !v)}>{showChanges ? "Ocultar cambios" : "Ver cambios"}</button>
+                <button className={quiet} onClick={() => setShowChanges((v) => !v)}>{showChanges ? "Ocultar cambios" : "Ver qué cambió"}</button>
               ) : null}
-              <button className={quiet} onClick={() => onUse(facts)}>Editar a mano</button>
+              {questions.length && !qOpen ? (
+                <button className={quiet} disabled={sending} aria-busy={sending} onClick={() => { setQIndex(0); setQOpen(true); }}>
+                  {sending ? "Aplicando…" : "Mejorar más (opcional)"}
+                </button>
+              ) : null}
             </div>
           </div>
 
           {notice ? <p role="status" className="text-sm font-semibold" style={{ color: "#074a3a", padding: "0 4px" }}>{notice}</p> : null}
-
-          {/* Optional: raise the score with what only the person knows — one question at a time. */}
-          {questions.length && !qOpen ? (
-            <div className="rounded-2xl border-2 border-foreground bg-white p-4 ink-card-sm space-y-2">
-              <p className="font-semibold">¿Quieres subir más tu compatibilidad?</p>
-              <p className="text-sm" style={{ color: "#5a605b" }}>{questions.length === 1 ? "Una pregunta rápida." : `${questions.length} preguntas rápidas. Puedes saltar las que quieras.`}</p>
-              <button className={`${primary} w-full`} style={{ fontSize: 15 }} disabled={sending} aria-busy={sending} onClick={() => { setQIndex(0); setQOpen(true); }}>
-                {sending ? "Aplicando…" : "Responder"}
-              </button>
-            </div>
-          ) : null}
 
           {qOpen && q ? (
             <div className="rounded-2xl border-2 border-foreground bg-white p-4 ink-card-sm space-y-3" role="group" aria-label={`Pregunta ${qIndex + 1} de ${questions.length}`}>
@@ -294,12 +298,19 @@ export function AutoTailor(props: Props) {
                           {undone ? "Rehacer" : "Deshacer"}
                         </button>
                       </div>
-                      {op.before ? <p className="text-xs" style={{ color: "#8a1c1c" }}><s>{op.before}</s></p> : null}
-                      <p className="text-sm">{op.text}</p>
+                      {op.kind === "order" ? (
+                        <p className="text-sm">{op.why}</p>
+                      ) : (
+                        <>
+                          {op.before ? <p className="text-xs" style={{ color: "#8a1c1c" }}><s>{op.before}</s></p> : null}
+                          <p className="text-sm">{op.text}</p>
+                        </>
+                      )}
                     </li>
                   );
                 })}
               </ul>
+              <button className={quiet} style={{ marginLeft: -8, marginTop: 8 }} onClick={() => onUse(facts)}>Editar a mano</button>
             </div>
           ) : null}
         </div>
