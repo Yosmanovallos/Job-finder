@@ -47,8 +47,19 @@ export async function autoTailor(
   };
   const cvText = factTexts(base).map((f) => f.text).join("\n");
   const notes: AutoResult["notes"] = [];
-  const note = (step: string, r: { status: string; reason?: string }, applied: boolean) =>
-    notes.push({ step, status: applied ? "applied" : r.status, ...(r.reason ? { reason: r.reason } : !applied && r.status === "proposal" ? { reason: "lowers_score" } : {}) });
+  // The reason, content-free: a discard reason, «lowers_score», or the KINDS of claims behind a question.
+  const note = (step: string, r: { status: string; reason?: string; claims?: { kind: string }[] }, applied: boolean) =>
+    notes.push({
+      step,
+      status: applied ? "applied" : r.status,
+      ...(r.reason
+        ? { reason: r.reason }
+        : !applied && r.status === "proposal"
+          ? { reason: "lowers_score" }
+          : r.status === "question"
+            ? { reason: [...new Set((r.claims ?? []).map((c) => c.kind))].sort().join("+") || "model_asked" }
+            : {})
+    });
 
   // 1. Tools: the CV already names it → just shown in Skills; otherwise a question.
   for (const card of start.queue) {
@@ -94,7 +105,7 @@ export async function autoTailor(
   if (start.queue.some((c) => c.type === "headline")) {
     const r = await proposeCard(gateway, ctx, { card: "headline", jobTitle: job.title, facts });
     const ok = r.status === "proposal" && score({ ...facts, basics: { ...facts.basics, headline: r.text } }) >= score(facts);
-    note("headline", r as { status: string; reason?: string }, ok);
+    note("headline", r as { status: string; reason?: string; claims?: { kind: string }[] }, ok);
     if (ok && r.status === "proposal") push({ id: id("headline"), kind: "headline", text: r.text, before: facts.basics.headline, why: r.why });
   }
   if (start.queue.some((c) => c.type === "summary")) {
@@ -106,7 +117,7 @@ export async function autoTailor(
       facts
     });
     const ok = r.status === "proposal" && score({ ...facts, summary: r.text }) >= score(facts);
-    note("summary", r as { status: string; reason?: string }, ok);
+    note("summary", r as { status: string; reason?: string; claims?: { kind: string }[] }, ok);
     if (ok && r.status === "proposal") push({ id: id("summary"), kind: "summary", text: r.text, before: facts.summary, why: r.why });
   }
 
