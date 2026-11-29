@@ -78,6 +78,14 @@ export function outcomeFor(
       next: ["retry", "tell", "skip"]
     };
   }
+  // R4e: the proposal dropped words of the vacancy the current text already had.
+  if (answer.status === "discarded" && answer.reason === "weaker") {
+    return { tone: "info", title: "Lo dejamos como estaba", text: "La propuesta quitaba palabras que la vacante pide y que tu hoja de vida ya tenía, así que no la mostramos: habría bajado tu compatibilidad.", next: ["retry", "tell", "skip"] };
+  }
+  // R4e: the AI proposed exactly what the CV already says: nothing to change.
+  if (answer.status === "discarded" && answer.reason === "unchanged") {
+    return { tone: "info", title: "Ya está bien así", text: "Tu hoja de vida ya dice esto de la mejor forma para esta vacante: no hay nada que cambiar aquí.", next: ["skip", "tell"] };
+  }
   // The proposal cited a CV line that doesn't exist, or came back empty: nothing specific is «missing».
   if (answer.status === "discarded" && !answer.claims.length) {
     return {

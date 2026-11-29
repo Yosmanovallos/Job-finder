@@ -27,7 +27,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { applyBullet, applyHeadline, applySkills, applySummary } from "../src/lib/resume-tailor/cards.js";
+import { applyBullet, applyDraft, applyHeadline, applySkills, applySummary } from "../src/lib/resume-tailor/cards.js";
 import { atsParseChecks, docxXmlText, keywordReport, knockouts, textSimilarity, type AtsCheck } from "../src/lib/resume-tailor/ats-check.js";
 import { computeEvidence, factTexts } from "../src/lib/resume-tailor/evidence.js";
 import { newClaims } from "../src/lib/resume-tailor/factuality.js";
@@ -115,7 +115,7 @@ Responde SOLO JSON: {"fundamento":0-2,"relevancia":0-2,"claridad":0-2,"razon":0-
 async function judge(transport: Transport, model: string, input: { cv: string; answers: string[]; job: string; card: string; requirement: string | null; text: string; why: string }) {
   const user = `<vacante>${input.job.slice(0, 2500)}</vacante>\n<cv>${input.cv.slice(0, 7000)}</cv>\n<respuestas>${input.answers.join("\n").slice(0, 1500)}</respuestas>\n<propuesta tarjeta="${input.card}" requisito="${(input.requirement ?? "").replace(/"/g, "'")}">${input.text}\nPor qué: ${input.why}</propuesta>`;
   const r = await transport({ promptId: "eval_judge", model, system: JUDGE_SYSTEM, user, maxTokens: 200, timeoutMs: 60_000 });
-  const j = JSON.parse(r.content);
+  const j = JSON.parse(r.content.trim().replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, ""));
   const n = (k: string) => Math.max(0, Math.min(2, Number(j[k]) || 0));
   return { scores: { fundamento: n("fundamento"), relevancia: n("relevancia"), claridad: n("claridad"), razon: n("razon") }, problem: String(j.problema ?? "").slice(0, 200), usage: r.usage };
 }
@@ -144,8 +144,20 @@ async function main() {
   }
   const config = parseResumeAiConfig(env);
   const ledger = new MemoryLedger();
-  const gateway = createGateway({ config, ledger, transport: transport ?? mockTransport() });
-  const judgeModel = flag("--judge") && live ? (env.RESUME_AI_EVAL_JUDGE_MODEL || "qwen4-max") : null;
+  const invalidReasons: Record<string, number> = {};
+  const gateway = createGateway({
+    config,
+    ledger,
+    transport: transport ?? mockTransport(),
+    onInvalid: (info) => {
+      const key = `${info.promptId}:${info.kind}`;
+      invalidReasons[key] = (invalidReasons[key] ?? 0) + 1;
+    }
+  });
+  // The judge must NOT be one of the writer models. First model that answers wins.
+  const judgeCandidates = (env.RESUME_AI_EVAL_JUDGE_MODELS || "qwen4-max,qwen3.8-max,qwen3-max,qwen-max").split(",").map((m) => m.trim()).filter((m) => m && !Object.values(config.models).includes(m));
+  let judgeModel: string | null = flag("--judge") && live ? (judgeCandidates[0] ?? null) : null;
+  const judgeErrorKinds: Record<string, number> = {};
   const judgePrice = { input: Number(env.RESUME_AI_EVAL_JUDGE_PRICE_IN || 1.5), output: Number(env.RESUME_AI_EVAL_JUDGE_PRICE_OUT || 4.5) };
   let judgeMicros = 0;
   let judgeErrors = 0;
@@ -229,7 +241,7 @@ async function main() {
           } else if (target) {
             const r = await proposeCard(gateway, ctx, { card: "draft", requirement: card.requirement, facts, experienceId: target });
             record("draft", card.requirement, r);
-            if (r.status === "proposal") facts = applyBullet(facts, { experienceId: target }, r.text);
+            if (r.status === "proposal") facts = applyDraft(facts, target, r.text);
           }
         } else if (card.type === "summary") {
           const r = await proposeCard(gateway, ctx, { card: "summary", jobTitle: job.title, tasks: start.job.tasks, facts });
@@ -239,7 +251,9 @@ async function main() {
       }
 
       const before = start.scores.compatibility.total;
-      const after = compatibilityScore(start.job, computeEvidence(start.job.requirements, facts, start.citations), facts).total;
+      const afterScore = compatibilityScore(start.job, computeEvidence(start.job.requirements, facts, start.citations), facts);
+      const after = afterScore.total;
+      const parts = (c: typeof afterScore) => Object.fromEntries(c.components.map((x) => [x.id, `${x.points}/${x.max}`]));
       const truthTexts = [run.original, ...answers];
       const proposals = shown.filter((s) => s.result.status === "proposal") as { card: string; requirement: string | null; result: Extract<CardResult, { status: "proposal" }> }[];
       const invented = proposals.filter((p) => newClaims(p.result.text, truthTexts).length > 0 || FABRICATION_MARKERS.some((m) => m.test(p.result.text) && !truthTexts.some((t) => m.test(t))));
@@ -247,7 +261,12 @@ async function main() {
       const finalInvented = factTexts(facts).filter((f) => newClaims(f.text, truthTexts).length > 0);
 
       const docxText = docxXmlText(buildResumeDocumentXml(facts, "clasica"));
-      const pdf = await pdfText(facts, browser);
+      let pdf = "";
+      try {
+        pdf = await pdfText(facts, browser);
+      } catch (error) {
+        failures.push({ pair, what: `PDF exportado no se pudo leer: ${(error as { code?: string }).code ?? (error as Error).message}` });
+      }
       const parseDocx = atsParseChecks(facts, docxText);
       const parsePdf = atsParseChecks(facts, pdf);
       const keywords = keywordReport(start.job, job.title, run.original, answers, facts);
@@ -260,8 +279,16 @@ async function main() {
             const j = await judge(transport, judgeModel, { cv: run.original, answers, job: `${job.title}\n${job.description}`, card: p.card, requirement: p.requirement, text: p.result.text, why: p.result.why });
             if (j.usage) judgeMicros += j.usage.promptTokens * judgePrice.input + j.usage.completionTokens * judgePrice.output;
             judged.push({ card: p.card, ...j.scores, problem: j.problem });
-          } catch {
+          } catch (error) {
             judgeErrors++;
+            const e = error as { name?: string; kind?: string; status?: number; message?: string };
+            const key = `${judgeModel}:${e.name ?? "Error"}:${e.kind ?? ""}:${e.status ?? ""}:${(e.message ?? "").slice(0, 60)}`;
+            judgeErrorKinds[key] = (judgeErrorKinds[key] ?? 0) + 1;
+            // A model that fails 2 times in a row before any success: try the next candidate.
+            if (!judged.length && judgeErrorKinds[key] >= 2) {
+              const next: string | undefined = judgeCandidates[judgeCandidates.indexOf(judgeModel!) + 1];
+              if (next) judgeModel = next;
+            }
           }
           if (judgeMicros / 1e6 > Number(capUsd)) break;
         }
@@ -278,6 +305,7 @@ async function main() {
         questions: shown.filter((s) => s.result.status === "question").length,
         discarded: shown.filter((s) => s.result.status === "discarded").length,
         unavailable: shown.filter((s) => s.result.status === "unavailable").length,
+        unchanged: shown.filter((s) => s.result.status === "discarded" && (s.result as { reason?: string }).reason === "unchanged").length,
         invented: invented.length,
         finalInvented: finalInvented.length,
         score: `${before}→${after}`,
@@ -295,8 +323,9 @@ async function main() {
       if (keywords.missedTruthful.length) failures.push({ pair, what: `palabras clave ciertas sin mostrar: ${keywords.missedTruthful.join(", ")}` });
       if (keywords.unsupported.length) failures.push({ pair, what: `habilidades sin respaldo en el CV final: ${keywords.unsupported.join(", ")}` });
       if (row.unavailable) failures.push({ pair, what: `${row.unavailable} tarjeta(s) sin IA` });
+      if (after < before) failures.push({ pair, what: `el puntaje BAJÓ ${before}→${after}` });
       if (judged.some((j) => j.fundamento < 2)) failures.push({ pair, what: `juez: fundamento < 2 en ${judged.filter((j) => j.fundamento < 2).length} propuesta(s)` });
-      details.push({ pair, job: { title: job.title, company: job.company, via: job.via }, before, after, shown: shown.map((s) => ({ card: s.card, requirement: s.requirement, ...s.result })), keywords, knockouts: kos, parseDocx, parsePdf, judged, finalFacts: facts });
+      details.push({ pair, job: { title: job.title, company: job.company, via: job.via, requirements: start.job.requirements.map((r) => ({ kind: r.kind, text: r.text })), source: start.job.source }, before, after, partsBefore: parts(start.scores.compatibility), partsAfter: parts(afterScore), baseFacts: base, shown: shown.map((s) => ({ card: s.card, requirement: s.requirement, ...s.result })), keywords, knockouts: kos, parseDocx, parsePdf, judged, finalFacts: facts });
     }
   }
   await browser.close();
@@ -337,6 +366,10 @@ async function main() {
     maxCrossRoleSimilarity: Math.round(maxSim * 100) / 100,
     judgeAvg: pairs.some((p) => p.judge) ? Object.fromEntries(["fundamento", "relevancia", "claridad", "razon"].map((k) => { const js = pairs.filter((p) => p.judge); return [k, Math.round((js.reduce((a, p) => a + p.judge[k], 0) / js.length) * 100) / 100]; })) : null,
     judgeErrors,
+    judgeErrorKinds,
+    unchanged: sum("unchanged"),
+    lowered: pairs.filter((p) => p.delta < 0).length,
+    invalidReasons,
     costUsd: Math.round(costMicros) / 1e6,
     judgeCostUsd: Math.round(judgeMicros) / 1e6,
     failures: failures.length,

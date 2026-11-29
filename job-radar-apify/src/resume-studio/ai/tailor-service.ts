@@ -1,10 +1,10 @@
 import { emptyResumeFacts, newFactId, resumeFactsSchema, type ResumeFacts } from "../../lib/resume-studio.js";
-import { buildQueue, tidyUserBullet, type Card } from "../../lib/resume-tailor/cards.js";
+import { buildQueue, rephraseProblem, rephraseSource, tidyUserBullet, type Card } from "../../lib/resume-tailor/cards.js";
 import { computeEvidence, factTexts, verifyCitations, type Citation, type FactText, type RequirementEvidence } from "../../lib/resume-tailor/evidence.js";
 import { newClaims, validateProposal, type Claim } from "../../lib/resume-tailor/factuality.js";
 import { acceptModelRequirements, analyzeJob, type JobAnalysis } from "../../lib/resume-tailor/requirements.js";
 import { compatibilityScore, qualityScore } from "../../lib/resume-tailor/score.js";
-import { bulletsInRange, findQuote, sectionEnd, sliceBetween } from "../../lib/resume-tailor/text.js";
+import { bulletsInRange, contentTerms, findQuote, normalizeText, sectionEnd, sliceBetween } from "../../lib/resume-tailor/text.js";
 import { MAX_CHAT_TURNS } from "../../lib/resume-tailor/cards.js";
 import type { CallContext, GatewayFailure, ResumeAiGateway } from "./gateway.js";
 import { CARD_CHAT, CARD_DRAFT, CARD_HEADLINE, CARD_REWRITE, CARD_SUMMARY, CV_EXTRACT, EVIDENCE_MAP, JOB_REQUIREMENTS } from "./prompts.js";
@@ -297,7 +297,7 @@ export type CardRequest =
 export type CardResult =
   | { status: "proposal"; text: string; why: string; supportingFactIds: string[]; byAi: boolean; reply?: string; ask?: string }
   | { status: "question"; claims: Claim[]; question: string; discardedText: string }
-  | { status: "discarded"; claims: Claim[]; reason: "new_data" | "unknown_fact" | "empty" | "language"; language?: CvLanguage | null }
+  | { status: "discarded"; claims: Claim[]; reason: "new_data" | "unknown_fact" | "empty" | "language" | "unchanged" | "weaker"; language?: CvLanguage | null }
   | { status: "unavailable"; code: GatewayFailure };
 
 /** The texts a card may draw from (doc 05 §5): cited facts and the user's own answer. */
@@ -392,6 +392,20 @@ async function writeInCvLanguage<I extends object, O extends { text: string }>(
   return again.ok ? again : first;
 }
 
+/** R4e: words of the vacancy (title + tasks) the current text has and the proposal dropped. */
+export function lostVacancyTerms(current: string, proposed: string, jobTitle: string, tasks: string[]): string[] {
+  const asked = new Set(contentTerms(`${jobTitle}\n${tasks.join("\n")}`));
+  const now = new Set(contentTerms(proposed));
+  return [...new Set(contentTerms(current))].filter((t) => asked.has(t) && !now.has(t));
+}
+
+/** R4e: a «proposal» identical to what the CV already says is not a change: not shown as one. */
+function unchangedOr(current: string, result: CardResult): CardResult {
+  const same = (v: string) => normalizeText(v).replace(/[^a-z0-9]+/g, " ").trim();
+  if (result.status === "proposal" && current.trim() && same(result.text) === same(current)) return { status: "discarded", claims: [], reason: "unchanged" };
+  return result;
+}
+
 export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContext, "purpose" | "maxTurns">, request: CardRequest): Promise<CardResult> {
   const lang = cvLanguage(request.facts);
   if (request.card === "draft") {
@@ -403,7 +417,16 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
     }
     const r = await writeInCvLanguage(gateway, CARD_DRAFT, { requirement: request.requirement, experience }, lang, { ...ctx, purpose: "card_draft" });
     if (!r.ok) return { status: "unavailable", code: r.code };
-    return judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question);
+    const judged = judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question);
+    // R4e: a rewrite that drops or adds a tool/number of the bullet it rephrases
+    // is not shown as is: the original bullet (true by definition) goes up instead.
+    if (judged.status === "proposal") {
+      const source = rephraseSource(request.facts, request.experienceId, judged.text);
+      if (source && rephraseProblem(source.text, judged.text)) {
+        return { ...judged, text: source.text, why: "Esta viñeta de tu hoja de vida ya lo muestra: la subimos al primer lugar, sin cambiarle nada." };
+      }
+    }
+    return judged;
   }
   if (request.card === "rewrite") {
     if (!gateway.enabled) {
@@ -419,12 +442,26 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
   if (request.card === "headline") {
     const r = await writeInCvLanguage(gateway, CARD_HEADLINE, { jobTitle: request.jobTitle, facts: citableFacts(request.facts) }, lang, { ...ctx, purpose: "card_headline" });
     if (!r.ok) return { status: "unavailable", code: r.code };
-    return judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question);
+    return unchangedOr(request.facts.basics.headline, judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question));
   }
   if (request.card === "summary") {
-    const r = await writeInCvLanguage(gateway, CARD_SUMMARY, { jobTitle: request.jobTitle, tasks: request.tasks, facts: citableFacts(request.facts) }, lang, { ...ctx, purpose: "card_summary" });
+    const input = { jobTitle: request.jobTitle, tasks: request.tasks, facts: citableFacts(request.facts) };
+    const r = await writeInCvLanguage(gateway, CARD_SUMMARY, input, lang, { ...ctx, purpose: "card_summary" });
     if (!r.ok) return { status: "unavailable", code: r.code };
-    return judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question);
+    let result = unchangedOr(request.facts.summary, judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question));
+    // R4e: the vacancy's words the current profile already has must survive (the
+    // live eval had a summary that dropped them and LOWERED the score). One retry
+    // naming them; if they still go missing, the proposal is not offered.
+    const lost = result.status === "proposal" ? lostVacancyTerms(request.facts.summary, result.text, request.jobTitle, request.tasks) : [];
+    if (lost.length) {
+      const again = await writeInCvLanguage(gateway, CARD_SUMMARY, { ...input, keep: lost }, lang, { ...ctx, purpose: "card_summary_keep" });
+      if (!again.ok) return { status: "unavailable", code: again.code };
+      result = unchangedOr(request.facts.summary, judge(again.data.text, again.data.why, again.data.supportingFactIds, request, true, undefined, again.data.question));
+      if (result.status === "proposal" && lostVacancyTerms(request.facts.summary, result.text, request.jobTitle, request.tasks).length) {
+        return { status: "discarded", claims: [], reason: "weaker" };
+      }
+    }
+    return result;
   }
   const { sources } = cardSources(request);
   const r = await writeInCvLanguage(

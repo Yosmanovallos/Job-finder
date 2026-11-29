@@ -87,3 +87,34 @@ test("ATS-TEMPLATE: similarity separates a copied summary from a tailored one", 
   assert.equal(textSimilarity(a, a), 1);
   assert.ok(textSimilarity(a, "Ejecutivo comercial con prospección de clientes y cierre de ventas.") < 0.2);
 });
+
+// R4e — «✨ Que la IA lo redacte» rewrites the bullet that proves the requirement; never a duplicate.
+import { applyDraft, rephraseProblem, rephraseSource } from "../src/lib/resume-tailor/cards.js";
+
+test("R4E-DRAFT: a rephrase REPLACES its source bullet and moves it to the top (no duplicate)", () => {
+  const f = cv();
+  f.experience[0].bullets.push({ id: "b2", source: "user", sourceSpan: null, text: "Analicé logs del sistema en AWS EC2 para diagnosticar fallas de los scripts." } as any);
+  const rewrite = "Validé defectos analizando logs del sistema en AWS EC2 para diagnosticar fallas de los scripts.";
+  assert.equal(rephraseSource(f, "e1", rewrite)?.bulletId, "b2");
+  const next = applyDraft(f, "e1", rewrite);
+  assert.equal(next.experience[0].bullets.length, 2);
+  assert.equal(next.experience[0].bullets[0].text, rewrite);
+  assert.equal(next.experience[0].bullets[0].id, "b2");
+  assert.equal(next.experience[0].bullets[0].sourceSpan, null);
+  assert.ok(!next.experience[0].bullets.some((b) => b.text.startsWith("Analicé logs")));
+});
+
+test("R4E-DRAFT: losing a tool or number, or adding a tool, is caught; such a text is ADDED, never swapped in", () => {
+  const src = "Diseñé 40 casos de prueba para la API de pagos con Postman.";
+  assert.equal(rephraseProblem(src, "Diseñé 40 casos de prueba de API de pagos."), "lost_tool");
+  assert.equal(rephraseProblem(src, "Diseñé casos de prueba para la API de pagos con Postman."), "lost_number");
+  assert.equal(rephraseProblem(src, "Diseñé 40 casos de prueba para la API de pagos con Postman y Jenkins."), "new_tool");
+  assert.equal(rephraseProblem(src, "Validé la API de pagos con 40 casos de prueba diseñados en Postman."), null);
+  const f = cv();
+  const next = applyDraft(f, "e1", "Diseñé casos de prueba para la API de pagos con Postman y Jenkins.");
+  assert.equal(next.experience[0].bullets.length, 2, "a text that adds a tool is not swapped for the original bullet");
+});
+
+test("R4E-DRAFT: an unrelated text is not taken for a rephrase", () => {
+  assert.equal(rephraseSource(cv(), "e1", "Coordiné la logística de eventos corporativos."), null);
+});

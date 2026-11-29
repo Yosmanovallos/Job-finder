@@ -68,11 +68,32 @@ function inspectStreams(buf: Buffer): void {
   }
 }
 
+/**
+ * The PDF without its stream bodies: dictionaries (where actions live) stay.
+ * R4e: scanning compressed font/content bytes for «/JS» or «/AA» matched random
+ * binary data (a PDF exported by our own template was rejected). Object streams,
+ * where a JavaScript action CAN hide, are inflated and scanned in inspectStreams.
+ */
+export function withoutStreamBodies(raw: string): string {
+  // Only BINARY bodies are dropped (compressed data: ~half its bytes ≥ 0x80). A
+  // «stream … endstream» faked inside a string literal is plain text and stays
+  // scanned, so it can't be used to hide an action from this check.
+  return raw.replace(/stream\r?\n([\s\S]*?)endstream/g, (whole, body: string) => {
+    if (body.length < 16) return whole;
+    let binary = 0;
+    for (let i = 0; i < body.length; i++) {
+      const c = body.charCodeAt(i);
+      if (c >= 0x80 || (c < 0x20 && c !== 0x0a && c !== 0x0d && c !== 0x09)) binary++;
+    }
+    return binary / body.length >= 0.25 ? "stream endstream" : whole;
+  });
+}
+
 /** Structural checks before any parsing (encryption, active content, bombs). Exported for tests. */
 export function precheckPdf(bytes: Uint8Array): void {
   const raw = normalizedLatin1(bytes);
   if (/\/Encrypt(?![A-Za-z0-9])/.test(raw)) throw new CvFileError("encrypted");
-  if (ACTIVE_NAMES.test(raw)) throw new CvFileError("active_content");
+  if (ACTIVE_NAMES.test(withoutStreamBodies(raw))) throw new CvFileError("active_content");
   inspectStreams(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
 }
 

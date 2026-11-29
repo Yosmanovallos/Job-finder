@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { Link } from "react-router-dom";
 import { ResumeTemplate } from "./ResumeTemplate.js";
 import type { ResumeFacts, ResumeTemplateId } from "../../lib/resume-studio.js";
-import { applyBullet, applyHeadline, applySummary, confirmSkill, MAX_CHAT_TURNS, requirementGaps, toolAnswer, type Card } from "../../lib/resume-tailor/cards.js";
+import { applyBullet, applyDraft, applyHeadline, applySummary, confirmSkill, MAX_CHAT_TURNS, rephraseProblem, rephraseSource, requirementGaps, toolAnswer, type Card } from "../../lib/resume-tailor/cards.js";
 import { computeEvidence, type Citation } from "../../lib/resume-tailor/evidence.js";
 import type { Claim } from "../../lib/resume-tailor/factuality.js";
 import type { JobAnalysis } from "../../lib/resume-tailor/requirements.js";
@@ -601,9 +601,9 @@ function EvidenceList({ items, answer, baseIds }: { items: EvidenceItem[]; answe
 function ScoreDelta({ from, to }: { from: number; to: number }) {
   const d = to - from;
   return (
-    <p className="text-xs mt-2" style={{ color: d > 0 ? "#074a3a" : "#5a605b" }}>
+    <p className="text-xs mt-2" style={{ color: d > 0 ? "#074a3a" : d < 0 ? "#8a1c1c" : "#5a605b" }}>
       Compatibilidad: <b className="rs-num">{from} → {to}</b>
-      {d > 0 ? ` (+${d})` : d < 0 ? ` (${d})` : " (igual: mejora cómo se lee, no el puntaje)"}
+      {d > 0 ? ` (+${d})` : d < 0 ? ` (${d}): este cambio BAJA tu compatibilidad; te recomendamos omitirlo.` : " (igual: mejora cómo se lee, no el puntaje)"}
     </p>
   );
 }
@@ -708,7 +708,7 @@ function ProposalCard({
   /** «Contarlo yo»: the user's own words (mapping cards go back to their answer box). */
   onTell?: () => void;
   /** When the proposal is a bullet the CV already has, what «antes» and «dónde» really are. */
-  beforeFor?: (text: string) => { before: string; target: string } | null;
+  beforeFor?: (text: string) => { before: string; target: string; moved: boolean } | null;
 }) {
   const [proposal, setProposal] = useState<(Proposal & { supportingFactIds?: string[]; discardedText?: string; question?: string }) | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -925,8 +925,11 @@ function ProposalCard({
             const moved = beforeFor?.(proposal.text) ?? null;
             return (
               <>
-                <BeforeAfter before={moved?.before ?? before} after={proposal.text} target={moved?.target ?? target} strike={!moved} />
-                {moved ? <p className="text-xs mt-1" style={{ color: "#074a3a" }}>Ya está en tu CV: no se duplica, solo sube al primer lugar de esa experiencia.</p> : null}
+                <BeforeAfter before={moved?.before ?? before} after={proposal.text} target={moved?.target ?? target} strike={!moved?.moved} />
+                {moved?.moved ? <p className="text-xs mt-1" style={{ color: "#074a3a" }}>Ya está en tu CV: no se duplica, solo sube al primer lugar de esa experiencia.</p> : null}
+                {moved && !moved.moved ? (
+                  <p className="text-xs mt-1" style={{ color: "#074a3a" }}>Es tu misma viñeta, con las palabras de la vacante: conserva sus herramientas y cifras, y reemplaza a la anterior (no se duplica).</p>
+                ) : null}
               </>
             );
           })()}
@@ -1402,6 +1405,11 @@ function MappingCard({
   if (submitted !== null) {
     const experienceId = isExperience ? where : null;
     const draft = submitted.mode === "draft";
+    // R4e: the bullet a drafted text rephrases (same function the apply uses).
+    const sourceOf = (text: string) => {
+      const source = experienceId ? rephraseSource(facts, experienceId, text) : null;
+      return source && !rephraseProblem(source.text, text) ? source : null;
+    };
     return (
       <>
         <div className="flex justify-end">
@@ -1434,8 +1442,14 @@ function MappingCard({
           baseIds={baseIds}
           cvLang={cvLang}
           gaps={gaps}
-          apply={(text) => (experienceId ? applyBullet(facts, { experienceId }, text) : applyBullet(facts, { elsewhere: place.trim() || "Otra experiencia" }, text))}
-          onApplied={(next, text) => onApply(next, `Agregado en ${label(where)} (primera viñeta): «${snip(text)}»`)}
+          apply={(text) =>
+            experienceId
+              ? draft
+                ? applyDraft(facts, experienceId, text)
+                : applyBullet(facts, { experienceId }, text)
+              : applyBullet(facts, { elsewhere: place.trim() || "Otra experiencia" }, text)
+          }
+          onApplied={(next, text) => onApply(next, `${draft && experienceId && sourceOf(text) ? "Reescrita" : "Agregado"} en ${label(where)} (primera viñeta): «${snip(text)}»`)}
           onSkip={(why) => onSkip(why ?? `«${shortReq}»: dejamos esta parte como estaba`)}
           onBack={() => setSubmitted(null)}
           onTell={() => {
@@ -1449,8 +1463,11 @@ function MappingCard({
             const exp = experienceId ? facts.experience.find((e) => e.id === experienceId) : null;
             const norm = (v: string) => normalizeText(v).replace(/[.;]$/, "");
             const i = exp ? exp.bullets.findIndex((b) => norm(b.text) === norm(text)) : -1;
-            if (!exp || i < 0) return null;
-            return { before: `${exp.bullets[i].text} (viñeta ${i + 1} de ${exp.bullets.length})`, target: `${label(where)} · sube a la primera viñeta` };
+            if (exp && i >= 0) return { before: `${exp.bullets[i].text} (viñeta ${i + 1} de ${exp.bullets.length})`, target: `${label(where)} · sube a la primera viñeta`, moved: true };
+            // R4e: «✨ Que la IA lo redacte» rewrites the bullet that proves it: show THAT bullet as «antes».
+            const source = draft ? sourceOf(text) : null;
+            if (!exp || !source) return null;
+            return { before: `${source.text} (viñeta ${source.index + 1} de ${exp.bullets.length})`, target: `${label(where)} · se reescribe y sube a la primera viñeta`, moved: false };
           }}
         />
       </>

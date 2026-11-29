@@ -1,4 +1,4 @@
-import { normalizeText } from "./text.js";
+import { contentTerms, normalizeText } from "./text.js";
 import { newFactId, type ResumeFacts } from "../resume-studio.js";
 import { factTexts, type RequirementEvidence } from "./evidence.js";
 import type { JobAnalysis } from "./requirements.js";
@@ -200,6 +200,70 @@ export function applySkills(facts: ResumeFacts, picked: string[], offered: strin
  * eso va primero»). With `elsewhere`, a new experience entry is created
  * with the label the user typed (dates left empty: never invented).
  */
+// R4e — «✨ Que la IA lo redacte» REWRITES the bullet of that experience that
+// already proves the requirement, in the vacancy's words; it never adds a
+// near-copy next to the original (the live eval of 2026-11-28 found 2 of 3
+// drafts were copies, so the CV gained duplicates and no points).
+
+/** Share of the source bullet's content words that the new text keeps (0–1). */
+export function keptShare(source: string, text: string): number {
+  const src = new Set(contentTerms(source));
+  if (!src.size) return 0;
+  const out = new Set(contentTerms(text));
+  let kept = 0;
+  for (const t of src) if (out.has(t)) kept++;
+  return kept / src.size;
+}
+
+/** The bullet of `experienceId` that `text` rephrases (≥ 40 % of its words kept), if any. */
+export function rephraseSource(facts: ResumeFacts, experienceId: string, text: string): { bulletId: string; text: string; index: number } | null {
+  const exp = facts.experience.find((e) => e.id === experienceId);
+  if (!exp) return null;
+  let best: { bulletId: string; text: string; index: number; share: number } | null = null;
+  exp.bullets.forEach((b, index) => {
+    const share = keptShare(b.text, text);
+    if (share >= 0.4 && (!best || share > best.share)) best = { bulletId: b.id, text: b.text, index, share };
+  });
+  if (!best) return null;
+  const { share: _share, ...out } = best as { bulletId: string; text: string; index: number; share: number };
+  return out;
+}
+
+const NUMBER_RE = /\d+(?:[.,]\d+)?\s*%?/g;
+
+/**
+ * Why a rephrase can't replace its source (null = it can): it must keep every
+ * tool and number of the original and add no tool the original doesn't name.
+ * The validator already blocks new facts against the whole CV; this is
+ * stricter, per bullet, so a rewrite never moves a tool from one job to another.
+ */
+export function rephraseProblem(source: string, text: string): "lost_tool" | "lost_number" | "new_tool" | null {
+  const srcSkills = new Set(findSkills(source));
+  const outSkills = new Set(findSkills(text));
+  for (const s of srcSkills) if (!outSkills.has(s)) return "lost_tool";
+  for (const s of outSkills) if (!srcSkills.has(s)) return "new_tool";
+  const nums = (v: string) => new Set((v.match(NUMBER_RE) ?? []).map((n) => n.replace(/\s+/g, "")));
+  const outNums = nums(text);
+  for (const n of nums(source)) if (!outNums.has(n)) return "lost_number";
+  return null;
+}
+
+/**
+ * Applies a drafted bullet: when it rephrases an existing bullet of that
+ * experience, it REPLACES it and moves it to the top; otherwise it is added
+ * at the top (applyBullet). Same function in the page and in the eval.
+ */
+export function applyDraft(facts: ResumeFacts, experienceId: string, text: string): ResumeFacts {
+  const source = rephraseSource(facts, experienceId, text);
+  if (!source || rephraseProblem(source.text, text)) return applyBullet(facts, { experienceId }, text);
+  const next = structuredClone(facts);
+  const exp = next.experience.find((e) => e.id === experienceId)!;
+  const [kept] = exp.bullets.splice(source.index, 1);
+  // The words changed, so the span into the uploaded file no longer applies.
+  exp.bullets = [{ ...kept, text: text.trim().slice(0, 300), source: "user" as const, sourceSpan: null }, ...exp.bullets];
+  return next;
+}
+
 export function applyBullet(facts: ResumeFacts, target: { experienceId: string } | { elsewhere: string }, text: string): ResumeFacts {
   const next = structuredClone(facts);
   const bullet = { id: newFactId("b"), source: "user" as const, sourceSpan: null, text: text.trim().slice(0, 300) };
