@@ -289,7 +289,7 @@ export function citableFacts(facts: ResumeFacts): FactText[] {
 
 export type CardRequest =
   | { card: "headline"; jobTitle: string; facts: ResumeFacts }
-  | { card: "summary"; jobTitle: string; tasks: string[]; facts: ResumeFacts; /** R4e: the vacancy's requirement lines, so the profile never loses its focus score. */ requirements?: string[] }
+  | { card: "summary"; jobTitle: string; tasks: string[]; facts: ResumeFacts; /** R4e: the vacancy's requirement lines, so the profile never loses its focus score. */ requirements?: string[]; /** R4f: automatic mode — write, don't ask (nobody is there to answer). */ noAsk?: boolean }
   | { card: "rewrite"; requirement: string; facts: ResumeFacts; experienceId: string | null; answer: string }
   // R4c «Que la IA lo redacte»: no answer; only that experience's facts.
   | { card: "draft"; requirement: string; facts: ResumeFacts; experienceId: string }
@@ -504,7 +504,7 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
     return headline;
   }
   if (request.card === "summary") {
-    const input = { jobTitle: request.jobTitle, tasks: request.tasks, requirements: request.requirements, facts: citableFacts(request.facts) };
+    const input = { jobTitle: request.jobTitle, tasks: request.tasks, requirements: request.requirements, noAsk: request.noAsk, facts: citableFacts(request.facts) };
     let r = await writeInCvLanguage(gateway, CARD_SUMMARY, input, lang, { ...ctx, purpose: "card_summary" });
     // R4e: an answer cut off or malformed gets ONE more try (own purpose) before «sin IA».
     if (!r.ok && r.code === "invalid_output") r = await writeInCvLanguage(gateway, CARD_SUMMARY, input, lang, { ...ctx, purpose: "card_summary_retry" });

@@ -330,7 +330,7 @@ export const CARD_DRAFT: PromptSpec<{ requirement: string; experience: FactText[
   })
 };
 
-export const CARD_SUMMARY: PromptSpec<{ jobTitle: string; tasks: string[]; facts: FactText[]; language: WritingLanguage; keep?: string[]; requirements?: string[]; avoid?: string[] }, ProposalOutput> = {
+export const CARD_SUMMARY: PromptSpec<{ jobTitle: string; tasks: string[]; facts: FactText[]; language: WritingLanguage; keep?: string[]; requirements?: string[]; avoid?: string[]; noAsk?: boolean }, ProposalOutput> = {
   id: "card_summary",
   // v6 (R4e): lead with — and never drop — the CV facts that match this vacancy;
   // the live eval had the same summary for a QA and a backend vacancy.
@@ -342,8 +342,9 @@ export const CARD_SUMMARY: PromptSpec<{ jobTitle: string; tasks: string[]; facts
   // R4e: 600 truncated twice in the live eval (long «why» + text); 900 leaves room.
   maxOutputTokens: 900,
   schema: proposalOutput,
-  render: ({ jobTitle, tasks, facts, language, keep, requirements, avoid }) => ({
+  render: ({ jobTitle, tasks, facts, language, keep, requirements, avoid, noAsk }) => ({
     system: system(
+      (noAsk ? "NO hagas preguntas: escribe el perfil SOLO con lo que dicen los hechos; si la vacante es de otra área, destaca lo transferible que sí está en los hechos, sin decir que la persona hizo ese cargo. Si de verdad no hay nada que enfocar, devuelve el perfil actual. " : "") +
       (avoid?.length ? `PROHIBIDO usar estas palabras de la vacante, porque el CV no las dice: ${avoid.join(", ")}. ` : "") +
       (keep?.length ? `OBLIGATORIO: el perfil debe conservar estas palabras que la vacante pide y el perfil actual ya tiene: ${keep.join(", ")}. ` : "") +
       "Redacta un perfil profesional de 2 a 4 frases (máximo 500 caracteres) enfocado en el cargo y las tareas de la vacante, usando SOLO lo que dicen los hechos del CV. " +

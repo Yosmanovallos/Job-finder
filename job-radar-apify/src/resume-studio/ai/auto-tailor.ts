@@ -114,7 +114,9 @@ export async function autoTailor(
       jobTitle: job.title,
       tasks: start.job.tasks,
       requirements: start.job.requirements.map((x) => x.text.slice(0, 400)).slice(0, 12),
-      facts
+      facts,
+      // Nobody is there to answer: write with what the CV has (live eval: 22 of 35 profiles were questions).
+      noAsk: true
     });
     const ok = r.status === "proposal" && score({ ...facts, summary: r.text }) >= score(facts);
     note("summary", r as { status: string; reason?: string; claims?: { kind: string }[] }, ok);
