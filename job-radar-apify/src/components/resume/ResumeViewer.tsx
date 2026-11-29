@@ -59,7 +59,8 @@ export function ResumeViewer({
   overlay,
   wrap,
   frozen,
-  maxHeight
+  maxHeight,
+  hint
 }: {
   facts: ResumeFacts;
   templateId: ResumeTemplateId;
@@ -72,6 +73,8 @@ export function ResumeViewer({
   frozen?: boolean;
   /** Scroll the desk inside this height (editor column); otherwise it grows. */
   maxHeight?: string;
+  /** One line under the toolbar when the sheet is editable. */
+  hint?: string;
 }) {
   const [pages, setPages] = useState(1);
   const [picker, setPicker] = useState(false);
@@ -119,6 +122,7 @@ export function ResumeViewer({
           </button>
         ) : null}
       </div>
+      {hint && wrap ? <p style={{ margin: 0, padding: "6px 12px", fontSize: 12.5, color: "#3d413e", background: "#f7f8f5", borderBottom: "1px solid #dfe3dc" }}>{hint}</p> : null}
       {fitNote ? <p role="status" style={{ margin: 0, padding: "6px 12px", fontSize: 13, background: "#fff8e6", borderBottom: "1px solid #e7d9b0" }}>{fitNote}</p> : null}
 
       {picker && onTemplate ? (

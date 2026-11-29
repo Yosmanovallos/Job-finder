@@ -5,6 +5,7 @@ import { DESIGN_ORDER, DESIGNS } from "../src/lib/resume-designs.js";
 import { emptyResumeFacts, RESUME_TEMPLATE_IDS } from "../src/lib/resume-studio.js";
 import { buildResumeDocumentXml } from "../src/resume-studio/docx.js";
 import { paginate } from "../src/components/resume/ResumeTemplate.js";
+import { applyEdit, applyEdits } from "../src/lib/resume-tailor/edits.js";
 
 // R4g — the CV as a document: sheets, designs, spacing. Synthetic data only.
 
@@ -44,4 +45,45 @@ test("R4G-WORD every design exports A4 Word with its own font, same text as the 
     assert.match(xml, /Ana Prueba/);
     assert.match(xml, /QA analyst with experience in testing\./);
   }
+});
+
+function cv() {
+  const f = emptyResumeFacts();
+  f.basics.fullName = "Ana Prueba";
+  f.experience = [
+    {
+      id: "e1", source: "user", sourceSpan: null, role: "QA Analyst", company: "Demo", city: "", startDate: "2021-01", endDate: "", current: true,
+      bullets: [
+        { id: "b1", source: "user", sourceSpan: null, text: "Tested the payments API." },
+        { id: "b2", source: "user", sourceSpan: null, text: "Designed test cases with Postman." },
+        { id: "b3", source: "user", sourceSpan: null, text: "Reported bugs in Jira." }
+      ]
+    }
+  ] as any;
+  return f;
+}
+
+test("R4G-EDIT rewrite, delete and move a bullet on the sheet; texts are trimmed and capped; a missing target changes nothing", () => {
+  const base = cv();
+  const texts = (f: any) => f.experience[0].bullets.map((b: any) => b.text);
+  const rewritten = applyEdit(base, { type: "bullet", experienceId: "e1", from: "Reported bugs in Jira.", text: "  Reported   and tracked bugs in Jira. " });
+  assert.deepEqual(texts(rewritten), ["Tested the payments API.", "Designed test cases with Postman.", "Reported and tracked bugs in Jira."]);
+  assert.equal(rewritten.experience[0].bullets[2].source, "user");
+  const removed = applyEdit(base, { type: "bullet", experienceId: "e1", from: "Tested the payments API.", text: "" });
+  assert.deepEqual(texts(removed), ["Designed test cases with Postman.", "Reported bugs in Jira."]);
+  const moved = applyEdit(base, { type: "move", experienceId: "e1", bullet: "Reported bugs in Jira.", dir: -1 });
+  assert.deepEqual(texts(moved), ["Tested the payments API.", "Reported bugs in Jira.", "Designed test cases with Postman."]);
+  assert.equal(applyEdit(base, { type: "move", experienceId: "e1", bullet: "Tested the payments API.", dir: -1 }), base, "already first");
+  assert.equal(applyEdit(base, { type: "bullet", experienceId: "e1", from: "Not there", text: "x" }), base);
+  assert.equal(applyEdit(base, { type: "item", field: "role", experienceId: "nope", text: "x" }), base);
+  assert.equal(applyEdit(base, { type: "field", field: "fullName", text: "x".repeat(500) }).basics.fullName.length, 120);
+  assert.equal(base.experience[0].bullets.length, 3, "the input is never mutated");
+});
+
+test("R4G-EDIT-REPLAY an edit finds its bullet by text, so it survives the automatic changes being replayed with new ids", () => {
+  const base = cv();
+  const replayed = structuredClone(base);
+  replayed.experience[0].bullets = replayed.experience[0].bullets.map((b: any, i: number) => ({ ...b, id: `new-${i}` }));
+  const out = applyEdits(replayed, [{ type: "bullet", experienceId: "e1", from: "Designed test cases with Postman.", text: "Designed API test cases with Postman." }]);
+  assert.equal(out.experience[0].bullets[1].text, "Designed API test cases with Postman.");
 });

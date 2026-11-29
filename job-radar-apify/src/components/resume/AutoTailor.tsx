@@ -5,6 +5,8 @@ import { computeEvidence, type Citation } from "../../lib/resume-tailor/evidence
 import type { JobAnalysis } from "../../lib/resume-tailor/requirements.js";
 import { compatibilityScore } from "../../lib/resume-tailor/score.js";
 import { ResumeViewer } from "./ResumeViewer.js";
+import { useSheetEditing } from "./SheetEditing.js";
+import { applyEdits, type ResumeEdit } from "../../lib/resume-tailor/edits.js";
 import type { Density } from "../../lib/resume-designs.js";
 import { TailorAgent, type TailorJob } from "./TailorAgent.js";
 import { once, Steps, useStagedSteps } from "./ui.js";
@@ -103,7 +105,38 @@ export function AutoTailor(props: Props) {
   }, [attempt]);
 
   const loadingStep = useStagedSteps(3, !start && !error, 9000);
-  const facts = useMemo(() => replayOps(baseFacts, ops, off), [baseFacts, ops, off]);
+  // R4g: what the person edits on the sheet is a layer on top of the automatic changes (undoable, item by item).
+  const [edits, setEdits] = useState<ResumeEdit[]>([]);
+  const tailored = useMemo(() => replayOps(baseFacts, ops, off), [baseFacts, ops, off]);
+  const facts = useMemo(() => applyEdits(tailored, edits), [tailored, edits]);
+  const onEdit = useCallback((edit: ResumeEdit) => setEdits((list) => [...list, edit]), []);
+  const onAi = useCallback(
+    async ({ experienceId, text }: { experienceId: string; text: string }) => {
+      if (!start) return;
+      setNotice(null);
+      try {
+        const { res, data } = await post("/tailor/card", {
+          adaptationId: start.adaptationId,
+          card: "chat",
+          cardType: "rewrite",
+          current: text,
+          instruction: "Hazla más clara y concreta para esta vacante, con las palabras de la vacante cuando la hoja de vida lo respalde. No inventes nada.",
+          facts,
+          experienceId,
+          answer: ""
+        });
+        if (!res.ok) return setNotice(data?.error ?? "La IA no pudo mejorar esa viñeta ahora.");
+        if (data?.status === "proposal" && typeof data.text === "string" && data.text.trim() !== text.trim()) {
+          setEdits((list) => [...list, { type: "bullet", experienceId, from: text, text: data.text }]);
+          setNotice("Listo: mejoramos esa viñeta sin inventar. Puedes deshacerlo en «Ver qué cambió».");
+        } else setNotice("La IA no encontró cómo mejorarla sin inventar datos; la dejamos igual.");
+      } catch {
+        setNotice("Se perdió la conexión. Inténtalo de nuevo.");
+      }
+    },
+    [start, facts, post]
+  );
+  const editing = useSheetEditing({ onEdit, onAi: start?.auto ? onAi : undefined });
   const scoreOf = useCallback(
     (f: ResumeFacts) => (start ? compatibilityScore(start.job, computeEvidence(start.job.requirements, f, start.citations), f).total : 0),
     [start]
@@ -231,7 +264,17 @@ export function AutoTailor(props: Props) {
 
       <div className="rs-result">
         {/* The CV itself: the result IS the screen. */}
-        <ResumeViewer facts={facts} templateId={templateId as ResumeTemplateId} onTemplate={onTemplate} density={density} onDensity={onDensity} highlight={changed} />
+        <ResumeViewer
+          facts={facts}
+          templateId={templateId as ResumeTemplateId}
+          onTemplate={onTemplate}
+          density={density}
+          onDensity={onDensity}
+          highlight={changed}
+          wrap={editing.wrap}
+          frozen={editing.frozen}
+          hint="Toca un texto para editarlo. En cada viñeta: ↑ ↓ mover, ✨ mejorar con IA, ✕ quitar."
+        />
 
         {/* Side: one primary action; the rest is optional. Sticky on desktop. */}
         <div className="space-y-3 rs-result-side">
@@ -240,7 +283,7 @@ export function AutoTailor(props: Props) {
             <p className="text-sm" style={{ color: "#3d413e" }}>{doneLine}</p>
             {/* Everything else is optional and behind quiet links. */}
             <div className="flex flex-wrap gap-1" style={{ marginLeft: -8 }}>
-              {visibleOps.length ? (
+              {visibleOps.length || edits.length ? (
                 <button className={quiet} onClick={() => setShowChanges((v) => !v)}>{showChanges ? "Ocultar cambios" : "Ver qué cambió"}</button>
               ) : null}
               {/* Only after the download: the main path is ONE button (owner, 2026-11-29). */}
@@ -320,6 +363,21 @@ export function AutoTailor(props: Props) {
                     </li>
                   );
                 })}
+                {edits.map((edit, i) => (
+                  <li key={`edit-${i}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold" style={{ color: "#5a605b" }}>Editado por ti</span>
+                      <button className={quiet} onClick={() => setEdits((list) => list.filter((_, j) => j !== i))}>Deshacer</button>
+                    </div>
+                    <p className="text-sm">
+                      {edit.type === "move"
+                        ? `Moviste una viñeta ${edit.dir < 0 ? "hacia arriba" : "hacia abajo"}.`
+                        : edit.type === "bullet" && !edit.text.trim()
+                          ? <s>{edit.from}</s>
+                          : edit.text}
+                    </p>
+                  </li>
+                ))}
               </ul>
               <button className={quiet} style={{ marginLeft: -8, marginTop: 8 }} onClick={() => onUse(facts)}>Editar a mano</button>
             </div>

@@ -5,6 +5,8 @@ import { useAuth } from "../auth/auth-provider.js";
 import { AuthSpinner } from "../components/AuthShell.js";
 import { ResumePages, ResumeTemplate } from "../components/resume/ResumeTemplate.js";
 import { ResumeViewer, useResumeDensity } from "../components/resume/ResumeViewer.js";
+import { useSheetEditing } from "../components/resume/SheetEditing.js";
+import { applyEdit, type ResumeEdit } from "../lib/resume-tailor/edits.js";
 import { AutoTailor } from "../components/resume/AutoTailor.js";
 import { hasContent, TailorStart, type StartInput } from "../components/resume/TailorStart.js";
 import { ResumePass } from "../components/resume/ResumePass.js";
@@ -12,7 +14,6 @@ import { ApplicationsBoard } from "../components/resume/ApplicationsBoard.js";
 import { btnGhost, Dialog, RsStyle, useConfirm, type ConfirmOptions } from "../components/resume/ui.js";
 import {
   RESUME_POLICY_VERSION,
-  RESUME_TEMPLATES,
   emptyResumeFacts,
   newFactId,
   resumeFactsSchema,
@@ -352,6 +353,12 @@ function ResumeStudioApp({ userId, accessToken }: { userId: string; accessToken:
     setDraft((current) => ({ ...current, facts: change(structuredClone(current.facts)) }));
     setDirty(true);
   };
+  // R4g: edit on the sheet too (no ✨ here: without a vacancy there is nothing to aim at).
+  const onSheetEdit = useCallback((edit: ResumeEdit) => {
+    setDraft((current) => ({ ...current, facts: applyEdit(current.facts, edit) }));
+    setDirty(true);
+  }, []);
+  const sheetEditing = useSheetEditing({ onEdit: onSheetEdit });
 
   const showError = (data: { error?: string; issues?: { path: string; message: string }[] } | null) =>
     setMessage({
@@ -735,6 +742,9 @@ function ResumeStudioApp({ userId, accessToken }: { userId: string; accessToken:
                   onDensity={setDensity}
                   overlay={passActive ? null : <PreviewWatermark />}
                   maxHeight="75vh"
+                  wrap={sheetEditing.wrap}
+                  frozen={sheetEditing.frozen}
+                  hint="Toca un texto para editarlo aquí mismo. En cada viñeta: ↑ ↓ mover, ✕ quitar."
                 />
               </div>
             </div>

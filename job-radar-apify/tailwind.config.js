@@ -1,5 +1,7 @@
 module.exports = {
   content: ["./src/**/*.{html,js,ts,jsx,tsx}"],
+  // Resume Studio editor calls element.blur(): the bare word must not become a CSS class (the global CSS stays unchanged).
+  blocklist: ["blur"],
   theme: {
     extend: {
       colors: {

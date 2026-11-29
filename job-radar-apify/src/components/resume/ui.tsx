@@ -65,6 +65,15 @@ export const RS_CSS = `
 .rs-quiet{min-height:44px}
 .rs-design-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 .rs-sheet>div:first-child>*:first-child{margin-top:0!important}
+.rs-editable{outline:none;border-radius:3px;cursor:text}
+.rs-editable:hover{background:rgba(15,107,79,.07)}
+.rs-editable:focus{background:#fffbe6;box-shadow:0 0 0 2px #0f6b4f}
+.rs-tools{position:absolute;right:-4px;top:-28px;display:none;gap:2px;background:#fff;border:1px solid #c9ccc9;border-radius:8px;padding:2px;box-shadow:0 2px 8px rgba(0,0,0,.18);z-index:3;font:13px/1 Arial,sans-serif}
+.rs-sheet li:hover .rs-tools,.rs-sheet li:focus-within .rs-tools{display:inline-flex}
+.rs-tools button{min-width:30px;height:28px;border-radius:6px;color:#0e1011}
+.rs-tools button:hover:not(:disabled){background:#e2f4ec}
+.rs-tools button:disabled{opacity:.35}
+@media print{.rs-tools{display:none!important}.rs-editable{background:none!important;box-shadow:none!important}}
 .rs-chip{padding:6px 14px}
 .rs-title{font-size:clamp(20px,2.4vw,26px);letter-spacing:-.02em}
 @media print{dialog{display:none!important}.rs-changed{background:none!important}}

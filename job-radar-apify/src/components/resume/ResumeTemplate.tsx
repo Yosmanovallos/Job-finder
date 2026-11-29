@@ -174,7 +174,7 @@ export function resumeBlocks(facts: ResumeFacts, opts: TemplateOptions): { block
           key: `b-${bullet.id}`,
           node: (
             <ul style={{ margin: `${j ? s.bulletGap : 3}px 0 0`, paddingLeft: 18 }}>
-              <li>{w({ kind: "bullet", experienceId: item.id, bulletId: bullet.id, index: j, count: bullets.length }, bullet.text, hl(bullet.text))}</li>
+              <li style={{ position: "relative" }}>{w({ kind: "bullet", experienceId: item.id, bulletId: bullet.id, index: j, count: bullets.length }, bullet.text, hl(bullet.text))}</li>
             </ul>
           )
         })
@@ -290,10 +290,14 @@ export function ResumePages({
   onPages?: (count: number) => void;
 }) {
   const { blocks, style } = resumeBlocks(facts, { templateId, highlight, density, wrap });
+  // The measuring copy has no editable fields (screen readers would hear every text twice).
+  const measured = wrap ? resumeBlocks(facts, { templateId, highlight, density }).blocks : blocks;
   const [pt, pr, pb, pl] = style.pad;
   const measureRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
-  const [pages, setPages] = useState<number[][] | null>(null);
+  // The split belongs to the block list it was measured for: after a bullet is
+  // deleted the old indices point past the end (R4g bug: the page went blank).
+  const [paged, setPaged] = useState<{ sig: string; pages: number[][] } | null>(null);
   const [width, setWidth] = useState(SHEET_W);
   const [fontsReady, setFontsReady] = useState(false);
   const signature = blocks.map((b) => b.key).join("|");
@@ -315,7 +319,7 @@ export function ResumePages({
     const end = root.scrollHeight;
     const heights = kids.map((el, i) => (i + 1 < kids.length ? kids[i + 1].offsetTop : end) - el.offsetTop);
     const next = paginate(heights, blocks.map((b) => Boolean(b.keepWithNext)), SHEET_H - pt - pb);
-    setPages((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    setPaged((prev) => (prev && prev.sig === signature && JSON.stringify(prev.pages) === JSON.stringify(next) ? prev : { sig: signature, pages: next }));
   }, [signature, pt, pb]);
 
   useLayoutEffect(() => {
@@ -324,6 +328,7 @@ export function ResumePages({
   useEffect(() => {
     if (fontsReady && !frozen) measure();
   }, [fontsReady, frozen, measure]);
+  const pages = paged && paged.sig === signature ? paged.pages : null;
   useEffect(() => {
     if (pages) onPages?.(pages.length);
   }, [pages, onPages]);
@@ -348,7 +353,7 @@ export function ResumePages({
         className="rs-measure"
         style={{ ...style.page, position: "absolute", left: -20000, top: 0, width: SHEET_W - pl - pr, visibility: "hidden", wordBreak: "break-word" }}
       >
-        {blocks.map((block) => <div key={block.key}>{block.node}</div>)}
+        {measured.map((block) => <div key={block.key}>{block.node}</div>)}
       </div>
       <div style={{ height: fit ? sheets.length * (SHEET_H + gap) * scale - gap * scale : undefined, width: fit ? SHEET_W * scale : undefined, margin: "0 auto" }}>
         <div style={fit ? { width: SHEET_W, transform: `scale(${scale})`, transformOrigin: "top left" } : undefined}>
@@ -371,8 +376,8 @@ export function ResumePages({
               }}
             >
               {idx.map((i) => {
-                const block = byIndex.get(i)!;
-                return <div key={block.key}>{block.node}</div>;
+                const block = byIndex.get(i);
+                return block ? <div key={block.key}>{block.node}</div> : null;
               })}
               {overlay}
               {fit && sheets.length > 1 ? (
