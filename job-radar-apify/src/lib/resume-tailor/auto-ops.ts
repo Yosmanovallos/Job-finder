@@ -12,7 +12,7 @@ export type AutoOp =
   /** A drafted bullet: replaces the bullet it rephrases (applyDraft) or goes on top. */
   | { id: string; kind: "bullet"; experienceId: string; text: string; before: string | null; why: string; requirement: string }
   /** The person confirmed it (an answer): may name the confirmed tools, nothing else new. */
-  | { id: string; kind: "confirmed"; experienceId: string | null; text: string; before: string | null; why: string; tools: string[]; place: string }
+  | { id: string; kind: "confirmed"; experienceId: string | null; text: string; before: string | null; why: string; tools: string[]; place: string; /** Added as a new bullet (replacing would lower the score). */ add?: boolean }
   | { id: string; kind: "skill"; name: string; why: string };
 
 /** One question of the final «Mejóralo aún más» card (answered with chips). */
@@ -68,7 +68,7 @@ export function applyOp(facts: ResumeFacts, op: AutoOp): ResumeFacts {
     case "bullet":
       return applyDraft(facts, op.experienceId, op.text);
     case "confirmed":
-      return applyConfirmed(facts, op.experienceId, op.text, op.tools, op.place);
+      return op.add ? applyBullet(facts, op.experienceId ? { experienceId: op.experienceId } : { elsewhere: op.place }, op.text) : applyConfirmed(facts, op.experienceId, op.text, op.tools, op.place);
     case "skill":
       return applySkills(facts, [op.name], [op.name]);
   }
@@ -77,4 +77,27 @@ export function applyOp(facts: ResumeFacts, op: AutoOp): ResumeFacts {
 /** The CV after the ops that are on, in order. */
 export function replayOps(base: ResumeFacts, ops: AutoOp[], off: ReadonlySet<string> = new Set()): ResumeFacts {
   return ops.reduce((f, op) => (off.has(op.id) ? f : applyOp(f, op)), base);
+}
+
+/**
+ * R4f: the answers' ops never lower the compatibility either (live eval: a
+ * confirmed bullet replaced one the score was matched on, 9 → 6). A confirmed
+ * text that would lower it as a replacement goes in as a NEW bullet; if even
+ * that lowers it, the op is dropped. Same function on the page and in the eval.
+ */
+export function guardOps(base: ResumeFacts, ops: AutoOp[], score: (f: ResumeFacts) => number): AutoOp[] {
+  const out: AutoOp[] = [];
+  let current = base;
+  for (const op of ops) {
+    let next = applyOp(current, op);
+    let kept: AutoOp = op;
+    if (score(next) < score(current) && op.kind === "confirmed" && !op.add) {
+      kept = { ...op, add: true, before: null };
+      next = applyOp(current, kept);
+    }
+    if (score(next) < score(current)) continue;
+    out.push(kept);
+    current = next;
+  }
+  return out;
 }

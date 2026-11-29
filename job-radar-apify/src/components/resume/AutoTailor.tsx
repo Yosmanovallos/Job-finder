@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ResumeFacts, ResumeTemplateId } from "../../lib/resume-studio.js";
-import { replayOps, type AutoAnswer, type AutoOp, type AutoQuestion } from "../../lib/resume-tailor/auto-ops.js";
+import { guardOps, replayOps, type AutoAnswer, type AutoOp, type AutoQuestion } from "../../lib/resume-tailor/auto-ops.js";
 import { computeEvidence, type Citation } from "../../lib/resume-tailor/evidence.js";
 import type { JobAnalysis } from "../../lib/resume-tailor/requirements.js";
 import { compatibilityScore } from "../../lib/resume-tailor/score.js";
@@ -159,7 +159,8 @@ export function AutoTailor(props: Props) {
     try {
       const { res, data } = await post("/tailor/answers", { adaptationId: start.adaptationId, facts, items: ready.map(({ question, answer }) => ({ question, answer: { id: answer.id, tool: answer.tool, experienceId: answer.experienceId ?? null, text: answer.text } })) });
       if (!res.ok) return setNotice(data?.error ?? "No pudimos aplicar tus respuestas.");
-      const added: AutoOp[] = data.ops ?? [];
+      // R4f: an answer never lowers the compatibility (replace → add → drop), same guard as the evaluation.
+      const added: AutoOp[] = guardOps(facts, data.ops ?? [], scoreOf);
       setOps((list) => [...list, ...added]);
       setQuestions((list) => list.filter((q) => !answers[q.id]));
       setNotice(added.length ? `Listo: ${added.length} cambio(s) con lo que nos contaste.${data.skipped ? " Alguna respuesta no se pudo redactar; cuéntala con más detalle." : ""}` : "No había nada que agregar con esas respuestas.");

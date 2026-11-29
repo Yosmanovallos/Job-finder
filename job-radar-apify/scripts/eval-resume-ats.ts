@@ -43,7 +43,7 @@ import { mockTransport } from "../src/resume-studio/ai/mock.js";
 import { qwenTransport } from "../src/resume-studio/ai/qwen.js";
 import { extractCvFacts, proposeCard, startTailor, type CardResult } from "../src/resume-studio/ai/tailor-service.js";
 import { applyAnswers, autoTailor } from "../src/resume-studio/ai/auto-tailor.js";
-import { replayOps, type AutoAnswer, type AutoOp, type AutoQuestion } from "../src/lib/resume-tailor/auto-ops.js";
+import { guardOps, replayOps, type AutoAnswer, type AutoOp, type AutoQuestion } from "../src/lib/resume-tailor/auto-ops.js";
 import { parseCvFile } from "../src/resume-studio/cv-file-import.js";
 import { readAtsPosting } from "../src/resume-studio/job-link/ats.js";
 import { resolveJobLink } from "../src/resume-studio/job-link/resolve.js";
@@ -164,6 +164,7 @@ async function main() {
   let judgePrice = { input: Number(env.RESUME_AI_EVAL_JUDGE_PRICE_IN || 1.5), output: Number(env.RESUME_AI_EVAL_JUDGE_PRICE_OUT || 4.5) };
   let judgeMicros = 0;
   let autoQuestions = 0;
+  const autoNotes: string[] = [];
   let judgeErrors = 0;
 
   // --judge-only <details.json>: grade the proposals of an earlier run (the owner's CV
@@ -272,6 +273,7 @@ async function main() {
       // answered the way an honest person would (personas: only from their hidden truth).
       if (flag("--auto")) {
         const auto = await autoTailor(gateway, ctx, start, base, job);
+        autoNotes.push(...auto.notes.map((n) => `${n.step}:${n.status}${n.reason ? `:${n.reason}` : ""}`));
         const asProposal = (op: AutoOp) => op.kind !== "skill" && record(op.kind === "bullet" ? "draft" : op.kind === "confirmed" ? "rewrite" : op.kind, op.kind === "bullet" ? op.requirement : null, { status: "proposal", text: op.text, why: op.why, supportingFactIds: [], byAi: true });
         auto.ops.forEach(asProposal);
         facts = replayOps(base, auto.ops);
@@ -289,8 +291,11 @@ async function main() {
           });
           if (items.length) {
             const applied = await applyAnswers(gateway, ctx, facts, items);
-            applied.ops.forEach(asProposal);
-            facts = replayOps(facts, applied.ops);
+            const guarded = guardOps(facts, applied.ops, scoreNow);
+            guarded.forEach(asProposal);
+            facts = replayOps(facts, guarded);
+
+
           }
         }
       } else for (const card of start.queue) {
@@ -459,6 +464,7 @@ async function main() {
     judgeAvg: pairs.some((p) => p.judge) ? Object.fromEntries(["fundamento", "relevancia", "claridad", "razon"].map((k) => { const js = pairs.filter((p) => p.judge); return [k, Math.round((js.reduce((a, p) => a + p.judge[k], 0) / js.length) * 100) / 100]; })) : null,
     judgeErrors,
     autoQuestions,
+    autoNotes: autoNotes.reduce((m: Record<string, number>, k) => ((m[k] = (m[k] ?? 0) + 1), m), {}),
     judgeErrorKinds,
     unchanged: sum("unchanged"),
     lowered: pairs.filter((p) => p.delta < 0).length,

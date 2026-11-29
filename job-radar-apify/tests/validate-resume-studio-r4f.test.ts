@@ -116,3 +116,17 @@ test("R4F-ANSWERS «No» writes nothing; «Sí, JMeter, en esa experiencia» add
   assert.match(after.experience[0].bullets[0].text, /JMeter/);
   assert.equal(after.experience[0].bullets.length, 2, "the performance bullet was rewritten, not duplicated");
 });
+
+import { guardOps } from "../src/lib/resume-tailor/auto-ops.js";
+
+test("R4F-GUARD an answer that would lower the score as a replacement goes in as a NEW bullet; if that still lowers it, it is dropped", () => {
+  const base = cv();
+  const replace: AutoOp = { id: "c", kind: "confirmed", experienceId: "e1", text: "Executed performance testing with JMeter.", before: null, why: "x", tools: ["JMeter"], place: "" };
+  // A score that rewards «payments API» staying in the CV: replacing b1 loses it.
+  const score = (f: ResumeFacts) => (f.experience[0].bullets.some((b) => /payments API/.test(b.text)) ? 10 : 5);
+  const [kept] = guardOps(base, [replace], score);
+  assert.equal(kept.kind === "confirmed" && kept.add, true);
+  assert.equal(replayOps(base, [kept]).experience[0].bullets.length, 3);
+  const strict = (f: ResumeFacts) => (f.experience[0].bullets.length > 2 ? 1 : score(f));
+  assert.deepEqual(guardOps(base, [replace], strict), [], "still lower: dropped");
+});

@@ -23,6 +23,8 @@ export interface AutoResult {
   questions: AutoQuestion[];
   before: number;
   after: number;
+  /** Content-free: what each step answered and why it wasn't applied (evals, logs). */
+  notes: { step: string; status: string; reason?: string }[];
 }
 
 export async function autoTailor(
@@ -44,6 +46,9 @@ export async function autoTailor(
     facts = applyOp(facts, op);
   };
   const cvText = factTexts(base).map((f) => f.text).join("\n");
+  const notes: AutoResult["notes"] = [];
+  const note = (step: string, r: { status: string; reason?: string }, applied: boolean) =>
+    notes.push({ step, status: applied ? "applied" : r.status, ...(r.reason ? { reason: r.reason } : !applied && r.status === "proposal" ? { reason: "lowers_score" } : {}) });
 
   // 1. Tools: the CV already names it → just shown in Skills; otherwise a question.
   for (const card of start.queue) {
@@ -88,9 +93,9 @@ export async function autoTailor(
   // 3. Title, then profile (it sees the bullets above). Applied only if they don't lower the score.
   if (start.queue.some((c) => c.type === "headline")) {
     const r = await proposeCard(gateway, ctx, { card: "headline", jobTitle: job.title, facts });
-    if (r.status === "proposal" && score({ ...facts, basics: { ...facts.basics, headline: r.text } }) >= score(facts)) {
-      push({ id: id("headline"), kind: "headline", text: r.text, before: facts.basics.headline, why: r.why });
-    }
+    const ok = r.status === "proposal" && score({ ...facts, basics: { ...facts.basics, headline: r.text } }) >= score(facts);
+    note("headline", r as { status: string; reason?: string }, ok);
+    if (ok && r.status === "proposal") push({ id: id("headline"), kind: "headline", text: r.text, before: facts.basics.headline, why: r.why });
   }
   if (start.queue.some((c) => c.type === "summary")) {
     const r = await proposeCard(gateway, ctx, {
@@ -100,9 +105,9 @@ export async function autoTailor(
       requirements: start.job.requirements.map((x) => x.text.slice(0, 400)).slice(0, 12),
       facts
     });
-    if (r.status === "proposal" && score({ ...facts, summary: r.text }) >= score(facts)) {
-      push({ id: id("summary"), kind: "summary", text: r.text, before: facts.summary, why: r.why });
-    }
+    const ok = r.status === "proposal" && score({ ...facts, summary: r.text }) >= score(facts);
+    note("summary", r as { status: string; reason?: string }, ok);
+    if (ok && r.status === "proposal") push({ id: id("summary"), kind: "summary", text: r.text, before: facts.summary, why: r.why });
   }
 
   // 4. One list of questions: the vacancy's tools first, then «¿con qué lo hiciste?», then the rest.
@@ -110,7 +115,7 @@ export async function autoTailor(
     (q): AutoQuestion => ({ id: q.id, kind: "activity", question: q.question, label: q.label, options: q.options, suggested: q.experienceId, asked: q.asked })
   );
   const questions = [...toolQs, ...acts.filter((q) => q.asked), ...reqQs, ...acts.filter((q) => !q.asked)].slice(0, MAX_AUTO_QUESTIONS);
-  return { ops, questions, before: score(base), after: score(facts) };
+  return { ops, questions, before: score(base), after: score(facts), notes };
 }
 
 /**
