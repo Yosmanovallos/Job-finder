@@ -54,6 +54,11 @@ export function AutoTailor(props: Props) {
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [showChanges, setShowChanges] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
+  const download = (f: ResumeFacts) => {
+    setDownloaded(true);
+    onDownload(f);
+  };
 
   const post = useCallback(
     async (path: string, body: unknown) => {
@@ -226,14 +231,15 @@ export function AutoTailor(props: Props) {
         {/* Side: one primary action; the rest is optional. Sticky on desktop. */}
         <div className="space-y-3 rs-result-side">
           <div className="rounded-2xl border-2 border-foreground bg-white p-4 ink-card-sm space-y-3">
-            <button className={`${primary} w-full rs-desktop-only`} onClick={() => onDownload(facts)}>Descargar</button>
+            <button className={`${primary} w-full rs-desktop-only`} onClick={() => download(facts)}>Descargar</button>
             <p className="text-sm" style={{ color: "#3d413e" }}>{doneLine}</p>
             {/* Everything else is optional and behind quiet links. */}
             <div className="flex flex-wrap gap-1" style={{ marginLeft: -8 }}>
               {visibleOps.length ? (
                 <button className={quiet} onClick={() => setShowChanges((v) => !v)}>{showChanges ? "Ocultar cambios" : "Ver qué cambió"}</button>
               ) : null}
-              {questions.length && !qOpen ? (
+              {/* Only after the download: the main path is ONE button (owner, 2026-11-29). */}
+              {downloaded && questions.length && !qOpen ? (
                 <button className={quiet} disabled={sending} aria-busy={sending} onClick={() => { setQIndex(0); setQOpen(true); }}>
                   {sending ? "Aplicando…" : "Mejorar más (opcional)"}
                 </button>
@@ -318,7 +324,7 @@ export function AutoTailor(props: Props) {
 
       {/* Mobile: the one action always at hand. */}
       <div className="rs-mobile-only rs-sticky-dl" style={{ padding: "12px 0", background: "linear-gradient(transparent, #f6f6f1 30%)" }}>
-        <button className={`${primary} w-full`} onClick={() => onDownload(facts)}>Descargar</button>
+        <button className={`${primary} w-full`} onClick={() => download(facts)}>Descargar</button>
       </div>
     </div>
   );

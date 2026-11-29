@@ -37,7 +37,7 @@ Evaluación en vivo `ats-live-auto-3` (35 adaptaciones, CV real + 20 vacantes):
 ## 3. Qué se cambió (R4f, rama `codex/resume-studio-r4f`)
 
 1. **El clic ahora adapta de verdad, sin inventar:** nueva operación `order` (`relevanceOrder` en `src/resume-studio/ai/auto-tailor.ts`). En cada trabajo, las viñetas que cubren un requisito de la vacante (cobertura ≥ 0.3, el mismo umbral de «parcial» del puntaje) suben primero; en Habilidades, las que la vacante nombra van primero. Ni una palabra cambia. Simulación sobre las 20 vacantes: 10/20 con cambio visible (QA/Data/Backend: 9–20 viñetas reordenadas); en las no relacionadas no se mueve nada, porque no hay evidencia que subir.
-2. **Pantalla de resultado con una sola acción:** el CV + «Descargar». Una frase de lo que pasó («Listo. Pusimos primero lo que pide la vacante…»). El puntaje solo aparece si subió. «Ver qué cambió» y «Mejorar más (opcional)» son enlaces discretos; «Editar a mano» vive dentro de «Ver qué cambió».
+2. **Pantalla de resultado con una sola acción:** el CV + «Descargar». Una frase de lo que pasó («Listo. Pusimos primero lo que pide la vacante…»). El puntaje solo aparece si subió. «Ver qué cambió» es un enlace discreto («Editar a mano» vive dentro); «Mejorar más (opcional)» solo aparece después de descargar.
 3. **Autorización en una casilla** (antes tres): mismos textos y versión, registrados por propósito; «Guardar en mi cuenta» pasa al diálogo de Autorizaciones.
 4. **Celular:** «Descargar» fijo encima de la barra inferior; sin el botón flotante de opiniones encima.
 5. Arreglo: el nombre de empresa con código interno («1083 … S.A.S.») no se limpiaba (regex sin barras invertidas).
