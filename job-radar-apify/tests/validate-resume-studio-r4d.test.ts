@@ -301,7 +301,7 @@ test("R4D-LANG detector: English/Spanish prose; tools and short headlines don't 
 test("R4D-PROMPTS the five writing prompts carry the CV's language from code and were bumped; the others are untouched", () => {
   assert.deepEqual(
     [CARD_HEADLINE, CARD_REWRITE, CARD_DRAFT, CARD_SUMMARY, CARD_CHAT].map((p) => `${p.id}@${p.version}`),
-    ["card_headline@3", "card_rewrite@3", "card_draft@4", "card_summary@6", "card_chat@4"]
+    ["card_headline@3", "card_rewrite@3", "card_draft@4", "card_summary@7", "card_chat@4"]
   );
   assert.deepEqual([CV_EXTRACT, JOB_REQUIREMENTS, EVIDENCE_MAP].map((p) => `${p.id}@${p.version}`), ["cv_extract@3", "job_requirements@2", "evidence_map@2"]);
   const facts = [{ factId: "b1", section: "bullet" as const, text: "Automated regression tests with Playwright." }];

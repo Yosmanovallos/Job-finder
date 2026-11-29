@@ -118,3 +118,18 @@ test("R4E-DRAFT: losing a tool or number, or adding a tool, is caught; such a te
 test("R4E-DRAFT: an unrelated text is not taken for a rephrase", () => {
   assert.equal(rephraseSource(cv(), "e1", "Coordiné la logística de eventos corporativos."), null);
 });
+
+// R4e — years of experience may only be attached to the area the CV says.
+import { validateProposal, yearsScopeClaims } from "../src/lib/resume-tailor/factuality.js";
+
+test("R4E-YEARS «4 years in technical support» when the CV says «4 years in testing» is caught; the CV's own wording passes", () => {
+  const cvProfile = "QA Engineer and Automation with over 4 years of experience in manual and automated testing for web and mobile applications.";
+  assert.deepEqual(yearsScopeClaims("QA Engineer with over 4 years of experience in manual and automated testing for web applications.", [cvProfile]), []);
+  const bad = yearsScopeClaims("QA Engineer with over 4 years of experience working in technical support and troubleshooting.", [cvProfile]);
+  assert.equal(bad.length, 1);
+  assert.notEqual(validateProposal({ after: "QA Engineer with over 4 years of experience working in technical support.", sources: [cvProfile] }).verdict, "accept");
+  // Spanish too.
+  const es = "Analista con 3 años de experiencia en pruebas de software.";
+  assert.deepEqual(yearsScopeClaims("Analista con 3 años de experiencia en pruebas de software web.", [es]).length, 1);
+  assert.deepEqual(yearsScopeClaims("Analista con 3 años de experiencia en pruebas de software.", [es]), []);
+});

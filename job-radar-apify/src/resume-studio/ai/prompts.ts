@@ -332,7 +332,8 @@ export const CARD_SUMMARY: PromptSpec<{ jobTitle: string; tasks: string[]; facts
   id: "card_summary",
   // v6 (R4e): lead with — and never drop — the CV facts that match this vacancy;
   // the live eval had the same summary for a QA and a backend vacancy.
-  version: 6,
+  // v7 (R4e): years of experience keep the exact area the CV gives them.
+  version: 7,
   alias: "fast",
   maxInputTokens: 5000,
   maxOutputTokens: 600,
@@ -344,6 +345,7 @@ export const CARD_SUMMARY: PromptSpec<{ jobTitle: string; tasks: string[]; facts
         "Primero busca en los hechos lo que más se relaciona con ESTA vacante (herramientas, tareas y resultados que la vacante también nombra) y ponlo en la primera frase; " +
         "no dejes por fuera ningún hecho que la vacante pida. Si la vacante es de otra área, destaca lo transferible que SÍ está en los hechos, sin decir que la persona ya hizo ese cargo. " +
         "No devuelvas el perfil actual igual: reordénalo y enfócalo en esta vacante. " +
+        "Si mencionas años de experiencia, copia TAL CUAL el área que el CV pone junto a esa cifra (p. ej. «4 years of experience in manual and automated testing»): nunca cambies esa área por la de la vacante ni por un sinónimo. " +
         "Los hechos incluyen el perfil actual del CV: sus cifras (por ejemplo, años de experiencia) SÍ se pueden usar tal cual. " +
         "Si preguntas algo, hazlo como a una persona que busca empleo, sin mencionar «hechos», «instrucciones» ni el formato. " +
         "Describe lo que la persona HIZO con los verbos y sustantivos de sus hechos; no la califiques (nada de «experta», «sólida», «amplia», «exitosa», «líder») y no menciones " +
