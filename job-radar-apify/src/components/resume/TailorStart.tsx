@@ -321,7 +321,7 @@ export function TailorStart({
           </div>
         ) : (
           <p className="text-xs" style={{ color: "#5a605b" }}>
-            {consentBlock ? "Primero marca las autorizaciones de arriba." : !jobReady ? "Falta el link de la vacante." : !cvReady ? "Falta tu hoja de vida." : "Puedes deshacer cualquier cambio."}
+            {consentBlock ? "Primero marca la casilla de arriba." : !jobReady ? "Falta el link de la vacante." : !cvReady ? "Falta tu hoja de vida." : "Puedes deshacer cualquier cambio."}
           </p>
         )}
       </div>
