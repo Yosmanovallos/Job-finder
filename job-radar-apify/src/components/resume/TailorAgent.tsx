@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { Link } from "react-router-dom";
 import { ResumeTemplate } from "./ResumeTemplate.js";
 import type { ResumeFacts, ResumeTemplateId } from "../../lib/resume-studio.js";
-import { applyBullet, applyDraft, applyHeadline, applySummary, confirmSkill, MAX_CHAT_TURNS, rephraseProblem, rephraseSource, requirementGaps, toolAnswer, type Card } from "../../lib/resume-tailor/cards.js";
+import { applyBullet, applyDraft, applyHeadline, applySummary, confirmSkill, guardedDraft, KEPT_ORIGINAL_WHY, MAX_CHAT_TURNS, rephraseProblem, rephraseSource, requirementGaps, toolAnswer, type Card } from "../../lib/resume-tailor/cards.js";
 import { computeEvidence, type Citation } from "../../lib/resume-tailor/evidence.js";
 import type { Claim } from "../../lib/resume-tailor/factuality.js";
 import type { JobAnalysis } from "../../lib/resume-tailor/requirements.js";
@@ -514,7 +514,12 @@ function ActiveCard({
             ? { adaptationId: start.adaptationId, card: "headline", jobTitle: job.title, facts }
             : { adaptationId: start.adaptationId, card: "summary", jobTitle: job.title, tasks: start.job.tasks, requirements: start.job.requirements.map((r) => r.text.slice(0, 400)).slice(0, 12), facts },
           signal
-        )
+        ).then((r) => {
+          // R4e: a title or profile that would LOWER the compatibility is not offered.
+          if (r.data?.status !== "proposal" || typeof r.data.text !== "string") return r;
+          const next = isHeadline ? applyHeadline(facts, r.data.text) : applySummary(facts, r.data.text);
+          return scoreOf(next) < scoreOf(facts) ? { ...r, data: { status: "discarded", claims: [], reason: "weaker" } } : r;
+        })
       }
       chatContext={{ adaptationId: start.adaptationId, facts, experienceId: null, answer: "" }}
       facts={facts}
@@ -1427,7 +1432,12 @@ function MappingCard({
           cardType="rewrite"
           request={(signal) =>
             draft && experienceId
-              ? post("/tailor/card", { adaptationId: start.adaptationId, card: "draft", requirement: card.requirement, facts, experienceId }, signal)
+              ? post("/tailor/card", { adaptationId: start.adaptationId, card: "draft", requirement: card.requirement, facts, experienceId }, signal).then((r) => {
+                  // R4e: a rewrite that would LOWER the compatibility shows the original bullet instead.
+                  if (r.data?.status !== "proposal" || typeof r.data.text !== "string") return r;
+                  const g = guardedDraft(facts, experienceId, r.data.text, (f) => scoreOf(f));
+                  return g.kept ? { ...r, data: { ...r.data, text: g.text, why: KEPT_ORIGINAL_WHY } } : r;
+                })
               : post("/tailor/card", { adaptationId: start.adaptationId, card: "rewrite", requirement: card.requirement, facts, experienceId, answer: submitted.text }, signal)
           }
           chatContext={{ adaptationId: start.adaptationId, facts, experienceId, answer: draft ? "" : submitted.text }}

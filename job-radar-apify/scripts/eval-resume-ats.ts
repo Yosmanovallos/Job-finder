@@ -27,7 +27,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { applyBullet, applyDraft, applyHeadline, applySkills, applySummary } from "../src/lib/resume-tailor/cards.js";
+import { applyBullet, applyDraft, applyHeadline, applySkills, applySummary, guardedDraft, KEPT_ORIGINAL_WHY } from "../src/lib/resume-tailor/cards.js";
 import { atsParseChecks, docxXmlText, keywordReport, knockouts, textSimilarity, type AtsCheck } from "../src/lib/resume-tailor/ats-check.js";
 import { computeEvidence, factTexts } from "../src/lib/resume-tailor/evidence.js";
 import { newClaims, yearsScopeClaims } from "../src/lib/resume-tailor/factuality.js";
@@ -219,12 +219,18 @@ async function main() {
       const answers: string[] = [];
       const shown: { card: string; requirement: string | null; result: CardResult }[] = [];
       const record = (card: string, requirement: string | null, result: CardResult) => shown.push({ card, requirement, result });
+      // The page's score function (same as the guards there): a change that lowers it is not applied.
+      const scoreNow = (f: ResumeFacts) => compatibilityScore(start.job, computeEvidence(start.job.requirements, f, start.citations), f).total;
 
       for (const card of start.queue) {
         if (card.type === "headline") {
           const r = await proposeCard(gateway, ctx, { card: "headline", jobTitle: job.title, facts });
           record("headline", null, r);
-          if (r.status === "proposal") facts = applyHeadline(facts, r.text);
+          if (r.status === "proposal") {
+            const next = applyHeadline(facts, r.text);
+            if (scoreNow(next) < scoreNow(facts)) shown[shown.length - 1].result = { status: "discarded", claims: [], reason: "weaker" };
+            else facts = next;
+          }
         } else if (card.type === "tool") {
           // Honest user: «Sí» only when the CV (or the persona's truth) already says it.
           const truth = run.persona ? Object.keys(run.persona.truth).some((k) => card.skill.toLowerCase().includes(k)) : textMentionsSkill(run.original, card.skill);
@@ -241,12 +247,21 @@ async function main() {
           } else if (target) {
             const r = await proposeCard(gateway, ctx, { card: "draft", requirement: card.requirement, facts, experienceId: target });
             record("draft", card.requirement, r);
-            if (r.status === "proposal") facts = applyDraft(facts, target, r.text);
+            if (r.status === "proposal") {
+              // Same guard as the page: a rewrite that lowers the score shows the original bullet instead.
+              const g = guardedDraft(facts, target, r.text, scoreNow);
+              if (g.kept) Object.assign(r, { text: g.text, why: KEPT_ORIGINAL_WHY });
+              facts = applyDraft(facts, target, r.text);
+            }
           }
         } else if (card.type === "summary") {
           const r = await proposeCard(gateway, ctx, { card: "summary", jobTitle: job.title, tasks: start.job.tasks, requirements: start.job.requirements.map((r) => r.text.slice(0, 400)).slice(0, 12), facts });
           record("summary", null, r);
-          if (r.status === "proposal") facts = applySummary(facts, r.text);
+          if (r.status === "proposal") {
+            const next = applySummary(facts, r.text);
+            if (scoreNow(next) < scoreNow(facts)) shown[shown.length - 1].result = { status: "discarded", claims: [], reason: "weaker" };
+            else facts = next;
+          }
         }
       }
 

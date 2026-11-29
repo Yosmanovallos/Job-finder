@@ -1,5 +1,6 @@
 import { emptyResumeFacts, newFactId, resumeFactsSchema, type ResumeFacts } from "../../lib/resume-studio.js";
 import { buildQueue, rephraseProblem, rephraseSource, tidyUserBullet, type Card } from "../../lib/resume-tailor/cards.js";
+import { textSimilarity } from "../../lib/resume-tailor/ats-check.js";
 import { computeEvidence, factTexts, verifyCitations, type Citation, type FactText, type RequirementEvidence } from "../../lib/resume-tailor/evidence.js";
 import { newClaims, validateProposal, type Claim } from "../../lib/resume-tailor/factuality.js";
 import { acceptModelRequirements, analyzeJob, type JobAnalysis } from "../../lib/resume-tailor/requirements.js";
@@ -417,10 +418,10 @@ export function profileLoss(current: string, proposed: string, headline: string,
   return { weaker: summaryFocus(proposed, headline, jobTitle, targets) < summaryFocus(current, headline, jobTitle, targets), keep };
 }
 
-/** R4e: a «proposal» identical to what the CV already says is not a change: not shown as one. */
+/** R4e: a «proposal» identical (or ≥ 90 % the same words) to what the CV already says is not a change: not shown as one. */
 function unchangedOr(current: string, result: CardResult): CardResult {
   const same = (v: string) => normalizeText(v).replace(/[^a-z0-9]+/g, " ").trim();
-  if (result.status === "proposal" && current.trim() && same(result.text) === same(current)) return { status: "discarded", claims: [], reason: "unchanged" };
+  if (result.status === "proposal" && current.trim() && (same(result.text) === same(current) || textSimilarity(result.text, current) >= 0.9)) return { status: "discarded", claims: [], reason: "unchanged" };
   return result;
 }
 

@@ -133,3 +133,16 @@ test("R4E-YEARS «4 years in technical support» when the CV says «4 years in t
   assert.deepEqual(yearsScopeClaims("Analista con 3 años de experiencia en pruebas de software web.", [es]).length, 1);
   assert.deepEqual(yearsScopeClaims("Analista con 3 años de experiencia en pruebas de software.", [es]), []);
 });
+
+import { guardedDraft, KEPT_ORIGINAL_WHY } from "../src/lib/resume-tailor/cards.js";
+
+test("R4E-GUARD a rewrite that would LOWER the score shows the original bullet instead; one that doesn't is kept", () => {
+  const f = cv();
+  const original = f.experience[0].bullets[0].text; // «Diseñé casos de prueba para la API de pagos con Postman.»
+  const rewrite = "Diseñé casos de prueba de la API con Postman.";
+  // A score that rewards the word «pagos»: dropping it lowers the score.
+  const score = (x: typeof f) => (x.experience[0].bullets.some((b) => /pagos/.test(b.text)) ? 10 : 5);
+  assert.deepEqual(guardedDraft(f, "e1", rewrite, score), { text: original, kept: true });
+  assert.deepEqual(guardedDraft(f, "e1", rewrite, () => 7), { text: rewrite, kept: false });
+  assert.ok(KEPT_ORIGINAL_WHY.length > 20);
+});

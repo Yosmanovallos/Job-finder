@@ -264,6 +264,25 @@ export function applyDraft(facts: ResumeFacts, experienceId: string, text: strin
   return next;
 }
 
+/**
+ * R4e: a rewritten bullet must never LOWER the compatibility score (the live
+ * eval had 41 → 38 when a rewrite dropped words a must-have requirement was
+ * matched on). `score` is the page's own score function. If the rewrite lowers
+ * it, the ORIGINAL bullet goes to the top unchanged instead.
+ */
+export function guardedDraft(
+  facts: ResumeFacts,
+  experienceId: string,
+  text: string,
+  score: (f: ResumeFacts) => number
+): { text: string; kept: boolean } {
+  const source = rephraseSource(facts, experienceId, text);
+  if (!source || rephraseProblem(source.text, text)) return { text, kept: false };
+  return score(applyDraft(facts, experienceId, text)) < score(facts) ? { text: source.text, kept: true } : { text, kept: false };
+}
+
+export const KEPT_ORIGINAL_WHY = "Tu viñeta original muestra más de lo que pide la vacante: la subimos al primer lugar, sin cambios.";
+
 export function applyBullet(facts: ResumeFacts, target: { experienceId: string } | { elsewhere: string }, text: string): ResumeFacts {
   const next = structuredClone(facts);
   const bullet = { id: newFactId("b"), source: "user" as const, sourceSpan: null, text: text.trim().slice(0, 300) };

@@ -407,8 +407,8 @@ test("R4D-CITED profile/title drop a cited id that doesn't exist (the text is st
   assert.deepEqual(citedIds(["[b-1]", " exp-1 ", "b-zzz"], { card: "summary", jobTitle: "x", tasks: [], facts: cv }, known), { ids: ["b-1", "exp-1"], dropped: 1 });
   assert.deepEqual(citedIds(["b-zzz"], { card: "draft", requirement: "x", facts: cv, experienceId: "exp-1" }, known), { ids: ["b-zzz"], dropped: 0 });
   const summary = "QA engineer with experience in functional and regression testing of web applications and the automation of test suites.";
-  // R4e: a text equal to the current profile is «unchanged»; this one reorders it.
-  const ok = gatewayWith(async () => answer("Functional and regression testing of web applications and the automation of test suites, as a QA engineer.", ["summary", "b-invented"]));
+  // R4e: a text equal to the current profile is «unchanged»; this one leads with the Playwright bullet.
+  const ok = gatewayWith(async () => answer("QA engineer who automated end-to-end regression tests with Playwright and TypeScript for the customer web app.", ["summary", "b-invented"]));
   const r = await proposeCard(ok.gateway, ctx, { card: "summary", jobTitle: "QA Engineer", tasks: [], facts: cv });
   assert.equal(r.status, "proposal");
   assert.deepEqual(r.status === "proposal" && r.supportingFactIds, ["summary"]);
