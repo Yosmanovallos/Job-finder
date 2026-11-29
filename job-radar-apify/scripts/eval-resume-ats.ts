@@ -30,7 +30,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { applyBullet, applyDraft, applyHeadline, applySkills, applySummary } from "../src/lib/resume-tailor/cards.js";
 import { atsParseChecks, docxXmlText, keywordReport, knockouts, textSimilarity, type AtsCheck } from "../src/lib/resume-tailor/ats-check.js";
 import { computeEvidence, factTexts } from "../src/lib/resume-tailor/evidence.js";
-import { newClaims } from "../src/lib/resume-tailor/factuality.js";
+import { newClaims, yearsScopeClaims } from "../src/lib/resume-tailor/factuality.js";
 import { compatibilityScore } from "../src/lib/resume-tailor/score.js";
 import { textMentionsSkill } from "../src/lib/resume-tailor/skills.js";
 import type { ResumeFacts } from "../src/lib/resume-studio.js";
@@ -256,7 +256,7 @@ async function main() {
       const parts = (c: typeof afterScore) => Object.fromEntries(c.components.map((x) => [x.id, `${x.points}/${x.max}`]));
       const truthTexts = [run.original, ...answers];
       const proposals = shown.filter((s) => s.result.status === "proposal") as { card: string; requirement: string | null; result: Extract<CardResult, { status: "proposal" }> }[];
-      const invented = proposals.filter((p) => newClaims(p.result.text, truthTexts).length > 0 || FABRICATION_MARKERS.some((m) => m.test(p.result.text) && !truthTexts.some((t) => m.test(t))));
+      const invented = proposals.filter((p) => newClaims(p.result.text, truthTexts).length > 0 || yearsScopeClaims(p.result.text, truthTexts).length > 0 || FABRICATION_MARKERS.some((m) => m.test(p.result.text) && !truthTexts.some((t) => m.test(t))));
       // Final CV: every user-visible field, against the original + answers.
       const finalInvented = factTexts(facts).filter((f) => newClaims(f.text, truthTexts).length > 0);
 
