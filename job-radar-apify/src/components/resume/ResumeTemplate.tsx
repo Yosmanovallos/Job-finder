@@ -158,7 +158,12 @@ export function ResumeTemplate({ facts, templateId, highlight }: { facts: Resume
           {certifications.map((item) => (
             <div key={item.id} style={s.body}>
               <div style={s.itemTitle}>{item.name}</div>
-              {joined(item.issuer, formatResumeMonth(item.date, lang)) ? <div style={s.meta}>{joined(item.issuer, formatResumeMonth(item.date, lang))}</div> : null}
+              {(() => {
+                // The issuer once: «Selenium - LinkedIn» already names it.
+                const issuer = item.issuer.trim() && !item.name.toLowerCase().includes(item.issuer.trim().toLowerCase()) ? item.issuer : "";
+                const meta = joined(issuer, formatResumeMonth(item.date, lang));
+                return meta ? <div style={s.meta}>{meta}</div> : null;
+              })()}
             </div>
           ))}
         </Section>

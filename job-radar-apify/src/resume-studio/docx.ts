@@ -89,7 +89,9 @@ export function buildResumeDocumentXml(facts: ResumeFacts, templateId: ResumeTem
   if (facts.certifications.length) {
     section(t.certifications);
     for (const item of facts.certifications) {
-      const meta = joined(item.issuer, formatResumeMonth(item.date, lang));
+      // R4f: the issuer once («Selenium - LinkedIn» already names it), same as the preview.
+      const issuer = item.issuer.trim() && !item.name.toLowerCase().includes(item.issuer.trim().toLowerCase()) ? item.issuer : "";
+      const meta = joined(issuer, formatResumeMonth(item.date, lang));
       body.push(paragraph([{ text: item.name, bold: true }, { text: meta ? ` · ${meta}` : "", size: size - 2 }]));
     }
   }

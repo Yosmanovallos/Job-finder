@@ -944,6 +944,16 @@ function ConsentStep({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ready = consent.items.filter((i) => i.required).every((i) => checked[i.purpose]);
+  // R4f: on the start screen there is no «Aceptar» button: checking the two required
+  // boxes IS the acceptance (one click less). The optional «guardar» box comes first.
+  const items = inDialog ? consent.items : [...consent.items].sort((a, b) => Number(a.required) - Number(b.required));
+  const autoSent = useRef(false);
+  useEffect(() => {
+    if (inDialog || !ready || busy || autoSent.current) return;
+    autoSent.current = true;
+    void submit();
+    // eslint-disable-next-line
+  }, [ready]);
 
   const submit = async () => {
     const storageOff = consent.storage && !checked.cloud_storage;
@@ -972,12 +982,12 @@ function ConsentStep({
     <section className={inDialog ? "space-y-3" : "ink-card-sm rounded-2xl bg-white p-4 md:p-5 space-y-3"} aria-label="Autorizaciones">
       {inDialog ? null : (
         <div>
-          <h2 className="text-lg font-bold" style={{ lineHeight: 1.25 }}>Antes de empezar</h2>
-          <p className="text-sm" style={{ color: "#3d413e" }}>Necesitamos tu autorización para leer tu hoja de vida y la vacante. Ninguna casilla viene marcada.</p>
+          <p className="font-semibold">Para empezar, marca las dos autorizaciones</p>
+          <p className="text-xs" style={{ color: "#5a605b" }}>Las necesitamos para leer tu hoja de vida y la vacante. Ninguna viene marcada.</p>
         </div>
       )}
       <div className="space-y-3">
-        {consent.items.map((item) => (
+        {items.map((item) => (
           <div key={item.purpose}>
             <label className="flex items-start gap-2 text-sm">
               <input
@@ -998,9 +1008,13 @@ function ConsentStep({
         ))}
         <p className="text-xs text-muted-foreground">Versión del texto: {consent.policyVersion}</p>
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-        <button className={primaryButtonClass} disabled={!ready || busy} onClick={() => void submit()}>
-          {inDialog ? "Guardar autorización" : "Aceptar y continuar"}
-        </button>
+        {inDialog ? (
+          <button className={primaryButtonClass} disabled={!ready || busy} onClick={() => void submit()}>
+            Guardar autorización
+          </button>
+        ) : busy ? (
+          <p className="text-sm" role="status">Guardando…</p>
+        ) : null}
       </div>
     </section>
   );

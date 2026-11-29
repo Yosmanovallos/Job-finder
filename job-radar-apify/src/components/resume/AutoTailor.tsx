@@ -101,6 +101,8 @@ export function AutoTailor(props: Props) {
 
 
 
+  // ATS legal names come with internal codes («1083 Amadeus IT Group Colombia, S.A.S.»): show the plain name.
+  const company = (job.company ?? "").replace(/^d+s+/, "").replace(/,?s*S.?A.?S.?$/i, "").trim();
   const box = "max-w-xl mx-auto rounded-2xl border-2 border-foreground bg-white p-5 ink-card-sm space-y-3";
 
   if (error) {
@@ -120,7 +122,7 @@ export function AutoTailor(props: Props) {
     return (
       <div className={box} aria-busy="true">
         <h2 className="text-lg font-bold">Adaptando tu hoja de vida…</h2>
-        <p className="text-sm" style={{ color: "#3d413e" }}>{job.company ? `${job.title} · ${job.company}` : job.title}</p>
+        <p className="text-sm" style={{ color: "#3d413e" }}>{company ? `${job.title} · ${company}` : job.title}</p>
         <div className="rs-skel" style={{ height: 8, borderRadius: 999 }} aria-hidden="true" />
         <Steps labels={["Leyendo la vacante", "Mejorando tu hoja de vida", "Revisando que todo sea cierto"]} current={loadingStep} done={false} />
         <p className="text-xs" style={{ color: "#5a605b" }}>Unos 30 segundos. Solo usamos lo que dice tu hoja de vida.</p>
@@ -192,11 +194,12 @@ export function AutoTailor(props: Props) {
           <p className="text-sm" style={{ color: "#5a605b" }}>Tu hoja de vida para</p>
           <h2 className="font-bold rs-title" style={{ overflowWrap: "anywhere" }}>
             {job.title}
-            {job.company ? <span style={{ color: "#5a605b", fontWeight: 600 }}> · {job.company}</span> : null}
+            {company ? <span style={{ color: "#5a605b", fontWeight: 600 }}> · {company}</span> : null}
           </h2>
         </div>
-        <div className="rounded-full border-2 border-foreground bg-white px-3 py-1 text-sm font-semibold" aria-label={`Compatibilidad de ${before} a ${now}`}>
-          Compatibilidad <span className="rs-num">{before}%</span> → <span className="rs-num" style={{ color: now > before ? "#0f6b4f" : undefined }}>{now}%</span>
+        <div className="rounded-full border-2 border-foreground bg-white px-3 py-1 text-sm font-semibold" aria-label={now > before ? `Compatibilidad de ${before} a ${now}` : `Compatibilidad ${now}`}>
+          {/* «49 → 49» reads as «nothing happened»: an unchanged score shows once. */}
+          Compatibilidad {now > before ? <><span className="rs-num">{before}%</span> → </> : null}<span className="rs-num" style={{ color: now > before ? "#0f6b4f" : undefined }}>{now}%</span>
         </div>
       </div>
 
@@ -229,7 +232,7 @@ export function AutoTailor(props: Props) {
           {questions.length && !qOpen ? (
             <div className="rounded-2xl border-2 border-foreground bg-white p-4 ink-card-sm space-y-2">
               <p className="font-semibold">¿Quieres subir más tu compatibilidad?</p>
-              <p className="text-sm" style={{ color: "#5a605b" }}>{questions.length === 1 ? "Una pregunta rápida." : `${questions.length} preguntas rápidas, con un toque.`}</p>
+              <p className="text-sm" style={{ color: "#5a605b" }}>{questions.length === 1 ? "Una pregunta rápida." : `${questions.length} preguntas rápidas. Puedes saltar las que quieras.`}</p>
               <button className={`${primary} w-full`} style={{ fontSize: 15 }} disabled={sending} aria-busy={sending} onClick={() => { setQIndex(0); setQOpen(true); }}>
                 {sending ? "Aplicando…" : "Responder"}
               </button>
