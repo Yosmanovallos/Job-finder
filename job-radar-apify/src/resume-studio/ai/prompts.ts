@@ -249,6 +249,7 @@ export const proposalOutput = z
   .object({ text: text(1200), supportingFactIds: supporting, why: text(300), question: text(300) })
   .refine((o) => o.text.length > 0 || o.question.length > 0);
 export type ProposalOutput = z.infer<typeof proposalOutput>;
+export const draftOutput = z.object({ text: text(1200), supportingFactIds: supporting, why: text(300), question: text(300) });
 
 const ASK_INSTEAD =
   "Si para cumplir la tarea necesitas un dato que no está (una cifra, una herramienta, un logro), NO lo escribas: deja \"text\" con la mejor versión sin ese dato " +
@@ -303,18 +304,25 @@ export const CARD_REWRITE: PromptSpec<{ requirement: string; experience: FactTex
 // The validator checks the draft against that experience's facts only.
 export const CARD_DRAFT: PromptSpec<{ requirement: string; experience: FactText[]; language: WritingLanguage }, ProposalOutput> = {
   id: "card_draft",
-  version: 3,
+  // v4 (R4e): rewrite THE bullet that proves the requirement, in the vacancy's
+  // words, instead of copying it; a far-fetched link becomes a question.
+  // v5 (R4e): never borrow requirement phrases the CV doesn't say.
+  version: 5,
   alias: "rewrite",
   maxInputTokens: 2500,
   maxOutputTokens: 300,
-  schema: proposalOutput,
+  // R4e: no refine — an answer with neither text nor question becomes a question in the service, not an error.
+  schema: draftOutput,
   render: ({ requirement, experience, language }) => ({
     system: system(
-      "Redacta UNA viñeta de experiencia (máximo 220 caracteres) para la hoja de vida, en primera persona y empezando con un verbo en pasado (p. ej. «Realicé», «Automaticé», «Performed»), " +
-        "que muestre el requisito de la vacante usando SOLO lo que ya dicen los hechos de esa experiencia: conserva sus palabras, cifras y herramientas tal cual y no agregues otras. " +
-        "Si algún hecho se relaciona aunque sea en parte con el requisito, escribe la viñeta con él (no preguntes). " +
-        "Solo si NINGÚN hecho se relaciona, deja \"text\" vacío y escribe en \"question\" una pregunta corta. " +
-        "\"supportingFactIds\" son los ids de los hechos que usaste. \"why\" dice en una frase corta qué parte del requisito muestra.",
+      "Tu tarea: elegir LA viñeta de esa experiencia que DEMUESTRA el requisito de la vacante y REESCRIBIRLA (máximo 220 caracteres) para que un reclutador vea de inmediato que cumple ese requisito. " +
+        "Cómo reescribir: empieza con un verbo en pasado (p. ej. «Validé», «Automaticé», «Performed»); pon primero lo que pide el requisito; usa las palabras del requisito SOLO cuando nombran exactamente " +
+        "la misma actividad que la viñeta ya describe; conserva TODAS sus herramientas, cifras y resultados tal cual; no agregues herramientas, cifras, cargos, empresas, tareas ni resultados que la viñeta no tenga. " +
+        "No copies la viñeta igual: si ya dice todo, reordénala para que el requisito quede al inicio. " +
+        "NO agregues frases del requisito que la viñeta no dice (cualidades, logros o resultados como «actionable insights», «attention to detail», «service excellence»): si el requisito es una cualidad, muestra la viñeta tal cual. " +
+        "Relación REAL o pregunta: la viñeta debe mostrar la misma habilidad o tarea, no algo parecido. Ejemplos de relación falsa: automatizar con RPA NO demuestra «sistemas distribuidos»; " +
+        "revisar logs NO demuestra usar Jenkins o Splunk; vender NO demuestra contabilidad. Si ninguna viñeta lo demuestra de verdad, deja \"text\" vacío y escribe en \"question\" una pregunta corta y concreta. " +
+        "\"supportingFactIds\" = el id de la viñeta que reescribiste (y otros que usaste). \"why\" (en español, una frase) dice qué parte del requisito demuestra y con qué.",
       '{"text":"","supportingFactIds":[],"why":"","question":""}',
       language
     ),
@@ -322,16 +330,28 @@ export const CARD_DRAFT: PromptSpec<{ requirement: string; experience: FactText[
   })
 };
 
-export const CARD_SUMMARY: PromptSpec<{ jobTitle: string; tasks: string[]; facts: FactText[]; language: WritingLanguage }, ProposalOutput> = {
+export const CARD_SUMMARY: PromptSpec<{ jobTitle: string; tasks: string[]; facts: FactText[]; language: WritingLanguage; keep?: string[]; requirements?: string[]; avoid?: string[] }, ProposalOutput> = {
   id: "card_summary",
-  version: 5,
+  // v6 (R4e): lead with — and never drop — the CV facts that match this vacancy;
+  // the live eval had the same summary for a QA and a backend vacancy.
+  // v7 (R4e): years of experience keep the exact area the CV gives them.
+  // v8 (R4e): never copy the vacancy's phrases the CV doesn't say (an «avoid» list on retry).
+  version: 8,
   alias: "fast",
   maxInputTokens: 5000,
-  maxOutputTokens: 600,
+  // R4e: 600 truncated twice in the live eval (long «why» + text); 900 leaves room.
+  maxOutputTokens: 900,
   schema: proposalOutput,
-  render: ({ jobTitle, tasks, facts, language }) => ({
+  render: ({ jobTitle, tasks, facts, language, keep, requirements, avoid }) => ({
     system: system(
+      (avoid?.length ? `PROHIBIDO usar estas palabras de la vacante, porque el CV no las dice: ${avoid.join(", ")}. ` : "") +
+      (keep?.length ? `OBLIGATORIO: el perfil debe conservar estas palabras que la vacante pide y el perfil actual ya tiene: ${keep.join(", ")}. ` : "") +
       "Redacta un perfil profesional de 2 a 4 frases (máximo 500 caracteres) enfocado en el cargo y las tareas de la vacante, usando SOLO lo que dicen los hechos del CV. " +
+        "Primero busca en los hechos lo que más se relaciona con ESTA vacante (herramientas, tareas y resultados que la vacante también nombra) y ponlo en la primera frase; " +
+        "no dejes por fuera ningún hecho que la vacante pida. Si la vacante es de otra área, destaca lo transferible que SÍ está en los hechos, sin decir que la persona ya hizo ese cargo. " +
+        "No devuelvas el perfil actual igual: reordénalo y enfócalo en esta vacante. " +
+        "NO copies frases de la vacante que los hechos no dicen (cualidades, logros, ambientes de trabajo, p. ej. «actionable insights», «fast-paced environment», «attention to detail»): usa solo las palabras de los hechos. " +
+        "Si mencionas años de experiencia, copia TAL CUAL el área que el CV pone junto a esa cifra (p. ej. «4 years of experience in manual and automated testing»): nunca cambies esa área por la de la vacante ni por un sinónimo. " +
         "Los hechos incluyen el perfil actual del CV: sus cifras (por ejemplo, años de experiencia) SÍ se pueden usar tal cual. " +
         "Si preguntas algo, hazlo como a una persona que busca empleo, sin mencionar «hechos», «instrucciones» ni el formato. " +
         "Describe lo que la persona HIZO con los verbos y sustantivos de sus hechos; no la califiques (nada de «experta», «sólida», «amplia», «exitosa», «líder») y no menciones " +
@@ -341,7 +361,7 @@ export const CARD_SUMMARY: PromptSpec<{ jobTitle: string; tasks: string[]; facts
       language
     ),
     user:
-      `Cargo y tareas de la vacante:\n${fence("VACANTE", `${jobTitle}\n${tasks.slice(0, 8).map((t) => `- ${t}`).join("\n")}`)}\n\n` +
+      `Cargo, tareas y requisitos de la vacante:\n${fence("VACANTE", `${jobTitle}\n${[...tasks.slice(0, 8), ...(requirements ?? []).slice(0, 8)].map((t) => `- ${t}`).join("\n")}`)}\n\n` +
       `Hechos del CV:\n${fence("CV", clip(factLines(facts), 10000))}\n\nDevuelve el JSON.`
   })
 };

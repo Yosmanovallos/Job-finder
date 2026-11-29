@@ -230,3 +230,22 @@ test("RS2-FILE-NATIVE pdf.js's optional native canvas is blocked by the owner's 
   const require = createRequire(new URL("../node_modules/pdfjs-dist/package.json", import.meta.url));
   assert.throws(() => require("@napi-rs/canvas"), /intentionally not installed/);
 });
+
+test("R4E-PDF: random binary bytes in a compressed stream that spell «/JS» are not «active content»; a faked text stream still hides nothing", async () => {
+  const { precheckPdf, withoutStreamBodies } = await import("../src/resume-studio/cv-pdf.js");
+  // A binary (font-like) stream whose bytes happen to contain «/JS ».
+  const noise = Buffer.alloc(400);
+  for (let i = 0; i < noise.length; i++) noise[i] = 0x80 + ((i * 37) % 120);
+  noise.write("/JS ", 200, "latin1");
+  const binary = Buffer.concat([
+    Buffer.from(`30 0 obj\n<< /Length ${noise.length} >>\nstream\n`, "latin1"),
+    noise,
+    Buffer.from("\nendstream\nendobj", "latin1")
+  ]).toString("latin1");
+  const pdf = makePdf({ extraObjects: [binary] });
+  assert.doesNotThrow(() => precheckPdf(pdf), "binary stream data is not a JavaScript action");
+  // «stream … endstream» faked as TEXT around an action: still scanned, still rejected.
+  const fake = "40 0 obj\n<< /Note (stream\n) /S /JavaScript /JS (app.alert\(1\)) /End (endstream) >>\nendobj";
+  assert.match(withoutStreamBodies(fake), /\/JS/);
+  assert.equal(await rejection(makePdf({ catalogExtra: "/OpenAction 40 0 R", extraObjects: [fake] })), "active_content");
+});

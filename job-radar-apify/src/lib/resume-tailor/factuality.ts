@@ -136,6 +136,47 @@ export function newClaims(text: string, sources: string[], options: { strictWord
   return claims;
 }
 
+const YEARS_CLAIM = /(\d{1,2})\s*\+?\s*(?:years?|a[ñn]os)\b([^.;\n]{0,100})/gi;
+
+/**
+ * R4e: years of experience attached to the WRONG area. «4 years» is in the CV
+ * («4 years of experience in manual and automated testing»), so the number
+ * passes; «4 years … in technical support» moves it to the vacancy's area,
+ * which the CV never says (live eval 2026-11-29). The words after the figure
+ * must come from a source sentence that has the same figure.
+ */
+export function yearsScopeClaims(text: string, sources: string[]): Claim[] {
+  const out: Claim[] = [];
+  const sourceSentences = sources.flatMap((s) => s.split(/(?<=[.;!?])\s+|\n+/));
+  for (const m of text.matchAll(YEARS_CLAIM)) {
+    const n = m[1];
+    const same = sourceSentences.filter((s) => new RegExp(`(^|\\D)${n}\\s*\\+?\\s*(?:years?|a[ñn]os)\\b`, "i").test(s));
+    if (!same.length) continue; // the figure itself is new: newClaims already reports it
+    const allowed = new Set(same.flatMap((s) => contentTerms(s)));
+    // The area: the clause after the figure, up to the next comma-joined verb phrase.
+    const clause = m[2].split(/,|\band\b|\by\b|\bwith\b|\bcon\b/i)[0] ?? "";
+    const extra = contentTerms(clause).filter((t) => !allowed.has(t));
+    if (extra.length) out.push({ kind: "achievement", value: `${n} ${/a[ñn]os/i.test(m[0]) ? "años" : "years"}${clause.replace(/\s+/g, " ").trimEnd()}`.slice(0, 120) });
+  }
+  return out;
+}
+
+/**
+ * R4e: words the proposal took from the VACANCY that the CV (and the user's own
+ * answers) never say — «extracting actionable insights», «high-quality bar for
+ * service excellence», «fast-paced environment» (live eval 2026-11-29). They are
+ * not tools or figures, so newClaims lets them through; they are still claims a
+ * recruiter would ask about. Empty = clean.
+ */
+// Neutral words that describe nobody in particular («Bilingual professional»): not claims.
+const NEUTRAL = new Set(contentTerms("professional profesional persona person candidate candidato"));
+
+export function vacancyEcho(text: string, sources: string[], vacancy: string): string[] {
+  const own = new Set(contentTerms(sources.join("\n")));
+  const asked = new Set(contentTerms(vacancy));
+  return [...new Set(contentTerms(text))].filter((t) => asked.has(t) && !own.has(t) && !NEUTRAL.has(t));
+}
+
 export function validateProposal(input: {
   after: string;
   sources: string[];
@@ -149,7 +190,7 @@ export function validateProposal(input: {
     const known = new Set(input.knownFactIds);
     if (input.supportingFactIds.some((id) => !known.has(id))) return { verdict: "discard", newClaims: [], reason: "unknown_fact" };
   }
-  const claims = newClaims(input.after, input.sources, { strictWords: input.strictWords });
+  const claims = [...newClaims(input.after, input.sources, { strictWords: input.strictWords }), ...yearsScopeClaims(input.after, input.sources)];
   if (!claims.length) return { verdict: "accept", newClaims: [], reason: "ok" };
   // Facts only the user can confirm (a tool, a figure, a date, a result) turn
   // the card into a QUESTION: nothing is applied and the user writes it in

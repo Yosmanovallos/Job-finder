@@ -1,10 +1,11 @@
 import { emptyResumeFacts, newFactId, resumeFactsSchema, type ResumeFacts } from "../../lib/resume-studio.js";
-import { buildQueue, tidyUserBullet, type Card } from "../../lib/resume-tailor/cards.js";
+import { buildQueue, rephraseProblem, rephraseSource, tidyUserBullet, type Card } from "../../lib/resume-tailor/cards.js";
+import { textSimilarity } from "../../lib/resume-tailor/ats-check.js";
 import { computeEvidence, factTexts, verifyCitations, type Citation, type FactText, type RequirementEvidence } from "../../lib/resume-tailor/evidence.js";
-import { newClaims, validateProposal, type Claim } from "../../lib/resume-tailor/factuality.js";
+import { newClaims, vacancyEcho, validateProposal, type Claim } from "../../lib/resume-tailor/factuality.js";
 import { acceptModelRequirements, analyzeJob, type JobAnalysis } from "../../lib/resume-tailor/requirements.js";
 import { compatibilityScore, qualityScore } from "../../lib/resume-tailor/score.js";
-import { bulletsInRange, findQuote, sectionEnd, sliceBetween } from "../../lib/resume-tailor/text.js";
+import { bulletsInRange, contentTerms, findQuote, normalizeText, sectionEnd, sliceBetween } from "../../lib/resume-tailor/text.js";
 import { MAX_CHAT_TURNS } from "../../lib/resume-tailor/cards.js";
 import type { CallContext, GatewayFailure, ResumeAiGateway } from "./gateway.js";
 import { CARD_CHAT, CARD_DRAFT, CARD_HEADLINE, CARD_REWRITE, CARD_SUMMARY, CV_EXTRACT, EVIDENCE_MAP, JOB_REQUIREMENTS } from "./prompts.js";
@@ -288,7 +289,7 @@ export function citableFacts(facts: ResumeFacts): FactText[] {
 
 export type CardRequest =
   | { card: "headline"; jobTitle: string; facts: ResumeFacts }
-  | { card: "summary"; jobTitle: string; tasks: string[]; facts: ResumeFacts }
+  | { card: "summary"; jobTitle: string; tasks: string[]; facts: ResumeFacts; /** R4e: the vacancy's requirement lines, so the profile never loses its focus score. */ requirements?: string[] }
   | { card: "rewrite"; requirement: string; facts: ResumeFacts; experienceId: string | null; answer: string }
   // R4c «Que la IA lo redacte»: no answer; only that experience's facts.
   | { card: "draft"; requirement: string; facts: ResumeFacts; experienceId: string }
@@ -297,7 +298,7 @@ export type CardRequest =
 export type CardResult =
   | { status: "proposal"; text: string; why: string; supportingFactIds: string[]; byAi: boolean; reply?: string; ask?: string }
   | { status: "question"; claims: Claim[]; question: string; discardedText: string }
-  | { status: "discarded"; claims: Claim[]; reason: "new_data" | "unknown_fact" | "empty" | "language"; language?: CvLanguage | null }
+  | { status: "discarded"; claims: Claim[]; reason: "new_data" | "unknown_fact" | "empty" | "language" | "unchanged" | "weaker"; language?: CvLanguage | null }
   | { status: "unavailable"; code: GatewayFailure };
 
 /** The texts a card may draw from (doc 05 §5): cited facts and the user's own answer. */
@@ -392,6 +393,57 @@ async function writeInCvLanguage<I extends object, O extends { text: string }>(
   return again.ok ? again : first;
 }
 
+/**
+ * R4e: the «Resumen enfocado en el cargo» part of the compatibility score
+ * (score.ts), for one profile text: it names the role area, and it touches ≥ 2
+ * of the vacancy's tasks/requirements. `targets` = tasks + requirement lines.
+ */
+export function summaryFocus(summary: string, headline: string, jobTitle: string, targets: string[]): number {
+  const focus = new Set(contentTerms(`${headline}\n${summary}`));
+  const names = contentTerms(jobTitle).some((t) => focus.has(t));
+  const own = new Set(contentTerms(summary));
+  const hits = targets.filter((target) => contentTerms(target).some((t) => own.has(t))).length;
+  return (names ? 0.5 : 0) + (hits >= 2 ? 0.5 : 0);
+}
+
+/**
+ * R4e: what a proposed profile must not lose. `weaker` = it scores less focus
+ * than the current one (the live eval had 47 → 42 from exactly this); `keep` =
+ * the vacancy's words the current profile has and the proposal dropped.
+ */
+export function profileLoss(current: string, proposed: string, headline: string, jobTitle: string, targets: string[]): { weaker: boolean; keep: string[] } {
+  const asked = new Set(contentTerms(`${jobTitle}\n${targets.join("\n")}`));
+  const now = new Set(contentTerms(proposed));
+  const keep = [...new Set(contentTerms(current))].filter((t) => asked.has(t) && !now.has(t)).slice(0, 10);
+  return { weaker: summaryFocus(proposed, headline, jobTitle, targets) < summaryFocus(current, headline, jobTitle, targets), keep };
+}
+
+/** R4e: how many content words two texts share. */
+function sharedTerms(a: string, b: string): number {
+  const A = new Set(contentTerms(a));
+  return [...new Set(contentTerms(b))].filter((t) => A.has(t)).length;
+}
+
+// Words too general to prove a requirement on their own («workflows» made an RPA
+// bullet answer «AI tooling» in the live eval).
+const GENERIC_ROOTS = new Set(
+  "workf proce exper years strong abili skill knowl famil proven hands under team busin work task resul quali manag suppo respo envir solut proje compa custo servi".split(" ")
+);
+const root = (t: string) => (t.length > 5 ? t.slice(0, 5) : t.replace(/s$/, ""));
+
+/** R4e: requirement words (by root, generic ones out) the bullet also has. */
+export function realRelation(requirement: string, text: string): number {
+  const req = new Set(contentTerms(requirement).map(root).filter((r) => !GENERIC_ROOTS.has(r)));
+  return new Set(contentTerms(text).map(root).filter((r) => req.has(r))).size;
+}
+
+/** R4e: a «proposal» identical (or ≥ 90 % the same words) to what the CV already says is not a change: not shown as one. */
+function unchangedOr(current: string, result: CardResult): CardResult {
+  const same = (v: string) => normalizeText(v).replace(/[^a-z0-9]+/g, " ").trim();
+  if (result.status === "proposal" && current.trim() && (same(result.text) === same(current) || textSimilarity(result.text, current) >= 0.9)) return { status: "discarded", claims: [], reason: "unchanged" };
+  return result;
+}
+
 export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContext, "purpose" | "maxTurns">, request: CardRequest): Promise<CardResult> {
   const lang = cvLanguage(request.facts);
   if (request.card === "draft") {
@@ -403,7 +455,29 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
     }
     const r = await writeInCvLanguage(gateway, CARD_DRAFT, { requirement: request.requirement, experience }, lang, { ...ctx, purpose: "card_draft" });
     if (!r.ok) return { status: "unavailable", code: r.code };
-    return judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question);
+    // The model found nothing and didn't ask: ask the person (never an error card).
+    if (!r.data.text.trim() && !r.data.question.trim()) {
+      return { status: "question", claims: [], question: "¿Hiciste algo de esto en esa experiencia? Cuéntalo con tus palabras y lo redactamos.", discardedText: "" };
+    }
+    const judged = judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question);
+    // R4e: a rewrite that drops or adds a tool/number of the bullet it rephrases
+    // is not shown as is: the original bullet (true by definition) goes up instead.
+    if (judged.status === "proposal") {
+      const source = rephraseSource(request.facts, request.experienceId, judged.text);
+      // R4e: words copied from the requirement that the CV never says are not a rewrite, they are a claim.
+      const echo = vacancyEcho(judged.text, factTexts(request.facts).map((f) => f.text), request.requirement);
+      if (source && (rephraseProblem(source.text, judged.text) || echo.length)) {
+        return { ...judged, text: source.text, why: "Esta viñeta de tu hoja de vida ya lo muestra: la subimos al primer lugar, sin cambiarle nada." };
+      }
+      if (echo.length) return { status: "question", claims: echo.map((value) => ({ kind: "new_word" as const, value })), question: "¿Hiciste algo de esto en esa experiencia? Cuéntalo con tus palabras y lo redactamos.", discardedText: judged.text };
+      // R4e: a REAL relation, not one shared word («workflows» made an RPA bullet answer
+      // «AI tooling» in the live eval). Same language only: an English requirement and a
+      // Spanish CV share no words by nature.
+      if (detectLanguage(request.requirement) === lang && realRelation(request.requirement, judged.text) < 1) {
+        return { status: "question", claims: [], question: "No encontramos en esta experiencia algo que muestre este requisito. ¿Lo hiciste aquí o en otro empleo? Cuéntalo con tus palabras.", discardedText: judged.text };
+      }
+    }
+    return judged;
   }
   if (request.card === "rewrite") {
     if (!gateway.enabled) {
@@ -419,12 +493,69 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
   if (request.card === "headline") {
     const r = await writeInCvLanguage(gateway, CARD_HEADLINE, { jobTitle: request.jobTitle, facts: citableFacts(request.facts) }, lang, { ...ctx, purpose: "card_headline" });
     if (!r.ok) return { status: "unavailable", code: r.code };
-    return judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question);
+    const headline = unchangedOr(request.facts.basics.headline, judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question));
+    // R4e: the current title, only trimmed, that still doesn't name the role is not a
+    // change for THIS vacancy (the judge flagged 12 «QA Engineer» titles for sales, HR, legal…).
+    if (headline.status === "proposal" && request.facts.basics.headline.trim()) {
+      const current = new Set(contentTerms(request.facts.basics.headline));
+      const onlyTrimmed = contentTerms(headline.text).every((t) => current.has(t));
+      if (onlyTrimmed && sharedTerms(request.jobTitle, headline.text) === 0) return { status: "discarded", claims: [], reason: "unchanged" };
+    }
+    return headline;
   }
   if (request.card === "summary") {
-    const r = await writeInCvLanguage(gateway, CARD_SUMMARY, { jobTitle: request.jobTitle, tasks: request.tasks, facts: citableFacts(request.facts) }, lang, { ...ctx, purpose: "card_summary" });
+    const input = { jobTitle: request.jobTitle, tasks: request.tasks, requirements: request.requirements, facts: citableFacts(request.facts) };
+    let r = await writeInCvLanguage(gateway, CARD_SUMMARY, input, lang, { ...ctx, purpose: "card_summary" });
+    // R4e: an answer cut off or malformed gets ONE more try (own purpose) before «sin IA».
+    if (!r.ok && r.code === "invalid_output") r = await writeInCvLanguage(gateway, CARD_SUMMARY, input, lang, { ...ctx, purpose: "card_summary_retry" });
     if (!r.ok) return { status: "unavailable", code: r.code };
-    return judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question);
+    let result = unchangedOr(request.facts.summary, judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question));
+    // R4e: words copied from the vacancy that the CV never says: one retry told to
+    // avoid them; if they are still there, nothing is offered.
+    const cvTexts = factTexts(request.facts).map((f) => f.text);
+    const vacancyText = [request.jobTitle, ...request.tasks, ...(request.requirements ?? [])].join("\n");
+    const echoOf = (res: CardResult) => (res.status === "proposal" ? vacancyEcho(res.text, cvTexts, vacancyText) : []);
+    const echo = echoOf(result);
+    if (echo.length) {
+      const again = await writeInCvLanguage(gateway, CARD_SUMMARY, { ...input, avoid: echo }, lang, { ...ctx, purpose: "card_summary_avoid" });
+      // The retry failed: the first text copied the vacancy, so it is not offered either.
+      if (!again.ok) return { status: "discarded", claims: echo.map((value) => ({ kind: "new_word" as const, value })), reason: "new_data" };
+      result = unchangedOr(request.facts.summary, judge(again.data.text, again.data.why, again.data.supportingFactIds, request, true, undefined, again.data.question));
+      const still = echoOf(result);
+      if (still.length) return { status: "discarded", claims: still.map((value) => ({ kind: "new_word" as const, value })), reason: "new_data" };
+    }
+    // R4e: the vacancy's words the current profile already has must survive (the
+    // live eval had a summary that dropped them and LOWERED the score). One retry
+    // naming them; if they still go missing, the proposal is not offered.
+    const targets = [...request.tasks, ...(request.requirements ?? [])];
+    const summaryNow = request.facts.summary;
+    const headlineNow = request.facts.basics.headline;
+    const titleNow = request.jobTitle;
+    const loss = (text: string) => profileLoss(request.facts.summary, text, request.facts.basics.headline, request.jobTitle, targets);
+    const first = result.status === "proposal" ? loss(result.text) : null;
+    if (first && (first.weaker || first.keep.length)) {
+      const again = await writeInCvLanguage(gateway, CARD_SUMMARY, { ...input, keep: first.keep }, lang, { ...ctx, purpose: "card_summary_keep" });
+      if (!again.ok) return first.weaker ? { status: "discarded", claims: [], reason: "weaker" } : noGain(result);
+      const retried = unchangedOr(request.facts.summary, judge(again.data.text, again.data.why, again.data.supportingFactIds, request, true, undefined, again.data.question));
+      // Keep the better of the two; never offer one that lowers the focus or copies the vacancy.
+      if (retried.status === "proposal" && !loss(retried.text).weaker && !echoOf(retried).length) return noGain(retried);
+      if (first.weaker) return { status: "discarded", claims: [], reason: "weaker" };
+    }
+    return noGain(result);
+
+    /**
+     * R4e: the current profile with sentences only cut or reordered (every word
+     * already in it) and no better focus is not a change for THIS vacancy: the
+     * live eval offered the same trimmed profile for data, sales and legal.
+     */
+    function noGain(res: CardResult): CardResult {
+      if (res.status !== "proposal" || !summaryNow.trim()) return res;
+      const current = new Set(contentTerms(summaryNow));
+      const terms = [...new Set(contentTerms(res.text))];
+      const fromCurrent = terms.length ? terms.filter((t) => current.has(t)).length / terms.length : 1;
+      const gain = summaryFocus(res.text, headlineNow, titleNow, targets) > summaryFocus(summaryNow, headlineNow, titleNow, targets);
+      return fromCurrent >= 0.95 && !gain ? { status: "discarded", claims: [], reason: "unchanged" } : res;
+    }
   }
   const { sources } = cardSources(request);
   const r = await writeInCvLanguage(

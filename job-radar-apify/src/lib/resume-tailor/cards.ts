@@ -1,4 +1,4 @@
-import { normalizeText } from "./text.js";
+import { contentTerms, normalizeText } from "./text.js";
 import { newFactId, type ResumeFacts } from "../resume-studio.js";
 import { factTexts, type RequirementEvidence } from "./evidence.js";
 import type { JobAnalysis } from "./requirements.js";
@@ -114,6 +114,24 @@ export function toolCards(job: JobAnalysis, facts: ResumeFacts): Extract<Card, {
   }));
 }
 
+/** Most content words a bullet of `experienceId` shares with `requirement` (0 if none). */
+function overlapIn(experienceId: string | null, requirement: string, facts: ResumeFacts): number {
+  const exp = experienceId ? facts.experience.find((e) => e.id === experienceId) : null;
+  if (!exp) return 0;
+  const req = new Set(contentTerms(requirement));
+  return Math.max(0, ...exp.bullets.map((b) => new Set(contentTerms(b.text)).size && [...new Set(contentTerms(b.text))].filter((t) => req.has(t)).length));
+}
+
+/** R4e: the experience with the bullet that shares the most words (≥ 2) with the requirement. */
+export function bestExperienceFor(requirement: string, facts: ResumeFacts): { experienceId: string; overlap: number } | null {
+  let best: { experienceId: string; overlap: number } | null = null;
+  for (const e of facts.experience) {
+    const overlap = overlapIn(e.id, requirement, facts);
+    if (overlap >= 2 && (!best || overlap > best.overlap)) best = { experienceId: e.id, overlap };
+  }
+  return best;
+}
+
 export function buildQueue(input: { job: JobAnalysis; evidence: RequirementEvidence[]; facts: ResumeFacts; aiEnabled: boolean }): Card[] {
   const { job, evidence, facts, aiEnabled } = input;
   // R4d (report P0): the missing tools are ASKED first, one by one, so a
@@ -127,8 +145,13 @@ export function buildQueue(input: { job: JobAnalysis; evidence: RequirementEvide
   const parentOf = new Map(factTexts(facts).filter((f) => f.parentId).map((f) => [f.factId, f.parentId as string]));
   pending.forEach((r, i) => {
     const ev = level.get(r.id);
-    const suggested =
+    const fromEvidence =
       ev?.factIds.map((id) => (options.some((o) => o.experienceId === id) ? id : parentOf.get(id))).find((id): id is string => Boolean(id)) ?? null;
+    // R4e: the experience whose bullets share the most words with the requirement wins
+    // over a weaker cited one (live eval: «analyzing business requirements» was sent to
+    // a job without it while another job said «Analyzed business requirements…»).
+    const byWords = bestExperienceFor(r.text, facts);
+    const suggested = byWords && byWords.overlap > overlapIn(fromEvidence, r.text, facts) ? byWords.experienceId : fromEvidence ?? byWords?.experienceId ?? null;
     queue.push({
       id: `map-${r.id}`,
       type: "requirement_mapping",
@@ -200,6 +223,89 @@ export function applySkills(facts: ResumeFacts, picked: string[], offered: strin
  * eso va primero»). With `elsewhere`, a new experience entry is created
  * with the label the user typed (dates left empty: never invented).
  */
+// R4e — «✨ Que la IA lo redacte» REWRITES the bullet of that experience that
+// already proves the requirement, in the vacancy's words; it never adds a
+// near-copy next to the original (the live eval of 2026-11-28 found 2 of 3
+// drafts were copies, so the CV gained duplicates and no points).
+
+/** Share of the source bullet's content words that the new text keeps (0–1). */
+export function keptShare(source: string, text: string): number {
+  const src = new Set(contentTerms(source));
+  if (!src.size) return 0;
+  const out = new Set(contentTerms(text));
+  let kept = 0;
+  for (const t of src) if (out.has(t)) kept++;
+  return kept / src.size;
+}
+
+/** The bullet of `experienceId` that `text` rephrases (≥ 40 % of its words kept), if any. */
+export function rephraseSource(facts: ResumeFacts, experienceId: string, text: string): { bulletId: string; text: string; index: number } | null {
+  const exp = facts.experience.find((e) => e.id === experienceId);
+  if (!exp) return null;
+  let best: { bulletId: string; text: string; index: number; share: number } | null = null;
+  exp.bullets.forEach((b, index) => {
+    const share = keptShare(b.text, text);
+    if (share >= 0.4 && (!best || share > best.share)) best = { bulletId: b.id, text: b.text, index, share };
+  });
+  if (!best) return null;
+  const { share: _share, ...out } = best as { bulletId: string; text: string; index: number; share: number };
+  return out;
+}
+
+const NUMBER_RE = /\d+(?:[.,]\d+)?\s*%?/g;
+
+/**
+ * Why a rephrase can't replace its source (null = it can): it must keep every
+ * tool and number of the original and add no tool the original doesn't name.
+ * The validator already blocks new facts against the whole CV; this is
+ * stricter, per bullet, so a rewrite never moves a tool from one job to another.
+ */
+export function rephraseProblem(source: string, text: string): "lost_tool" | "lost_number" | "new_tool" | null {
+  const srcSkills = new Set(findSkills(source));
+  const outSkills = new Set(findSkills(text));
+  for (const s of srcSkills) if (!outSkills.has(s)) return "lost_tool";
+  for (const s of outSkills) if (!srcSkills.has(s)) return "new_tool";
+  const nums = (v: string) => new Set((v.match(NUMBER_RE) ?? []).map((n) => n.replace(/\s+/g, "")));
+  const outNums = nums(text);
+  for (const n of nums(source)) if (!outNums.has(n)) return "lost_number";
+  return null;
+}
+
+/**
+ * Applies a drafted bullet: when it rephrases an existing bullet of that
+ * experience, it REPLACES it and moves it to the top; otherwise it is added
+ * at the top (applyBullet). Same function in the page and in the eval.
+ */
+export function applyDraft(facts: ResumeFacts, experienceId: string, text: string): ResumeFacts {
+  const source = rephraseSource(facts, experienceId, text);
+  if (!source || rephraseProblem(source.text, text)) return applyBullet(facts, { experienceId }, text);
+  const next = structuredClone(facts);
+  const exp = next.experience.find((e) => e.id === experienceId)!;
+  const [kept] = exp.bullets.splice(source.index, 1);
+  // The words changed, so the span into the uploaded file no longer applies.
+  exp.bullets = [{ ...kept, text: text.trim().slice(0, 300), source: "user" as const, sourceSpan: null }, ...exp.bullets];
+  return next;
+}
+
+/**
+ * R4e: a rewritten bullet must never LOWER the compatibility score (the live
+ * eval had 41 → 38 when a rewrite dropped words a must-have requirement was
+ * matched on). `score` is the page's own score function. If the rewrite lowers
+ * it, the ORIGINAL bullet goes to the top unchanged instead.
+ */
+export function guardedDraft(
+  facts: ResumeFacts,
+  experienceId: string,
+  text: string,
+  score: (f: ResumeFacts) => number
+): { text: string; kept: boolean } {
+  const source = rephraseSource(facts, experienceId, text);
+  if (!source || rephraseProblem(source.text, text)) return { text, kept: false };
+  return score(applyDraft(facts, experienceId, text)) < score(facts) ? { text: source.text, kept: true } : { text, kept: false };
+}
+
+export const KEPT_ORIGINAL_WHY = "Tu viñeta original muestra más de lo que pide la vacante: la subimos al primer lugar, sin cambios.";
+
 export function applyBullet(facts: ResumeFacts, target: { experienceId: string } | { elsewhere: string }, text: string): ResumeFacts {
   const next = structuredClone(facts);
   const bullet = { id: newFactId("b"), source: "user" as const, sourceSpan: null, text: text.trim().slice(0, 300) };

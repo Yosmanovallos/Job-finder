@@ -301,7 +301,7 @@ test("R4D-LANG detector: English/Spanish prose; tools and short headlines don't 
 test("R4D-PROMPTS the five writing prompts carry the CV's language from code and were bumped; the others are untouched", () => {
   assert.deepEqual(
     [CARD_HEADLINE, CARD_REWRITE, CARD_DRAFT, CARD_SUMMARY, CARD_CHAT].map((p) => `${p.id}@${p.version}`),
-    ["card_headline@3", "card_rewrite@3", "card_draft@3", "card_summary@5", "card_chat@4"]
+    ["card_headline@3", "card_rewrite@3", "card_draft@5", "card_summary@8", "card_chat@4"]
   );
   assert.deepEqual([CV_EXTRACT, JOB_REQUIREMENTS, EVIDENCE_MAP].map((p) => `${p.id}@${p.version}`), ["cv_extract@3", "job_requirements@2", "evidence_map@2"]);
   const facts = [{ factId: "b1", section: "bullet" as const, text: "Automated regression tests with Playwright." }];
@@ -407,7 +407,8 @@ test("R4D-CITED profile/title drop a cited id that doesn't exist (the text is st
   assert.deepEqual(citedIds(["[b-1]", " exp-1 ", "b-zzz"], { card: "summary", jobTitle: "x", tasks: [], facts: cv }, known), { ids: ["b-1", "exp-1"], dropped: 1 });
   assert.deepEqual(citedIds(["b-zzz"], { card: "draft", requirement: "x", facts: cv, experienceId: "exp-1" }, known), { ids: ["b-zzz"], dropped: 0 });
   const summary = "QA engineer with experience in functional and regression testing of web applications and the automation of test suites.";
-  const ok = gatewayWith(async () => answer(summary, ["summary", "b-invented"]));
+  // R4e: a text equal to the current profile is «unchanged»; this one leads with the Playwright bullet.
+  const ok = gatewayWith(async () => answer("QA engineer who automated end-to-end regression tests with Playwright and TypeScript for the customer web app.", ["summary", "b-invented"]));
   const r = await proposeCard(ok.gateway, ctx, { card: "summary", jobTitle: "QA Engineer", tasks: [], facts: cv });
   assert.equal(r.status, "proposal");
   assert.deepEqual(r.status === "proposal" && r.supportingFactIds, ["summary"]);
@@ -581,4 +582,67 @@ test("R4D-BULLETS-RANGE the splitter: marks open, wrapped lines continue, blank 
   assert.deepEqual(bulletsInRange(text, 0, text.length).map((b) => b.text), ["First item that wraps here.", "Second item", "Third item here"]);
   assert.equal(sectionEnd("A\nB\nEDUCATION\nC", 0), "A\nB".length);
   assert.equal(sectionEnd("A\nB", 0), 3);
+});
+
+// ---------- R4e: no-op, weaker summaries and drafts that rewrite ----------
+
+test("R4E-SUMMARY an identical profile is «unchanged»; one that drops the vacancy's words is retried once, then not offered", async () => {
+  const cv = englishCv();
+  const same = gatewayWith(async () => answer(cv.summary, ["summary"]));
+  assert.deepEqual(await proposeCard(same.gateway, ctx, { card: "summary", jobTitle: "QA Engineer", tasks: [], facts: cv }), { status: "discarded", claims: [], reason: "unchanged" });
+  // «regression» and «automation» are in the vacancy AND in the current profile: dropping them makes it weaker.
+  const seen: string[] = [];
+  const weak = gatewayWith(async (req) => {
+    seen.push(req.system.includes("conservar estas palabras") ? "keep" : "first");
+    return answer("QA engineer with experience in functional testing of web applications.", ["summary"]);
+  });
+  const w = await proposeCard(weak.gateway, ctx, { card: "summary", jobTitle: "QA Engineer", tasks: ["Regression testing and test automation"], facts: cv });
+  // Words lost but the focus score is the same: retried once, then still offered (only a LOWER focus discards; see R4E-FOCUS).
+  // Words lost, same focus, and nothing new: retried once, then it is only a trimmed copy of the profile → «unchanged» (R4e no-gain rule).
+  assert.deepEqual(w, { status: "discarded", claims: [], reason: "unchanged" });
+  assert.deepEqual(seen, ["first", "keep"], "exactly one retry, naming the words to keep");
+  // The retry keeps them: offered.
+  let n = 0;
+  const fixed = gatewayWith(async () =>
+    answer(n++ ? "QA engineer who automated end-to-end regression tests with Playwright and TypeScript, and the automation of test suites for web applications." : "QA engineer with experience in functional testing of web applications.", ["summary", "b-1"])
+  );
+  assert.equal((await proposeCard(fixed.gateway, ctx, { card: "summary", jobTitle: "QA Engineer", tasks: ["Regression testing and test automation"], facts: cv })).status, "proposal");
+});
+
+test("R4E-DRAFT-SERVICE a draft that drops a tool of the bullet it rephrases shows the ORIGINAL bullet instead", async () => {
+  const cv = englishCv();
+  const original = cv.experience[0].bullets[0].text;
+  const tools = findSkills(original);
+  assert.ok(tools.length > 0, "the fixture bullet names a tool");
+  // Same bullet with its tool(s) removed.
+  let stripped = original;
+  for (const t of tools) stripped = stripped.split(t).join("");
+  const g = gatewayWith(async () => answer(stripped.replace(/\s+/g, " ").replace(/\s+([,.])/g, "$1").trim(), [cv.experience[0].bullets[0].id]));
+  const r = await proposeCard(g.gateway, ctx, { card: "draft", requirement: "test automation", facts: cv, experienceId: cv.experience[0].id });
+  assert.equal(r.status, "proposal");
+  assert.equal(r.status === "proposal" && r.text, original);
+});
+
+test("R4E-FOCUS a profile that keeps its words but drops the vacancy's requirements is weaker; the draft with nothing to say asks", async () => {
+  const cv = englishCv();
+  // The current profile touches 2 requirement lines (regression, automation); the proposal touches none.
+  const reqs = ["Experience with regression testing of web applications", "Hands-on test automation of suites"];
+  const weak = gatewayWith(async () => answer("QA engineer with experience in functional testing.", ["summary"]));
+  assert.deepEqual(await proposeCard(weak.gateway, ctx, { card: "summary", jobTitle: "QA Engineer", tasks: [], requirements: reqs, facts: cv }), { status: "discarded", claims: [], reason: "weaker" });
+  const empty = gatewayWith(async () => ({ content: JSON.stringify({ text: "", supportingFactIds: [], why: "", question: "" }), usage: { promptTokens: 10, completionTokens: 5, cachedTokens: 0 }, finishReason: "stop" }));
+  const q = await proposeCard(empty.gateway, ctx, { card: "draft", requirement: "test automation", facts: cv, experienceId: cv.experience[0].id });
+  assert.equal(q.status, "question");
+});
+
+test("R4E-RETRY a profile answer cut off by the token limit gets one more try before «sin IA»", async () => {
+  const cv = englishCv();
+  let calls = 0;
+  const g = gatewayWith(async () => {
+    calls++;
+    if (calls === 1) return { content: '{"text":"QA engineer who automated end-to-end regression tests with Play', usage: { promptTokens: 100, completionTokens: 900, cachedTokens: 0 }, finishReason: "length" };
+    return answer("QA engineer who automated end-to-end regression tests with Playwright and TypeScript for the customer web app.", ["summary", "b-1"]);
+  });
+  const r = await proposeCard(g.gateway, ctx, { card: "summary", jobTitle: "QA Engineer", tasks: [], facts: cv });
+  assert.equal(r.status, "proposal");
+  assert.equal(calls, 2);
 });

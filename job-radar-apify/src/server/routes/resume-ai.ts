@@ -59,7 +59,7 @@ export function clearStartMemoForTests(): void {
 }
 const cardBody = z.discriminatedUnion("card", [
   z.object({ adaptationId: z.string().regex(UUID), card: z.literal("headline"), jobTitle: text(200), facts: resumeFactsSchema }).strict(),
-  z.object({ adaptationId: z.string().regex(UUID), card: z.literal("summary"), jobTitle: text(200), tasks: z.array(text(220)).max(12), facts: resumeFactsSchema }).strict(),
+  z.object({ adaptationId: z.string().regex(UUID), card: z.literal("summary"), jobTitle: text(200), tasks: z.array(text(220)).max(12), requirements: z.array(text(400)).max(12).optional(), facts: resumeFactsSchema }).strict(),
   z
     .object({
       adaptationId: z.string().regex(UUID),
