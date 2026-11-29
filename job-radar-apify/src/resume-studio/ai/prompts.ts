@@ -339,7 +339,8 @@ export const CARD_SUMMARY: PromptSpec<{ jobTitle: string; tasks: string[]; facts
   version: 8,
   alias: "fast",
   maxInputTokens: 5000,
-  maxOutputTokens: 600,
+  // R4e: 600 truncated twice in the live eval (long «why» + text); 900 leaves room.
+  maxOutputTokens: 900,
   schema: proposalOutput,
   render: ({ jobTitle, tasks, facts, language, keep, requirements, avoid }) => ({
     system: system(

@@ -472,7 +472,9 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
   }
   if (request.card === "summary") {
     const input = { jobTitle: request.jobTitle, tasks: request.tasks, requirements: request.requirements, facts: citableFacts(request.facts) };
-    const r = await writeInCvLanguage(gateway, CARD_SUMMARY, input, lang, { ...ctx, purpose: "card_summary" });
+    let r = await writeInCvLanguage(gateway, CARD_SUMMARY, input, lang, { ...ctx, purpose: "card_summary" });
+    // R4e: an answer cut off or malformed gets ONE more try (own purpose) before «sin IA».
+    if (!r.ok && r.code === "invalid_output") r = await writeInCvLanguage(gateway, CARD_SUMMARY, input, lang, { ...ctx, purpose: "card_summary_retry" });
     if (!r.ok) return { status: "unavailable", code: r.code };
     let result = unchangedOr(request.facts.summary, judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question));
     // R4e: words copied from the vacancy that the CV never says: one retry told to
@@ -483,7 +485,8 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
     const echo = echoOf(result);
     if (echo.length) {
       const again = await writeInCvLanguage(gateway, CARD_SUMMARY, { ...input, avoid: echo }, lang, { ...ctx, purpose: "card_summary_avoid" });
-      if (!again.ok) return { status: "unavailable", code: again.code };
+      // The retry failed: the first text copied the vacancy, so it is not offered either.
+      if (!again.ok) return { status: "discarded", claims: echo.map((value) => ({ kind: "new_word" as const, value })), reason: "new_data" };
       result = unchangedOr(request.facts.summary, judge(again.data.text, again.data.why, again.data.supportingFactIds, request, true, undefined, again.data.question));
       const still = echoOf(result);
       if (still.length) return { status: "discarded", claims: still.map((value) => ({ kind: "new_word" as const, value })), reason: "new_data" };

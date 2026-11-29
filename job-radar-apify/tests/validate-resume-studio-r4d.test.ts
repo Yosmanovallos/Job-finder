@@ -632,3 +632,16 @@ test("R4E-FOCUS a profile that keeps its words but drops the vacancy's requireme
   const q = await proposeCard(empty.gateway, ctx, { card: "draft", requirement: "test automation", facts: cv, experienceId: cv.experience[0].id });
   assert.equal(q.status, "question");
 });
+
+test("R4E-RETRY a profile answer cut off by the token limit gets one more try before «sin IA»", async () => {
+  const cv = englishCv();
+  let calls = 0;
+  const g = gatewayWith(async () => {
+    calls++;
+    if (calls === 1) return { content: '{"text":"QA engineer who automated end-to-end regression tests with Play', usage: { promptTokens: 100, completionTokens: 900, cachedTokens: 0 }, finishReason: "length" };
+    return answer("QA engineer who automated end-to-end regression tests with Playwright and TypeScript for the customer web app.", ["summary", "b-1"]);
+  });
+  const r = await proposeCard(g.gateway, ctx, { card: "summary", jobTitle: "QA Engineer", tasks: [], facts: cv });
+  assert.equal(r.status, "proposal");
+  assert.equal(calls, 2);
+});
