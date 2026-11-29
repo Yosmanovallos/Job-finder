@@ -63,3 +63,15 @@ Entrar → marcar 1 casilla (solo la primera vez) → pegar link + subir CV → 
 | Lectura ATS (DOCX y PDF) | 20/20 | 20/20 |
 
 El puntaje promedio no cambia (40 → 40): reordenar no agrega evidencia, solo la pone donde un reclutador la ve primero. En 17 de 20 el perfil quedaba igual (9 volvían como pregunta pese a `noAsk`); con el respaldo `summaryInVacancyOrder` (tus propias frases, primero la que responde a la vacante) 7 de esos 17 ya cambian (simulación sobre los datos guardados). El título sigue igual en 13.
+
+## 7. Medición en vivo con el respaldo del perfil (`ats-live-auto-6`, USD 0,02)
+
+| | auto-3 (antes) | auto-5 (orden) | auto-6 (orden + perfil) |
+|---|---|---|---|
+| Vacantes con cambio visible | 8/20 | 11/20 | **15/20** |
+| Trabajos con nueva primera viñeta | 5 | 25 | 25 |
+| Perfil adaptado | 7/20 | 3/20 | **10/20** |
+| Inventado / puntaje bajado | 0 / 0 | 0 / 0 | 0 / 0 |
+| Lectura ATS (DOCX y PDF) | 20/20 | 20/20 | 20/20 |
+
+Verificado además en el servidor local del dueño con Qwen real (vacante Clara, Data Analyst): una casilla, «Adaptar ahora», resultado 53 % → 58 % con solo «Ver qué cambió» y «Descargar»; en celular, «Descargar» fijo sobre la barra inferior.
