@@ -37,7 +37,8 @@ Solo conteos: ningún texto del CV del propietario está en este archivo ni en e
 | 5 | 0 | 0 | 0 | 0 | 4/13 | 0 | 0 (*) | 0,051 |
 | 6 | 0 | 0 | 1 | 0 | 13/17 (**) | 0 | 1 | 0,056 |
 | 7 | 0 | 0 | 0 | 7 | 9/12 (**) | 0 | 1 | 0,057 |
-| **8** | **0** | **0** | **0** | **0** | 11/17 (**) | **0** | **0** | 0,057 |
+| 8 | 0 | 0 | 0 | 0 | 11/17 (**) | 0 | 0 | 0,057 |
+| **9** | **0** | **0** | **0** | **0** | — | **0** | **0** | 0,056 + juez 0,090 |
 
 - (*) La revisión manual encontró problemas que los criterios automáticos no veían:
   - Corrida 3: «4 años … en soporte técnico» cuando el CV dice 4 años de pruebas.
@@ -45,10 +46,12 @@ Solo conteos: ningún texto del CV del propietario está en este archivo ni en e
   - Ambos se corrigieron con controles deterministas y se agregaron como criterio de la evaluación.
 - (**) Desde la corrida 6 son en su mayoría la salida honesta: cuando la reescritura no puede mejorar sin copiar la vacante o sin bajar el puntaje, se sube la viñeta original sin cambios.
 
-Corrida 8, todo en verde:
+Corrida 9 (con juez automático), todo en verde:
 - PDF 35/35 y DOCX 35/35 legibles.
 - Palabras clave ciertas 54/54.
-- Similitud máxima entre resúmenes de roles distintos: 0,67.
+- Similitud máxima entre resúmenes de roles distintos: 0,46.
+- Juez qwen3.8-flash (no es un modelo que redacta), de 0 a 2: fundamento 2,00 en todas las combinaciones; claridad 1,64; razón 1,12; relevancia 0,71. La relevancia baja corresponde a vacantes de otra área para el mismo CV, donde lo honesto es no adaptar.
+- Puntaje: QA de Scotiabank 57 → 62, Data Analyst 53 → 58, Analytics Engineer 60 → 65; 7 pares con mejora.
 - Revisión manual: 0 años mal atribuidos y 0 afirmaciones nuevas. Las únicas palabras fuera del CV son conectores.
 
 ## OpenResume: CV original frente a CV generado
@@ -71,11 +74,12 @@ Corrida 8, todo en verde:
    - Una propuesta igual, o que solo recorta el perfil actual, cuenta como «sin cambios».
    - Si sale cortado, se reintenta una vez.
 4. **Plantilla:** cargo y empresa en líneas separadas. Pegados, los parsers ATS los mezclaban.
-5. **Falso positivo de «contenido activo» en PDFs corregido.** Bytes binarios de fuentes con «/JS» rechazaban PDFs sanos, también los que suben las personas. Los ataques reales siguen bloqueados.
+5. **Juez:** marcó propuestas poco relevantes. Ahora un título recortado para otra área cuenta como «sin cambios», una viñeta debe tener relación real con el requisito (raíz de palabra no genérica) y se sugiere la experiencia que mejor demuestra el requisito.
+6. **Falso positivo de «contenido activo» en PDFs corregido.** Bytes binarios de fuentes con «/JS» rechazaban PDFs sanos, también los que suben las personas. Los ataques reales siguen bloqueados.
 
 ## Lo que no se pudo cerrar
 
-- **Juez automático:** el espacio de Alibaba del propietario responde 403 para qwen4-max y qwen3.8-max, y 404 para los demás. Se sustituyó por la revisión manual de cada propuesta. Para activarlo hay que habilitar el modelo en Model Studio, una acción del propietario.
+- **Juez automático:** el espacio de Alibaba del propietario responde 403 para qwen4-max y qwen3.8-max, y 404 para los demás. Desde la corrida 9 el juez es qwen3.8-flash (independiente de los redactores), complementado con revisión manual. Un juez más fuerte requiere habilitar qwen4-max en Model Studio, una acción del propietario.
 - **Links:** Workable (vacante cerrada) y Jobvite (sin datos estructurados) caen correctamente a «pega el texto». Ashby no trae el nombre de la empresa.
 - **Puntaje promedio:** sube poco (33 → 34). Es el resultado honesto: un CV de QA no debe ganar puntos en ventas, legal o RR. HH. Sube donde la experiencia aplica (Data Analyst 53 → 60, Analytics Engineer 60 → 65) y en los CVs sintéticos del mismo oficio (Paid Media 14 → 36).
 
