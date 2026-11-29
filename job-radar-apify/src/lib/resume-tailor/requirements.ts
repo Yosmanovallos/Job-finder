@@ -37,10 +37,10 @@ export const MAX_REQUIREMENTS = 12;
 type Section = "must" | "nice" | "tasks" | "other" | null;
 
 const HEADINGS: { re: RegExp; section: Section }[] = [
-  { re: /^(requisitos|requerimientos|requisitos minimos|perfil|perfil requerido|que buscamos|que necesitas|que necesitamos|lo que buscamos|requirements|qualifications|must have|necesitamos|buscamos)$/, section: "must" },
-  { re: /^(deseable|deseables|plus|seria un plus|es un plus|valoramos|se valorara|nice to have|preferred|preferible|te destacaras si)$/, section: "nice" },
-  { re: /^(funciones|responsabilidades|que haras|tus funciones|actividades|responsibilities|mision del cargo)$/, section: "tasks" },
-  { re: /^(beneficios|ofrecemos|te ofrecemos|que ofrecemos|que te ofrecemos|lo que ofrecemos|condiciones|salario|horario|lugar de trabajo|ubicacion|sobre nosotros|quienes somos|benefits|about us|tipo de contrato|contrato)$/, section: "other" }
+  { re: /^(requisitos|requerimientos|requisitos minimos|perfil|perfil requerido|que buscamos|que necesitas|que necesitamos|lo que buscamos|requirements|qualifications|must have|necesitamos|buscamos|what you bring|what we are looking for|what we're looking for|what were looking for|who you are|about you|you have|your profile|what you need|minimum qualifications|basic qualifications|required qualifications|requirements and qualifications|skills and experience|must haves)$/, section: "must" },
+  { re: /^(deseable|deseables|plus|seria un plus|es un plus|valoramos|se valorara|nice to have|preferred|preferible|te destacaras si|nice to haves|preferred qualifications|bonus points|bonus)$/, section: "nice" },
+  { re: /^(funciones|responsabilidades|que haras|tus funciones|actividades|responsibilities|mision del cargo|what you will build|what you will do|what you'll do|what youll do|about the role|key responsibilities|your responsibilities|what you'll be doing|day to day)$/, section: "tasks" },
+  { re: /^(beneficios|ofrecemos|te ofrecemos|que ofrecemos|que te ofrecemos|lo que ofrecemos|condiciones|salario|horario|lugar de trabajo|ubicacion|sobre nosotros|quienes somos|benefits|about us|tipo de contrato|contrato|how to apply|not a fit if|perks|compensation|what we offer)$/, section: "other" }
 ];
 
 const INSTRUCTION_LIKE =

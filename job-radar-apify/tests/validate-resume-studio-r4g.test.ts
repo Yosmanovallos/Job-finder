@@ -6,6 +6,7 @@ import { emptyResumeFacts, RESUME_TEMPLATE_IDS } from "../src/lib/resume-studio.
 import { buildResumeDocumentXml } from "../src/resume-studio/docx.js";
 import { paginate } from "../src/components/resume/ResumeTemplate.js";
 import { applyEdit, applyEdits } from "../src/lib/resume-tailor/edits.js";
+import { analyzeJob } from "../src/lib/resume-tailor/requirements.js";
 
 // R4g — the CV as a document: sheets, designs, spacing. Synthetic data only.
 
@@ -98,4 +99,15 @@ test("R4G-DRAG a dragged bullet lands before the target position, in the same jo
   assert.deepEqual(texts(other, 1), ["Reported bugs in Jira.", "Ran smoke tests."]);
   assert.equal(texts(other).length, 2);
   assert.equal(applyEdit(base, { type: "place", experienceId: "e1", bullet: "Tested the payments API.", toExperienceId: "zz", toIndex: 0 }), base);
+});
+
+test("R4G-EN-HEADINGS English postings with «What You Bring» / «What You Will Build» headings are read (live case: 0 requirements before)", () => {
+  const job = analyzeJob({
+    title: "AI Developer",
+    description: "About The Role\nWe build agents.\n\nWhat You Will Build\n- Agents with tool use on Anthropic and OpenAI.\n\nWhat You Bring\n- 2+ years building production software in Python or TypeScript / Node.js.\n- REST APIs, webhooks and cloud deployment.\n\nNot a fit if\n- You freelance for other clients.\n\nHow To Apply\nApply in two minutes."
+  });
+  const texts = job.requirements.map((r) => r.text);
+  assert.ok(texts.some((t) => /Python or TypeScript/.test(t)), "a «What You Bring» line is a requirement");
+  assert.ok(texts.some((t) => /REST APIs/.test(t)));
+  assert.ok(!texts.some((t) => /freelance|Apply in two/.test(t)), "«Not a fit if» and «How To Apply» are not requirements");
 });
