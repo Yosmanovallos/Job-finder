@@ -146,3 +146,13 @@ test("R4E-GUARD a rewrite that would LOWER the score shows the original bullet i
   assert.deepEqual(guardedDraft(f, "e1", rewrite, () => 7), { text: rewrite, kept: false });
   assert.ok(KEPT_ORIGINAL_WHY.length > 20);
 });
+
+import { vacancyEcho } from "../src/lib/resume-tailor/factuality.js";
+
+test("R4E-ECHO phrases copied from the vacancy that the CV never says are caught; the CV's own words and neutral words pass", () => {
+  const cvText = ["Executed complex SQL queries and validated Power BI reports to guarantee data integrity and accuracy."];
+  const req = "Proven experience in data analysis, specifically in extracting actionable insights from raw data.";
+  assert.deepEqual(vacancyEcho("Executed complex SQL queries and validated Power BI reports, extracting actionable insights from raw data.", cvText, req).sort(), ["actionable", "extracting", "insight", "raw"].sort());
+  assert.deepEqual(vacancyEcho("Validated Power BI reports by executing complex SQL queries to guarantee data integrity.", cvText, req), []);
+  assert.deepEqual(vacancyEcho("Bilingual professional who validated Power BI reports.", cvText, "Recruiting professional"), []);
+});

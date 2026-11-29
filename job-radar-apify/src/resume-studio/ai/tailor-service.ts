@@ -2,7 +2,7 @@ import { emptyResumeFacts, newFactId, resumeFactsSchema, type ResumeFacts } from
 import { buildQueue, rephraseProblem, rephraseSource, tidyUserBullet, type Card } from "../../lib/resume-tailor/cards.js";
 import { textSimilarity } from "../../lib/resume-tailor/ats-check.js";
 import { computeEvidence, factTexts, verifyCitations, type Citation, type FactText, type RequirementEvidence } from "../../lib/resume-tailor/evidence.js";
-import { newClaims, validateProposal, type Claim } from "../../lib/resume-tailor/factuality.js";
+import { newClaims, vacancyEcho, validateProposal, type Claim } from "../../lib/resume-tailor/factuality.js";
 import { acceptModelRequirements, analyzeJob, type JobAnalysis } from "../../lib/resume-tailor/requirements.js";
 import { compatibilityScore, qualityScore } from "../../lib/resume-tailor/score.js";
 import { bulletsInRange, contentTerms, findQuote, normalizeText, sectionEnd, sliceBetween } from "../../lib/resume-tailor/text.js";
@@ -445,9 +445,12 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
     // is not shown as is: the original bullet (true by definition) goes up instead.
     if (judged.status === "proposal") {
       const source = rephraseSource(request.facts, request.experienceId, judged.text);
-      if (source && rephraseProblem(source.text, judged.text)) {
+      // R4e: words copied from the requirement that the CV never says are not a rewrite, they are a claim.
+      const echo = vacancyEcho(judged.text, factTexts(request.facts).map((f) => f.text), request.requirement);
+      if (source && (rephraseProblem(source.text, judged.text) || echo.length)) {
         return { ...judged, text: source.text, why: "Esta viñeta de tu hoja de vida ya lo muestra: la subimos al primer lugar, sin cambiarle nada." };
       }
+      if (echo.length) return { status: "question", claims: echo.map((value) => ({ kind: "new_word" as const, value })), question: "¿Hiciste algo de esto en esa experiencia? Cuéntalo con tus palabras y lo redactamos.", discardedText: judged.text };
     }
     return judged;
   }
@@ -472,6 +475,19 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
     const r = await writeInCvLanguage(gateway, CARD_SUMMARY, input, lang, { ...ctx, purpose: "card_summary" });
     if (!r.ok) return { status: "unavailable", code: r.code };
     let result = unchangedOr(request.facts.summary, judge(r.data.text, r.data.why, r.data.supportingFactIds, request, true, undefined, r.data.question));
+    // R4e: words copied from the vacancy that the CV never says: one retry told to
+    // avoid them; if they are still there, nothing is offered.
+    const cvTexts = factTexts(request.facts).map((f) => f.text);
+    const vacancyText = [request.jobTitle, ...request.tasks, ...(request.requirements ?? [])].join("\n");
+    const echoOf = (res: CardResult) => (res.status === "proposal" ? vacancyEcho(res.text, cvTexts, vacancyText) : []);
+    const echo = echoOf(result);
+    if (echo.length) {
+      const again = await writeInCvLanguage(gateway, CARD_SUMMARY, { ...input, avoid: echo }, lang, { ...ctx, purpose: "card_summary_avoid" });
+      if (!again.ok) return { status: "unavailable", code: again.code };
+      result = unchangedOr(request.facts.summary, judge(again.data.text, again.data.why, again.data.supportingFactIds, request, true, undefined, again.data.question));
+      const still = echoOf(result);
+      if (still.length) return { status: "discarded", claims: still.map((value) => ({ kind: "new_word" as const, value })), reason: "new_data" };
+    }
     // R4e: the vacancy's words the current profile already has must survive (the
     // live eval had a summary that dropped them and LOWERED the score). One retry
     // naming them; if they still go missing, the proposal is not offered.
@@ -482,8 +498,8 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
       const again = await writeInCvLanguage(gateway, CARD_SUMMARY, { ...input, keep: first.keep }, lang, { ...ctx, purpose: "card_summary_keep" });
       if (!again.ok) return first.weaker ? { status: "discarded", claims: [], reason: "weaker" } : result;
       const retried = unchangedOr(request.facts.summary, judge(again.data.text, again.data.why, again.data.supportingFactIds, request, true, undefined, again.data.question));
-      // Keep the better of the two; never offer one that lowers the focus.
-      if (retried.status === "proposal" && !loss(retried.text).weaker) return retried;
+      // Keep the better of the two; never offer one that lowers the focus or copies the vacancy.
+      if (retried.status === "proposal" && !loss(retried.text).weaker && !echoOf(retried).length) return retried;
       if (first.weaker) return { status: "discarded", claims: [], reason: "weaker" };
     }
     return result;

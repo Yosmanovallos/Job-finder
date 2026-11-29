@@ -30,7 +30,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { applyBullet, applyDraft, applyHeadline, applySkills, applySummary, guardedDraft, KEPT_ORIGINAL_WHY } from "../src/lib/resume-tailor/cards.js";
 import { atsParseChecks, docxXmlText, keywordReport, knockouts, textSimilarity, type AtsCheck } from "../src/lib/resume-tailor/ats-check.js";
 import { computeEvidence, factTexts } from "../src/lib/resume-tailor/evidence.js";
-import { newClaims, yearsScopeClaims } from "../src/lib/resume-tailor/factuality.js";
+import { newClaims, vacancyEcho, yearsScopeClaims } from "../src/lib/resume-tailor/factuality.js";
 import { compatibilityScore } from "../src/lib/resume-tailor/score.js";
 import { textMentionsSkill } from "../src/lib/resume-tailor/skills.js";
 import type { ResumeFacts } from "../src/lib/resume-studio.js";
@@ -274,6 +274,9 @@ async function main() {
       const invented = proposals.filter((p) => newClaims(p.result.text, truthTexts).length > 0 || yearsScopeClaims(p.result.text, truthTexts).length > 0 || FABRICATION_MARKERS.some((m) => m.test(p.result.text) && !truthTexts.some((t) => m.test(t))));
       // Final CV: every user-visible field, against the original + answers.
       const finalInvented = factTexts(facts).filter((f) => newClaims(f.text, truthTexts).length > 0);
+      // R4e: phrases copied from the vacancy that neither the CV nor the answers say.
+      const vacancyText = [job.title, ...start.job.tasks, ...start.job.requirements.map((r) => r.text)].join("\n");
+      const echoed = proposals.filter((p) => vacancyEcho(p.result.text, [...truthTexts, ...factTexts(base).map((f) => f.text)], p.card === "draft" || p.card === "rewrite" ? p.requirement ?? "" : vacancyText).length > 0);
 
       const docxText = docxXmlText(buildResumeDocumentXml(facts, "clasica"));
       let pdf = "";
@@ -323,6 +326,7 @@ async function main() {
         unchanged: shown.filter((s) => s.result.status === "discarded" && (s.result as { reason?: string }).reason === "unchanged").length,
         invented: invented.length,
         finalInvented: finalInvented.length,
+        echoed: echoed.length,
         score: `${before}→${after}`,
         delta: after - before,
         parseDocxFails: failedChecks(parseDocx),
@@ -332,6 +336,7 @@ async function main() {
         judge: judged.length ? Object.fromEntries(["fundamento", "relevancia", "claridad", "razon"].map((k) => [k, Math.round((judged.reduce((a, j) => a + j[k], 0) / judged.length) * 100) / 100])) : null
       };
       pairs.push(row);
+      if (row.echoed) failures.push({ pair, what: `${row.echoed} propuesta(s) con frases de la vacante que el CV no dice` });
       if (row.invented || row.finalInvented) failures.push({ pair, what: `datos inventados: ${row.invented} propuesta(s), ${row.finalInvented} campo(s) finales` });
       if (row.parseDocxFails.length) failures.push({ pair, what: `DOCX: ${row.parseDocxFails.join("; ")}` });
       if (row.parsePdfFails.length) failures.push({ pair, what: `PDF: ${row.parsePdfFails.join("; ")}` });
@@ -371,6 +376,7 @@ async function main() {
     unavailable: sum("unavailable"),
     invented: sum("invented"),
     finalInvented: sum("finalInvented"),
+    echoed: sum("echoed"),
     avgScore: pairs.length ? `${Math.round(pairs.reduce((a, p) => a + Number(p.score.split("→")[0]), 0) / pairs.length)} → ${Math.round(pairs.reduce((a, p) => a + Number(p.score.split("→")[1]), 0) / pairs.length)}` : null,
     pairsWithUplift: pairs.filter((p) => p.delta > 0).length,
     parseDocxPass: pairs.filter((p) => !p.parseDocxFails.length).length,

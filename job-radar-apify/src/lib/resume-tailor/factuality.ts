@@ -161,6 +161,22 @@ export function yearsScopeClaims(text: string, sources: string[]): Claim[] {
   return out;
 }
 
+/**
+ * R4e: words the proposal took from the VACANCY that the CV (and the user's own
+ * answers) never say — «extracting actionable insights», «high-quality bar for
+ * service excellence», «fast-paced environment» (live eval 2026-11-29). They are
+ * not tools or figures, so newClaims lets them through; they are still claims a
+ * recruiter would ask about. Empty = clean.
+ */
+// Neutral words that describe nobody in particular («Bilingual professional»): not claims.
+const NEUTRAL = new Set(contentTerms("professional profesional persona person candidate candidato"));
+
+export function vacancyEcho(text: string, sources: string[], vacancy: string): string[] {
+  const own = new Set(contentTerms(sources.join("\n")));
+  const asked = new Set(contentTerms(vacancy));
+  return [...new Set(contentTerms(text))].filter((t) => asked.has(t) && !own.has(t) && !NEUTRAL.has(t));
+}
+
 export function validateProposal(input: {
   after: string;
   sources: string[];
