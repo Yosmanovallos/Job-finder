@@ -598,12 +598,13 @@ test("R4E-SUMMARY an identical profile is «unchanged»; one that drops the vaca
   });
   const w = await proposeCard(weak.gateway, ctx, { card: "summary", jobTitle: "QA Engineer", tasks: ["Regression testing and test automation"], facts: cv });
   // Words lost but the focus score is the same: retried once, then still offered (only a LOWER focus discards; see R4E-FOCUS).
-  assert.equal(w.status, "proposal");
+  // Words lost, same focus, and nothing new: retried once, then it is only a trimmed copy of the profile → «unchanged» (R4e no-gain rule).
+  assert.deepEqual(w, { status: "discarded", claims: [], reason: "unchanged" });
   assert.deepEqual(seen, ["first", "keep"], "exactly one retry, naming the words to keep");
   // The retry keeps them: offered.
   let n = 0;
   const fixed = gatewayWith(async () =>
-    answer(n++ ? "Regression and functional testing of web applications and the automation of test suites, as a QA engineer." : "QA engineer with experience in functional testing of web applications.", ["summary"])
+    answer(n++ ? "QA engineer who automated end-to-end regression tests with Playwright and TypeScript, and the automation of test suites for web applications." : "QA engineer with experience in functional testing of web applications.", ["summary", "b-1"])
   );
   assert.equal((await proposeCard(fixed.gateway, ctx, { card: "summary", jobTitle: "QA Engineer", tasks: ["Regression testing and test automation"], facts: cv })).status, "proposal");
 });

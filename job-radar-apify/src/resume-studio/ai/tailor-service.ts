@@ -495,17 +495,34 @@ export async function proposeCard(gateway: ResumeAiGateway, ctx: Omit<CallContex
     // live eval had a summary that dropped them and LOWERED the score). One retry
     // naming them; if they still go missing, the proposal is not offered.
     const targets = [...request.tasks, ...(request.requirements ?? [])];
+    const summaryNow = request.facts.summary;
+    const headlineNow = request.facts.basics.headline;
+    const titleNow = request.jobTitle;
     const loss = (text: string) => profileLoss(request.facts.summary, text, request.facts.basics.headline, request.jobTitle, targets);
     const first = result.status === "proposal" ? loss(result.text) : null;
     if (first && (first.weaker || first.keep.length)) {
       const again = await writeInCvLanguage(gateway, CARD_SUMMARY, { ...input, keep: first.keep }, lang, { ...ctx, purpose: "card_summary_keep" });
-      if (!again.ok) return first.weaker ? { status: "discarded", claims: [], reason: "weaker" } : result;
+      if (!again.ok) return first.weaker ? { status: "discarded", claims: [], reason: "weaker" } : noGain(result);
       const retried = unchangedOr(request.facts.summary, judge(again.data.text, again.data.why, again.data.supportingFactIds, request, true, undefined, again.data.question));
       // Keep the better of the two; never offer one that lowers the focus or copies the vacancy.
-      if (retried.status === "proposal" && !loss(retried.text).weaker && !echoOf(retried).length) return retried;
+      if (retried.status === "proposal" && !loss(retried.text).weaker && !echoOf(retried).length) return noGain(retried);
       if (first.weaker) return { status: "discarded", claims: [], reason: "weaker" };
     }
-    return result;
+    return noGain(result);
+
+    /**
+     * R4e: the current profile with sentences only cut or reordered (every word
+     * already in it) and no better focus is not a change for THIS vacancy: the
+     * live eval offered the same trimmed profile for data, sales and legal.
+     */
+    function noGain(res: CardResult): CardResult {
+      if (res.status !== "proposal" || !summaryNow.trim()) return res;
+      const current = new Set(contentTerms(summaryNow));
+      const terms = [...new Set(contentTerms(res.text))];
+      const fromCurrent = terms.length ? terms.filter((t) => current.has(t)).length / terms.length : 1;
+      const gain = summaryFocus(res.text, headlineNow, titleNow, targets) > summaryFocus(summaryNow, headlineNow, titleNow, targets);
+      return fromCurrent >= 0.95 && !gain ? { status: "discarded", claims: [], reason: "unchanged" } : res;
+    }
   }
   const { sources } = cardSources(request);
   const r = await writeInCvLanguage(
