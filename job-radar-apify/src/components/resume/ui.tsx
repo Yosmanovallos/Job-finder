@@ -57,6 +57,9 @@ export const RS_CSS = `
 .rs-drop[data-drag=true]{border-color:#0f6b4f;background:#e2f4ec}
 @media (prefers-reduced-motion:reduce){.rs-root *,.rs-dialog,.rs-dialog *{animation:none!important;transition:none!important}}
 .rs-result{display:grid;gap:16px;align-items:start}
+.rs-sticky-dl{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:30}
+@media (min-width:768px){.rs-sticky-dl{bottom:0}}
+@media (max-width:1023px){.rs-result-side{order:-1}.rs-desktop-only{display:none!important}body:has(.rs-sticky-dl) a[aria-label^="Califícanos"]{display:none}}
 @media (min-width:1024px){.rs-result{grid-template-columns:minmax(0,1fr) 300px}.rs-result-side{position:sticky;top:16px}.rs-mobile-only{display:none}}
 .rs-btn-main{padding:10px 16px;font-size:16px}
 .rs-chip{padding:6px 14px}

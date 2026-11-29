@@ -212,7 +212,7 @@ export function AutoTailor(props: Props) {
         {/* Side: one primary action; the rest is optional. Sticky on desktop. */}
         <div className="space-y-3 rs-result-side">
           <div className="rounded-2xl border-2 border-foreground bg-white p-4 ink-card-sm space-y-3">
-            <button className={`${primary} w-full`} onClick={() => onDownload(facts)}>Descargar</button>
+            <button className={`${primary} w-full rs-desktop-only`} onClick={() => onDownload(facts)}>Descargar</button>
             <p className="text-xs" style={{ color: "#5a605b" }}>
               {visibleOps.length
                 ? `Resaltamos en verde ${visibleOps.length} cambio(s). Solo usamos lo que dice tu hoja de vida.`
@@ -306,7 +306,7 @@ export function AutoTailor(props: Props) {
       </div>
 
       {/* Mobile: the one action always at hand. */}
-      <div className="rs-mobile-only" style={{ position: "sticky", bottom: 0, padding: "12px 0", background: "linear-gradient(transparent, #f6f6f1 30%)" }}>
+      <div className="rs-mobile-only rs-sticky-dl" style={{ padding: "12px 0", background: "linear-gradient(transparent, #f6f6f1 30%)" }}>
         <button className={`${primary} w-full`} onClick={() => onDownload(facts)}>Descargar</button>
       </div>
     </div>
