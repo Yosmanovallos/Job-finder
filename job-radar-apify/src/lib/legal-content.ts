@@ -39,13 +39,14 @@ export const LEGAL_CONTENT: Record<LegalPageType, { title: string; updated: stri
   },
   privacidad: {
     title: "Política de privacidad",
-    updated: "noviembre de 2026",
+    updated: "diciembre de 2026",
     sections: [
       {
         title: "Qué datos recolectamos",
         paragraphs: [
           "Tu correo electrónico y credenciales de sesión, gestionadas por Supabase Auth (incluye inicio de sesión con Google o con correo/contraseña).",
           "Vacantes que marques como guardadas o aplicadas — se guardan asociadas a tu sesión, no se comparten con nadie.",
+          "Si una empresa nos escribe desde /para-empresas, guardamos el nombre de la empresa, el nombre, cargo, correo y teléfono (opcional) de la persona de contacto, el tema y el mensaje. Los usamos solo para responder esa solicitud y hacerle seguimiento; no los usamos para publicidad ni los compartimos con terceros. Guardamos también la fecha y la versión de la autorización que se aceptó. Los conservamos hasta 24 meses desde el último intercambio y luego los borramos. Puedes pedir que los corrijamos o borremos escribiendo a buscotrabajocolombia123@gmail.com.",
         ],
       },
       {
@@ -62,6 +63,7 @@ export const LEGAL_CONTENT: Record<LegalPageType, { title: string; updated: stri
           "Las cookies de publicidad de Google permiten que Google y sus socios muestren anuncios a los usuarios basados en sus visitas a este sitio o a otros sitios de Internet. Puedes inhabilitar la publicidad personalizada en la Configuración de anuncios de Google (https://adssettings.google.com) o desactivar las cookies de proveedores externos para publicidad personalizada en https://www.aboutads.info.",
           "Más información sobre cómo Google usa los datos de los sitios que usan sus servicios: https://policies.google.com/technologies/partner-sites.",
           "También usamos Google Analytics para medir de forma agregada qué páginas se visitan. No enviamos a Google tu correo ni datos de tu cuenta.",
+          "Además, nuestro propio servidor cuenta, en cifras agregadas por día, cuántas veces se abren las vacantes de cada empresa, cuántos clics llevan a la oferta original y cuántas visitas recibe cada página de empresa. Ese conteo no guarda tu dirección IP, tu cuenta ni datos de tu navegador.",
         ],
       },
       {
