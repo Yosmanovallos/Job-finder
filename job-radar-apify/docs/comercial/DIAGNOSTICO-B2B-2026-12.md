@@ -154,8 +154,8 @@ desde el despliegue.
 **M1 en producción** (PR #169, 2026-12-05). **M2 en código** (rama `codex/b2b-employer-stats`):
 tabla `employer_daily_stats`, beacon `POST /api/metrics` y volcado cada 5 min detrás de
 `EMPLOYER_STATS_ENABLED` (apagado por defecto). Operación y reversa: `docs/EMPLOYER-STATS.md`.
-**M2 en producción** (PR #170, tabla migrada 2026-12-05; el flag se enciende en Render).
-**M3 en código** (rama `codex/b2b-para-empresas`): página `/para-empresas` con contacto por
+**M2 en producción y encendido** (PR #170; tabla migrada y `EMPLOYER_STATS_ENABLED=true` el 2026-12-05 18:43 UTC; primer reporte con filas a las 18:55 UTC).
+**M3 en producción** (PR #171): página `/para-empresas` con contacto por
 correo; formulario de contactos detrás de `EMPLOYER_LEADS_ENABLED` (apagado hasta aprobar
 `docs/comercial/PRIVACIDAD-CONTACTOS-EMPRESAS-BORRADOR.md`).
 
