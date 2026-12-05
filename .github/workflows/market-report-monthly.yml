@@ -17,6 +17,11 @@ on:
     # the month, early enough that it is merged before the month ends.
     - cron: "0 15 28 * *"
   workflow_dispatch:
+    inputs:
+      overwrite:
+        description: "Reescribir la edición del mes si ya existe en main (rompe «edición congelada»; solo para corregir un error)"
+        type: boolean
+        default: false
 
 concurrency:
   group: market-report-monthly
@@ -51,10 +56,20 @@ jobs:
       - name: Build CO and VE editions (read-only query)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          OVERWRITE: ${{ inputs.overwrite || 'false' }}
         run: |
           cd job-radar-apify
-          npx tsx scripts/build-market-report.ts --write --country CO
-          npx tsx scripts/build-market-report.ts --write --country VE
+          # An edition is frozen once published: never rewrite one that is
+          # already on main unless a human asks for it explicitly.
+          PERIOD=$(TZ=America/Bogota date +%Y-%m)
+          for COUNTRY in CO VE; do
+            FILE="data/market-reports/${COUNTRY}-${PERIOD}.json"
+            if [ -f "$FILE" ] && [ "$OVERWRITE" != "true" ]; then
+              echo "${FILE} ya existe en main (edición congelada); se omite." | tee -a "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            npx tsx scripts/build-market-report.ts --write --country "$COUNTRY"
+          done
 
       - name: Summarize editions
         id: summary

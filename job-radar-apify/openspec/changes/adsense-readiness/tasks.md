@@ -294,7 +294,9 @@ ninguna página.
       con `DATABASE_URL` en la misma transacción `READ ONLY` del script y
       propone los JSON en la rama `market-report/AAAA-MM` con un PR (o un
       issue con el enlace de comparación si Actions no puede abrir PR).
-      Nada llega a producción sin fusionar ese PR
+      Nada llega a producción sin fusionar ese PR. Una edición que ya
+      está en `main` no se reescribe (está «congelada»), salvo con la
+      entrada `overwrite` del lanzamiento manual
 - [x] JSON-LD del informe (2026-12-05): cada edición lleva `Article`
       (fechas = corte congelado) sobre un `Dataset` (sin licencia ni
       descarga que no existen) + `BreadcrumbList`; `/informes` lleva
