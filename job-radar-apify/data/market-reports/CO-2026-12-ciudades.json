@@ -1,0 +1,1264 @@
+{
+  "version": 1,
+  "kind": "cities",
+  "country": "CO",
+  "cutoff": "2026-12-05T15:09:43.503Z",
+  "period": "2026-12",
+  "minCell": 10,
+  "minCityJobs": 500,
+  "methodology": [
+    "Se cuentan las vacantes activas en el momento del corte: publicadas en los últimos 30 días, sin plazo vencido y sin cierre confirmado por la fuente. Cada vacante cuenta una sola vez aunque aparezca en varios portales (misma URL normalizada o mismo cargo, empresa y ubicación). Las vacantes remotas sin país se cuentan en Colombia, igual que en el buscador.",
+    "La ciudad sale del texto de ubicación, con el mismo filtro que usan las páginas de cada ciudad; el cargo, de las palabras del título, con el mismo criterio que las páginas de cada cargo; la modalidad, de lo que declara la fuente o, si no lo declara, del título y la ubicación. Una vacante es del portal oficial cuando su fuente principal o una de sus fuentes fusionadas es el portal de empleo del propio empleador.",
+    "Solo se publican agregados: un grupo (ciudad, cargo, empresa, fuente o modalidad) con menos de 10 vacantes aparece como «menos de 10». El salario típico exige al menos 30 vacantes con salario publicado en una misma moneda; es la mediana del punto medio de cada rango.",
+    "Todo se calcula por código, en una transacción de solo lectura, sin redacción manual de cifras ni modelos de lenguaje. La edición queda congelada en el repositorio con su fecha de corte y esta metodología.",
+    "Un informe de ciudad cuenta las vacantes que pasan el mismo filtro de ubicación que la página de empleos de esa ciudad. Solo tienen informe propio las ciudades con al menos 500 vacantes activas y al menos 30 con salario publicado en una misma moneda. Las cifras de Colombia con las que se compara cada ciudad son del mismo corte."
+  ],
+  "national": {
+    "total": 33949,
+    "last7Days": 6007,
+    "roles": [
+      {
+        "label": "Asesor Comercial",
+        "count": 5168
+      },
+      {
+        "label": "Ejecutivo de Ventas",
+        "count": 2526
+      },
+      {
+        "label": "Especialista en Marketing Digital",
+        "count": 2201
+      },
+      {
+        "label": "Auxiliar Administrativo",
+        "count": 1446
+      },
+      {
+        "label": "Arquitecto de Software",
+        "count": 1094
+      },
+      {
+        "label": "AI Engineer",
+        "count": 902
+      },
+      {
+        "label": "Auxiliar de Enfermería",
+        "count": 799
+      },
+      {
+        "label": "Business Analyst",
+        "count": 648
+      },
+      {
+        "label": "Project Manager",
+        "count": 648
+      },
+      {
+        "label": "QA Engineer",
+        "count": 385
+      },
+      {
+        "label": "Contador Público",
+        "count": 379
+      },
+      {
+        "label": "Product Owner",
+        "count": 332
+      },
+      {
+        "label": "Ingeniero Industrial",
+        "count": 264
+      },
+      {
+        "label": "Desarrollador Full Stack",
+        "count": 239
+      },
+      {
+        "label": "Analista de Logística",
+        "count": 217
+      },
+      {
+        "label": "Analista Jurídico",
+        "count": 198
+      },
+      {
+        "label": "Ingeniero Civil",
+        "count": 161
+      },
+      {
+        "label": "Community Manager",
+        "count": 127
+      },
+      {
+        "label": "Desarrollador Python",
+        "count": 108
+      },
+      {
+        "label": "Diseñador Gráfico",
+        "count": 101
+      },
+      {
+        "label": "Desarrollador Java",
+        "count": 97
+      },
+      {
+        "label": "Ingeniero DevOps",
+        "count": 92
+      },
+      {
+        "label": "Desarrollador Backend",
+        "count": 89
+      },
+      {
+        "label": "Desarrollador React",
+        "count": 75
+      },
+      {
+        "label": "Ingeniero Ambiental",
+        "count": 59
+      },
+      {
+        "label": "UI Designer",
+        "count": 35
+      },
+      {
+        "label": "UX Designer",
+        "count": 35
+      },
+      {
+        "label": "Cuidadora de Adultos Mayores",
+        "count": 31
+      },
+      {
+        "label": "Scrum Master",
+        "count": 29
+      },
+      {
+        "label": "Desarrollador Mobile",
+        "count": 27
+      },
+      {
+        "label": "Desarrollador Node.js",
+        "count": 24
+      },
+      {
+        "label": "Desarrollador Frontend",
+        "count": 20
+      }
+    ],
+    "roleHubs": 32,
+    "withoutRole": 18557,
+    "modalities": {
+      "presencial": 285,
+      "hibrido": 175,
+      "remoto": 2165,
+      "freelance": 3183,
+      "unknown": 28141
+    },
+    "official": 838,
+    "sources": [
+      {
+        "label": "LinkedIn",
+        "count": 13414
+      },
+      {
+        "label": "Computrabajo",
+        "count": 5905
+      },
+      {
+        "label": "Magneto",
+        "count": 5283
+      },
+      {
+        "label": "Elempleo",
+        "count": 3310
+      },
+      {
+        "label": "Workana",
+        "count": 3183
+      },
+      {
+        "label": "Portal oficial",
+        "count": 838
+      },
+      {
+        "label": "Glassdoor",
+        "count": 746
+      },
+      {
+        "label": "RemoteOK",
+        "count": 521
+      }
+    ],
+    "companies": [
+      {
+        "label": "ACTIVOS S.A.S",
+        "count": 615
+      },
+      {
+        "label": "Job&Talent Colombia",
+        "count": 364
+      },
+      {
+        "label": "Adecco Colombia S.A.",
+        "count": 327
+      },
+      {
+        "label": "OCUPAR TEMPORALES S.A.",
+        "count": 307
+      },
+      {
+        "label": "BairesDev",
+        "count": 276
+      },
+      {
+        "label": "Servicio de Empleo Comfama",
+        "count": 275
+      },
+      {
+        "label": "Colección Talento",
+        "count": 253
+      },
+      {
+        "label": "LISTOS S.A.S",
+        "count": 229
+      },
+      {
+        "label": "Manpower Group Colombia",
+        "count": 226
+      },
+      {
+        "label": "Grupo Soluciones Horizonte",
+        "count": 190
+      }
+    ],
+    "companyCount": 8755,
+    "salaryJobs": 6621,
+    "salary": {
+      "currency": "COP",
+      "jobs": 6613,
+      "p25": 1750905,
+      "median": 2250001,
+      "p75": 3250001
+    }
+  },
+  "cities": [
+    {
+      "label": "Bogotá",
+      "slug": "bogota",
+      "total": 12483,
+      "last7Days": 2277,
+      "roles": [
+        {
+          "label": "Asesor Comercial",
+          "count": 1784
+        },
+        {
+          "label": "Especialista en Marketing Digital",
+          "count": 860
+        },
+        {
+          "label": "Ejecutivo de Ventas",
+          "count": 836
+        },
+        {
+          "label": "Auxiliar Administrativo",
+          "count": 574
+        },
+        {
+          "label": "Arquitecto de Software",
+          "count": 474
+        },
+        {
+          "label": "Auxiliar de Enfermería",
+          "count": 382
+        },
+        {
+          "label": "Business Analyst",
+          "count": 301
+        },
+        {
+          "label": "Project Manager",
+          "count": 271
+        },
+        {
+          "label": "Contador Público",
+          "count": 183
+        },
+        {
+          "label": "QA Engineer",
+          "count": 170
+        },
+        {
+          "label": "AI Engineer",
+          "count": 159
+        },
+        {
+          "label": "Product Owner",
+          "count": 131
+        },
+        {
+          "label": "Analista Jurídico",
+          "count": 85
+        },
+        {
+          "label": "Ingeniero Industrial",
+          "count": 80
+        },
+        {
+          "label": "Analista de Logística",
+          "count": 66
+        },
+        {
+          "label": "Desarrollador Full Stack",
+          "count": 64
+        },
+        {
+          "label": "Ingeniero Civil",
+          "count": 59
+        },
+        {
+          "label": "Community Manager",
+          "count": 44
+        },
+        {
+          "label": "Desarrollador Java",
+          "count": 43
+        },
+        {
+          "label": "Ingeniero DevOps",
+          "count": 36
+        },
+        {
+          "label": "Ingeniero Ambiental",
+          "count": 29
+        },
+        {
+          "label": "Desarrollador Backend",
+          "count": 28
+        },
+        {
+          "label": "Desarrollador Python",
+          "count": 28
+        },
+        {
+          "label": "Cuidadora de Adultos Mayores",
+          "count": 14
+        },
+        {
+          "label": "Diseñador Gráfico",
+          "count": 14
+        },
+        {
+          "label": "Desarrollador React",
+          "count": 12
+        },
+        {
+          "label": "Scrum Master",
+          "count": 12
+        },
+        {
+          "label": "UX Designer",
+          "count": 12
+        },
+        {
+          "label": "UI Designer",
+          "count": 10
+        }
+      ],
+      "roleHubs": 32,
+      "withoutRole": 6796,
+      "modalities": {
+        "presencial": 152,
+        "hibrido": 137,
+        "remoto": 253,
+        "freelance": null,
+        "unknown": 11941
+      },
+      "official": 428,
+      "sources": [
+        {
+          "label": "LinkedIn",
+          "count": 5882
+        },
+        {
+          "label": "Computrabajo",
+          "count": 2505
+        },
+        {
+          "label": "Elempleo",
+          "count": 2107
+        },
+        {
+          "label": "Magneto",
+          "count": 1328
+        },
+        {
+          "label": "Portal oficial",
+          "count": 428
+        },
+        {
+          "label": "Glassdoor",
+          "count": 173
+        },
+        {
+          "label": "Indeed",
+          "count": 60
+        }
+      ],
+      "companies": [
+        {
+          "label": "ACTIVOS S.A.S",
+          "count": 188
+        },
+        {
+          "label": "Adecco Colombia S.A.",
+          "count": 171
+        },
+        {
+          "label": "Colección Talento",
+          "count": 102
+        },
+        {
+          "label": "Concentrix",
+          "count": 101
+        },
+        {
+          "label": "OCUPAR TEMPORALES S.A.",
+          "count": 100
+        },
+        {
+          "label": "Grupo Soluciones Horizonte",
+          "count": 89
+        },
+        {
+          "label": "Keralty",
+          "count": 88
+        },
+        {
+          "label": "CENTRO DE EMPLEO Y TALENTO COLSUBSIDIO",
+          "count": 72
+        },
+        {
+          "label": "Job&Talent Colombia",
+          "count": 72
+        },
+        {
+          "label": "ADECCO SERVICIOS COLOMBIA S.A",
+          "count": 68
+        }
+      ],
+      "companyCount": 3330,
+      "salaryJobs": 2554,
+      "salary": {
+        "currency": "COP",
+        "jobs": 2551,
+        "p25": 2000000,
+        "median": 2750001,
+        "p75": 4250001
+      }
+    },
+    {
+      "label": "Medellín",
+      "slug": "medellin",
+      "total": 3748,
+      "last7Days": 594,
+      "roles": [
+        {
+          "label": "Asesor Comercial",
+          "count": 750
+        },
+        {
+          "label": "Ejecutivo de Ventas",
+          "count": 344
+        },
+        {
+          "label": "Auxiliar Administrativo",
+          "count": 213
+        },
+        {
+          "label": "Especialista en Marketing Digital",
+          "count": 172
+        },
+        {
+          "label": "Arquitecto de Software",
+          "count": 122
+        },
+        {
+          "label": "Auxiliar de Enfermería",
+          "count": 83
+        },
+        {
+          "label": "Business Analyst",
+          "count": 63
+        },
+        {
+          "label": "Project Manager",
+          "count": 59
+        },
+        {
+          "label": "AI Engineer",
+          "count": 41
+        },
+        {
+          "label": "Contador Público",
+          "count": 41
+        },
+        {
+          "label": "Analista de Logística",
+          "count": 35
+        },
+        {
+          "label": "Ingeniero Industrial",
+          "count": 35
+        },
+        {
+          "label": "QA Engineer",
+          "count": 30
+        },
+        {
+          "label": "Analista Jurídico",
+          "count": 22
+        },
+        {
+          "label": "Product Owner",
+          "count": 20
+        },
+        {
+          "label": "Desarrollador Full Stack",
+          "count": 17
+        },
+        {
+          "label": "Community Manager",
+          "count": 14
+        },
+        {
+          "label": "Ingeniero Civil",
+          "count": 14
+        },
+        {
+          "label": "Desarrollador Backend",
+          "count": 12
+        },
+        {
+          "label": "Ingeniero DevOps",
+          "count": 10
+        }
+      ],
+      "roleHubs": 32,
+      "withoutRole": 1990,
+      "modalities": {
+        "presencial": 26,
+        "hibrido": 10,
+        "remoto": 66,
+        "freelance": null,
+        "unknown": 3646
+      },
+      "official": 89,
+      "sources": [
+        {
+          "label": "LinkedIn",
+          "count": 1482
+        },
+        {
+          "label": "Magneto",
+          "count": 1015
+        },
+        {
+          "label": "Computrabajo",
+          "count": 763
+        },
+        {
+          "label": "Elempleo",
+          "count": 248
+        },
+        {
+          "label": "Glassdoor",
+          "count": 132
+        },
+        {
+          "label": "Portal oficial",
+          "count": 89
+        },
+        {
+          "label": "Indeed",
+          "count": 19
+        }
+      ],
+      "companies": [
+        {
+          "label": "Servicio de Empleo Comfama",
+          "count": 207
+        },
+        {
+          "label": "Agencia de Empleo Comfenalco",
+          "count": 90
+        },
+        {
+          "label": "AGENCIA DE EMPLEO COMFAMA",
+          "count": 78
+        },
+        {
+          "label": "ACTIVOS S.A.S",
+          "count": 61
+        },
+        {
+          "label": "Colección Talento",
+          "count": 48
+        },
+        {
+          "label": "Holcim ABS",
+          "count": 43
+        },
+        {
+          "label": "Adecco Colombia S.A.",
+          "count": 41
+        },
+        {
+          "label": "ManpowerGroup Colombia",
+          "count": 39
+        },
+        {
+          "label": "TP",
+          "count": 31
+        },
+        {
+          "label": "OCUPAR TEMPORALES S.A.",
+          "count": 29
+        }
+      ],
+      "companyCount": 1270,
+      "salaryJobs": 991,
+      "salary": {
+        "currency": "COP",
+        "jobs": 989,
+        "p25": 1750905,
+        "median": 2125453,
+        "p75": 3250001
+      }
+    },
+    {
+      "label": "Cali",
+      "slug": "cali",
+      "total": 2203,
+      "last7Days": 407,
+      "roles": [
+        {
+          "label": "Asesor Comercial",
+          "count": 419
+        },
+        {
+          "label": "Ejecutivo de Ventas",
+          "count": 224
+        },
+        {
+          "label": "Auxiliar Administrativo",
+          "count": 109
+        },
+        {
+          "label": "Auxiliar de Enfermería",
+          "count": 81
+        },
+        {
+          "label": "Especialista en Marketing Digital",
+          "count": 64
+        },
+        {
+          "label": "Arquitecto de Software",
+          "count": 41
+        },
+        {
+          "label": "Project Manager",
+          "count": 35
+        },
+        {
+          "label": "QA Engineer",
+          "count": 32
+        },
+        {
+          "label": "Contador Público",
+          "count": 22
+        },
+        {
+          "label": "Ingeniero Industrial",
+          "count": 22
+        },
+        {
+          "label": "Analista de Logística",
+          "count": 20
+        },
+        {
+          "label": "Ingeniero Civil",
+          "count": 17
+        },
+        {
+          "label": "Business Analyst",
+          "count": 14
+        },
+        {
+          "label": "AI Engineer",
+          "count": 12
+        }
+      ],
+      "roleHubs": 32,
+      "withoutRole": 1239,
+      "modalities": {
+        "presencial": 16,
+        "hibrido": null,
+        "remoto": 32,
+        "freelance": null,
+        "unknown": 2148
+      },
+      "official": 50,
+      "sources": [
+        {
+          "label": "Magneto",
+          "count": 741
+        },
+        {
+          "label": "LinkedIn",
+          "count": 652
+        },
+        {
+          "label": "Computrabajo",
+          "count": 487
+        },
+        {
+          "label": "Elempleo",
+          "count": 164
+        },
+        {
+          "label": "Glassdoor",
+          "count": 78
+        },
+        {
+          "label": "Portal oficial",
+          "count": 50
+        },
+        {
+          "label": "Indeed",
+          "count": 31
+        }
+      ],
+      "companies": [
+        {
+          "label": "ACTIVOS S.A.S",
+          "count": 83
+        },
+        {
+          "label": "Ocupar Temporales S.A",
+          "count": 80
+        },
+        {
+          "label": "STAFFING DE COLOMBIA",
+          "count": 52
+        },
+        {
+          "label": "Job&Talent Colombia",
+          "count": 44
+        },
+        {
+          "label": "LISTOS S.A.S",
+          "count": 40
+        },
+        {
+          "label": "COOMEVA",
+          "count": 36
+        },
+        {
+          "label": "Comfenalco Valle Delagente",
+          "count": 32
+        },
+        {
+          "label": "Colección Talento",
+          "count": 25
+        },
+        {
+          "label": "ADECCO SERVICIOS COLOMBIA S.A",
+          "count": 23
+        },
+        {
+          "label": "Adecco Colombia S.A.",
+          "count": 20
+        }
+      ],
+      "companyCount": 740,
+      "salaryJobs": 724,
+      "salary": {
+        "currency": "COP",
+        "jobs": 724,
+        "p25": 1750905,
+        "median": 2200000,
+        "p75": 3000000
+      }
+    },
+    {
+      "label": "Barranquilla",
+      "slug": "barranquilla",
+      "total": 1244,
+      "last7Days": 214,
+      "roles": [
+        {
+          "label": "Asesor Comercial",
+          "count": 261
+        },
+        {
+          "label": "Ejecutivo de Ventas",
+          "count": 137
+        },
+        {
+          "label": "Auxiliar Administrativo",
+          "count": 44
+        },
+        {
+          "label": "Especialista en Marketing Digital",
+          "count": 40
+        },
+        {
+          "label": "Ingeniero Industrial",
+          "count": 32
+        },
+        {
+          "label": "Auxiliar de Enfermería",
+          "count": 30
+        },
+        {
+          "label": "Arquitecto de Software",
+          "count": 20
+        },
+        {
+          "label": "QA Engineer",
+          "count": 20
+        },
+        {
+          "label": "Project Manager",
+          "count": 16
+        },
+        {
+          "label": "AI Engineer",
+          "count": 14
+        },
+        {
+          "label": "Business Analyst",
+          "count": 12
+        }
+      ],
+      "roleHubs": 32,
+      "withoutRole": 706,
+      "modalities": {
+        "presencial": null,
+        "hibrido": null,
+        "remoto": 27,
+        "freelance": null,
+        "unknown": 1211
+      },
+      "official": 25,
+      "sources": [
+        {
+          "label": "Magneto",
+          "count": 462
+        },
+        {
+          "label": "LinkedIn",
+          "count": 399
+        },
+        {
+          "label": "Computrabajo",
+          "count": 208
+        },
+        {
+          "label": "Elempleo",
+          "count": 79
+        },
+        {
+          "label": "Glassdoor",
+          "count": 52
+        },
+        {
+          "label": "Portal oficial",
+          "count": 25
+        },
+        {
+          "label": "Indeed",
+          "count": 19
+        }
+      ],
+      "companies": [
+        {
+          "label": "ACTIVOS S.A.S",
+          "count": 36
+        },
+        {
+          "label": "Agencia de Empleo Comfamiliar Atlántico",
+          "count": 33
+        },
+        {
+          "label": "Job&Talent Colombia",
+          "count": 28
+        },
+        {
+          "label": "Su Servicio",
+          "count": 24
+        },
+        {
+          "label": "ManpowerGroup Colombia",
+          "count": 19
+        },
+        {
+          "label": "LEXTALENTO S.A.S.",
+          "count": 18
+        },
+        {
+          "label": "LISTOS S.A.S",
+          "count": 16
+        },
+        {
+          "label": "ADECCO SERVICIOS COLOMBIA S.A",
+          "count": 15
+        },
+        {
+          "label": "STAFFING DE COLOMBIA",
+          "count": 15
+        },
+        {
+          "label": "Zentria",
+          "count": 15
+        }
+      ],
+      "companyCount": 462,
+      "salaryJobs": 388,
+      "salary": {
+        "currency": "COP",
+        "jobs": 388,
+        "p25": 1750905,
+        "median": 2000453,
+        "p75": 2750001
+      }
+    },
+    {
+      "label": "Bucaramanga",
+      "slug": "bucaramanga",
+      "total": 766,
+      "last7Days": 130,
+      "roles": [
+        {
+          "label": "Asesor Comercial",
+          "count": 217
+        },
+        {
+          "label": "Ejecutivo de Ventas",
+          "count": 96
+        },
+        {
+          "label": "Auxiliar Administrativo",
+          "count": 29
+        },
+        {
+          "label": "Auxiliar de Enfermería",
+          "count": 20
+        },
+        {
+          "label": "Especialista en Marketing Digital",
+          "count": 17
+        },
+        {
+          "label": "Arquitecto de Software",
+          "count": 15
+        },
+        {
+          "label": "AI Engineer",
+          "count": 10
+        }
+      ],
+      "roleHubs": 32,
+      "withoutRole": 386,
+      "modalities": {
+        "presencial": null,
+        "hibrido": null,
+        "remoto": null,
+        "freelance": null,
+        "unknown": 756
+      },
+      "official": null,
+      "sources": [
+        {
+          "label": "Magneto",
+          "count": 289
+        },
+        {
+          "label": "LinkedIn",
+          "count": 215
+        },
+        {
+          "label": "Computrabajo",
+          "count": 166
+        },
+        {
+          "label": "Elempleo",
+          "count": 47
+        },
+        {
+          "label": "Glassdoor",
+          "count": 35
+        },
+        {
+          "label": "Indeed",
+          "count": 11
+        }
+      ],
+      "companies": [
+        {
+          "label": "ACTIVOS S.A.S",
+          "count": 61
+        },
+        {
+          "label": "Gente Útil S.A.",
+          "count": 34
+        },
+        {
+          "label": "MULTIEMPLEOS",
+          "count": 14
+        },
+        {
+          "label": "Grupo Soluciones Horizonte",
+          "count": 12
+        },
+        {
+          "label": "Job&Talent Colombia",
+          "count": 12
+        },
+        {
+          "label": "ADECCO SERVICIOS COLOMBIA S.A",
+          "count": 11
+        },
+        {
+          "label": "NEXA BPO",
+          "count": 11
+        }
+      ],
+      "companyCount": 298,
+      "salaryJobs": 241,
+      "salary": {
+        "currency": "COP",
+        "jobs": 239,
+        "p25": 1750905,
+        "median": 1875453,
+        "p75": 2250001
+      }
+    },
+    {
+      "label": "Pereira",
+      "slug": "pereira",
+      "total": 674,
+      "last7Days": 146,
+      "roles": [
+        {
+          "label": "Asesor Comercial",
+          "count": 164
+        },
+        {
+          "label": "Ejecutivo de Ventas",
+          "count": 66
+        },
+        {
+          "label": "Auxiliar Administrativo",
+          "count": 34
+        },
+        {
+          "label": "Auxiliar de Enfermería",
+          "count": 18
+        },
+        {
+          "label": "Arquitecto de Software",
+          "count": 14
+        },
+        {
+          "label": "Especialista en Marketing Digital",
+          "count": 10
+        }
+      ],
+      "roleHubs": 32,
+      "withoutRole": 381,
+      "modalities": {
+        "presencial": null,
+        "hibrido": null,
+        "remoto": null,
+        "freelance": null,
+        "unknown": 666
+      },
+      "official": null,
+      "sources": [
+        {
+          "label": "Magneto",
+          "count": 326
+        },
+        {
+          "label": "LinkedIn",
+          "count": 143
+        },
+        {
+          "label": "Computrabajo",
+          "count": 125
+        },
+        {
+          "label": "Elempleo",
+          "count": 42
+        },
+        {
+          "label": "Glassdoor",
+          "count": 18
+        },
+        {
+          "label": "Indeed",
+          "count": 17
+        }
+      ],
+      "companies": [
+        {
+          "label": "ACTIVOS S.A.S",
+          "count": 36
+        },
+        {
+          "label": "LISTOS S.A.S",
+          "count": 25
+        },
+        {
+          "label": "Job&Talent Colombia",
+          "count": 24
+        },
+        {
+          "label": "ESTYMA",
+          "count": 19
+        },
+        {
+          "label": "ADECCO SERVICIOS COLOMBIA S.A",
+          "count": 18
+        },
+        {
+          "label": "Audifarma S.A",
+          "count": 14
+        },
+        {
+          "label": "Grupo Soluciones Horizonte",
+          "count": 14
+        },
+        {
+          "label": "Zentria",
+          "count": 13
+        }
+      ],
+      "companyCount": 274,
+      "salaryJobs": 257,
+      "salary": {
+        "currency": "COP",
+        "jobs": 257,
+        "p25": 1750905,
+        "median": 1962500,
+        "p75": 2488949
+      }
+    },
+    {
+      "label": "Cartagena",
+      "slug": "cartagena",
+      "total": 631,
+      "last7Days": 143,
+      "roles": [
+        {
+          "label": "Asesor Comercial",
+          "count": 137
+        },
+        {
+          "label": "Ejecutivo de Ventas",
+          "count": 64
+        },
+        {
+          "label": "Auxiliar Administrativo",
+          "count": 20
+        },
+        {
+          "label": "Especialista en Marketing Digital",
+          "count": 14
+        }
+      ],
+      "roleHubs": 32,
+      "withoutRole": 388,
+      "modalities": {
+        "presencial": null,
+        "hibrido": null,
+        "remoto": 12,
+        "freelance": null,
+        "unknown": 614
+      },
+      "official": null,
+      "sources": [
+        {
+          "label": "Magneto",
+          "count": 274
+        },
+        {
+          "label": "LinkedIn",
+          "count": 156
+        },
+        {
+          "label": "Computrabajo",
+          "count": 93
+        },
+        {
+          "label": "Elempleo",
+          "count": 49
+        },
+        {
+          "label": "Glassdoor",
+          "count": 35
+        },
+        {
+          "label": "Indeed",
+          "count": 20
+        }
+      ],
+      "companies": [
+        {
+          "label": "Job&Talent Colombia",
+          "count": 24
+        },
+        {
+          "label": "ACTIVOS S.A.S",
+          "count": 21
+        },
+        {
+          "label": "LISTOS S.A.S",
+          "count": 16
+        },
+        {
+          "label": "MAGNEX",
+          "count": 15
+        },
+        {
+          "label": "Wood",
+          "count": 14
+        },
+        {
+          "label": "ManpowerGroup Colombia",
+          "count": 12
+        },
+        {
+          "label": "Zentria",
+          "count": 11
+        },
+        {
+          "label": "Grupo Soluciones Horizonte",
+          "count": 10
+        }
+      ],
+      "companyCount": 274,
+      "salaryJobs": 218,
+      "salary": {
+        "currency": "COP",
+        "jobs": 217,
+        "p25": 1750905,
+        "median": 2000000,
+        "p75": 2800000
+      }
+    }
+  ]
+}
