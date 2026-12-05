@@ -348,6 +348,8 @@ test("ADS-061 structured data: Article + Dataset + breadcrumbs from the snapshot
   assert.equal(article!.url, url);
   assert.equal(article!.datePublished, snapshot.cutoff, "dates are the frozen cutoff, never today");
   assert.equal(article!.publisher.name, "BuscoTrabajo");
+  assert.equal(article!.image, `${origin}/og-image.png`, "the same image the page declares as og:image");
+  assert.match(read("index.html"), /property="og:image" content="https:\/\/buscotrabajo\.co\/og-image\.png"/);
   assert.equal(dataset!["@type"], "Dataset");
   assert.equal(article!.about["@id"], dataset!["@id"]);
   assert.ok(String(dataset!.description).includes(snapshot.total.toLocaleString("es-CO")));
