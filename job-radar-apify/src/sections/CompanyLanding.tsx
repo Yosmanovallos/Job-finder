@@ -9,6 +9,7 @@ import { usePageMeta } from "../lib/use-page-meta.js";
 import { buildCompanyMeta, buildCompanyPath } from "../lib/job-seo.js";
 import { fetchCompanyPage, type CompanyPagePayload, type CompanyPreview } from "../lib/company-page-client.js";
 import { Button } from "../components/ui/button.js";
+import { trackCompanyPageView } from "../lib/analytics.js";
 import { Job } from "../sources/types.js";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 
@@ -111,6 +112,12 @@ export default function CompanyLanding() {
     // Dependencies intentionally exclude showingSsr: it only matters for the
     // first run after mount.
   }, [slug, accessToken, authLoading, country]);
+
+  // B2B M2: one first-party count per company page opened (found only).
+  const companyFound = current.state === "found";
+  useEffect(() => {
+    if (slug && companyFound) trackCompanyPageView(slug, country);
+  }, [slug, country, companyFound]);
 
   // A company link passes what it already shows (name, logo, count), so
   // the header paints at once while the jobs load. Only trusted for the

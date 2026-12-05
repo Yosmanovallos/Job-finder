@@ -151,6 +151,10 @@ GA4; «Búsqueda en el sitio» ya estaba desactivada). **M1 hecho en código** (
 La categoría se movió a M2 (se calcula en el servidor). Los datos nuevos empiezan a contar
 desde el despliegue.
 
+**M1 en producción** (PR #169, 2026-12-05). **M2 en código** (rama `codex/b2b-employer-stats`):
+tabla `employer_daily_stats`, beacon `POST /api/metrics` y volcado cada 5 min detrás de
+`EMPLOYER_STATS_ENABLED` (apagado por defecto). Operación y reversa: `docs/EMPLOYER-STATS.md`.
+
 - **M0 — configuración (sin código, la haces tú o la apruebas):** registrar `job_id` como
   dimensión; desactivar búsqueda en el sitio de la medición mejorada; dejar Signals apagado.
 - **M1 — eventos enriquecidos:** `company`, `city`, `category` en `view_job`, `select_job`,

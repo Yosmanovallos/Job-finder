@@ -18,6 +18,7 @@ const suites: Record<string, string[]> = {
     "validate-google-readiness.test.ts",
     "validate-indexing-scheduler.test.ts",
     "validate-analytics.test.ts",
+    "validate-employer-stats.test.ts",
     "validate-test-safety.test.ts",
     "validate-stale-cache.test.ts",
     "validate-job-internal-links.test.ts",
@@ -109,6 +110,7 @@ const suites: Record<string, string[]> = {
     "validate-direct-inventory-probe.ts",
     "validate-saved-jobs.ts",
     "validate-site-feedback.ts",
+    "validate-employer-stats-http.ts",
     "validate-job-modality.ts",
     "validate-search-narrowing.ts"
   ],
@@ -130,6 +132,7 @@ const suites: Record<string, string[]> = {
   "market-report": ["validate-market-report.test.ts", "validate-market-report.ts"],
   "saved-jobs": ["validate-saved-jobs.ts"],
   "site-feedback": ["validate-site-feedback.test.ts", "validate-site-feedback.ts"],
+  "employer-stats": ["validate-employer-stats.test.ts", "validate-employer-stats-http.ts"],
   baseline: ["validate-public-baseline.ts"],
   "adsense-audit": ["run-adsense-audit.ts"],
   "adsense-audit-baseline": ["validate-adsense-audit.ts"],
