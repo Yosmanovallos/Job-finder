@@ -75,7 +75,10 @@ const UNCHANGED: Record<string, string> = {
 // /empresas directory descriptions were lengthened on purpose (job-seo.ts
 // buildCompanyMeta, page-meta.ts companiesDirectoryMeta). Before that change
 // the hash was 86bb8fd1…c4ce2; titles, hub and dashboard meta are unchanged.
-const OTHER_PAGES_UNCHANGED = "52ead194a984839839c1142781cb50dc30908ff82cdfa9798c93032dde03ba49";
+// 2026-12-05 (B2B M3): ROUTE_META gained "/para-empresas". Without that key
+// the hash is still 52ead194…3ba49, so every existing page's meta is
+// byte-identical; only the new entry changes it.
+const OTHER_PAGES_UNCHANGED = "95daaf5b6fcd290305ed5932484f376007d6f89dbf673c8a28c091cdd3213a8a";
 
 test("JMT-001 visible body, JobPosting, payload, canonical, robots verdict, sitemap and other pages' meta are unchanged", () => {
   for (const job of META_FIXTURES) {

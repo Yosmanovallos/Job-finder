@@ -1083,3 +1083,31 @@ CREATE INDEX IF NOT EXISTS idx_employer_daily_stats_dim
 ALTER TABLE employer_daily_stats ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON employer_daily_stats FROM anon, authenticated;
 -- END employer-stats
+
+-- BEGIN employer-leads
+-- B2B M3 (/para-empresas): contactos de empresas que piden sus cifras, una
+-- corrección o enlazar su portal oficial. Aditivo e idempotente; lo aplica
+-- scripts/migrate-employer-leads.ts. Solo se escribe con
+-- EMPLOYER_LEADS_ENABLED=true, que se enciende cuando el dueño apruebe el
+-- texto de privacidad para contactos de empresas (Ley 1581): cada fila
+-- guarda la versión del consentimiento aceptado. Sin IP ni user agent.
+CREATE TABLE IF NOT EXISTS employer_leads (
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    company          VARCHAR(120) NOT NULL,
+    contact_name     VARCHAR(80) NOT NULL,
+    contact_role     VARCHAR(80),
+    email            VARCHAR(160) NOT NULL,
+    phone            VARCHAR(30),
+    interest         VARCHAR(32) NOT NULL
+                     CHECK (interest IN ('informe', 'correccion', 'portal-oficial', 'otro')),
+    message          VARCHAR(1000) NOT NULL DEFAULT '',
+    consent_version  VARCHAR(20) NOT NULL,
+    status           VARCHAR(16) NOT NULL DEFAULT 'new'
+                     CHECK (status IN ('new', 'contacted', 'closed')),
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_employer_leads_created
+    ON employer_leads (created_at DESC);
+ALTER TABLE employer_leads ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON employer_leads FROM anon, authenticated;
+-- END employer-leads
