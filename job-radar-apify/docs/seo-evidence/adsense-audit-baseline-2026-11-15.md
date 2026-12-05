@@ -147,3 +147,16 @@ El perfil se probó contra el servidor local en
 `tests/validate-adsense-audit.ts` (8 GET en unos 7 s). El User-Agent y los
 rechazos (métodos distintos de GET, hosts ajenos, pausas menores de 1 s y más
 de 120 URLs) se prueban sin red en `tests/validate-adsense-audit.test.ts`.
+
+## Actualización 2026-12-05 (main con F5 e informe F4)
+
+La línea base sintética se regeneró sobre `main` (con F5 calculadoras, la primera edición del informe y `llms.txt` con Informes). Total: **26 CUMPLE · 4 PARCIAL · 6 NO CUMPLE · 14 MANUAL**. Tres reglas cambiaron, y las tres mejoran:
+
+- **AV-2** (presencia constante): PARCIAL → CUMPLE.
+- **CX-1**: NO CUMPLE → PARCIAL.
+- **CX-2**: NO CUMPLE → CUMPLE.
+
+Métricas: `original_pages` 14 → 21 y `original_words` 8304 → 17029.
+
+Siguen sin cumplir en el sintético: AV-1, AV-4, CX-1, CX-3, CX-6, SP-1, SP-2, SP-6, PP-5 y TX-1. El estado real de producción lo da `--live`.
+
