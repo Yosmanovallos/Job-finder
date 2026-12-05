@@ -1,0 +1,147 @@
+name: Market report (monthly edition)
+
+# adsense-readiness F4: freezes the month's labour-market report editions
+# (CO for /informes, VE for the VE hub comparisons) and proposes them as a
+# pull request. Nothing reaches production until a human merges that PR;
+# the server reads data/market-reports/*.json once at startup and never
+# queries the database for the report.
+#
+# The script runs ONE bounded query inside BEGIN READ ONLY with a 60 s
+# statement_timeout (scripts/build-market-report.ts): no writes to the DB.
+# Re-running in the same month rewrites that month's edition on the same
+# branch.
+
+on:
+  schedule:
+    # Day 28, 15:00 UTC (10:00 Bogotá): late enough that the edition reflects
+    # the month, early enough that it is merged before the month ends.
+    - cron: "0 15 28 * *"
+  workflow_dispatch:
+    inputs:
+      overwrite:
+        description: "Reescribir la edición del mes si ya existe en main (rompe «edición congelada»; solo para corregir un error)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: market-report-monthly
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  build-editions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24.18.0"
+          # v5 caches by the root package.json's packageManager (pnpm, for
+          # job-radar-local), which the runner lacks: off, as in v4.
+          package-manager-cache: false
+
+      - name: Install Dependencies
+        run: |
+          cd job-radar-apify
+          npm ci || npm install
+
+      - name: Build CO and VE editions (read-only query)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          OVERWRITE: ${{ inputs.overwrite || 'false' }}
+        run: |
+          cd job-radar-apify
+          # An edition is frozen once published: never rewrite one that is
+          # already on main unless a human asks for it explicitly.
+          PERIOD=$(TZ=America/Bogota date +%Y-%m)
+          for COUNTRY in CO VE; do
+            FILE="data/market-reports/${COUNTRY}-${PERIOD}.json"
+            if [ -f "$FILE" ] && [ "$OVERWRITE" != "true" ]; then
+              echo "${FILE} ya existe en main (edición congelada); se omite." | tee -a "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            npx tsx scripts/build-market-report.ts --write --country "$COUNTRY"
+          done
+
+      - name: Summarize editions
+        id: summary
+        run: |
+          cd job-radar-apify
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const dir = "data/market-reports";
+            const files = fs.readdirSync(dir).filter((f) => /^(CO|VE)-\d{4}-\d{2}\.json$/.test(f)).sort();
+            const latest = {};
+            for (const f of files) { const [c] = f.split("-"); latest[c] = f; }
+            const lines = [];
+            let period = "";
+            for (const c of ["CO", "VE"]) {
+              if (!latest[c]) continue;
+              const s = JSON.parse(fs.readFileSync(`${dir}/${latest[c]}`, "utf8"));
+              if (c === "CO") period = s.period;
+              const top = s.cities.slice(0, 3).map((x) => `${x.label} ${x.count}`).join(", ");
+              lines.push(`- **${c} ${s.period}**: ${s.total} vacantes, ${s.companyCount} empresas, corte ${s.cutoff}. Ciudades: ${top}.`);
+            }
+            if (!period) throw new Error("No CO edition was written.");
+            fs.writeFileSync(process.env.GITHUB_OUTPUT, `period=${period}\n`, { flag: "a" });
+            fs.writeFileSync("/tmp/market-report-summary.md", lines.join("\n") + "\n");
+          '
+          cat /tmp/market-report-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit to market-report branch
+        id: commit
+        env:
+          PERIOD: ${{ steps.summary.outputs.period }}
+        run: |
+          BRANCH="market-report/${PERIOD}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add job-radar-apify/data/market-reports/
+          if git diff --cached --quiet; then
+            echo "No changes in the editions; nothing to propose."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "Freeze market report editions for ${PERIOD} (adsense-readiness F4)"
+          git push --force origin "$BRANCH"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+
+      - name: Open pull request (or an issue if Actions may not open PRs)
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PERIOD: ${{ steps.summary.outputs.period }}
+          BRANCH: ${{ steps.commit.outputs.branch }}
+        run: |
+          {
+            echo "Edición mensual del informe del mercado laboral, generada por \`.github/workflows/market-report-monthly.yml\` con una consulta de solo lectura."
+            echo
+            cat /tmp/market-report-summary.md
+            echo
+            echo "Al fusionar, Render redespliega y el servidor carga estos archivos al arrancar: \`/informes\`, \`/informes/empleo-colombia-${PERIOD}\`, el sitemap y las comparaciones de los hubs."
+            echo
+            echo "Revisar antes de fusionar: totales coherentes con el dashboard y sin datos personales (solo agregados de 10 o más)."
+          } > /tmp/pr-body.md
+          EXISTING=$(gh pr list --head "$BRANCH" --state open --json url -q '.[0].url' || true)
+          if [ -n "$EXISTING" ]; then
+            echo "PR already open, branch updated: $EXISTING" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if gh pr create --base main --head "$BRANCH" --title "Informe del mercado laboral: ${PERIOD}" --body-file /tmp/pr-body.md; then
+            exit 0
+          fi
+          COMPARE="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${BRANCH}?expand=1"
+          echo "Actions may not open PRs in this repo; opening an issue with the compare link instead."
+          { echo "Abrir el PR desde: ${COMPARE}"; echo; cat /tmp/pr-body.md; } > /tmp/issue-body.md
+          echo "Compare link: ${COMPARE}" >> "$GITHUB_STEP_SUMMARY"
+          gh issue create --title "Informe del mercado laboral ${PERIOD}: abrir PR" --body-file /tmp/issue-body.md

@@ -154,6 +154,7 @@ import {
   DISCOVERY_LINKS,
   NOT_FOUND_HTML,
   NOT_FOUND_MARKDOWN,
+  SITE_ORIGIN,
   getHomeContent,
   injectPublicContent,
   injectRouteMeta,
@@ -200,6 +201,9 @@ import {
   buildMarketReportIndexContent,
   knownStaticHubTotal,
   marketEditionPath,
+  marketReportBreadcrumbJsonLd,
+  marketReportIndexJsonLd,
+  marketReportJsonLd,
   marketReportSitemapEntries,
   marketReportsEnabled,
   parseMarketReportPath,
@@ -3431,6 +3435,7 @@ async function handleMarketReportRoute(
   const periods = editions.map((edition) => edition.period);
   let content: PublicContent | null = null;
   let noindex = false;
+  let jsonLd: Record<string, unknown>[] = [];
   if (route.kind === "latest") {
     if (!editions[0]) {
       await notFound();
@@ -3445,9 +3450,14 @@ async function handleMarketReportRoute(
     // An index with no edition yet is a 200 for the footer link, but thin:
     // noindex and out of the sitemap until the first edition exists.
     noindex = editions.length === 0;
+    // Structured data only once the index is indexable (first edition exists).
+    if (!noindex) jsonLd = [marketReportIndexJsonLd(periods, SITE_ORIGIN), marketReportBreadcrumbJsonLd(null, SITE_ORIGIN)];
   } else {
     const snapshot = editions.find((edition) => edition.period === route.period);
-    if (snapshot) content = buildMarketReportContent(snapshot, previousEdition(editions, snapshot.period), periods);
+    if (snapshot) {
+      content = buildMarketReportContent(snapshot, previousEdition(editions, snapshot.period), periods);
+      jsonLd = [...marketReportJsonLd(snapshot, SITE_ORIGIN), marketReportBreadcrumbJsonLd(snapshot.period, SITE_ORIGIN)];
+    }
   }
   if (!content) {
     await notFound();
@@ -3481,6 +3491,7 @@ async function handleMarketReportRoute(
     "</head>",
     () =>
       (noindex ? `  <meta name="robots" content="noindex,follow">\n` : "") +
+      jsonLd.map((data) => `  <script type="application/ld+json">${escapeJsonForScriptTag(data)}</script>\n`).join("") +
       `  <script>window.__SSR_REPORT__=${escapeJsonForScriptTag({ pathname, content, noindex })};</script>\n</head>`
   );
   await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", Vary: "Accept" }, html);

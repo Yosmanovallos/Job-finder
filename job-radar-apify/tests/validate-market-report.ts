@@ -147,6 +147,8 @@ async function run(): Promise<void> {
     check(app.includes("Frente al corte del"), "La edición compara con la del mes anterior.", "Falta la variación contra el mes anterior.");
     check(!html.includes(AD_ELIGIBLE_META), "El informe no lleva el marcador de anuncios.", "El informe lleva el marcador de anuncios.");
     check(!/<meta[^>]*name="robots"[^>]*noindex/.test(html), "El informe es indexable.", "El informe lleva noindex.");
+    const ldTypes = [...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)].map((m) => JSON.parse(m[1]!)["@type"]);
+    check(["Article", "Dataset", "BreadcrumbList"].every((type) => ldTypes.includes(type)), "El informe trae JSON-LD Article, Dataset y BreadcrumbList.", `JSON-LD del informe: ${ldTypes.join(", ")}.`);
 
     const markdown = await fetch(`${BASE_URL}${editionPath}`, { headers: { Accept: "text/markdown" } });
     check((markdown.headers.get("content-type") || "").startsWith("text/markdown") && /Accept/.test(markdown.headers.get("vary") || ""),
@@ -162,6 +164,7 @@ async function run(): Promise<void> {
     check(invalid.status === 404, "Un archivo con celdas menores de 10 se descarta (404).", `El archivo inválido respondió ${invalid.status}.`);
     const index = await (await fetch(`${BASE_URL}/informes`)).text();
     check(index.includes(editionPath) && !/<meta[^>]*name="robots"[^>]*noindex/.test(index), "/informes lista las ediciones y es indexable.", "/informes no lista la edición.");
+    check(index.includes('"@type":"CollectionPage"') && index.includes('"@type":"BreadcrumbList"'), "/informes trae JSON-LD CollectionPage y BreadcrumbList.", "/informes no trae su JSON-LD.");
 
     const sitemap = await (await fetch(`${BASE_URL}/sitemap-pages.xml`)).text();
     check(sitemap.includes("https://buscotrabajo.co/informes</loc>") && sitemap.includes(`https://buscotrabajo.co${editionPath}</loc>`),
