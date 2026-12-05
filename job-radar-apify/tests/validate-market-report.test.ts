@@ -31,7 +31,7 @@ import {
 import { applyJobFilters, CITY_OPTIONS, jobMatchesRole } from "../src/lib/job-filters.js";
 import { buildCategoriesSitemapXml, buildCategoryPath, type ResolvedCategory } from "../src/lib/job-seo.js";
 import { DEFAULT_ROLES_200 } from "../src/queue/scheduler.js";
-import { renderContentHtml, renderContentMarkdown } from "../src/lib/agent-readiness.js";
+import { buildLlmsTxt, renderContentHtml, renderContentMarkdown } from "../src/lib/agent-readiness.js";
 import { MIN_LISTING_JOBS_FOR_ADS } from "../src/lib/ad-eligibility.js";
 import type { Job } from "../src/sources/types.js";
 
@@ -363,4 +363,12 @@ test("ADS-061 structured data: Article + Dataset + breadcrumbs from the snapshot
   const handler = reportHandler(read("src/server.ts"));
   assert.match(handler, /application\/ld\+json/);
   assert.match(handler, /if \(!noindex\)\s*jsonLd\s*=/, "the empty, noindex index carries no structured data");
+});
+
+test("ADS-062 llms.txt lists /informes only once an edition exists", () => {
+  assert.doesNotMatch(buildLlmsTxt(true, false), /\/informes/, "never a link to the empty, noindex index");
+  assert.match(buildLlmsTxt(true, true), /\[Informes\]\(https:\/\/buscotrabajo\.co\/informes\)/);
+  assert.match(buildLlmsTxt(true, true), /\[Guías\]/, "the guides entry stays");
+  const route = read("src/server/routes/agent-readiness.ts");
+  assert.match(route, /buildLlmsTxt\(\s*GUIDES_ENABLED,\s*marketReportsEnabled\(\)\s*&&\s*getMarketEditions\("CO"\)\.length\s*>\s*0/);
 });
