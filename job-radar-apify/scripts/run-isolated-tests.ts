@@ -81,7 +81,9 @@ const suites: Record<string, string[]> = {
     "validate-auth-error-messages.test.ts",
     "validate-email-typo.test.ts",
     "validate-site-feedback.test.ts",
-    "validate-first-touch.test.ts"
+    "validate-first-touch.test.ts",
+    "validate-phase1-seo-hygiene.test.ts",
+    "validate-phase2-seo-growth.test.ts"
   ],
   integration: [
     "validate-isolated-database.ts",

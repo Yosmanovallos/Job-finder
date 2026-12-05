@@ -19,7 +19,16 @@ import {
   injectJobHeadMeta,
   injectJobPageContent
 } from "../src/lib/job-seo.js";
-import { fullJob } from "./fixtures/job-meta.js";
+import { FIXTURE_NOW, fullJob } from "./fixtures/job-meta.js";
+
+// buildJobPosting() reads the wall clock (job-freshness.ts); freeze it at
+// FIXTURE_NOW so the fixed-date fixtures never age out of the 30-day window.
+test.beforeEach(() => {
+  test.mock.timers.enable({ apis: ["Date"], now: FIXTURE_NOW });
+});
+test.afterEach(() => {
+  test.mock.timers.reset();
+});
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const shell = fs.readFileSync(path.join(here, "..", "index.html"), "utf-8");
@@ -35,9 +44,7 @@ const dollarJob = {
 const scriptBodies = (html: string, opener: string) =>
   html.split(opener).slice(1).map((rest) => rest.slice(0, rest.indexOf("</script>")));
 
-test("SSR-001 job page body, payload and JSON-LD keep '$' patterns verbatim", (t) => {
-  // Fixtures published 2026-10-20: pin the clock inside the 30-day freshness window.
-  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-10-25T12:00:00.000Z") });
+test("SSR-001 job page body, payload and JSON-LD keep '$' patterns verbatim", () => {
   const appHtml = buildJobPageBody(dollarJob);
   const links = { jobId: dollarJob.jobId, related: [] };
   const breadcrumb = buildJobBreadcrumbList(dollarJob, null);
@@ -68,9 +75,7 @@ test("SSR-001 job page body, payload and JSON-LD keep '$' patterns verbatim", (t
   assert.doesNotMatch(html, /noindex/);
 });
 
-test("SSR-002 the fixture really triggers the bug a string replacement had", (t) => {
-  // Fixtures published 2026-10-20: pin the clock inside the 30-day freshness window.
-  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-10-25T12:00:00.000Z") });
+test("SSR-002 the fixture really triggers the bug a string replacement had", () => {
   const pieces = [
     ['<div id="app"></div>', `<div id="app">${buildJobPageBody(dollarJob)}</div>`],
     ["</head>", `<script>window.__SSR_JOB__=${escapeJsonForScriptTag(buildJobPagePayload(dollarJob))};</script></head>`],
