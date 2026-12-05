@@ -518,7 +518,8 @@ export function buildMarketReportContent(
     pathname,
     // ~60 characters so the result title is not cut; ciudad/cargo live in the description and H2s.
     title: `Mercado laboral en ${countryName}, ${month} | BuscoTrabajo`,
-    description: `${vacancies(total)} activas en ${countryName} al ${cutoffDate}: reparto por ciudad, cargo, modalidad y fuente, salarios publicados y metodología. Datos propios de BuscoTrabajo.`,
+    // ≤ 155 characters so the result snippet is not cut (test ADS-067).
+    description: `${vacancies(total)} activas en ${countryName} al ${cutoffDate}: reparto por ciudad, cargo, modalidad y fuente, salarios publicados y metodología.`,
     heading: `Mercado laboral en ${countryName}: informe de ${month}`,
     introduction: [
       `Fecha de corte: ${formatMarketDateTime(snapshot.cutoff)} (hora de Colombia). En ese momento había ${vacancies(total)} activas y sin duplicados en ${countryName}, de ${integer(snapshot.companyCount)} empresas identificadas; ${snapshot.last7Days === null ? `${SMALL}` : `${integer(snapshot.last7Days)} (${pct(snapshot.last7Days, total)})`} se publicaron en los 7 días anteriores.`,
@@ -1070,7 +1071,7 @@ export function buildMarketCityReportContent(
   return {
     pathname: marketCityEditionPath(city.slug, edition.period),
     title: `Mercado laboral en ${name}, ${month} | BuscoTrabajo`,
-    description: `${vacancies(total)} activas en ${name} al ${cutoffDate}: cargos, empresas, modalidad y salarios publicados, comparados con Colombia. Datos propios de BuscoTrabajo.`,
+    description: `${vacancies(total)} activas en ${name} al ${cutoffDate}: cargos, empresas, modalidad y salarios publicados, comparados con Colombia.`,
     heading: `Mercado laboral en ${name}: informe de ${month}`,
     introduction: [
       `Fecha de corte: ${formatMarketDateTime(edition.cutoff)} (hora de Colombia). En ese momento ${name} tenía ${vacancies(total)} activas y sin duplicados, el ${pct(total, national.total)} de las ${integer(national.total)} de Colombia en el mismo corte, de ${companiesText(city.companyCount)}; ${city.last7Days === null ? SMALL : `${integer(city.last7Days)} (${pct(city.last7Days, total)})`} se publicaron en los 7 días anteriores.`,
