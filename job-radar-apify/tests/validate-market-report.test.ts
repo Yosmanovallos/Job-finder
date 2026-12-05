@@ -496,3 +496,20 @@ test("ADS-066 city structured data: Article + Dataset + breadcrumbs", async () =
   assert.ok(content.title.length <= 70, `short title: ${content.title}`);
   assert.doesNotMatch(content.title, /^Empleos? en/, "a report, not a copy of the hub title");
 });
+
+test("ADS-067 report meta descriptions fit the result snippet (≤ 155 characters) in the longest month", async () => {
+  // September has the longest month name; 123.456 vacancies the widest figure.
+  const cutoff = new Date("2026-09-28T15:00:00.000Z");
+  const rows = syntheticRows(3000, 3, 3000);
+  const national = await snapshotOf(rows, cutoff);
+  const wide = { ...national, total: 123_456 };
+  const nationalDescription = buildMarketReportContent(wide, null).description;
+  assert.ok(nationalDescription.length <= 155, `nacional: ${nationalDescription.length} caracteres`);
+  const file = await cityFileOf(rows, cutoff);
+  for (const city of file.cities) {
+    const longest = { ...city, label: "Villavicencio", total: 123_456 };
+    const description = buildMarketCityReportContent(file, longest, null).description;
+    assert.ok(description.length <= 155, `${longest.label}: ${description.length} caracteres`);
+  }
+});
+
