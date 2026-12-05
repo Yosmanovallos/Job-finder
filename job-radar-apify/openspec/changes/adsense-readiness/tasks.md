@@ -20,14 +20,72 @@ anterior. **No se pulsa «Solicitar revisión» antes de F6.**
 > `validate-adsense-readiness.test.ts`. El auditor sigue siendo requisito
 > del gate F6.
 
-- [ ] Pruebas que fallan primero: una por regla de la matriz (ADS-001…)
-- [ ] `scripts/adsense-audit.ts` + `npm run adsense:audit` (build sintético)
-- [ ] Modo `--live` (solo GET, con límite y pausa; requiere aprobación)
-- [ ] Medir: vacantes indexables por procedencia (oficial / terceros)
-- [ ] Medir: clics de Google a vacantes de terceros (28 días) → insumo de D1
-- [ ] Prueba de paridad HTML inicial ↔ DOM hidratado (SP-1, SP-5)
-- [ ] Guardar la línea base en `docs/seo-evidence/` (solo indicadores)
-- **Gate:** el auditor reproduce los 26 ✅ / 15 ⚠️ / 9 ❌ de `proposal.md`
+### Hecho (2026-11-15), rama `claude/adsense-f0-audit-5fec2b`
+
+- [x] Pruebas ADS-001 en `tests/validate-adsense-audit.test.ts` (suite
+      `unit`, 17 pruebas): las 50 reglas una vez cada una (AV 5, CX 10, SP 19,
+      MA 1, PP 6, PG 7, TX 2) y el recuento 26 ✅ / 15 ⚠️ / 9 ❌ de la
+      propuesta; «todo cumple» da 50 entradas y código 0; `/login` con
+      marcador hace fallar PP-1, la nombra y da código 1; MANUAL sin atestar
+      nunca pasa; el fetcher solo hace GET, en el sitio auditado, con
+      presupuesto y pausa
+- [x] `scripts/adsense-audit.ts` + `npm run adsense:audit`: build sintético
+      (`envDir: false`) y Postgres desechable vía `run-isolated-tests.ts`
+      (suite `adsense-audit`, semilla `tests/fixtures/adsense-audit.sql`:
+      vacante oficial, dos de terceros y una vencida). Reglas en
+      `scripts/lib/adsense-audit-rules.ts`; CUMPLE / PARCIAL / NO CUMPLE /
+      MANUAL con evidencia, umbral, valor y `pendiente_manual`. Informe JSON
+      en el directorio temporal + resumen legible. Sale ≠ 0 si una regla
+      medible no cumple (hoy sale 1, a propósito); con `--expect <json>`, si
+      la matriz cambia; `--attest <json>` registra decisiones (D1…) y
+      confirmaciones MANUAL
+- [x] Modo `--live` (solo GET a `https://buscotrabajo.co`, 40 URLs por
+      defecto y tope de 120, pausa ≥ 1 s, User-Agent genérico). **No
+      ejecutado: requiere aprobación del propietario.** Probado su perfil
+      contra el servidor local (8 GET en ~7 s) y sin red (método, host,
+      pausa, tope, User-Agent). `--browser` se rechaza con `--live`; en el
+      navegador solo salen GET/HEAD al origen auditado
+- [x] Medir: vacantes indexables por procedencia → `copied_indexable_share`
+      (muestra del sitemap en `--live`; sintético: 0,667)
+- [ ] Medir: clics de Google a vacantes de terceros (28 días) → insumo de D1.
+      MANUAL: es dato de Search Console; el auditor no lo inventa
+- [x] Prueba de paridad HTML inicial ↔ DOM hidratado en Chromium (SP-1 por
+      palabras, 99,6 %, y por bloque; SP-5 texto oculto en escritorio **y** móvil,
+      acordeones `<details>` permitidos). Anuncios observados por petición
+      real a `adsbygoogle.js` (abortada) tras disparar el cargador diferido
+- [x] Métricas `original_pages` / `original_words` desde los sitemaps de
+      contenido del índice (`sitemap-pages.xml`, `sitemap-guides.xml`…;
+      familias propias: institucionales, legales, `/guias/*`, `/informes/*`,
+      `/herramientas/*`, solo publicadas): 14 / 8.304 con `main` del
+      2026-11-18 (10 / 2.291 sobre F1 sola)
+- [x] Línea base en `docs/seo-evidence/adsense-audit-baseline.json` (solo
+      indicadores; la genera el auditor, es un candado de regresión) y
+      `adsense-audit-baseline-2026-11-15.md` (justificación regla por regla
+      frente a la propuesta)
+- **Gate:** el auditor reproduce la matriz de la línea base con 0
+  diferencias (`npm run test:adsense-audit` en verde; `npm run
+  adsense:audit` sale 1 mientras haya medibles sin cumplir).
+  - 2026-11-15, sobre F1: 21 CUMPLE · 1 PARCIAL · 14 NO CUMPLE · 14 MANUAL.
+  - **2026-11-18, sobre `main` (F1, F1c, F2, F3, F4; sin F5 ni ediciones
+    de informe): 24 CUMPLE · 4 PARCIAL · 8 NO CUMPLE · 14 MANUAL.**
+    CX-4/SP-11/SP-12 → CUMPLE (D1(a) medida en las páginas; confirmar D1
+    con `--attest`); AV-2/AV-4/CX-3 → PARCIAL (4 guías publicadas,
+    `/informes` noindex sin edición, `/herramientas` 404). Explicación
+    regla por regla en `docs/seo-evidence/adsense-audit-baseline-2026-11-15.md`
+  - La línea base depende de la fecha (guías programadas): CX-1 pasa a
+    PARCIAL con 10 guías (~2026-12-09)
+- **Brechas reales (no errores del auditor):** TX-1 NO CUMPLE (`/fuentes`
+  130 palabras sin JS frente a 226 hidratada, falta un párrafo; 4 páginas
+  < 150); CX-6/SP-2 (hub < 10 con noindex pero aún en
+  `sitemap-categories.xml` mientras no exista una edición de
+  `data/market-reports`; sin `data-hub-comparison`); SP-6 (listas de solo
+  enlaces en la portada); SP-1 PARCIAL (99,6 %, redacción); PP-5 en
+  sintético (`/empresas`; medir con `--live`); `/opiniones` muestra
+  «Todavía no hay opiniones publicadas» (ADS-020)
+- **Errores del auditor corregidos (2026-11-18):** no leía
+  `sitemap-guides.xml`; exigía D1 registrada en vez de medir la opción
+  aplicada; textos fijos «sin fusionar»
+- Al fusionar cada fase, regenerar la línea base con el informe de la suite
 
 ## F1 — Confianza, higiene y elegibilidad de anuncios
 

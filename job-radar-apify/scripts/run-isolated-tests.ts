@@ -48,6 +48,7 @@ const suites: Record<string, string[]> = {
     "validate-guides.test.ts",
     "validate-adsense-f2.test.ts",
     "validate-market-report.test.ts",
+    "validate-adsense-audit.test.ts",
     "validate-labor-calculators.test.ts",
     "validate-tools-pages.test.ts",
     "validate-source-closure.test.ts",
@@ -130,6 +131,8 @@ const suites: Record<string, string[]> = {
   "saved-jobs": ["validate-saved-jobs.ts"],
   "site-feedback": ["validate-site-feedback.test.ts", "validate-site-feedback.ts"],
   baseline: ["validate-public-baseline.ts"],
+  "adsense-audit": ["run-adsense-audit.ts"],
+  "adsense-audit-baseline": ["validate-adsense-audit.ts"],
   "agent-readiness": ["validate-agent-readiness.test.ts", "validate-agent-readiness.ts"],
   "job-seo": [
     "validate-google-readiness.test.ts",
@@ -141,7 +144,7 @@ const selection = process.argv[2] || "unit";
 const offline = selection === "unit" || selection === "job-render";
 if (!Object.hasOwn(suites, selection) || process.argv.slice(3).some((arg) => arg !== "--dry-run")) {
   throw new Error(
-    "[P0] Suite inválida. Usa unit, integration, intent-bench, intent-drift, adsense-drift, job-render, sitemap, observability, pagination, modality, seo, companies, home, baseline, agent-readiness, job-seo, job-page-blocks, source-closure, job-freshness o direct; --dry-run es opcional."
+    "[P0] Suite inválida. Usa unit, integration, intent-bench, intent-drift, adsense-drift, job-render, sitemap, observability, pagination, modality, seo, companies, home, baseline, agent-readiness, job-seo, job-page-blocks, source-closure, job-freshness, adsense-audit, adsense-audit-baseline o direct; --dry-run es opcional."
   );
 }
 
@@ -220,7 +223,8 @@ async function executeSuite(file: string, env: NodeJS.ProcessEnv, cwd: string): 
       }
     }
   };
-  const timer = setTimeout(kill, 120000);
+  // The AdSense audit loads ~20 pages in Chromium plus a paced live profile.
+  const timer = setTimeout(kill, file === "validate-adsense-audit.ts" || file === "run-adsense-audit.ts" ? 300000 : 120000);
   const interrupt = () => kill();
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", interrupt);
@@ -277,7 +281,7 @@ async function main(): Promise<void> {
   const results: { suite: string; status: string; durationMs: number }[] = [];
   console.log(`[P0] Entorno temporal: ${directory}`);
   try {
-    if (selection === "baseline" || selection === "job-render") {
+    if (selection === "baseline" || selection === "job-render" || selection.startsWith("adsense-audit")) {
       const buildOptions = {
         root,
         envDir: false,
