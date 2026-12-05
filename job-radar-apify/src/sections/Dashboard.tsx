@@ -11,7 +11,7 @@ import { StatsBar } from "../components/StatsBar.js";
 import { useAuth } from "../auth/auth-provider.js";
 import { usePageMeta } from "../lib/use-page-meta.js";
 import { dashboardDescription } from "../lib/page-meta.js";
-import { clearSearchContext, jobAnalyticsParams, sanitizeSearchTerm, startSearchContext, trackEvent } from "../lib/analytics.js";
+import { cancelPendingSearch, clearSearchContext, flushPendingSearch, jobAnalyticsParams, sanitizeSearchTerm, scheduleSettledSearch, startSearchContext, trackEvent } from "../lib/analytics.js";
 import { getCityOptionsForCountry } from "../lib/job-filters.js";
 import { getCountryConfig } from "../countries/index.js";
 import { Input } from "../components/ui/input.js";
@@ -131,6 +131,17 @@ export default function Dashboard() {
     return () => clearTimeout(t);
   }, [filters.search]);
 
+  // A settled-but-unsent search still counts when the person leaves the
+  // dashboard (SPA navigation unmounts it) or closes the tab.
+  useEffect(() => {
+    const flush = () => flushPendingSearch();
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
+
   const effectiveFilters = useMemo(
     () => ({ ...filters, search: debouncedSearch }),
     [filters, debouncedSearch]
@@ -249,13 +260,13 @@ export default function Dashboard() {
         setSuggestion(typeof data.suggestion === "string" && data.suggestion ? data.suggestion : null);
         hasHydratedInitialPageRef.current = true;
         if (isDefaultFilterRequest) {
+          cancelPendingSearch();
           clearSearchContext();
           trackedSearchKeyRef.current = null;
         } else if (trackedSearchKeyRef.current !== filterKey) {
           trackedSearchKeyRef.current = filterKey;
           const searchId = startSearchContext();
           const searchTerm = sanitizeSearchTerm(effectiveFilters.search);
-          if (searchTerm) trackEvent("search", { search_id: searchId, search_term: searchTerm });
           const active = [
             effectiveFilters.search.trim() && "search",
             effectiveFilters.modality !== "all" && "modality",
@@ -265,13 +276,21 @@ export default function Dashboard() {
             effectiveFilters.selectedRoles.length > 0 && "roles",
             effectiveFilters.company && "company"
           ].filter(Boolean);
-          trackEvent("search_results", {
-            search_id: searchId,
-            search_term: searchTerm,
-            results_count: Number(data.total) || 0,
-            filters_active: active.join(","),
-            modality: effectiveFilters.modality,
-            has_suggestion: typeof data.suggestion === "string" && !!data.suggestion
+          const resultsCount = Number(data.total) || 0;
+          const hasSuggestion = typeof data.suggestion === "string" && !!data.suggestion;
+          const modality = effectiveFilters.modality;
+          // Sent once the query settles (or the person acts on it), so
+          // half-typed prefixes never reach GA4 (src/lib/analytics.ts).
+          scheduleSettledSearch(() => {
+            if (searchTerm) trackEvent("search", { search_id: searchId, search_term: searchTerm });
+            trackEvent("search_results", {
+              search_id: searchId,
+              search_term: searchTerm,
+              results_count: resultsCount,
+              filters_active: active.join(","),
+              modality,
+              has_suggestion: hasSuggestion
+            });
           });
         }
       })

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BuscoTrabajo para empresas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a media kit an HR director reads in two minutes
+   IDEA a Swiss railway timetable: hard rules, big hanging numerals, one red signal
+   PICTURE growth board: Google clicks and impressions, before vs now, as long bars
+   COLOUR white ground, black ink, signal red for the one thing that matters, one grey
+   TYPE Archivo wide 800 for numerals and titles, Archivo for text
+   LAYOUT title + figures left, growth board right; phone: title, board, figures, sections */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--red:light-dark(#e4002b,#ff3b5c);--grey:light-dark(#d9d9d9,#3a3a3a);--mute:light-dark(#555,#b5b5b5);--soft:light-dark(#f4f4f4,#1a1a1a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.draft{background:var(--ink);color:var(--bg);font-size:14px;padding:8px max(5vw,16px)}
+.top{border-top:10px solid var(--ink)}
+h1,h2{font-stretch:112%;font-weight:800;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,4.6vw,52px)}
+h2{font-size:clamp(26px,3vw,34px);margin-bottom:8px}
+.lede{font-size:19px;max-width:38em;margin:16px 0 0}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);align-items:start}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:0;margin-top:28px;border-top:3px solid var(--ink)}
+.fg{padding:14px 12px 14px 0;border-bottom:1px solid var(--grey)}
+.fg b{display:block;font-stretch:112%;font-weight:800;font-size:clamp(30px,3.4vw,42px);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fg span{font-size:14px;color:var(--mute);display:block;margin-top:6px}
+.fg.red b{color:var(--red)}
+.board{background:var(--soft);padding:clamp(18px,2.6vw,32px);border-top:10px solid var(--red)}
+.board h3{margin:0 0 4px;font-size:20px;font-weight:800;font-stretch:112%}
+.board p{margin:0 0 18px;color:var(--mute);font-size:14px}
+.metric{margin-bottom:22px}
+.metric .lab{display:flex;justify-content:space-between;gap:12px;font-weight:700}
+.metric .lab em{font-style:normal;color:var(--red);white-space:nowrap;font-stretch:112%;font-weight:800;font-size:22px}
+.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 5em;gap:10px;align-items:center;margin-top:8px;font-size:14px}
+.bar i{display:block;height:22px;background:var(--grey)}
+.bar.now i{background:var(--ink);height:30px}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+.rule{border-top:3px solid var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+.note{color:var(--mute);font-size:14px;margin:0 0 16px}
+.rows{display:grid;gap:7px}
+.row{display:grid;grid-template-columns:minmax(7em,11em) minmax(0,1fr) 3.6em;gap:10px;align-items:center;font-size:15px}
+.row i{display:block;height:16px;background:var(--ink)}
+.row.hi i{background:var(--red)}
+.row .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.chips span{border:1px solid var(--grey);padding:3px 10px;font-size:14px;white-space:nowrap}
+.split{display:flex;height:44px;margin:10px 0 12px}
+.split div{display:flex;align-items:center;padding-left:10px;color:var(--bg);font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden}
+.leg{display:grid;gap:4px;font-size:15px}
+.leg b{display:inline-block;width:12px;height:12px;margin-right:8px}
+.prods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:3px solid var(--ink)}
+.prod{padding:18px 20px 22px 0;border-right:1px solid var(--grey);margin-right:20px}
+.prod:last-child{border-right:0;margin-right:0}
+.prod .n{font-stretch:112%;font-weight:800;font-size:52px;line-height:1;color:var(--red)}
+.prod h3{font-size:21px;margin:10px 0 6px;font-stretch:108%}
+.prod p{margin:0;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--grey);vertical-align:top}
+th{font-weight:700}
+.scroll{overflow-x:auto}
+footer{border-top:10px solid var(--ink);font-size:14px;color:var(--mute)}
+@media(max-width:860px){.hero,.two{grid-template-columns:minmax(0,1fr)}.prods{grid-template-columns:minmax(0,1fr)}.prod{border-right:0;margin-right:0;border-bottom:1px solid var(--grey)}}
+@media(max-width:600px){.hero .board{order:2}.hero .txt{order:1}.row{grid-template-columns:minmax(6em,8.5em) minmax(0,1fr) 3.2em;font-size:14px}.bar{grid-template-columns:4.6em minmax(0,1fr) 4.4em}}
+</style>
+</head>
+<body>
+<div class="draft">Borrador interno · cifras verificadas en GA4 y Search Console; precios y contacto aún por definir antes de enviarlo a empresas.</div>
+
+<section class="band top"><div class="wrap hero">
+  <div class="txt">
+    <h1>2.969 personas en Colombia buscaron empleo en BuscoTrabajo en 28 días</h1>
+    <p class="lede">Un buscador que reúne vacantes de los portales y de las páginas oficiales de las empresas. Nuestra audiencia es local, llega sobre todo desde Google y desde asistentes de IA, y crece cada semana.</p>
+    <div class="figs">
+      <div class="fg red"><b>×4,3</b><span>clics desde Google vs. los 28 días anteriores</span></div>
+      <div class="fg"><b>2.547</b><span>personas abrieron el detalle de una vacante</span></div>
+      <div class="fg"><b>635</b><span>personas hicieron clic para postularse</span></div>
+      <div class="fg"><b>57 %</b><span>navega desde el celular</span></div>
+      <div class="fg"><b>19 %</b><span>llega desde asistentes de IA (ChatGPT y otros)</span></div>
+      <div class="fg"><b>724</b><span>registros de candidatos</span></div>
+    </div>
+  </div>
+  <div class="board" aria-label="Crecimiento en Google">
+    <h3>Crecimiento en Google</h3>
+    <p>Search Console · 28 días a 3 dic 2026 vs. los 28 días anteriores</p>
+    <div id="growth"></div>
+  </div>
+</div></section>
+
+<section class="band rule"><div class="wrap two">
+  <div>
+    <h2>Están en las ciudades donde contratas</h2>
+    <p class="note">Usuarios activos por ciudad · GA4, 7 nov – 4 dic 2026</p>
+    <div class="rows" id="cities"></div>
+  </div>
+  <div>
+    <h2>Llegan buscando, no por anuncios</h2>
+    <p class="note">Primer canal de cada usuario · GA4, mismo periodo · 0 % pagado</p>
+    <div class="split" id="chanbar"></div>
+    <div class="leg" id="chanleg"></div>
+    <p class="note" style="margin-top:14px">«Directo» incluye a quienes llegan desde videos de TikTok y escriben la dirección.</p>
+  </div>
+</div></section>
+
+<section class="band rule"><div class="wrap two">
+  <div>
+    <h2>Qué cargos buscan</h2>
+    <p class="note">Personas que buscaron cada familia de cargos en el buscador · GA4 · las familias pueden solaparse</p>
+    <div class="rows" id="fams"></div>
+    <div class="chips" id="terms"></div>
+  </div>
+  <div>
+    <h2>Qué empresas miran</h2>
+    <p class="note">Personas que visitaron la página de cada empresa · GA4, 28 días</p>
+    <div class="rows" id="cos"></div>
+  </div>
+</div></section>
+
+<section class="band rule"><div class="wrap">
+  <h2>Qué podemos hacer por tu empresa</h2>
+  <p class="note">Primeras empresas: piloto sin costo a cambio de contarnos cómo les fue.</p>
+  <div class="prods">
+    <div class="prod"><div class="n">1</div><h3>Vacante destacada</h3><p>Tu oferta primero en el buscador y en la página de tu ciudad o cargo (por ejemplo, Bogotá o auxiliar administrativo), marcada como destacada. Reporte de vistas y clics de postulación.</p></div>
+    <div class="prod"><div class="n">2</div><h3>Página de empresa verificada</h3><p>Tu página en BuscoTrabajo con logo, descripción, beneficios y el sello «Portal oficial»: tus vacantes oficiales arriba y las copias de otros portales ocultas. Informe mensual de visitas.</p></div>
+    <div class="prod"><div class="n">3</div><h3>Informe de demanda laboral</h3><p>Qué buscan los candidatos en tu ciudad, cuántas vacantes compiten por el mismo perfil y qué salarios se publican. Datos agregados y anónimos, como nuestros informes públicos de empleo por ciudad.</p></div>
+  </div>
+</div></section>
+
+<section class="band rule"><div class="wrap">
+  <h2>Cómo medimos</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Cifra</th><th>Fuente</th><th>Qué significa</th></tr></thead>
+    <tbody>
+      <tr><td>Personas, ciudades, canales, cargos, empresas</td><td>Google Analytics 4, 7 nov – 4 dic 2026</td><td>Usuarios activos. Excluimos el tráfico de otros países que parece automatizado.</td></tr>
+      <tr><td>Clics e impresiones en Google</td><td>Google Search Console, 28 días a 3 dic 2026</td><td>Veces que aparecimos y que nos eligieron en la búsqueda de Google.</td></tr>
+      <tr><td>Clics para postularse</td><td>Evento propio en el sitio</td><td>Personas que salieron hacia la página donde se completa la postulación. No es el número de postulaciones recibidas.</td></tr>
+      <tr><td>Registros</td><td>Google Analytics 4</td><td>Candidatos que crearon cuenta.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note" style="margin-top:14px">Nunca compartimos datos personales de candidatos: todos los informes son agregados y anónimos.</p>
+</div></section>
+
+<footer class="band"><div class="wrap">BuscoTrabajo.co · Colombia y Venezuela · Contacto comercial: pendiente de definir (correo del dominio).</div></footer>
+
+<script>
+{
+const fmt=n=>n.toLocaleString('es-CO');
+const growth=[{k:'Clics desde Google',x:'×4,3',a:775,b:3310},{k:'Impresiones en Google',x:'×5,9',a:16200,b:95100}];
+document.getElementById('growth').innerHTML=growth.map(g=>`<div class="metric"><div class="lab"><span>${g.k}</span><em>${g.x}</em></div><div class="bar"><span>Antes</span><i style="width:${g.a/g.b*100}%"></i><span class="v">${fmt(g.a)}</span></div><div class="bar now"><span>Ahora</span><i style="width:100%"></i><span class="v">${fmt(g.b)}</span></div></div>`).join('')+'<p>1.705 búsquedas distintas nos mostraron en Google. Las que más crecen son de ciudad y cargo: «empleo valledupar», «trabajo cali», «trabajo medio tiempo», «trabajo sin experiencia».</p>';
+const rows=(id,data,hi)=>{const m=Math.max(...data.map(d=>d[1]));document.getElementById(id).innerHTML=data.map((d,i)=>`<div class="row${i<hi?' hi':''}"><span>${d[0]}</span><i style="width:${d[1]/m*100}%"></i><span class="v">${fmt(d[1])}</span></div>`).join('')};
+rows('cities',[['Bogotá',1235],['Medellín',348],['Cali',217],['Barranquilla',117],['Caracas',88],['Cartagena',87],['Bucaramanga',58],['Cúcuta',47]],1);
+rows('fams',[['Administrativo y auxiliar',104],['Tecnología y datos',100],['Servicio al cliente y ventas',43],['Trabajo remoto',38],['Ingeniería',33],['Abogados',26],['Conductores',17],['Sin experiencia',15]],2);
+rows('cos',[['Mercado Libre',61],['Bancolombia',50],['TP',31],['Postobón',21],['Colsubsidio',16],['Grupo Éxito',15],['Rappi',15],['Avianca',14],['BBVA',14],['Falabella',12],['Adidas',12],['Mastercard',12]],0);
+document.getElementById('terms').innerHTML=['abogado','auxiliar administrativo','analista','asistente virtual','conductor','desarrollador','call center','digitador','recursos humanos','auxiliar contable','ingeniero civil','docente','SST','logística'].map(t=>`<span>${t}</span>`).join('');
+const ch=[['Google orgánico',1624,'var(--ink)'],['Directo',1354,'var(--mute)'],['Asistentes de IA',722,'var(--red)'],['Otros sitios',31,'var(--grey)']];
+const tot=ch.reduce((a,c)=>a+c[1],0);
+document.getElementById('chanbar').innerHTML=ch.map(c=>`<div style="width:${c[1]/tot*100}%;background:${c[2]}">${c[1]/tot>.12?Math.round(c[1]/tot*100)+' %':''}</div>`).join('');
+document.getElementById('chanleg').innerHTML=ch.map(c=>`<div><b style="background:${c[2]}"></b>${c[0]} · ${fmt(c[1])} (${Math.round(c[1]/tot*100)} %)</div>`).join('');
+}
+</script>
+</body>
+</html>

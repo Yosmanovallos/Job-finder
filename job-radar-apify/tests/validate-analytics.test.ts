@@ -249,3 +249,61 @@ test("search sanitizer keeps its ASCII control and C1 behavior", () => {
     assert.equal(sanitizeSearchTerm(`a${character}b`), expected, `code point ${point}`);
   }
 });
+
+test("job events carry public employer and city, never user data", async () => {
+  const { jobAnalyticsParams, cleanJobDimension, jobCityDimension } = await import("../src/lib/analytics.js");
+  assert.deepEqual(
+    jobAnalyticsParams(
+      { jobId: "job-9", source: "Magneto", company: "  Bancolombia  S.A. ", location: "Medellín, Antioquia, Colombia" },
+      "dashboard_card"
+    ),
+    { job_id: "job-9", job_source: "Magneto", job_company: "Bancolombia S.A.", job_city: "Medellín", surface: "dashboard_card" }
+  );
+  // Locked postings arrive with company/location null.
+  const locked = jobAnalyticsParams({ jobId: "job-1", source: "LinkedIn", company: null, location: null }, "job_page");
+  assert.equal(locked.job_company, "unknown");
+  assert.equal(locked.job_city, "unknown");
+  assert.equal(jobCityDimension("Bogotá, D.C."), "Bogotá");
+  assert.equal(jobCityDimension("Remoto"), "Remoto");
+  assert.equal(jobCityDimension("Cucuta | Norte de Santander"), "Cucuta");
+  assert.equal(cleanJobDimension("rrhh@empresa.com"), "unknown");
+  assert.equal(cleanJobDimension("Empresa rrhh@empresa.com"), "Empresa");
+  assert.equal(cleanJobDimension("x".repeat(300)).length, 100);
+  assert.equal(cleanJobDimension(42), "unknown");
+});
+
+test("search events wait for the query to settle; acting on results sends them first", async () => {
+  const { scheduleSettledSearch, flushPendingSearch, cancelPendingSearch, startSearchContext, clearSearchContext } =
+    await import("../src/lib/analytics.js");
+  const calls: unknown[][] = [];
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      location: { pathname: "/dashboard", search: "", origin: "https://buscotrabajo.co" },
+      sessionStorage: { getItem: () => null, setItem: () => undefined },
+      gtag: (...args: unknown[]) => calls.push(args)
+    }
+  });
+  const emitted: string[] = [];
+  // Typing "a" then "aux" then "auxiliar": only the last one is reported.
+  scheduleSettledSearch(() => emitted.push("a"), 20);
+  scheduleSettledSearch(() => emitted.push("aux"), 20);
+  scheduleSettledSearch(() => emitted.push("auxiliar"), 20);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.deepEqual(emitted, ["auxiliar"]);
+
+  // A click before the settle window flushes the search ahead of the click.
+  const id = startSearchContext();
+  scheduleSettledSearch(() => trackEvent("search", { search_id: id, search_term: "abogado" }), 10_000);
+  trackEvent("select_job", { job_id: "j", job_source: "Elempleo", surface: "dashboard_card", position: 1 });
+  assert.deepEqual(calls.map((c) => c[1]), ["search", "select_job"]);
+  assert.equal((calls[1][2] as { search_id?: string }).search_id, id);
+
+  // Nothing pending: flush is a no-op; cancel drops a pending search.
+  flushPendingSearch();
+  scheduleSettledSearch(() => emitted.push("dropped"), 10);
+  cancelPendingSearch();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(emitted.includes("dropped"), false);
+  clearSearchContext();
+});

@@ -26,6 +26,11 @@ export interface JobAnalyticsParams {
   job_id: string;
   job_source: string;
   surface: "dashboard_card" | "dashboard_detail" | "job_page" | "apply_gate" | "post_signup";
+  // Public facts of the posting (docs/ANALYTICS-FUNNEL.md): which employer
+  // and which city a view or outbound click was for. "unknown" when the
+  // posting is locked or the field is empty. Never anything about the user.
+  job_company?: string;
+  job_city?: string;
 }
 
 declare global {
@@ -124,6 +129,39 @@ export function currentSearchId(now = Date.now()): string | undefined {
   return searchContext && now - searchContext.at < SEARCH_CONTEXT_TTL_MS ? searchContext.id : undefined;
 }
 
+// The dashboard refetches 350 ms after the last keystroke, so a person
+// typing "auxiliar" slowly produced search events for "a", "au", "aux"...
+// The search/search_results pair is held until the query has stayed put for
+// SEARCH_SETTLE_MS, and is sent at once if the person acts on the results
+// (select_job, apply_gate_open, outbound_apply) or leaves the page.
+export const SEARCH_SETTLE_MS = 2000;
+let pendingSearch: { timer: ReturnType<typeof setTimeout>; emit: () => void } | null = null;
+
+export function scheduleSettledSearch(emit: () => void, delayMs = SEARCH_SETTLE_MS): void {
+  cancelPendingSearch();
+  const entry = {
+    emit,
+    timer: setTimeout(() => {
+      if (pendingSearch === entry) pendingSearch = null;
+      emit();
+    }, delayMs)
+  };
+  pendingSearch = entry;
+}
+
+export function flushPendingSearch(): void {
+  const entry = pendingSearch;
+  if (!entry) return;
+  pendingSearch = null;
+  clearTimeout(entry.timer);
+  entry.emit();
+}
+
+export function cancelPendingSearch(): void {
+  if (pendingSearch) clearTimeout(pendingSearch.timer);
+  pendingSearch = null;
+}
+
 /**
  * The search term as GA4 may store it: lowercase, no e-mail-like tokens, no
  * URLs, no run of 5+ digits (phones, IDs), at most 100 characters.
@@ -149,7 +187,10 @@ export function trackEvent<Name extends keyof AnalyticsEventMap>(
 ): void {
   if (typeof window === "undefined") return;
   const pagePath = sanitizeAnalyticsPath(window.location.pathname);
-  const searchId = SEARCH_LINKED_EVENTS.has(name) ? currentSearchId() : undefined;
+  const linked = SEARCH_LINKED_EVENTS.has(name);
+  // The search that led here goes out before the click it led to.
+  if (linked) flushPendingSearch();
+  const searchId = linked ? currentSearchId() : undefined;
   dispatch(name, {
     ...captureAcquisition(),
     page_path: pagePath,
@@ -168,13 +209,40 @@ export function trackPageView(pathname: string, title = document.title): void {
   });
 }
 
+/**
+ * A public job field as a GA4 dimension value: no control characters,
+ * no e-mail-like tokens, collapsed spaces, at most `max` characters,
+ * "unknown" when nothing is left.
+ */
+export function cleanJobDimension(raw: unknown, max = 100): string {
+  if (typeof raw !== "string") return "unknown";
+  const cleaned = raw
+    .normalize("NFKC")
+    .replace(/\p{Cc}/gu, " ")
+    .split(/\s+/)
+    .filter((token) => token && !token.includes("@"))
+    .join(" ")
+    .trim()
+    .slice(0, max)
+    .trim();
+  return cleaned || "unknown";
+}
+
+/** "Bogotá, D.C., Colombia" -> "Bogotá"; "Remoto" -> "Remoto". */
+export function jobCityDimension(location: unknown): string {
+  if (typeof location !== "string") return "unknown";
+  return cleanJobDimension(location.split(/[,|;(]/, 1)[0], 60);
+}
+
 export function jobAnalyticsParams(
-  job: { jobId?: string; source?: string },
+  job: { jobId?: string; source?: string; company?: string | null; location?: string | null },
   surface: JobAnalyticsParams["surface"]
 ): JobAnalyticsParams {
   return {
     job_id: String(job.jobId || "unknown").slice(0, 100),
     job_source: String(job.source || "unknown").slice(0, 100),
+    job_company: cleanJobDimension(job.company),
+    job_city: jobCityDimension(job.location),
     surface
   };
 }
