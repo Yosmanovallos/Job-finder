@@ -34,6 +34,10 @@ function getResourceLinks(isVenezuela: boolean): FooterLink[] {
     ...(!isVenezuela && GUIDES_ENABLED
       ? [{ label: "Guías", href: "/guias", icon: <svg {...iconProps} stroke="#9c7518"><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z" /><path d="M4 19V5M9 7h6" /></svg> }]
       : []),
+    // Colombian labor calculators (adsense-readiness F5): Colombia only, like the guides.
+    ...(!isVenezuela
+      ? [{ label: "Herramientas", href: "/herramientas", icon: <svg {...iconProps} stroke="#9c7518"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M16 11v4" /></svg> }]
+      : []),
     { label: "Empleos", href: isVenezuela ? "/ve/empleos" : "/empleos", icon: <svg {...iconProps} stroke="#9c7518"><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2" /></svg> },
     { label: "Empresas", href: isVenezuela ? "/ve/empresas" : "/empresas", icon: <svg {...iconProps} stroke="#9c7518"><path d="M3 21h18M5 21V7l7-4 7 4v14" /></svg> },
     { label: "API y agentes", href: "/docs", icon: <svg {...iconProps} stroke="#9c7518"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3" /></svg> },
