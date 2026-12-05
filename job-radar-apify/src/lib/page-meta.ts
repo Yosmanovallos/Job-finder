@@ -58,6 +58,14 @@ export const ROUTE_META: Record<string, RouteMeta> = {
     introduction:
       "De qué portales vienen las vacantes, qué tan recientes son, cómo sabemos que una oferta sigue abierta, si necesitas cuenta y por qué BuscoTrabajo nunca aplica por ti."
   },
+  "/para-empresas": {
+    title: "Para empresas: tus vacantes y su alcance | BuscoTrabajo",
+    description:
+      "Cómo llegan las vacantes de tu empresa a BuscoTrabajo, qué medimos sin datos personales y cómo pedir las cifras de tu empresa o corregir una oferta.",
+    heading: "BuscoTrabajo para empresas",
+    introduction:
+      "Si tu empresa contrata en Colombia o Venezuela, sus vacantes pueden estar ya en BuscoTrabajo. Aquí te contamos cómo llegan, qué ven quienes buscan empleo y cómo pedirnos las cifras de tu empresa."
+  },
   "/opiniones": {
     title: "Opiniones de usuarios y reportar un error | BuscoTrabajo",
     description:

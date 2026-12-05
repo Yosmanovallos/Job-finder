@@ -47,6 +47,7 @@ const Account = lazy(() => import("./sections/Account.js"));
 const PublicInfoPage = lazy(() => import("./sections/PublicInfoPage.js"));
 const MarketReportPage = lazy(() => import("./sections/MarketReportPage.js"));
 const Opiniones = lazy(() => import("./sections/Opiniones.js"));
+const ParaEmpresas = lazy(() => import("./sections/ParaEmpresas.js"));
 // /guias (adsense-readiness F3): only routed while GUIDES_ENABLED is on.
 const GuidesIndex = lazy(() => import("./sections/Guides.js").then((module) => ({ default: module.GuidesIndex })));
 const GuidePage = lazy(() => import("./sections/Guides.js").then((module) => ({ default: module.GuidePage })));
@@ -206,6 +207,15 @@ function AppRoutes() {
           <>
             <PageMeta {...ROUTE_META["/opiniones"]!} />
             <Opiniones />
+          </>
+        }
+      />
+      <Route
+        path="/para-empresas"
+        element={
+          <>
+            <PageMeta {...ROUTE_META["/para-empresas"]!} />
+            <ParaEmpresas />
           </>
         }
       />

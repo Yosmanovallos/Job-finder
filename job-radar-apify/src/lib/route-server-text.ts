@@ -10,6 +10,8 @@ import type { PublicContent } from "./agent-readiness.js";
 import { legalServerContent, type LegalPageType } from "./legal-content.js";
 import { buildFaqItems } from "./faq-content.js";
 import { PROCESS_DETAILS, PROCESS_STEPS } from "./process-steps.js";
+import { CONTACT_EMAIL } from "./agent-readiness.js";
+import { EMPLOYERS_PATH, EMPLOYERS_SECTIONS, employersContactParagraph } from "./employers-page.js";
 
 type ServerRouteMeta = RouteMeta & { sections?: PublicContent["sections"] };
 
@@ -27,6 +29,14 @@ export function serverSectionsFor(pathname: string): { introduction?: string; se
     // the same way (getEffectiveCountry on a path without /ve).
     return {
       sections: buildFaqItems("CO").map((item) => ({ heading: item.question, paragraphs: [item.answer] }))
+    };
+  }
+  if (pathname === EMPLOYERS_PATH) {
+    return {
+      sections: [
+        ...EMPLOYERS_SECTIONS.map((section) => ({ heading: section.heading, paragraphs: [...section.paragraphs] })),
+        { heading: "Cómo contactarnos", paragraphs: [employersContactParagraph(CONTACT_EMAIL)] }
+      ]
     };
   }
   if (pathname === "/como-funciona") {

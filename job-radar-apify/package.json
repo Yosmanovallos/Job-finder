@@ -66,6 +66,8 @@
     "db:migrate-site-feedback": "tsx scripts/migrate-site-feedback.ts",
     "db:migrate-employer-stats": "tsx scripts/migrate-employer-stats.ts",
     "employer-stats:report": "tsx scripts/employer-stats-report.ts",
+    "db:migrate-employer-leads": "tsx scripts/migrate-employer-leads.ts",
+    "employer-leads:report": "tsx scripts/employer-leads-report.ts",
     "db:migrate-purged-lookup": "tsx scripts/migrate-purged-lookup.ts",
     "db:migrate-signup-attribution": "tsx scripts/migrate-signup-attribution.ts",
     "report:signups": "tsx scripts/report-signup-attribution.ts",

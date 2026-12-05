@@ -15,6 +15,8 @@ export type AnalyticsEventMap = {
   search_results: { search_id: string; search_term: string; results_count: number; filters_active: string; modality: string; has_suggestion: boolean };
   select_job: JobAnalyticsParams & { position: number };
   view_job: Omit<JobAnalyticsParams, "surface"> & { surface: "job_page" };
+  employer_contact_click: { surface: "employers_page" };
+  employer_lead_submit: { interest: string };
   page_view: {
     page_path: string;
     page_location: string;

@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "tick | dry-run | dry-run-one | tick-one | migrate-dry-run | migrate | seed-dry-run | seed | seed-one-dry-run | seed-one | domain-census | discover-dry-run | discover | coverage | computrabajo-coverage | computrabajo-backlog | browser-boards-coverage | directory-export | frisby-canary | altipal-canary | identity-canary | copy-audit | copy-audit-all | db-size | cc-tenants | ats-inventory-dry-run | ats-inventory | ats-probe-dry-run | ats-probe | inventory-review-list | inventory-approve-dry-run | inventory-approve | inventory-revert-dry-run | inventory-revert | review-list | review-approve-dry-run | review-approve | cv-purge-dry-run | cv-purge | saved-jobs-migrate-dry-run | saved-jobs-migrate | site-feedback-migrate-dry-run | site-feedback-migrate | signup-attribution-migrate-dry-run | signup-attribution-migrate | signups-report | employer-stats-migrate-dry-run | employer-stats-migrate | employer-stats-report"
+        description: "tick | dry-run | dry-run-one | tick-one | migrate-dry-run | migrate | seed-dry-run | seed | seed-one-dry-run | seed-one | domain-census | discover-dry-run | discover | coverage | computrabajo-coverage | computrabajo-backlog | browser-boards-coverage | directory-export | frisby-canary | altipal-canary | identity-canary | copy-audit | copy-audit-all | db-size | cc-tenants | ats-inventory-dry-run | ats-inventory | ats-probe-dry-run | ats-probe | inventory-review-list | inventory-approve-dry-run | inventory-approve | inventory-revert-dry-run | inventory-revert | review-list | review-approve-dry-run | review-approve | cv-purge-dry-run | cv-purge | saved-jobs-migrate-dry-run | saved-jobs-migrate | site-feedback-migrate-dry-run | site-feedback-migrate | signup-attribution-migrate-dry-run | signup-attribution-migrate | signups-report | employer-stats-migrate-dry-run | employer-stats-migrate | employer-stats-report | employer-leads-migrate-dry-run | employer-leads-migrate | employer-leads-report"
         required: true
         default: "dry-run"
         type: choice
@@ -107,6 +107,13 @@ on:
           - employer-stats-migrate-dry-run
           - employer-stats-migrate
           - employer-stats-report
+          # Not direct-employer work either: B2B M3 /para-empresas lead form
+          # (scripts/migrate-employer-leads.ts). One new table with RLS +
+          # REVOKE. employer-leads-report is read-only and prints no personal
+          # data (company, interest, status and e-mail domain only).
+          - employer-leads-migrate-dry-run
+          - employer-leads-migrate
+          - employer-leads-report
       company_key:
         description: "review-approve: company_key del candidato"
         required: false
@@ -236,6 +243,9 @@ jobs:
             employer-stats-migrate-dry-run) cmd="npx tsx scripts/migrate-employer-stats.ts --dry-run --allow-remote-db" ;;
             employer-stats-migrate) cmd="npx tsx scripts/migrate-employer-stats.ts --allow-remote-db" ;;
             employer-stats-report) cmd="npx tsx scripts/employer-stats-report.ts --days 30 --limit 20 --allow-remote-db" ;;
+            employer-leads-migrate-dry-run) cmd="npx tsx scripts/migrate-employer-leads.ts --dry-run --allow-remote-db" ;;
+            employer-leads-migrate) cmd="npx tsx scripts/migrate-employer-leads.ts --allow-remote-db" ;;
+            employer-leads-report) cmd="npx tsx scripts/employer-leads-report.ts --days 30 --allow-remote-db" ;;
             *) echo "modo desconocido: $MODE"; exit 1 ;;
           esac
           echo "## Direct employers — $MODE" >> "$GITHUB_STEP_SUMMARY"

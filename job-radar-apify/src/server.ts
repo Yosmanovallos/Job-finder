@@ -82,6 +82,8 @@ import {
   STATS_RATE_WINDOW_MS,
   StatsBuffer
 } from "./lib/employer-stats.js";
+import { EmployerLeadsUnavailableError, insertEmployerLead } from "./db/employer-leads-repository.js";
+import { employerLeadsEnabled, LEAD_BODY_MAX_BYTES, LEAD_RATE_LIMIT, LEAD_RATE_WINDOW_MS, validateLead } from "./lib/employers-page.js";
 import { getOpinionsSummary, insertFeedback, listPublishedOpinions, SiteFeedbackUnavailableError } from "./db/site-feedback-repository.js";
 import { FEEDBACK_BODY_MAX_BYTES, FEEDBACK_LIMITS, formatRating, opinionCategoryLabel, publicDisplayName, validateFeedback } from "./lib/site-feedback.js";
 import type { OpinionsSummary, PublishedOpinion } from "./lib/site-feedback.js";
@@ -271,7 +273,8 @@ const SPA_ROUTES = new Set([
   "/como-funciona",
   "/fuentes",
   "/preguntas",
-  "/opiniones"
+  "/opiniones",
+  "/para-empresas"
 ]);
 
 // "Opiniones y ayuda": 5 messages per IP every 10 minutes is plenty for a
@@ -1361,6 +1364,49 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   // (validateFeedback). Opinions are stored as pending; nothing is
   // published automatically. Until scripts/migrate-site-feedback.ts runs,
   // both answer 503 and the page falls back to the contact email.
+  // /para-empresas lead form (B2B M3). GET says whether the form is on;
+  // POST stores a business contact. Off unless EMPLOYER_LEADS_ENABLED=true
+  // (owner approval of the privacy text first): then GET says
+  // enabled:false, POST answers 404 and the page shows the contact email.
+  // Same guards as /api/feedback: own rate limit, JSON only, small body,
+  // honeypot, allowlists (validateLead).
+  if (pathname === "/api/employer-leads") {
+    const json = (status: number, body: unknown) => {
+      res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "private, no-store" });
+      res.end(JSON.stringify(body));
+    };
+    try {
+      if (method === "GET") return json(200, { enabled: employerLeadsEnabled() });
+      if (method !== "POST") return json(405, { error: "Método no permitido" });
+      if (!employerLeadsEnabled()) return json(404, { error: "No disponible" });
+      if (!checkRateLimit(clientIp, LEAD_RATE_LIMIT, LEAD_RATE_WINDOW_MS, "employer-leads")) {
+        recordSuspiciousEvent(clientIp, "rate-limit POST /api/employer-leads");
+        res.writeHead(429, { "Content-Type": "application/json", "Retry-After": "600" });
+        res.end(JSON.stringify({ error: "Recibimos varios mensajes seguidos. Intenta de nuevo en unos minutos." }));
+        return;
+      }
+      if (!String(req.headers["content-type"] || "").toLowerCase().startsWith("application/json")) {
+        return json(415, { error: "Formato no soportado" });
+      }
+      const bodyText = await readSmallBody(req, LEAD_BODY_MAX_BYTES);
+      if (bodyText === null) return json(413, { error: "Mensaje demasiado largo" });
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(bodyText || "{}");
+      } catch {
+        return json(400, { error: "JSON inválido" });
+      }
+      const result = validateLead(parsed);
+      if (!result.ok) return json(400, { error: result.error });
+      if ("spam" in result) return json(201, { ok: true });
+      await insertEmployerLead(result.value);
+      return json(201, { ok: true });
+    } catch (error) {
+      if (error instanceof EmployerLeadsUnavailableError) return json(503, { error: "No disponible por ahora" });
+      return respondToUnexpectedError(res, error, "/api/employer-leads", "No se pudo enviar tu mensaje.");
+    }
+  }
+
   if (pathname === "/api/feedback" || pathname === "/api/opinions") {
     const json = (status: number, body: unknown, cacheControl = "private, no-store") => {
       res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": cacheControl });
