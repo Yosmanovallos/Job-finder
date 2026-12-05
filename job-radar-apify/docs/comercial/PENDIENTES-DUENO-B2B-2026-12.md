@@ -11,16 +11,31 @@ está creada en producción (2026-12-05). A los 15 min, el modo
 `employer-stats-report` del workflow `direct-employers-tick` debe mostrar
 filas. Para apagar: borrar la variable.
 
-## 2. Precios de la competencia — verificación
+## 2. Precios de la competencia — verificación (2026-12-05)
 
-| Portal | Página oficial revisada | ¿Precio público para Colombia? |
+**elempleo** — página oficial https://www.elempleo.com/co/productos-servicios
+(«Planes empresariales para publicación de ofertas»), leída el 2026-12-05:
+
+| Producto | Precio publicado | Incluye (según la página) |
 |---|---|---|
-| Computrabajo | co.computrabajo.com (empresas) | No publica tarifas abiertas; las cifras COP 115.950–168.200 + IVA vienen de Betterteam (tercero, sin fecha verificable). |
-| elempleo | elempleo.com/co/productos-servicios | No publica tarifas para Colombia; ofrece 1 publicación gratis a empresas nuevas (desde 2025) y cotización con asesor. La cifra «desde COP 99.000» es de un tercero. |
+| Oferta gratis | $0 | 1 oferta, sin ver hojas de vida |
+| Basic | $118.487 + IVA | 1 oferta, vigencia 45 días |
+| Advance | $238.655 + IVA | 1 oferta, 5 hojas de vida, 45 días |
+| Full | $479.832 + IVA | 1 oferta, 10 hojas de vida, 60 días |
+| Flexi Lite | $5.231.933 + IVA | 20 ofertas, 100 hojas de vida |
+| Flexi Pro | $6.701.681 + IVA | 30 ofertas, 250 hojas de vida |
+| Flexi Plus | $9.327.731 + IVA | 50 ofertas, 500 hojas de vida |
 
-Conclusión: **no usar esos precios en ningún material** hasta tener una
-cotización real (pedirla como empresa en cada portal). El media kit no
-muestra precios.
+(Los días de vigencia se leyeron de la tabla comparativa por orden de
+columnas; confirmar al cotizar.)
+
+**Computrabajo** — la página de empresas (empresa.co.computrabajo.com)
+rechaza la lectura automática (HTTP 403). Las cifras COP 115.950–168.200 +
+IVA vienen de Betterteam (tercero, sin fecha verificable): **no usarlas**
+hasta verlas en la página oficial o en una cotización.
+
+Lectura: un aviso de pago en elempleo cuesta entre ~$118 mil y ~$480 mil +
+IVA. BuscoTrabajo no debe ponerse precio hasta tener cifras propias de M2.
 
 ## 3. Texto de privacidad para el formulario (M3)
 
