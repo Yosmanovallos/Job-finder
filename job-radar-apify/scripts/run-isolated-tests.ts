@@ -49,6 +49,8 @@ const suites: Record<string, string[]> = {
     "validate-adsense-f2.test.ts",
     "validate-market-report.test.ts",
     "validate-adsense-audit.test.ts",
+    "validate-labor-calculators.test.ts",
+    "validate-tools-pages.test.ts",
     "validate-source-closure.test.ts",
     "validate-job-freshness.test.ts",
     "validate-company-identity.test.ts",
@@ -80,7 +82,9 @@ const suites: Record<string, string[]> = {
     "validate-auth-error-messages.test.ts",
     "validate-email-typo.test.ts",
     "validate-site-feedback.test.ts",
-    "validate-first-touch.test.ts"
+    "validate-first-touch.test.ts",
+    "validate-phase1-seo-hygiene.test.ts",
+    "validate-phase2-seo-growth.test.ts"
   ],
   integration: [
     "validate-isolated-database.ts",

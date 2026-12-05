@@ -1,0 +1,328 @@
+{
+  "version": 1,
+  "country": "CO",
+  "cutoff": "2026-12-05T03:53:49.962Z",
+  "period": "2026-12",
+  "minCell": 10,
+  "methodology": [
+    "Se cuentan las vacantes activas en el momento del corte: publicadas en los últimos 30 días, sin plazo vencido y sin cierre confirmado por la fuente. Cada vacante cuenta una sola vez aunque aparezca en varios portales (misma URL normalizada o mismo cargo, empresa y ubicación). Las vacantes remotas sin país se cuentan en Colombia, igual que en el buscador.",
+    "La ciudad sale del texto de ubicación, con el mismo filtro que usan las páginas de cada ciudad; el cargo, de las palabras del título, con el mismo criterio que las páginas de cada cargo; la modalidad, de lo que declara la fuente o, si no lo declara, del título y la ubicación. Una vacante es del portal oficial cuando su fuente principal o una de sus fuentes fusionadas es el portal de empleo del propio empleador.",
+    "Solo se publican agregados: un grupo (ciudad, cargo, empresa, fuente o modalidad) con menos de 10 vacantes aparece como «menos de 10». El salario típico exige al menos 30 vacantes con salario publicado en una misma moneda; es la mediana del punto medio de cada rango.",
+    "Todo se calcula por código, en una transacción de solo lectura, sin redacción manual de cifras ni modelos de lenguaje. La edición queda congelada en el repositorio con su fecha de corte y esta metodología."
+  ],
+  "total": 33845,
+  "last7Days": 5849,
+  "cities": [
+    {
+      "label": "Bogotá",
+      "count": 12469
+    },
+    {
+      "label": "Medellín",
+      "count": 3740
+    },
+    {
+      "label": "Cali",
+      "count": 2214
+    },
+    {
+      "label": "Barranquilla",
+      "count": 1248
+    },
+    {
+      "label": "Bucaramanga",
+      "count": 762
+    },
+    {
+      "label": "Pereira",
+      "count": 675
+    },
+    {
+      "label": "Cartagena",
+      "count": 629
+    },
+    {
+      "label": "Remoto",
+      "count": 520
+    },
+    {
+      "label": "Manizales",
+      "count": 377
+    },
+    {
+      "label": "Cúcuta",
+      "count": 239
+    },
+    {
+      "label": "Palmira",
+      "count": 232
+    },
+    {
+      "label": "Villavicencio",
+      "count": 193
+    },
+    {
+      "label": "Ibagué",
+      "count": 192
+    },
+    {
+      "label": "Valledupar",
+      "count": 150
+    },
+    {
+      "label": "Neiva",
+      "count": 149
+    },
+    {
+      "label": "Armenia",
+      "count": 148
+    },
+    {
+      "label": "Santa Marta",
+      "count": 122
+    },
+    {
+      "label": "Pasto",
+      "count": 119
+    },
+    {
+      "label": "Tunja",
+      "count": 111
+    },
+    {
+      "label": "Montería",
+      "count": 102
+    },
+    {
+      "label": "Popayán",
+      "count": 68
+    }
+  ],
+  "cityHubs": 21,
+  "withoutCity": 10125,
+  "roles": [
+    {
+      "label": "Asesor Comercial",
+      "count": 5127
+    },
+    {
+      "label": "Ejecutivo de Ventas",
+      "count": 2515
+    },
+    {
+      "label": "Especialista en Marketing Digital",
+      "count": 2185
+    },
+    {
+      "label": "Auxiliar Administrativo",
+      "count": 1455
+    },
+    {
+      "label": "Arquitecto de Software",
+      "count": 1104
+    },
+    {
+      "label": "AI Engineer",
+      "count": 896
+    },
+    {
+      "label": "Auxiliar de Enfermería",
+      "count": 803
+    },
+    {
+      "label": "Business Analyst",
+      "count": 647
+    },
+    {
+      "label": "Project Manager",
+      "count": 639
+    },
+    {
+      "label": "Contador Público",
+      "count": 379
+    },
+    {
+      "label": "QA Engineer",
+      "count": 373
+    },
+    {
+      "label": "Product Owner",
+      "count": 329
+    },
+    {
+      "label": "Ingeniero Industrial",
+      "count": 259
+    },
+    {
+      "label": "Desarrollador Full Stack",
+      "count": 237
+    },
+    {
+      "label": "Analista de Logística",
+      "count": 224
+    },
+    {
+      "label": "Analista Jurídico",
+      "count": 202
+    },
+    {
+      "label": "Ingeniero Civil",
+      "count": 161
+    },
+    {
+      "label": "Community Manager",
+      "count": 130
+    },
+    {
+      "label": "Desarrollador Python",
+      "count": 108
+    },
+    {
+      "label": "Diseñador Gráfico",
+      "count": 102
+    },
+    {
+      "label": "Desarrollador Java",
+      "count": 97
+    },
+    {
+      "label": "Ingeniero DevOps",
+      "count": 92
+    },
+    {
+      "label": "Desarrollador Backend",
+      "count": 90
+    },
+    {
+      "label": "Desarrollador React",
+      "count": 73
+    },
+    {
+      "label": "Ingeniero Ambiental",
+      "count": 58
+    },
+    {
+      "label": "UI Designer",
+      "count": 35
+    },
+    {
+      "label": "UX Designer",
+      "count": 35
+    },
+    {
+      "label": "Cuidadora de Adultos Mayores",
+      "count": 31
+    },
+    {
+      "label": "Scrum Master",
+      "count": 30
+    },
+    {
+      "label": "Desarrollador Mobile",
+      "count": 27
+    },
+    {
+      "label": "Desarrollador Node.js",
+      "count": 24
+    },
+    {
+      "label": "Desarrollador Frontend",
+      "count": 19
+    }
+  ],
+  "roleHubs": 32,
+  "withoutRole": 18519,
+  "modalities": {
+    "presencial": 291,
+    "hibrido": 176,
+    "remoto": 2113,
+    "freelance": 3144,
+    "unknown": 28121
+  },
+  "official": 852,
+  "sources": [
+    {
+      "label": "LinkedIn",
+      "count": 13416
+    },
+    {
+      "label": "Computrabajo",
+      "count": 5887
+    },
+    {
+      "label": "Magneto",
+      "count": 5302
+    },
+    {
+      "label": "Elempleo",
+      "count": 3252
+    },
+    {
+      "label": "Workana",
+      "count": 3144
+    },
+    {
+      "label": "Portal oficial",
+      "count": 852
+    },
+    {
+      "label": "Glassdoor",
+      "count": 745
+    },
+    {
+      "label": "RemoteOK",
+      "count": 494
+    }
+  ],
+  "companies": [
+    {
+      "label": "ACTIVOS S.A.S",
+      "count": 613
+    },
+    {
+      "label": "Job&Talent Colombia",
+      "count": 365
+    },
+    {
+      "label": "Adecco Colombia S.A.",
+      "count": 326
+    },
+    {
+      "label": "OCUPAR TEMPORALES S.A.",
+      "count": 305
+    },
+    {
+      "label": "Servicio de Empleo Comfama",
+      "count": 275
+    },
+    {
+      "label": "BairesDev",
+      "count": 269
+    },
+    {
+      "label": "Colección Talento",
+      "count": 259
+    },
+    {
+      "label": "LISTOS S.A.S",
+      "count": 230
+    },
+    {
+      "label": "Manpower Group Colombia",
+      "count": 226
+    },
+    {
+      "label": "ADECCO SERVICIOS COLOMBIA S.A",
+      "count": 191
+    }
+  ],
+  "companyCount": 8741,
+  "salaryJobs": 6578,
+  "salary": {
+    "currency": "COP",
+    "jobs": 6569,
+    "p25": 1750905,
+    "median": 2250001,
+    "p75": 3250001
+  }
+}

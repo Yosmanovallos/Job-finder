@@ -17,6 +17,9 @@ import {
   isMarketSnapshot,
   knownStaticHubTotal,
   marketEditionPath,
+  marketReportBreadcrumbJsonLd,
+  marketReportIndexJsonLd,
+  marketReportJsonLd,
   marketReportSitemapEntries,
   marketReportsEnabled,
   parseMarketReportPath,
@@ -28,7 +31,7 @@ import {
 import { applyJobFilters, CITY_OPTIONS, jobMatchesRole } from "../src/lib/job-filters.js";
 import { buildCategoriesSitemapXml, buildCategoryPath, type ResolvedCategory } from "../src/lib/job-seo.js";
 import { DEFAULT_ROLES_200 } from "../src/queue/scheduler.js";
-import { renderContentHtml, renderContentMarkdown } from "../src/lib/agent-readiness.js";
+import { buildLlmsTxt, renderContentHtml, renderContentMarkdown } from "../src/lib/agent-readiness.js";
 import { MIN_LISTING_JOBS_FOR_ADS } from "../src/lib/ad-eligibility.js";
 import type { Job } from "../src/sources/types.js";
 
@@ -332,3 +335,40 @@ test("ADS-059 nothing on the request path queries the database for the report", 
   assert.ok(longest < 400, `longest event-loop block: ${Math.round(longest)} ms`);
 });
 
+test("ADS-061 structured data: Article + Dataset + breadcrumbs from the snapshot, short title", async () => {
+  const origin = "https://buscotrabajo.co";
+  const snapshot = await snapshotOf(syntheticRows(900));
+  const content = buildMarketReportContent(snapshot, null);
+  assert.ok(content.title.length <= 65, `title length ${content.title.length}`);
+  assert.match(content.title, /Mercado laboral en Colombia, noviembre de 2026/);
+  const [article, dataset] = marketReportJsonLd(snapshot, origin) as Array<Record<string, any>>;
+  const url = `${origin}/informes/empleo-colombia-2026-11`;
+  assert.equal(article!["@type"], "Article");
+  assert.equal(article!.headline, content.heading);
+  assert.equal(article!.url, url);
+  assert.equal(article!.datePublished, snapshot.cutoff, "dates are the frozen cutoff, never today");
+  assert.equal(article!.publisher.name, "BuscoTrabajo");
+  assert.equal(article!.image, `${origin}/og-image.png`, "the same image the page declares as og:image");
+  assert.match(read("index.html"), /property="og:image" content="https:\/\/buscotrabajo\.co\/og-image\.png"/);
+  assert.equal(dataset!["@type"], "Dataset");
+  assert.equal(article!.about["@id"], dataset!["@id"]);
+  assert.ok(String(dataset!.description).includes(snapshot.total.toLocaleString("es-CO")));
+  assert.equal(dataset!.temporalCoverage, "2026-11-14");
+  assert.equal(dataset!.license, undefined, "no license the site never declared");
+  assert.equal(dataset!.distribution, undefined, "no download that does not exist");
+  const crumbs = marketReportBreadcrumbJsonLd("2026-11", origin) as { itemListElement: Array<{ item: string }> };
+  assert.deepEqual(crumbs.itemListElement.map((item) => item.item), [`${origin}/`, `${origin}/informes`, url]);
+  const index = marketReportIndexJsonLd(["2026-12", "2026-11"], origin) as { mainEntity: { itemListElement: Array<{ url: string }> } };
+  assert.deepEqual(index.mainEntity.itemListElement.map((item) => item.url), [`${origin}/informes/empleo-colombia-2026-12`, url]);
+  const handler = reportHandler(read("src/server.ts"));
+  assert.match(handler, /application\/ld\+json/);
+  assert.match(handler, /if \(!noindex\)\s*jsonLd\s*=/, "the empty, noindex index carries no structured data");
+});
+
+test("ADS-062 llms.txt lists /informes only once an edition exists", () => {
+  assert.doesNotMatch(buildLlmsTxt(true, false), /\/informes/, "never a link to the empty, noindex index");
+  assert.match(buildLlmsTxt(true, true), /\[Informes\]\(https:\/\/buscotrabajo\.co\/informes\)/);
+  assert.match(buildLlmsTxt(true, true), /\[Guías\]/, "the guides entry stays");
+  const route = read("src/server/routes/agent-readiness.ts");
+  assert.match(route, /buildLlmsTxt\(\s*GUIDES_ENABLED,\s*marketReportsEnabled\(\)\s*&&\s*getMarketEditions\("CO"\)\.length\s*>\s*0/);
+});

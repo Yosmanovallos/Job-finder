@@ -1,0 +1,252 @@
+{
+  "version": 1,
+  "country": "VE",
+  "cutoff": "2026-12-05T03:53:52.259Z",
+  "period": "2026-12",
+  "minCell": 10,
+  "methodology": [
+    "Se cuentan las vacantes activas en el momento del corte: publicadas en los últimos 30 días, sin plazo vencido y sin cierre confirmado por la fuente. Cada vacante cuenta una sola vez aunque aparezca en varios portales (misma URL normalizada o mismo cargo, empresa y ubicación). Las vacantes remotas sin país se cuentan en Venezuela, igual que en el buscador.",
+    "La ciudad sale del texto de ubicación, con el mismo filtro que usan las páginas de cada ciudad; el cargo, de las palabras del título, con el mismo criterio que las páginas de cada cargo; la modalidad, de lo que declara la fuente o, si no lo declara, del título y la ubicación. Una vacante es del portal oficial cuando su fuente principal o una de sus fuentes fusionadas es el portal de empleo del propio empleador.",
+    "Solo se publican agregados: un grupo (ciudad, cargo, empresa, fuente o modalidad) con menos de 10 vacantes aparece como «menos de 10». El salario típico exige al menos 30 vacantes con salario publicado en una misma moneda; es la mediana del punto medio de cada rango.",
+    "Todo se calcula por código, en una transacción de solo lectura, sin redacción manual de cifras ni modelos de lenguaje. La edición queda congelada en el repositorio con su fecha de corte y esta metodología."
+  ],
+  "total": 7325,
+  "last7Days": 1260,
+  "cities": [
+    {
+      "label": "Caracas",
+      "count": 1038
+    },
+    {
+      "label": "Valencia",
+      "count": 213
+    },
+    {
+      "label": "Maracaibo",
+      "count": 155
+    },
+    {
+      "label": "Barquisimeto",
+      "count": 66
+    },
+    {
+      "label": "Ciudad Guayana",
+      "count": 25
+    },
+    {
+      "label": "Maracay",
+      "count": 18
+    }
+  ],
+  "cityHubs": 6,
+  "withoutCity": 5810,
+  "roles": [
+    {
+      "label": "Especialista en Marketing Digital",
+      "count": 884
+    },
+    {
+      "label": "Ejecutivo de Ventas",
+      "count": 519
+    },
+    {
+      "label": "AI Engineer",
+      "count": 420
+    },
+    {
+      "label": "Asesor Comercial",
+      "count": 382
+    },
+    {
+      "label": "Arquitecto de Software",
+      "count": 209
+    },
+    {
+      "label": "Project Manager",
+      "count": 203
+    },
+    {
+      "label": "Auxiliar Administrativo",
+      "count": 180
+    },
+    {
+      "label": "Business Analyst",
+      "count": 174
+    },
+    {
+      "label": "Desarrollador Full Stack",
+      "count": 107
+    },
+    {
+      "label": "Product Owner",
+      "count": 100
+    },
+    {
+      "label": "QA Engineer",
+      "count": 88
+    },
+    {
+      "label": "Diseñador Gráfico",
+      "count": 71
+    },
+    {
+      "label": "Contador Público",
+      "count": 70
+    },
+    {
+      "label": "Community Manager",
+      "count": 62
+    },
+    {
+      "label": "Desarrollador Python",
+      "count": 54
+    },
+    {
+      "label": "Desarrollador React",
+      "count": 42
+    },
+    {
+      "label": "Analista Jurídico",
+      "count": 34
+    },
+    {
+      "label": "Desarrollador Backend",
+      "count": 32
+    },
+    {
+      "label": "Ingeniero Civil",
+      "count": 31
+    },
+    {
+      "label": "Ingeniero Industrial",
+      "count": 30
+    },
+    {
+      "label": "Analista de Logística",
+      "count": 22
+    },
+    {
+      "label": "Ingeniero DevOps",
+      "count": 21
+    },
+    {
+      "label": "UI Designer",
+      "count": 21
+    },
+    {
+      "label": "UX Designer",
+      "count": 21
+    },
+    {
+      "label": "Desarrollador Java",
+      "count": 18
+    },
+    {
+      "label": "Desarrollador Mobile",
+      "count": 17
+    },
+    {
+      "label": "Desarrollador Node.js",
+      "count": 16
+    },
+    {
+      "label": "Cuidadora de Adultos Mayores",
+      "count": 10
+    }
+  ],
+  "roleHubs": 32,
+  "withoutRole": 4144,
+  "modalities": {
+    "presencial": 25,
+    "hibrido": null,
+    "remoto": 1339,
+    "freelance": 3144,
+    "unknown": 2817
+  },
+  "official": null,
+  "sources": [
+    {
+      "label": "Workana",
+      "count": 3144
+    },
+    {
+      "label": "LinkedIn",
+      "count": 2368
+    },
+    {
+      "label": "Computrabajo",
+      "count": 601
+    },
+    {
+      "label": "RemoteOK",
+      "count": 494
+    },
+    {
+      "label": "WeRemoto",
+      "count": 358
+    },
+    {
+      "label": "Glassdoor",
+      "count": 164
+    },
+    {
+      "label": "GetOnBoard",
+      "count": 119
+    },
+    {
+      "label": "Indeed",
+      "count": 45
+    }
+  ],
+  "companies": [
+    {
+      "label": "BairesDev",
+      "count": 248
+    },
+    {
+      "label": "Adobe",
+      "count": 78
+    },
+    {
+      "label": "Conectados.ai",
+      "count": 69
+    },
+    {
+      "label": "SGF Global",
+      "count": 49
+    },
+    {
+      "label": "Virtustant",
+      "count": 48
+    },
+    {
+      "label": "Sagan Recruitment",
+      "count": 46
+    },
+    {
+      "label": "A.",
+      "count": 44
+    },
+    {
+      "label": "ReliefWeb",
+      "count": 44
+    },
+    {
+      "label": "J.",
+      "count": 42
+    },
+    {
+      "label": "PRC CONNECT LLC",
+      "count": 40
+    }
+  ],
+  "companyCount": 3231,
+  "salaryJobs": 100,
+  "salary": {
+    "currency": "USD",
+    "jobs": 100,
+    "p25": 260,
+    "median": 400,
+    "p75": 1000
+  }
+}

@@ -6,7 +6,8 @@ import { brotliCompress, constants as zlibConstants, gzip } from "node:zlib";
 import dotenv from "dotenv";
 import {
   getJobsPage,
-  peekJobsPage,
+  getCategoryHubPage,
+  peekCategoryHubPage,
   getIntentPage,
   knownIntentTotal,
   getJobById,
@@ -153,6 +154,7 @@ import {
   DISCOVERY_LINKS,
   NOT_FOUND_HTML,
   NOT_FOUND_MARKDOWN,
+  SITE_ORIGIN,
   getHomeContent,
   injectPublicContent,
   injectRouteMeta,
@@ -189,6 +191,7 @@ import { isExcludedFromGoogleIndex, thirdPartyExcerptEnabled } from "./lib/third
 import { getPublishedGuides } from "./server/guides-store.js";
 import { guidesSitemapEntries, handleGuidesRoute, isGuidesRoute, relatedGuidesSnippet } from "./server/routes/guides.js";
 import { guideTagsForHub, guideTagsForJob } from "./lib/guides.js";
+import { handleToolsRoute, isToolsRoute } from "./server/routes/tools.js";
 import { classifyModality } from "./lib/job-modality.js";
 import { withServerText } from "./lib/route-server-text.js";
 import {
@@ -198,6 +201,9 @@ import {
   buildMarketReportIndexContent,
   knownStaticHubTotal,
   marketEditionPath,
+  marketReportBreadcrumbJsonLd,
+  marketReportIndexJsonLd,
+  marketReportJsonLd,
   marketReportSitemapEntries,
   marketReportsEnabled,
   parseMarketReportPath,
@@ -225,6 +231,8 @@ let activeSitemapStreams = 0;
 // even leaked a truncated 200 that Cloudflare cached (parse error, 0 URLs).
 // ~200 B per URL, so ≤ ~10 MB at the 50k cap.
 let lastGoodJobsSitemap: string | null = null;
+let lastGoodJobsSitemapAt = 0;
+const MAX_STALE_SITEMAP_AGE_MS = 60 * 60_000;
 const STALE_SITEMAP_CACHE_CONTROL = "public, max-age=60, s-maxage=60";
 const SPA_ROUTES = new Set([
   "/login",
@@ -889,6 +897,19 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   // off or no guide carries the owner's approval.
   if (isGuidesRoute(pathname)) {
     await handleGuidesRoute(req, res, {
+      pathname,
+      method,
+      guides: getPublishedGuides(),
+      loadIndexHtml: async () => (await readStaticFile(path.join(PUBLIC_DIR, "index.html"))).toString("utf8"),
+      sendBody
+    });
+    return;
+  }
+
+  // /herramientas calculators (adsense-readiness F5): static pages, no DB,
+  // no job cache. The calculation runs in the visitor's browser.
+  if (isToolsRoute(pathname)) {
+    await handleToolsRoute(req, res, {
       pathname,
       method,
       guides: getPublishedGuides(),
@@ -1746,7 +1767,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         if (resolved.intent === "remoto" && !resolved.city) {
           category = { kind: "ciudad", label: "Remoto", country: "CO" };
         } else {
-          res.writeHead(410, { "Content-Type": "text/html; charset=utf-8" });
+          res.writeHead(410, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" });
           res.end(
             '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Categoría ya no disponible | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Esta categoría ya no está disponible</h1><p><a href="/dashboard">Ver todas las vacantes</a></p></body></html>'
           );
@@ -1759,13 +1780,13 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         // real "no longer here", not the same as a slug that never existed
         // — same distinction wasJobPurged() already makes for job URLs.
         if (RETIRED_ROLE_SLUGS.has(id.toLowerCase())) {
-          res.writeHead(410, { "Content-Type": "text/html; charset=utf-8" });
+          res.writeHead(410, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" });
           res.end(
             '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Categoría ya no disponible | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Esta categoría ya no está disponible</h1><p>El rol fue retirado de la lista de búsqueda activa.</p><p><a href="/dashboard">Ver todas las vacantes</a></p></body></html>'
           );
           return;
         }
-        res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" });
+        res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" });
         res.end(
           '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Categoría no encontrada | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Categoría no encontrada</h1><p><a href="/dashboard">Ver todas las vacantes</a></p></body></html>'
         );
@@ -1784,7 +1805,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       // only from 10 jobs. With the rollback flag off they answer 410.
       const isGuardedCity = isGuardedCityHub(category);
       if (isGuardedCity && !empleosCoverageEnabled()) {
-        res.writeHead(410, { "Content-Type": "text/html; charset=utf-8" });
+        res.writeHead(410, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" });
         res.end(
           '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Categoría ya no disponible | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Esta categoría ya no está disponible</h1><p><a href="/dashboard">Ver todas las vacantes</a></p></body></html>'
         );
@@ -1803,7 +1824,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       // dashboard's 64-entry LRU.
       const matched = isIntent || isGuardedCity
         ? await getIntentPage(filterParams, CITY_HUB_PAGE_LIMIT)
-        : await getJobsPage({
+        : await getCategoryHubPage({
             filters: filterParams,
             limit: CITY_HUB_PAGE_LIMIT,
             offset: 0,
@@ -2150,7 +2171,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // job (CX-5) and never past the freshness rule (CX-9).
     const cityHub = resolveJobCityHub(visible);
     const hubPage = cityHub
-      ? peekJobsPage({ filters: cityHubFilters(cityHub), limit: CITY_HUB_PAGE_LIMIT, includeDetails: false })
+      ? peekCategoryHubPage({ filters: cityHubFilters(cityHub), limit: CITY_HUB_PAGE_LIMIT, includeDetails: false })
       : undefined;
     const related = hubPage
       ? pickRelatedJobs(
@@ -2183,7 +2204,11 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // Ads only on the employer's own vacancy; a copy from another job
     // board is replicated content (adsense-readiness PP-4).
     // adsense-readiness F3: 2–3 related guides (static tag mapping, no query).
-    const guides = relatedGuidesSnippet(getPublishedGuides(), guideTagsForJob({ modality: classifyModality(visible) }), pathname);
+    const guides = relatedGuidesSnippet(
+      getPublishedGuides(),
+      guideTagsForJob({ modality: classifyModality(visible), country: visible.country }),
+      pathname
+    );
     indexHtml = renderJobPageHtml(indexHtml, { job: visible, publicJob, related, companyJobs, guides });
 
     await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8" }, indexHtml);
@@ -2792,6 +2817,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // inside buildJobsSitemapXml) it wouldn't also show that visitor.
     const sendLastGoodSitemap = async (): Promise<boolean> => {
       if (lastGoodJobsSitemap === null) return false;
+      if (Date.now() - lastGoodJobsSitemapAt > MAX_STALE_SITEMAP_AGE_MS) {
+        lastGoodJobsSitemap = null;
+        return false;
+      }
       await sendBody(
         req,
         res,
@@ -2859,6 +2888,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       await write(JOBS_SITEMAP_FOOTER);
       res.end();
       lastGoodJobsSitemap = body.join("");
+      lastGoodJobsSitemapAt = Date.now();
     } catch (error) {
       if (error instanceof SitemapStreamAbortedError || controller.signal.aborted) {
         if (!res.writableEnded) res.destroy();
@@ -3395,7 +3425,7 @@ async function handleMarketReportRoute(
       res.end(JSON.stringify({ error: "Informe no encontrado." }));
       return;
     }
-    await sendBody(req, res, 404, { "Content-Type": "text/html; charset=utf-8", Vary: "Accept" }, NOT_FOUND_HTML);
+    await sendBody(req, res, 404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", Vary: "Accept" }, NOT_FOUND_HTML);
   };
   if (!marketReportsEnabled()) {
     await notFound();
@@ -3405,6 +3435,7 @@ async function handleMarketReportRoute(
   const periods = editions.map((edition) => edition.period);
   let content: PublicContent | null = null;
   let noindex = false;
+  let jsonLd: Record<string, unknown>[] = [];
   if (route.kind === "latest") {
     if (!editions[0]) {
       await notFound();
@@ -3419,9 +3450,14 @@ async function handleMarketReportRoute(
     // An index with no edition yet is a 200 for the footer link, but thin:
     // noindex and out of the sitemap until the first edition exists.
     noindex = editions.length === 0;
+    // Structured data only once the index is indexable (first edition exists).
+    if (!noindex) jsonLd = [marketReportIndexJsonLd(periods, SITE_ORIGIN), marketReportBreadcrumbJsonLd(null, SITE_ORIGIN)];
   } else {
     const snapshot = editions.find((edition) => edition.period === route.period);
-    if (snapshot) content = buildMarketReportContent(snapshot, previousEdition(editions, snapshot.period), periods);
+    if (snapshot) {
+      content = buildMarketReportContent(snapshot, previousEdition(editions, snapshot.period), periods);
+      jsonLd = [...marketReportJsonLd(snapshot, SITE_ORIGIN), marketReportBreadcrumbJsonLd(snapshot.period, SITE_ORIGIN)];
+    }
   }
   if (!content) {
     await notFound();
@@ -3455,9 +3491,10 @@ async function handleMarketReportRoute(
     "</head>",
     () =>
       (noindex ? `  <meta name="robots" content="noindex,follow">\n` : "") +
+      jsonLd.map((data) => `  <script type="application/ld+json">${escapeJsonForScriptTag(data)}</script>\n`).join("") +
       `  <script>window.__SSR_REPORT__=${escapeJsonForScriptTag({ pathname, content, noindex })};</script>\n</head>`
   );
-  await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8", Vary: "Accept" }, html);
+  await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", Vary: "Accept" }, html);
   return true;
 }
 

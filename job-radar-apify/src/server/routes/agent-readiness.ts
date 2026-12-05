@@ -8,7 +8,7 @@ import {
   AUTH_MD,
   API_CATALOG,
   DISCOVERY_LINKS,
-  LLMS_TXT,
+  buildLlmsTxt,
   MCP_SERVER_CARD,
   OAUTH_PROTECTED_RESOURCE,
   OPENAPI_DOCUMENT,
@@ -27,6 +27,16 @@ import {
 import { PublicApiLimiter } from "../../lib/public-api-limiter.js";
 import { PUBLIC_API_POLICY } from "../../lib/public-api-policy.js";
 import { readJsonBodyCapped } from "../http-helpers.js";
+import { GUIDES_ENABLED } from "../../config.js";
+import { marketReportsEnabled } from "../../lib/market-report.js";
+import { getMarketEditions } from "../market-reports.js";
+
+// Editions are loaded once at startup, so this text is fixed per process.
+let llmsTxtCache: string | null = null;
+function llmsTxtBody(): string {
+  llmsTxtCache ??= buildLlmsTxt(GUIDES_ENABLED, marketReportsEnabled() && getMarketEditions("CO").length > 0);
+  return llmsTxtCache;
+}
 
 export type SendBody = (
   req: http.IncomingMessage,
@@ -353,7 +363,7 @@ async function handleAdmittedAgentRoute(
     return true;
   }
   if (pathname === "/llms.txt" && (method === "GET" || method === "HEAD")) {
-    await sendBody(req, res, 200, { "Content-Type": "text/plain; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" }, LLMS_TXT, "llms.txt");
+    await sendBody(req, res, 200, { "Content-Type": "text/plain; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" }, llmsTxtBody(), "llms.txt");
     return true;
   }
   if (pathname === "/.well-known/api-catalog" && (method === "GET" || method === "HEAD")) {
