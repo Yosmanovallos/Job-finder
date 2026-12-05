@@ -9,29 +9,15 @@ import {
   SOURCES_PAGE_DISCLOSURES,
   SOURCES_PAGE_HEADING,
   SOURCES_PAGE_INTRO,
-  SOURCES_PAGE_LINKS
+  SOURCES_PAGE_LINKS,
+  SOURCES_PAGE_ORIGINS,
+  SOURCES_PAGE_ORIGINS_HEADING,
+  SOURCES_PAGE_PROBLEMS,
+  SOURCES_PAGE_PROBLEMS_HEADING
 } from "../lib/sources-page.js";
 
-const problems = [
-  {
-    icon: Browsers,
-    title: "Diez pestañas abiertas",
-    description:
-      "Cada portal tiene su propio buscador, sus propios filtros y una forma distinta de mostrar la fecha de publicación."
-  },
-  {
-    icon: Copy,
-    title: "La misma vacante cuatro veces",
-    description:
-      "Una misma oportunidad puede aparecer en varias fuentes. Sin una vista unificada, es fácil revisarla o postularse más de una vez."
-  },
-  {
-    icon: LinkBreak,
-    title: "Ofertas que ya no existen",
-    description:
-      "Publicaciones cerradas hace semanas que siguen apareciendo como si estuvieran abiertas. Descubres el error al hacer clic."
-  }
-];
+const PROBLEM_ICONS = [Browsers, Copy, LinkBreak];
+const problems = SOURCES_PAGE_PROBLEMS.map((problem, index) => ({ ...problem, icon: PROBLEM_ICONS[index]! }));
 
 export interface SourcesAndProblemProps {
   // Defaults to "CO" so /fuentes (rendered outside the country-aware
@@ -86,6 +72,14 @@ export default function SourcesAndProblem({ country = "CO" }: SourcesAndProblemP
             </ul>
           </InkPanel>
         </div>
+        <div className="sr mt-8 md:mt-12 max-w-3xl">
+          <SectionHeading>{SOURCES_PAGE_ORIGINS_HEADING}</SectionHeading>
+          {SOURCES_PAGE_ORIGINS.map((paragraph) => (
+            <p key={paragraph.slice(0, 40)} className="mt-3 text-[15px] md:text-base leading-relaxed text-[#3d413e]">
+              {paragraph}
+            </p>
+          ))}
+        </div>
         <nav aria-label="Explorar BuscoTrabajo" className="sr mt-6 md:mt-8 flex flex-wrap gap-2.5">
           {SOURCES_PAGE_LINKS.map((link) => (
             <PillLink key={link.href} href={link.href}>
@@ -96,7 +90,7 @@ export default function SourcesAndProblem({ country = "CO" }: SourcesAndProblemP
       </ContentSection>
 
       <ContentSection>
-        <SectionHeading>Buscar empleo hoy es un trabajo de tiempo completo</SectionHeading>
+        <SectionHeading>{SOURCES_PAGE_PROBLEMS_HEADING}</SectionHeading>
         <div className="sr-stagger grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
           {problems.map(({ icon: Icon, title, description }, index) => {
             const tint = TINTS[(index + 1) % TINTS.length]!;

@@ -44,7 +44,15 @@ export async function withSyntheticSite<T>(body: () => Promise<T>): Promise<T> {
   await seed();
   const server = spawn(process.execPath, [...process.execArgv, fileURLToPath(new URL("../src/server.ts", import.meta.url))], {
     cwd: process.cwd(),
-    env: { ...process.env, PORT: process.env.TEST_HTTP_PORT },
+    // The auditor measures what production serves, so it reads the committed
+    // editions (data/market-reports) instead of the hermetic empty directory
+    // that buildTestEnvironment gives every other suite: without them
+    // /informes is noindex and the hubs lose their comparison (AV-2, CX-2).
+    env: {
+      ...process.env,
+      PORT: process.env.TEST_HTTP_PORT,
+      MARKET_REPORTS_DIR: fileURLToPath(new URL("../data/market-reports", import.meta.url))
+    },
     stdio: ["ignore", "ignore", "inherit"]
   });
   const stop = () => server.kill("SIGTERM");

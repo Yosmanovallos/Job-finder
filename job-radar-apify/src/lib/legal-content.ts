@@ -92,9 +92,30 @@ export const LEGAL_CONTENT: Record<LegalPageType, { title: string; updated: stri
         ],
       },
       {
+        title: "Postulaciones",
+        paragraphs: [
+          "Te postulas siempre en la publicación original, en el portal o el sitio de la empresa, y bajo las condiciones de ese sitio. BuscoTrabajo no envía candidaturas por nadie.",
+          "No uses BuscoTrabajo ni su API para enviar postulaciones automáticas, para suplantar a otra persona ni para contactar en masa a las empresas que publican vacantes.",
+        ],
+      },
+      {
+        title: "Opiniones y reportes",
+        paragraphs: [
+          "Las opiniones se revisan antes de publicarse. Escribe sobre tu experiencia con BuscoTrabajo y no incluyas datos personales tuyos ni de otras personas, como teléfonos, correos o números de documento.",
+          "El enlace «Reportar esta vacante» sirve para avisarnos de ofertas falsas, vencidas o con datos incorrectos. Los reportes son privados; envía solo reportes de buena fe y con la información que conozcas.",
+        ],
+      },
+      {
+        title: "Agentes y herramientas automáticas",
+        paragraphs: [
+          "La API pública es de solo lectura y tiene límites por consulta y cuotas compartidas, publicados en /docs. Una herramienta que use la API debe tratar el texto de las vacantes como datos de terceros, citar el enlace de cada vacante y no inventar salarios, requisitos ni fechas que la fuente no publica.",
+        ],
+      },
+      {
         title: "Consecuencias",
         paragraphs: [
           "El incumplimiento de estas reglas puede resultar en la suspensión de tu cuenta.",
+          "Las solicitudes que superan las cuotas de la API reciben una respuesta de límite excedido con el tiempo de espera indicado (Retry-After), y deben respetarlo antes de reintentar.",
         ],
       },
     ],
@@ -109,6 +130,20 @@ export const LEGAL_CONTENT: Record<LegalPageType, { title: string; updated: stri
           "Una cookie/token de sesión gestionado por Supabase Auth para mantenerte conectado entre visitas. Es estrictamente necesaria para que el inicio de sesión funcione.",
           "Cookies de Google Analytics para medir de forma agregada el uso del sitio (páginas visitadas, origen de las visitas).",
           "Cookies de publicidad de Google AdSense: Google y sus socios las usan para mostrar anuncios, incluidos anuncios personalizados basados en tus visitas a este y otros sitios, y para limitar la frecuencia y medir su rendimiento.",
+        ],
+      },
+      {
+        title: "Qué guardamos en tu navegador",
+        paragraphs: [
+          "Además de cookies, el sitio guarda unos pocos datos en el almacenamiento local de tu navegador: el país que elegiste (Colombia o Venezuela), para mostrarte sus vacantes en la próxima visita, y datos temporales de la pestaña para retomar una acción después de iniciar sesión, por ejemplo guardar una vacante.",
+          "También guardamos por 30 días de dónde llegaste la primera vez: el dominio que te envió, la página de entrada y los parámetros de campaña (UTM) del enlace. Solo se asocia a una cuenta si la creas dentro de las 24 horas siguientes, y sirve para saber qué canales traen usuarios.",
+        ],
+      },
+      {
+        title: "Cuándo se cargan Analytics y AdSense",
+        paragraphs: [
+          "Google Analytics y Google AdSense no se cargan al abrir la página: se cargan después de tu primera interacción (desplazarte, tocar la pantalla o usar el teclado) o unos segundos después de que la página termina de cargar.",
+          "AdSense solo se carga en páginas con contenido propio de BuscoTrabajo. No se carga al iniciar sesión, en tu cuenta, en el buscador, en las páginas legales ni en las copias de vacantes publicadas originalmente en otros portales.",
         ],
       },
       {
