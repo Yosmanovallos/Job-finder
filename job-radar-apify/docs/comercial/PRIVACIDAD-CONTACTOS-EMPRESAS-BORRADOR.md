@@ -1,8 +1,9 @@
 # Borrador — política de privacidad: contactos de empresas y conteos propios
 
-**Estado:** borrador para revisión del dueño (2026-12-05). Nada de esto está
-publicado. Mientras no se apruebe, `EMPLOYER_LEADS_ENABLED` queda apagado y
-`/para-empresas` solo ofrece el correo de contacto.
+**Estado:** aprobado por el dueño el 2026-12-05 tal como está (con las
+sugerencias de la sección 3: conservación 24 meses, respuesta desde el correo
+público, «Última actualización: diciembre de 2026»). Publicado en
+`src/lib/legal-content.ts` (`/legal/privacidad`).
 
 No es asesoría legal. Base: Ley 1581 de 2012 y Decreto 1377 de 2013
 (autorización previa, expresa e informada; finalidad; derechos del titular).
