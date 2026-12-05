@@ -70,6 +70,18 @@ import {
   SavedJobsUnavailableError,
   SAVED_JOBS_LIMIT
 } from "./db/saved-jobs-repository.js";
+import { fetchStatsJobs, upsertStatsRows } from "./db/employer-stats-repository.js";
+import {
+  createStatsFlusher,
+  employerStatsEnabled,
+  isLikelyBot,
+  parseStatsBeacon,
+  STATS_BODY_MAX_BYTES,
+  STATS_FLUSH_INTERVAL_MS,
+  STATS_RATE_LIMIT,
+  STATS_RATE_WINDOW_MS,
+  StatsBuffer
+} from "./lib/employer-stats.js";
 import { getOpinionsSummary, insertFeedback, listPublishedOpinions, SiteFeedbackUnavailableError } from "./db/site-feedback-repository.js";
 import { FEEDBACK_BODY_MAX_BYTES, FEEDBACK_LIMITS, formatRating, opinionCategoryLabel, publicDisplayName, validateFeedback } from "./lib/site-feedback.js";
 import type { OpinionsSummary, PublishedOpinion } from "./lib/site-feedback.js";
@@ -863,6 +875,47 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       res.writeHead(429, { "Content-Type": "application/json", "Retry-After": "900" });
       res.end(JSON.stringify({ error: "Demasiadas solicitudes — intenta de nuevo más tarde." }));
     }
+    return;
+  }
+
+  // B2B M2 counters (docs/comercial/DIAGNOSTICO-B2B-2026-12.md): the
+  // browser's beacon when someone opens a posting, clicks to apply or opens
+  // a company page. Handled BEFORE the general /api limit so beacons never
+  // eat a visitor's budget for real API calls, with their own per-IP limit.
+  // Always 204 and never recordSuspiciousEvent: a shared mobile IP going
+  // over the limit just stops being counted, it must never get blocked.
+  // Off (nothing counted) unless EMPLOYER_STATS_ENABLED=true.
+  if (pathname === "/api/metrics") {
+    if (method !== "POST") {
+      res.writeHead(405, { "Content-Type": "application/json", Allow: "POST" });
+      res.end(JSON.stringify({ error: "Método no permitido" }));
+      return;
+    }
+    const sameSite = String(req.headers["sec-fetch-site"] || "same-origin") === "same-origin";
+    // navigator.sendBeacon(url, string) sends text/plain; JSON also accepted.
+    const contentType = String(req.headers["content-type"] || "").toLowerCase();
+    const isJson = contentType.startsWith("text/plain") || contentType.startsWith("application/json");
+    if (
+      employerStatsEnabled() &&
+      sameSite &&
+      isJson &&
+      !isLikelyBot(req.headers["user-agent"]) &&
+      checkRateLimit(clientIp, STATS_RATE_LIMIT, STATS_RATE_WINDOW_MS, "metrics")
+    ) {
+      const bodyText = await readSmallBody(req, STATS_BODY_MAX_BYTES);
+      if (bodyText) {
+        try {
+          const beacon = parseStatsBeacon(JSON.parse(bodyText));
+          if (beacon) employerStatsBuffer.add(beacon);
+        } catch {
+          // Malformed beacon: ignored.
+        }
+      }
+    } else {
+      req.resume();
+    }
+    res.writeHead(204, { "Cache-Control": "no-store" });
+    res.end();
     return;
   }
 
@@ -3406,6 +3459,24 @@ async function refreshIntentTotals(): Promise<void> {
   }
 }
 
+// B2B M2: in-memory counts, flushed with one batched upsert every 5 minutes.
+// Counts since the last flush are lost on a restart/deploy (accepted: no
+// shutdown hook, so a deploy never waits on the database).
+const employerStatsBuffer = new StatsBuffer();
+const employerStatsFlusher = createStatsFlusher({
+  buffer: employerStatsBuffer,
+  fetchJobs: fetchStatsJobs,
+  upsert: upsertStatsRows
+});
+
+function startEmployerStatsFlusher(): void {
+  if (!employerStatsEnabled()) return;
+  // Only the isolated test suite may shorten the interval.
+  const testInterval = process.env.NODE_ENV === "test" ? Number(process.env.EMPLOYER_STATS_FLUSH_MS) : NaN;
+  const interval = Number.isFinite(testInterval) && testInterval >= 500 ? testInterval : STATS_FLUSH_INTERVAL_MS;
+  setInterval(() => void employerStatsFlusher.flush(), interval).unref();
+}
+
 function startIntentTotalsKeeper(): void {
   setTimeout(() => {
     void refreshIntentTotals();
@@ -3536,6 +3607,7 @@ async function handleMarketReportRoute(
 
 server.listen(PORT, () => {
   startIntentTotalsKeeper();
+  startEmployerStatsFlusher();
   console.log(`\n==================================================`);
   console.log(`🚀 JOB RADAR DASHBOARD RUNNING AT: http://localhost:${PORT}`);
   console.log(`==================================================\n`);

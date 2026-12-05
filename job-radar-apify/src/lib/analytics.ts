@@ -97,6 +97,54 @@ export function sanitizeAnalyticsPath(pathname: string): string {
   return withoutQuery.startsWith("/") ? withoutQuery : "/";
 }
 
+// ---- First-party employer counters (B2B M2, src/lib/employer-stats.ts) ----
+// A same-origin beacon with the posting id only (or a company slug); the
+// server counts it only when EMPLOYER_STATS_ENABLED is on and stores
+// aggregates, never anything about the visitor. Fire-and-forget: a failure
+// never affects the page.
+const STATS_JOB_METRIC: Record<string, "job_view" | "outbound_apply"> = {
+  view_job: "job_view",
+  select_job: "job_view",
+  outbound_apply: "outbound_apply"
+};
+const STATS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Once per posting/page and metric per tab: re-renders, auth resolving
+// after the first paint, or clicking the same card again must not inflate
+// a number an employer will see.
+const sentStatsBeacons = new Set<string>();
+
+export function resetStatsBeaconsForTest(): void {
+  sentStatsBeacons.clear();
+}
+
+/** Sends the beacon once per key and tab; returns whether it went out. */
+export function sendStatsBeacon(body: Record<string, string>): boolean {
+  const key = Object.values(body).join("|");
+  if (sentStatsBeacons.has(key)) return false;
+  sentStatsBeacons.add(key);
+  try {
+    if (typeof navigator === "undefined" || typeof navigator.sendBeacon !== "function") return false;
+    // A plain string goes as text/plain, a CORS-safelisted type sendBeacon
+    // always accepts; the server checks Sec-Fetch-Site for cross-site use.
+    return navigator.sendBeacon("/api/metrics", JSON.stringify(body));
+  } catch {
+    return false; // Counting is best-effort.
+  }
+}
+
+/** Beacon body for a GA4 job event, or null when it isn't one we count. */
+export function statsBeaconFor(name: string, params: Record<string, unknown>): Record<string, string> | null {
+  const metric = STATS_JOB_METRIC[name];
+  const jobId = typeof params.job_id === "string" ? params.job_id : "";
+  return metric && STATS_UUID.test(jobId) ? { m: metric, j: jobId.toLowerCase() } : null;
+}
+
+export function trackCompanyPageView(slug: string, country: "CO" | "VE"): void {
+  if (typeof window === "undefined" || !slug) return;
+  sendStatsBeacon({ m: "company_page_view", c: slug, k: country });
+}
+
 function dispatch(name: string, params: Record<string, unknown>): void {
   if (typeof window === "undefined") return;
   if (typeof window.gtag === "function") {
@@ -197,6 +245,8 @@ export function trackEvent<Name extends keyof AnalyticsEventMap>(
     ...(searchId ? { search_id: searchId } : {}),
     ...params
   });
+  const beacon = statsBeaconFor(name, params as Record<string, unknown>);
+  if (beacon) sendStatsBeacon(beacon);
 }
 
 export function trackPageView(pathname: string, title = document.title): void {

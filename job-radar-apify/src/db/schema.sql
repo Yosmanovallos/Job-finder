@@ -1059,3 +1059,27 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS first_touch_utm_medium VARCHAR(100);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS first_touch_utm_campaign VARCHAR(100);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS first_touch_at TIMESTAMPTZ;
 -- END signup-attribution
+
+-- BEGIN employer-stats
+-- B2B M2 (docs/comercial/DIAGNOSTICO-B2B-2026-12.md): contadores propios
+-- por empresa, ciudad y categoría para el informe a empleadores. Aditivo e
+-- idempotente; lo aplica scripts/migrate-employer-stats.ts. Una fila = un
+-- día x país x dimensión x métrica con su contador; nunca una fila por
+-- evento y nada de la persona (ni IP, ni usuario, ni user agent). El
+-- servidor la escribe con UN upsert en lote cada 5 minutos, solo con
+-- EMPLOYER_STATS_ENABLED=true.
+CREATE TABLE IF NOT EXISTS employer_daily_stats (
+    day        DATE NOT NULL,
+    country    VARCHAR(2) NOT NULL CHECK (country IN ('CO', 'VE')),
+    dim_type   VARCHAR(16) NOT NULL CHECK (dim_type IN ('total', 'company', 'city', 'category')),
+    dim_key    VARCHAR(160) NOT NULL,
+    metric     VARCHAR(32) NOT NULL CHECK (metric IN ('job_view', 'outbound_apply', 'company_page_view')),
+    count      INTEGER NOT NULL DEFAULT 0 CHECK (count >= 0),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (day, country, dim_type, dim_key, metric)
+);
+CREATE INDEX IF NOT EXISTS idx_employer_daily_stats_dim
+    ON employer_daily_stats (dim_type, dim_key, day DESC);
+ALTER TABLE employer_daily_stats ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON employer_daily_stats FROM anon, authenticated;
+-- END employer-stats
