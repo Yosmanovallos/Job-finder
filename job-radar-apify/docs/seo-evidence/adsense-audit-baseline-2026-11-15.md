@@ -160,3 +160,18 @@ Métricas: `original_pages` 14 → 21 y `original_words` 8304 → 17029.
 
 Siguen sin cumplir en el sintético: AV-1, AV-4, CX-1, CX-3, CX-6, SP-1, SP-2, SP-6, PP-5 y TX-1. El estado real de producción lo da `--live`.
 
+
+## Actualización 2026-12-05 (páginas cortas y listas de enlaces)
+
+Total: **28 CUMPLE · 4 PARCIAL · 4 NO CUMPLE · 14 MANUAL**. Dos reglas mejoran:
+
+- **TX-1**: NO CUMPLE → CUMPLE. Ninguna página de texto queda bajo 150 palabras en el HTML inicial.
+  - `/legal/uso-aceptable`: 109 → 315 palabras.
+  - `/legal/cookies`: 139 → 327.
+  - `/como-funciona`: 113 → 298.
+  - `/fuentes`: 129 → 296. Su sección de problemas ya está en el HTML del servidor.
+- **SP-6**: NO CUMPLE → CUMPLE. La columna «Recursos» del pie (12 enlaces sin texto) se divide en «Explorar» y «Sobre BuscoTrabajo».
+
+La suite del auditor lee ahora las ediciones confirmadas en `data/market-reports`, como producción. Las demás suites siguen con el directorio vacío de #163. Sin esto, AV-2 y CX-2 bajaban de forma artificial.
+
+Métricas: `original_words` 17029 → 17775.

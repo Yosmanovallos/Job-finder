@@ -25,10 +25,13 @@ const iconProps = {
   strokeLinejoin: "round" as const
 };
 
-function getResourceLinks(isVenezuela: boolean): FooterLink[] {
+// Two short columns instead of one of 12 links (adsense-readiness SP-6):
+// where to look for jobs, and how BuscoTrabajo works.
+function getExploreLinks(isVenezuela: boolean): FooterLink[] {
   return [
-    { label: "Cómo funciona", href: "/como-funciona", icon: <svg {...iconProps} stroke="#9c7518"><circle cx="12" cy="12" r="9" /><path d="M10 8l6 4-6 4z" /></svg> },
-    { label: "Fuentes de datos", href: "/fuentes", icon: <svg {...iconProps} stroke="#9c7518"><path d="M4 6h16M4 12h16M4 18h10" /></svg> },
+    { label: "Empleos", href: isVenezuela ? "/ve/empleos" : "/empleos", icon: <svg {...iconProps} stroke="#9c7518"><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2" /></svg> },
+    { label: "Empresas", href: isVenezuela ? "/ve/empresas" : "/empresas", icon: <svg {...iconProps} stroke="#9c7518"><path d="M3 21h18M5 21V7l7-4 7 4v14" /></svg> },
+    { label: "Informes", href: "/informes", icon: <svg {...iconProps} stroke="#9c7518"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg> },
     // /guias only while GUIDES_ENABLED is on (adsense-readiness F3): never a link to a 404.
     // Guides cover Colombia only; keep them off Venezuela routes.
     ...(!isVenezuela && GUIDES_ENABLED
@@ -37,15 +40,19 @@ function getResourceLinks(isVenezuela: boolean): FooterLink[] {
     // Colombian labor calculators (adsense-readiness F5): Colombia only, like the guides.
     ...(!isVenezuela
       ? [{ label: "Herramientas", href: "/herramientas", icon: <svg {...iconProps} stroke="#9c7518"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M16 11v4" /></svg> }]
-      : []),
-    { label: "Empleos", href: isVenezuela ? "/ve/empleos" : "/empleos", icon: <svg {...iconProps} stroke="#9c7518"><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2" /></svg> },
-    { label: "Empresas", href: isVenezuela ? "/ve/empresas" : "/empresas", icon: <svg {...iconProps} stroke="#9c7518"><path d="M3 21h18M5 21V7l7-4 7 4v14" /></svg> },
-    { label: "API y agentes", href: "/docs", icon: <svg {...iconProps} stroke="#9c7518"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3" /></svg> },
-    { label: "Acerca de", href: "/about", icon: <svg {...iconProps} stroke="#9c7518"><circle cx="12" cy="12" r="9" /><path d="M12 8h.01M11 12h1v4h1" /></svg> },
-    { label: "Informes", href: "/informes", icon: <svg {...iconProps} stroke="#9c7518"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg> },
+      : [])
+  ];
+}
+
+function getAboutLinks(): FooterLink[] {
+  return [
+    { label: "Cómo funciona", href: "/como-funciona", icon: <svg {...iconProps} stroke="#9c7518"><circle cx="12" cy="12" r="9" /><path d="M10 8l6 4-6 4z" /></svg> },
+    { label: "Fuentes de datos", href: "/fuentes", icon: <svg {...iconProps} stroke="#9c7518"><path d="M4 6h16M4 12h16M4 18h10" /></svg> },
     { label: "Metodología", href: "/metodologia", icon: <svg {...iconProps} stroke="#9c7518"><path d="M4 6h16M4 12h10M4 18h6" /><path d="M17 15l2 2 3-4" /></svg> },
-    { label: "Contacto", href: "/contact", icon: <svg {...iconProps} stroke="#9c7518"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg> },
-    { label: "Opiniones y ayuda", href: "/opiniones", icon: <svg {...iconProps} stroke="#9c7518"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z" /></svg> }
+    { label: "Acerca de", href: "/about", icon: <svg {...iconProps} stroke="#9c7518"><circle cx="12" cy="12" r="9" /><path d="M12 8h.01M11 12h1v4h1" /></svg> },
+    { label: "API y agentes", href: "/docs", icon: <svg {...iconProps} stroke="#9c7518"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3" /></svg> },
+    { label: "Opiniones y ayuda", href: "/opiniones", icon: <svg {...iconProps} stroke="#9c7518"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z" /></svg> },
+    { label: "Contacto", href: "/contact", icon: <svg {...iconProps} stroke="#9c7518"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg> }
   ];
 }
 
@@ -120,7 +127,8 @@ export default function Footer() {
   const { pathname } = useLocation();
   const isVenezuela = getEffectiveCountry(pathname) === "VE";
   const countryName = isVenezuela ? "Venezuela" : "Colombia";
-  const resourceLinks = getResourceLinks(isVenezuela);
+  const exploreLinks = getExploreLinks(isVenezuela);
+  const aboutLinks = getAboutLinks();
 
   return (
     // pb-16: room for the fixed phone bottom bar (BottomNav.tsx), on every page.
@@ -146,7 +154,8 @@ export default function Footer() {
             ))}
           </div>
         </div>
-        <LinkColumn title="Recursos" links={resourceLinks} />
+        <LinkColumn title="Explorar" links={exploreLinks} />
+        <LinkColumn title="Sobre BuscoTrabajo" links={aboutLinks} />
         <LinkColumn title="Legal" links={legalLinks} />
         <div className="col-span-2 md:col-span-1 flex flex-col gap-2.5">
           <strong className="hidden md:block font-mono text-xs font-bold tracking-[0.1em]">CONTACTO</strong>

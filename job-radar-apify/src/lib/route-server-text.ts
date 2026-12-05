@@ -9,7 +9,7 @@ import type { RouteMeta } from "./page-meta.js";
 import type { PublicContent } from "./agent-readiness.js";
 import { legalServerContent, type LegalPageType } from "./legal-content.js";
 import { buildFaqItems } from "./faq-content.js";
-import { PROCESS_STEPS } from "./process-steps.js";
+import { PROCESS_DETAILS, PROCESS_STEPS } from "./process-steps.js";
 
 type ServerRouteMeta = RouteMeta & { sections?: PublicContent["sections"] };
 
@@ -35,7 +35,8 @@ export function serverSectionsFor(pathname: string): { introduction?: string; se
         {
           heading: "Paso a paso",
           paragraphs: PROCESS_STEPS.map((step) => `${step.number}. ${step.title}: ${step.description}`)
-        }
+        },
+        ...PROCESS_DETAILS.map((detail) => ({ heading: detail.heading, paragraphs: [...detail.paragraphs] }))
       ]
     };
   }

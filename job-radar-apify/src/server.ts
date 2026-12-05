@@ -170,7 +170,11 @@ import {
   SOURCES_PAGE_HEADING,
   SOURCES_PAGE_INTRO,
   SOURCES_PAGE_LINKS,
+  SOURCES_PAGE_ORIGINS,
+  SOURCES_PAGE_ORIGINS_HEADING,
   SOURCES_PAGE_PATH,
+  SOURCES_PAGE_PROBLEMS,
+  SOURCES_PAGE_PROBLEMS_HEADING,
   SOURCES_PAGE_TITLE,
   getSourcesPageSources
 } from "./lib/sources-page.js";
@@ -2244,6 +2248,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       `<p>${escapeHtml(SOURCES_PAGE_INTRO)}</p>` +
       `<section><h2>Fuentes disponibles en Colombia</h2><ul>${sourcesList}</ul></section>` +
       `<section><h2>Qué significa que rastreamos una fuente</h2><ul>${disclosures}</ul></section>` +
+      `<section><h2>${escapeHtml(SOURCES_PAGE_ORIGINS_HEADING)}</h2>${SOURCES_PAGE_ORIGINS.map((item) => `<p>${escapeHtml(item)}</p>`).join("")}</section>` +
+      `<section><h2>${escapeHtml(SOURCES_PAGE_PROBLEMS_HEADING)}</h2>${SOURCES_PAGE_PROBLEMS.map((item) => `<h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p>`).join("")}</section>` +
       `<nav aria-label="Explorar BuscoTrabajo"><ul>${links}</ul></nav>` +
       `</article>`;
     indexHtml = indexHtml.replace('<div id="app"></div>', () => `<div id="app">${ssrSnippet}</div>`);

@@ -1,5 +1,5 @@
 import { ROUTE_META } from "../lib/page-meta.js";
-import { PROCESS_STEPS } from "../lib/process-steps.js";
+import { PROCESS_DETAILS, PROCESS_STEPS } from "../lib/process-steps.js";
 import { TINTS } from "../lib/brand-tints.js";
 import { YouTubeLite } from "../components/YouTubeLite.js";
 import { ContentCta, ContentSection, PageHero, PillLink, SectionHeading } from "../components/ContentPage.js";
@@ -120,7 +120,23 @@ export default function ComparisonAndProcess() {
               );
             })}
           </ol>
-          <nav aria-label="Más sobre BuscoTrabajo" className="sr mt-6 md:mt-8 flex flex-wrap gap-2.5">
+        </div>
+      </ContentSection>
+
+      <ContentSection>
+        <div className="max-w-3xl flex flex-col gap-8">
+          {PROCESS_DETAILS.map((detail) => (
+            <section key={detail.heading}>
+              <SectionHeading>{detail.heading}</SectionHeading>
+              {detail.paragraphs.map((paragraph) => (
+                <p key={paragraph.slice(0, 40)} className="mt-3 text-[15px] md:text-base leading-relaxed text-[#3d413e]">
+                  {paragraph}
+                </p>
+              ))}
+            </section>
+          ))}
+          <nav aria-label="Más sobre BuscoTrabajo" className="sr flex flex-wrap gap-2.5">
+            <PillLink href="/metodologia">Metodología</PillLink>
             <PillLink href="/fuentes">De qué portales vienen las vacantes</PillLink>
             <PillLink href="/preguntas">Preguntas frecuentes</PillLink>
           </nav>

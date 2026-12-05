@@ -14,6 +14,34 @@ export const SOURCES_PAGE_DISCLOSURES = [
   "La mención de Elempleo, LinkedIn Jobs, Computrabajo u otro portal describe la procedencia de las vacantes y no implica afiliación, alianza, patrocinio ni respaldo comercial."
 ] as const;
 
+// Two kinds of origin (facts from /metodologia, agent-readiness.ts). Shared by
+// the React page and the server HTML (adsense-readiness TX-1).
+export const SOURCES_PAGE_ORIGINS_HEADING = "Dos tipos de fuente";
+export const SOURCES_PAGE_ORIGINS = [
+  "Portales de empleo públicos, como los de la lista anterior, donde muchas empresas publican sus ofertas a la vez.",
+  "Portales de selección de las propias empresas, donde cada una publica sus vacantes directamente. Estas vacantes se marcan como «Portal oficial» y, cuando la misma oferta aparece también en un portal de empleo, la versión oficial tiene prioridad.",
+  "Sea cual sea la fuente, ninguna vacante se muestra más de 30 días después de publicada, y la que se retira deja de estar disponible en BuscoTrabajo."
+] as const;
+
+export const SOURCES_PAGE_PROBLEMS_HEADING = "Buscar empleo hoy es un trabajo de tiempo completo";
+export const SOURCES_PAGE_PROBLEMS = [
+  {
+    title: "Diez pestañas abiertas",
+    description:
+      "Cada portal tiene su propio buscador, sus propios filtros y una forma distinta de mostrar la fecha de publicación."
+  },
+  {
+    title: "La misma vacante cuatro veces",
+    description:
+      "Una misma oportunidad puede aparecer en varias fuentes. Sin una vista unificada, es fácil revisarla o postularse más de una vez."
+  },
+  {
+    title: "Ofertas que ya no existen",
+    description:
+      "Publicaciones cerradas hace semanas que siguen apareciendo como si estuvieran abiertas. Descubres el error al hacer clic."
+  }
+] as const;
+
 export const SOURCES_PAGE_LINKS = [
   { href: "/dashboard", label: "Explorar vacantes" },
   { href: "/como-funciona", label: "Cómo verificamos y deduplicamos" },

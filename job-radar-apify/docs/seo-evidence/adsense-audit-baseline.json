@@ -1,13 +1,13 @@
 {
-  "generado": "2026-12-05T13:26:59.676Z",
+  "generado": "2026-12-05T14:02:15.901Z",
   "modo": "sintetico",
-  "base": "http://127.0.0.1:62772",
+  "base": "http://127.0.0.1:58902",
   "resumen": {
     "total": 50,
     "porEstado": {
-      "CUMPLE": 26,
+      "CUMPLE": 28,
       "PARCIAL": 4,
-      "NO CUMPLE": 6,
+      "NO CUMPLE": 4,
       "MANUAL": 14
     },
     "medibles": 36,
@@ -19,19 +19,17 @@
       "CX-6",
       "SP-1",
       "SP-2",
-      "SP-6",
-      "PP-5",
-      "TX-1"
+      "PP-5"
     ],
     "metricas": {
       "original_pages": 21,
-      "original_words": 17029,
+      "original_words": 17775,
       "copied_indexable_share": 0.667,
       "ads_on_ineligible_routes": 0,
       "ssr_hydration_parity": 0.996,
       "broken_internal_links": 0,
       "duplicate_policy_pages": 0,
-      "raw_html_words_min_text_pages": 109,
+      "raw_html_words_min_text_pages": 177,
       "requests": 172
     }
   },
@@ -44,9 +42,9 @@
       "fase": "F2–F5",
       "propuesta": "❌",
       "estado": "NO CUMPLE",
-      "evidencia": "original_pages 21 < 40, original_words 17029 < 30000",
+      "evidencia": "original_pages 21 < 40, original_words 17775 < 30000",
       "umbral": "original_pages ≥ 40, original_words ≥ 30000, hubs con análisis propio",
-      "valor": "21 páginas / 17029 palabras",
+      "valor": "21 páginas / 17775 palabras",
       "pendiente_manual": null
     },
     {
@@ -109,9 +107,9 @@
       "fase": "F3",
       "propuesta": "❌",
       "estado": "PARCIAL",
-      "evidencia": "original_pages 21, original_words 17029: institucionales y legales 10 (2378 palabras), /herramientas/ 2 (2780 palabras), /informes/ 1 (946 palabras), /guias/ 8 (10925 palabras)",
+      "evidencia": "original_pages 21, original_words 17775: institucionales y legales 10 (3124 palabras), /herramientas/ 2 (2780 palabras), /informes/ 1 (946 palabras), /guias/ 8 (10925 palabras)",
       "umbral": "original_pages ≥ 40 y original_words ≥ 30000 (PARCIAL desde 20 páginas)",
-      "valor": "21 / 17029",
+      "valor": "21 / 17775",
       "pendiente_manual": null
     },
     {
@@ -239,7 +237,7 @@
       "fase": "F0",
       "propuesta": "✅",
       "estado": "PARCIAL",
-      "evidencia": "ssr_hydration_parity (palabras) 99.6 % en 18 páginas; por bloque exacto 71.0 %; páginas por debajo del 100 %: /opiniones 94 % (puedes escribir desde esta), /empleos/a0000000-0000-4000-8000-000000000001… 97 % (ubicación diciembre todos), /empleos/a0000000-0000-4000-8000-000000000002… 98 % (ubicación diciembre)",
+      "evidencia": "ssr_hydration_parity (palabras) 99.6 % en 18 páginas; por bloque exacto 73.2 %; páginas por debajo del 100 %: /opiniones 94 % (puedes escribir desde esta), /empleos/a0000000-0000-4000-8000-000000000001… 97 % (ubicación diciembre todos), /empleos/a0000000-0000-4000-8000-000000000002… 98 % (ubicación diciembre)",
       "umbral": "100 % de las palabras del HTML inicial presentes en el DOM hidratado (PARCIAL ≥ 75 % por página)",
       "valor": 99.6,
       "pendiente_manual": null
@@ -303,10 +301,10 @@
       "tipo": "codigo",
       "fase": "F4",
       "propuesta": "⚠️",
-      "estado": "NO CUMPLE",
-      "evidencia": "listas que solo enumeran enlaces (≥ 8 enlaces, < 20 % de texto propio): /: 1, /ve: 1",
+      "estado": "CUMPLE",
+      "evidencia": "listas que solo enumeran enlaces (≥ 8 enlaces, < 20 % de texto propio): /: 0, /ve: 0",
       "umbral": "0 listas de solo enlaces en la portada (criterio propio)",
-      "valor": 2,
+      "valor": 0,
       "pendiente_manual": null
     },
     {
@@ -667,10 +665,10 @@
       "tipo": "codigo",
       "fase": "F1",
       "propuesta": "⚠️",
-      "estado": "NO CUMPLE",
-      "evidencia": "11 páginas de texto; incompletas sin JavaScript: /fuentes (solo tras hidratar: transparencia magneto torre getonboard remoteok workana weremoto buscar); por debajo de 150 palabras: /legal/uso-aceptable (109), /legal/cookies (139), /como-funciona (113), /fuentes (129); palabras inicial/hidratado: /legal/terminos 177/185, /legal/privacidad 241/250, /legal/uso-aceptable 109/117, /legal/cookies 139/146, /privacy 267/285, /about 322/342, /contact 357/376, /metodologia 549/572, /preguntas 242/269, /como-funciona 113/130, /fuentes 129/224",
+      "estado": "CUMPLE",
+      "evidencia": "11 páginas de texto; todas entregan su texto en el HTML inicial; por debajo de 150 palabras: ninguna; palabras inicial/hidratado: /legal/terminos 177/185, /legal/privacidad 241/250, /legal/uso-aceptable 315/326, /legal/cookies 327/336, /privacy 267/285, /about 322/342, /contact 357/376, /metodologia 549/572, /preguntas 242/269, /como-funciona 298/315, /fuentes 296/312",
       "umbral": "HTML inicial ≥ 80 % del texto hidratado y raw_html_words ≥ 150 en cada página de texto (design.md)",
-      "valor": 109,
+      "valor": 177,
       "pendiente_manual": null
     },
     {
@@ -807,7 +805,7 @@
         "estado": 200,
         "robots": "",
         "anuncios": false,
-        "palabras": 109,
+        "palabras": 315,
         "jsonld": [
           "Organization",
           "WebSite"
@@ -819,7 +817,7 @@
         "estado": 200,
         "robots": "",
         "anuncios": false,
-        "palabras": 139,
+        "palabras": 327,
         "jsonld": [
           "Organization",
           "WebSite"
@@ -891,7 +889,7 @@
         "estado": 200,
         "robots": "",
         "anuncios": false,
-        "palabras": 113,
+        "palabras": 298,
         "jsonld": [
           "Organization",
           "WebSite"
@@ -903,7 +901,7 @@
         "estado": 200,
         "robots": "",
         "anuncios": false,
-        "palabras": 129,
+        "palabras": 296,
         "jsonld": [
           "Organization",
           "WebSite"
@@ -1229,12 +1227,12 @@
       {
         "ruta": "/legal/uso-aceptable",
         "anunciosPedidos": false,
-        "bloques": 9,
+        "bloques": 16,
         "ausentes": 0,
         "ocultos": 0,
         "capa": 0.007,
-        "palabrasHidratadas": 117,
-        "palabrasServidor": 63,
+        "palabrasHidratadas": 326,
+        "palabrasServidor": 155,
         "palabrasAusentes": [],
         "palabrasSoloHidratadas": [
           "legal",
@@ -1249,17 +1247,16 @@
       {
         "ruta": "/legal/cookies",
         "anunciosPedidos": false,
-        "bloques": 6,
+        "bloques": 12,
         "ausentes": 0,
         "ocultos": 0,
         "capa": 0.007,
-        "palabrasHidratadas": 146,
-        "palabrasServidor": 75,
+        "palabrasHidratadas": 336,
+        "palabrasServidor": 149,
         "palabrasAusentes": [],
         "palabrasSoloHidratadas": [
           "legal",
           "política",
-          "qué",
           "usamos",
           "cómo",
           "controlarlas",
@@ -1393,19 +1390,17 @@
       {
         "ruta": "/como-funciona",
         "anunciosPedidos": false,
-        "bloques": 5,
+        "bloques": 12,
         "ausentes": 4,
         "ocultos": 0,
         "capa": 0.007,
-        "palabrasHidratadas": 130,
-        "palabrasServidor": 65,
+        "palabrasHidratadas": 315,
+        "palabrasServidor": 144,
         "palabrasAusentes": [],
         "palabrasSoloHidratadas": [
           "cómo",
           "funciona",
           "paso",
-          "vacante",
-          "publicó",
           "ver",
           "hoy",
           "califícanos",
@@ -1417,12 +1412,12 @@
       {
         "ruta": "/fuentes",
         "anunciosPedidos": false,
-        "bloques": 9,
+        "bloques": 19,
         "ausentes": 0,
         "ocultos": 0,
         "capa": 0.007,
-        "palabrasHidratadas": 224,
-        "palabrasServidor": 72,
+        "palabrasHidratadas": 312,
+        "palabrasServidor": 145,
         "palabrasAusentes": [],
         "palabrasSoloHidratadas": [
           "transparencia",
@@ -1432,39 +1427,12 @@
           "remoteok",
           "workana",
           "weremoto",
-          "buscar",
-          "hoy",
-          "trabajo",
-          "tiempo",
-          "completo",
           "diez",
           "pestañas",
-          "abiertas",
-          "tiene",
-          "propio",
-          "buscador",
-          "sus",
-          "propios",
-          "filtros",
-          "forma",
-          "distinta",
-          "mostrar",
-          "fecha",
-          "misma",
-          "cuatro",
-          "veces",
-          "oportunidad",
-          "puede",
-          "aparecer",
-          "varias",
-          "sin",
-          "vista",
-          "unificada",
-          "fácil",
-          "revisarla",
-          "postularse",
-          "más",
-          "vez"
+          "buscas",
+          "publicó",
+          "califícanos",
+          "opina"
         ],
         "errores": 0,
         "error": null
@@ -1820,11 +1788,11 @@
     "paginasOriginales": [
       {
         "ruta": "/como-funciona",
-        "palabras": 113
+        "palabras": 298
       },
       {
         "ruta": "/fuentes",
-        "palabras": 129
+        "palabras": 296
       },
       {
         "ruta": "/preguntas",
@@ -1860,11 +1828,11 @@
       },
       {
         "ruta": "/legal/uso-aceptable",
-        "palabras": 109
+        "palabras": 315
       },
       {
         "ruta": "/legal/cookies",
-        "palabras": 139
+        "palabras": 327
       },
       {
         "ruta": "/informes/empleo-colombia-2026-12",
@@ -1929,17 +1897,12 @@
   },
   "diferencias": [
     {
-      "id": "AV-2",
-      "esperado": "PARCIAL",
+      "id": "SP-6",
+      "esperado": "NO CUMPLE",
       "obtenido": "CUMPLE"
     },
     {
-      "id": "CX-1",
-      "esperado": "NO CUMPLE",
-      "obtenido": "PARCIAL"
-    },
-    {
-      "id": "CX-2",
+      "id": "TX-1",
       "esperado": "NO CUMPLE",
       "obtenido": "CUMPLE"
     }
