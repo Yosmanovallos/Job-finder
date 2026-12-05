@@ -71,6 +71,23 @@ jobs:
             npx tsx scripts/build-market-report.ts --write --country "$COUNTRY"
           done
 
+      - name: Build CO city reports (read-only query, own file)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          OVERWRITE: ${{ inputs.overwrite || 'false' }}
+        run: |
+          cd job-radar-apify
+          # Own file and own exists-check: a month whose national edition is
+          # already frozen can still get its city reports, and the national
+          # file is never rewritten for them.
+          PERIOD=$(TZ=America/Bogota date +%Y-%m)
+          FILE="data/market-reports/CO-${PERIOD}-ciudades.json"
+          if [ -f "$FILE" ] && [ "$OVERWRITE" != "true" ]; then
+            echo "${FILE} ya existe en main (edición congelada); se omite." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            npx tsx scripts/build-market-report.ts --write --cities
+          fi
+
       - name: Summarize editions
         id: summary
         run: |
@@ -89,6 +106,12 @@ jobs:
               if (c === "CO") period = s.period;
               const top = s.cities.slice(0, 3).map((x) => `${x.label} ${x.count}`).join(", ");
               lines.push(`- **${c} ${s.period}**: ${s.total} vacantes, ${s.companyCount} empresas, corte ${s.cutoff}. Ciudades: ${top}.`);
+            }
+            const cityFiles = fs.readdirSync(dir).filter((f) => /^CO-\d{4}-\d{2}-ciudades\.json$/.test(f)).sort();
+            const cityFile = cityFiles[cityFiles.length - 1];
+            if (cityFile) {
+              const c = JSON.parse(fs.readFileSync(`${dir}/${cityFile}`, "utf8"));
+              lines.push(`- **Ciudades ${c.period}** (corte ${c.cutoff}): ${c.cities.map((x) => `${x.label} ${x.total}`).join(", ") || "ninguna con datos suficientes"}.`);
             }
             if (!period) throw new Error("No CO edition was written.");
             fs.writeFileSync(process.env.GITHUB_OUTPUT, `period=${period}\n`, { flag: "a" });
@@ -128,7 +151,7 @@ jobs:
             echo
             cat /tmp/market-report-summary.md
             echo
-            echo "Al fusionar, Render redespliega y el servidor carga estos archivos al arrancar: \`/informes\`, \`/informes/empleo-colombia-${PERIOD}\`, el sitemap y las comparaciones de los hubs."
+            echo "Al fusionar, Render redespliega y el servidor carga estos archivos al arrancar: \`/informes\`, \`/informes/empleo-colombia-${PERIOD}\`, los informes por ciudad (\`/informes/empleo-<ciudad>-${PERIOD}\`), el sitemap y las comparaciones de los hubs."
             echo
             echo "Revisar antes de fusionar: totales coherentes con el dashboard y sin datos personales (solo agregados de 10 o más)."
           } > /tmp/pr-body.md

@@ -204,6 +204,13 @@ import {
   buildMarketReportContent,
   buildMarketReportIndexContent,
   knownStaticHubTotal,
+  buildMarketCityReportContent,
+  marketCityBreadcrumbJsonLd,
+  marketCityEditionPath,
+  marketCityReportJsonLd,
+  marketCitySlug,
+  marketPeriodLabel,
+  previousCityReport,
   marketEditionPath,
   marketReportBreadcrumbJsonLd,
   marketReportIndexJsonLd,
@@ -215,7 +222,7 @@ import {
   staticHubRobots,
   MARKET_REPORT_INDEX_PATH
 } from "./lib/market-report.js";
-import { getMarketEditions, latestMarketSnapshot } from "./server/market-reports.js";
+import { getMarketCityFiles, getMarketEditions, latestMarketSnapshot } from "./server/market-reports.js";
 import { HOME_POPULAR_ROLES } from "./lib/home-stats.js";
 import type { PublicContent } from "./lib/agent-readiness.js";
 
@@ -1919,8 +1926,11 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       // adsense-readiness F4 (CX-6, SP-2): a paragraph of this hub against
       // the country, from the newest frozen edition (in memory, never a query).
       const hubComparison = buildHubComparison({ category, total, jobs: page, national: latestMarketSnapshot(category.country) });
+      // A city with its own report links to it from the comparison block.
+      const hubCityReport = hubComparison ? cityReportLink(category) : null;
+      const hubReportLink = hubCityReport ?? { href: MARKET_REPORT_INDEX_PATH, label: "Informe del mercado laboral" };
       const hubComparisonHtml = hubComparison
-        ? `<section data-hub-comparison aria-label="Comparación con el país"><h2>Comparación con el país</h2><p>${escapeHtml(hubComparison)}</p><p><a href="${MARKET_REPORT_INDEX_PATH}">Informe del mercado laboral</a></p></section>\n`
+        ? `<section data-hub-comparison aria-label="Comparación con el país"><h2>Comparación con el país</h2><p>${escapeHtml(hubComparison)}</p><p><a href="${escapeHtml(hubReportLink.href)}">${escapeHtml(hubReportLink.label)}</a></p></section>\n`
         : "";
       const jobsHeading = page.length > 0 ? `<h2>${escapeHtml(sectionHeadings.jobs)}</h2>\n` : "";
       const relatedCitiesHtml =
@@ -1974,6 +1984,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         insights,
         ...(newToday ? { newToday } : {}),
         ...(hubComparison ? { comparison: hubComparison } : {}),
+        ...(hubCityReport ? { comparisonReport: hubCityReport } : {}),
         ...(isIntent ? { intent: category.intent, indexable: isIntentIndexable(total), ...(intentAnswer ? { answer: intentAnswer } : {}) } : {}),
         ...(hubIntentLinks.length > 0 ? { intentLinks: hubIntentLinks } : {})
       });
@@ -2798,7 +2809,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // is thin) and never with REPORTS_ENABLED=false.
     const reportEntries = marketReportSitemapEntries(
       marketReportsEnabled(),
-      getMarketEditions("CO").map((edition) => edition.period)
+      getMarketEditions("CO").map((edition) => edition.period),
+      getMarketCityFiles()
     );
     if (reportEntries.length > 0) {
       staticSitemap = staticSitemap.replace(
@@ -3413,6 +3425,16 @@ function knownHubTotalFromEditions(category: ResolvedCategory): number | undefin
   return knownStaticHubTotal(snapshot, category);
 }
 
+/** The newest city report of a Colombian city hub, when that city has one. */
+function cityReportLink(category: ResolvedCategory): { href: string; label: string } | null {
+  if (category.kind !== "ciudad" || category.country !== "CO" || !marketReportsEnabled()) return null;
+  const latest = getMarketCityFiles()[0];
+  const slug = marketCitySlug(category.label);
+  const city = latest?.cities.find((entry) => entry.slug === slug);
+  if (!latest || !city) return null;
+  return { href: marketCityEditionPath(city.slug, latest.period), label: `Informe de ${city.label} de ${marketPeriodLabel(latest.period)}` };
+}
+
 // F4 market report pages. Only the Colombia report exists. Everything comes
 // from the frozen editions in memory; nothing here reaches the database.
 async function handleMarketReportRoute(
@@ -3452,12 +3474,20 @@ async function handleMarketReportRoute(
     return true;
   }
   if (route.kind === "index") {
-    content = buildMarketReportIndexContent(editions[0] ?? null, periods);
+    content = buildMarketReportIndexContent(editions[0] ?? null, periods, getMarketCityFiles()[0] ?? null);
     // An index with no edition yet is a 200 for the footer link, but thin:
     // noindex and out of the sitemap until the first edition exists.
     noindex = editions.length === 0;
     // Structured data only once the index is indexable (first edition exists).
     if (!noindex) jsonLd = [marketReportIndexJsonLd(periods, SITE_ORIGIN), marketReportBreadcrumbJsonLd(null, SITE_ORIGIN)];
+  } else if (route.kind === "city") {
+    const cityFiles = getMarketCityFiles();
+    const file = cityFiles.find((entry) => entry.period === route.period);
+    const city = file?.cities.find((entry) => entry.slug === route.slug);
+    if (file && city) {
+      content = buildMarketCityReportContent(file, city, previousCityReport(cityFiles, city.slug, file.period), periods);
+      jsonLd = [...marketCityReportJsonLd(file, city, SITE_ORIGIN), marketCityBreadcrumbJsonLd(file, city, SITE_ORIGIN)];
+    }
   } else {
     const snapshot = editions.find((edition) => edition.period === route.period);
     if (snapshot) {

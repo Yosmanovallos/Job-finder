@@ -4,8 +4,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  MARKET_CITY_MIN_JOBS,
   MARKET_MIN_CELL,
   MARKET_MIN_SALARY_JOBS,
+  buildMarketCityEditions,
+  buildMarketCityReportContent,
+  buildMarketReportIndexContent,
+  isMarketCityEditions,
+  marketCityBreadcrumbJsonLd,
+  marketCityEditionPath,
+  marketCityReportJsonLd,
+  previousCityReport,
+  type MarketCityEditions,
   MARKET_REPORT_INDEX_PATH,
   MARKET_REPORT_PATH,
   buildHomeMarketFigures,
@@ -371,4 +381,118 @@ test("ADS-062 llms.txt lists /informes only once an edition exists", () => {
   assert.match(buildLlmsTxt(true, true), /\[Guías\]/, "the guides entry stays");
   const route = read("src/server/routes/agent-readiness.ts");
   assert.match(route, /buildLlmsTxt\(\s*GUIDES_ENABLED,\s*marketReportsEnabled\(\)\s*&&\s*getMarketEditions\("CO"\)\.length\s*>\s*0/);
+});
+
+// ---- city reports (AV-1/CX-1: own pages; SP-2/CX-6: each one says something of its own) ----
+
+async function cityFileOf(rows: MarketRow[], cutoff = CUTOFF, minCityJobs = 100): Promise<MarketCityEditions> {
+  return buildMarketCityEditions(rows, { cutoff, minCityJobs });
+}
+
+const words = (content: { introduction?: string | string[]; sections: Array<{ heading: string; paragraphs: readonly string[] }> }) =>
+  [content.introduction ?? [], ...content.sections.flatMap((section) => [section.heading, ...section.paragraphs])]
+    .flat()
+    .join(" ")
+    .split(/\s+/)
+    .filter(Boolean).length;
+
+test("ADS-063 city reports: each city's figures come from its own hub filter, national figures from the same cutoff", async () => {
+  const rows = syntheticRows(3000, 3, 3000);
+  const file = await cityFileOf(rows);
+  const national = await snapshotOf(rows);
+  assert.ok(isMarketCityEditions(file), "the city file passes its validator");
+  assert.equal(file.national.total, national.total);
+  assert.deepEqual(file.national.roles, national.roles);
+  assert.deepEqual(file.national.salary, national.salary);
+  assert.ok(file.cities.length >= 3, "several cities pass the threshold");
+  for (const city of file.cities) {
+    const hub = national.cities.find((entry) => entry.label === city.label);
+    assert.equal(city.total, hub?.count, `${city.label}: same count as the national city ranking`);
+    assert.equal(city.slug, buildCategoryPath({ kind: "ciudad", label: city.label, country: "CO" }).split("/").pop());
+    assert.ok(city.salary, `${city.label} has a publishable salary`);
+  }
+  assert.ok(!file.cities.some((city) => city.label === "Remoto"), "«Remoto» never gets a city report");
+  for (let i = 1; i < file.cities.length; i++) assert.ok(file.cities[i - 1]!.total >= file.cities[i]!.total, "biggest first");
+
+  const strict = await buildMarketCityEditions(rows, { cutoff: CUTOFF });
+  assert.equal(strict.minCityJobs, MARKET_CITY_MIN_JOBS);
+  assert.ok(strict.cities.every((city) => city.total >= MARKET_CITY_MIN_JOBS));
+  const noSalary = await cityFileOf(syntheticRows(3000, 3, 0));
+  assert.equal(noSalary.cities.length, 0, "a city without published salaries gets no report");
+  assert.equal(isMarketCityEditions({ ...file, cities: [{ ...file.cities[0]!, slug: "colombia" }] }), false, "«colombia» is never a city slug");
+  assert.equal(isMarketSnapshot(file), false, "a city file is never read as a national edition");
+});
+
+test("ADS-064 city pages: own text above 300 words, comparisons with Colombia, no repeated page", async () => {
+  const rows = syntheticRows(3000, 3, 3000);
+  const file = await cityFileOf(rows);
+  const texts = new Set<string>();
+  for (const city of file.cities) {
+    const content = buildMarketCityReportContent(file, city, null, [file.period]);
+    const text = JSON.stringify(content);
+    assert.ok(words(content) >= 300, `${city.label}: ${words(content)} words`);
+    assert.doesNotMatch(text, /undefined|NaN|Infinity/);
+    assert.match(text, new RegExp(`Mercado laboral en ${city.label}`));
+    assert.match(text, /en Colombia/, "compares with the country");
+    assert.match(text, /Sin datos suficientes: la comparación necesita el informe/, "no variation without an earlier month");
+    assert.ok(content.sections.some((section) => section.links?.some((link) => link.href === buildCategoryPath({ kind: "ciudad", label: city.label, country: "CO" }))), "links to its hub");
+    assert.ok(content.sections.some((section) => section.links?.some((link) => link.href === marketEditionPath(file.period))), "links to the national edition of the month");
+    const body = content.sections.flatMap((section) => section.paragraphs).join(" ").replaceAll(city.label, "X").replace(/[\d.,]+/g, "N");
+    assert.ok(!texts.has(body) || file.cities.length === 1, `${city.label}: its text is not a copy of another city's`);
+    texts.add(body);
+  }
+  const later = await cityFileOf(syntheticRows(3200, 3, 3200), new Date(CUTOFF.getTime() + 31 * DAY));
+  const city = later.cities[0]!;
+  const previous = previousCityReport([later, file], city.slug, later.period);
+  assert.ok(previous, "the same city in an earlier month");
+  const withVariation = JSON.stringify(buildMarketCityReportContent(later, city, previous, []));
+  assert.match(withVariation, /pasaron de/);
+  assert.equal(previousCityReport([later, file], city.slug, file.period), null, "nothing before the first month");
+});
+
+test("ADS-065 city routes, index and sitemap", async () => {
+  assert.deepEqual(parseMarketReportPath("/informes/empleo-bogota-2026-12"), { kind: "city", slug: "bogota", period: "2026-12" });
+  assert.deepEqual(parseMarketReportPath("/informes/empleo-santa-marta-2027-01"), { kind: "city", slug: "santa-marta", period: "2027-01" });
+  assert.deepEqual(parseMarketReportPath("/informes/empleo-colombia-2026-12"), { kind: "edition", period: "2026-12" });
+  assert.equal(parseMarketReportPath("/informes/empleo-bogota-2026-13"), null);
+  assert.equal(parseMarketReportPath("/informes/empleo-Bogota-2026-12"), null);
+  assert.equal(parseMarketReportPath("/informes/empleo-bogota"), null);
+  const file = await cityFileOf(syntheticRows(3000, 3, 3000));
+  const entries = marketReportSitemapEntries(true, [file.period], [file]);
+  for (const city of file.cities) assert.ok(entries.includes(marketCityEditionPath(city.slug, file.period)));
+  assert.deepEqual(marketReportSitemapEntries(true, [], [file]), [], "no report URL in the sitemap before a national edition exists");
+  assert.deepEqual(marketReportSitemapEntries(false, [file.period], [file]), []);
+  const index = buildMarketReportIndexContent(null, [file.period], file);
+  const section = index.sections.find((entry) => entry.heading === "Informes por ciudad");
+  assert.ok(section, "the index lists the city reports");
+  assert.equal(section!.links?.length, file.cities.length);
+  assert.equal(buildMarketReportIndexContent(null, [file.period]).sections.some((entry) => entry.heading === "Informes por ciudad"), false);
+
+  const server = read("src/server.ts");
+  const handler = reportHandler(server);
+  assert.match(handler, /route\.kind === "city"/);
+  assert.match(handler, /buildMarketCityReportContent\(/);
+  assert.match(handler, /marketCityReportJsonLd\(/);
+  assert.match(server, /getMarketCityFiles\(\)\s*\)/, "the sitemap reads the city files");
+  assert.match(server, /comparisonReport: hubCityReport/, "a city hub links to its own report");
+  const loader = read("src/server/market-reports.ts");
+  assert.match(loader, /ciudades\\\.json/);
+});
+
+test("ADS-066 city structured data: Article + Dataset + breadcrumbs", async () => {
+  const file = await cityFileOf(syntheticRows(3000, 3, 3000));
+  const city = file.cities[0]!;
+  const [article, dataset] = marketCityReportJsonLd(file, city, "https://buscotrabajo.co");
+  const url = `https://buscotrabajo.co${marketCityEditionPath(city.slug, file.period)}`;
+  assert.equal(article!["@type"], "Article");
+  assert.equal(article!.url, url);
+  assert.equal(article!.datePublished, file.cutoff);
+  assert.equal(dataset!["@type"], "Dataset");
+  assert.equal(dataset!["@id"], `${url}#dataset`);
+  assert.match(String((dataset!.spatialCoverage as { name: string }).name), new RegExp(city.label));
+  const crumbs = marketCityBreadcrumbJsonLd(file, city, "https://buscotrabajo.co") as { itemListElement: Array<{ item: string }> };
+  assert.deepEqual(crumbs.itemListElement.map((item) => item.item), ["https://buscotrabajo.co/", "https://buscotrabajo.co/informes", url]);
+  const content = buildMarketCityReportContent(file, city, null, []);
+  assert.ok(content.title.length <= 70, `short title: ${content.title}`);
+  assert.doesNotMatch(content.title, /^Empleos? en/, "a report, not a copy of the hub title");
 });

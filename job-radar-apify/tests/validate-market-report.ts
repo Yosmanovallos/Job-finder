@@ -6,7 +6,16 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { queryMarketRows, saveJobs } from "../src/db/job-repository.js";
 import { pool } from "../src/db/client.js";
-import { buildMarketSnapshot, isMarketSnapshot, marketEditionPath, type MarketSnapshot } from "../src/lib/market-report.js";
+import {
+  buildMarketCityEditions,
+  buildMarketSnapshot,
+  isMarketCityEditions,
+  isMarketSnapshot,
+  marketCityEditionPath,
+  marketEditionPath,
+  type MarketCityEditions,
+  type MarketSnapshot
+} from "../src/lib/market-report.js";
 import type { HomeData } from "../src/lib/home-stats.js";
 import { AD_ELIGIBLE_META } from "../src/lib/ad-eligibility.js";
 import type { Job } from "../src/sources/types.js";
@@ -40,8 +49,14 @@ function makeJob(id: string, overrides: Partial<Job>): Job {
 // Enough rows for Bogotá and «Asesor comercial» to pass the 10-job cells.
 const SEED: Job[] = [
   ...Array.from({ length: 14 }, (_, i) => makeJob(`bog-${i}`, { title: `Asesor comercial zona ${i}` })),
-  ...Array.from({ length: 11 }, (_, i) => makeJob(`med-${i}`, { title: `Auxiliar administrativo sede ${i}`, location: "Medellín, Antioquia", source: "Portal oficial" }))
+  ...Array.from({ length: 11 }, (_, i) => makeJob(`med-${i}`, { title: `Auxiliar administrativo sede ${i}`, location: "Medellín, Antioquia", source: "Portal oficial" })),
+  // City reports need published salaries (at least 30 in one currency).
+  ...Array.from({ length: 32 }, (_, i) =>
+    makeJob(`bog-sal-${i}`, { title: `Ejecutivo de ventas cartera ${i}`, salaryMin: 2_000_000 + i * 50_000, salaryMax: 2_500_000 + i * 50_000, salaryCurrency: "COP" })
+  )
 ];
+/** The seeded corpus is small: the city threshold drops to fit it (production uses MARKET_CITY_MIN_JOBS). */
+const TEST_MIN_CITY_JOBS = 30;
 
 let failures = 0;
 function check(condition: boolean, pass: string, fail: string): void {
@@ -108,6 +123,19 @@ async function readSnapshot(): Promise<MarketSnapshot> {
   }
 }
 
+async function readCityFile(): Promise<MarketCityEditions> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN READ ONLY");
+    await client.query("SET LOCAL statement_timeout = '60000ms'");
+    const rows = await queryMarketRows(client, "CO");
+    await client.query("ROLLBACK");
+    return buildMarketCityEditions(rows, { cutoff: new Date(), minCityJobs: TEST_MIN_CITY_JOBS });
+  } finally {
+    client.release();
+  }
+}
+
 function previousPeriod(period: string): string {
   const [year, month] = period.split("-").map(Number) as [number, number];
   return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, "0")}`;
@@ -128,6 +156,10 @@ async function run(): Promise<void> {
     fs.writeFileSync(path.join(dir, `CO-${snapshot.period}.json`), JSON.stringify(snapshot));
     fs.writeFileSync(path.join(dir, `CO-${prior}.json`), JSON.stringify(previous));
     fs.writeFileSync(path.join(dir, "CO-1999-01.json"), JSON.stringify({ ...snapshot, cities: [{ label: "Bogotá", count: 2 }] }));
+    const cityFile = await readCityFile();
+    check(isMarketCityEditions(cityFile) && cityFile.cities.some((city) => city.slug === "bogota") && !cityFile.cities.some((city) => city.slug === "medellin"),
+      "Bogotá (con salarios publicados) tiene informe de ciudad; Medellín (sin salarios) no.", `Ciudades con informe: ${cityFile.cities.map((city) => city.label).join(", ")}.`);
+    fs.writeFileSync(path.join(dir, `CO-${cityFile.period}-ciudades.json`), JSON.stringify(cityFile));
 
     server = startServer({ MARKET_REPORTS_DIR: dir });
     await waitForServer(server);
@@ -172,6 +204,24 @@ async function run(): Promise<void> {
 
     const hub = await (await fetch(`${BASE_URL}/empleos/bogota`)).text();
     check(hub.includes("data-hub-comparison") && hub.includes("Comparación con el país"), "El hub de Bogotá trae su comparación con el país.", "El hub no trae la comparación.");
+
+    const cityPath = marketCityEditionPath("bogota", cityFile.period);
+    const cityPage = await fetch(`${BASE_URL}${cityPath}`);
+    const cityHtml = await cityPage.text();
+    const cityApp = /<div id="app">([\s\S]*?)<\/article>/.exec(cityHtml)?.[1] ?? "";
+    check(cityPage.status === 200 && /Mercado laboral en Bogotá/.test(cityApp) && /Fecha de corte/.test(cityApp) && /en Colombia/.test(cityApp) && /Salarios publicados/.test(cityApp),
+      `${cityPath} responde 200 con su texto en el HTML inicial.`, `${cityPath} respondió ${cityPage.status}: ${cityApp.slice(0, 300)}`);
+    check(!cityHtml.includes(AD_ELIGIBLE_META) && !/<meta[^>]*name="robots"[^>]*noindex/.test(cityHtml),
+      "El informe de ciudad es indexable y sin marcador de anuncios.", "El informe de ciudad lleva noindex o el marcador de anuncios.");
+    const cityLd = [...cityHtml.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)].map((m) => JSON.parse(m[1]!)["@type"]);
+    check(["Article", "Dataset", "BreadcrumbList"].every((type) => cityLd.includes(type)), "El informe de ciudad trae JSON-LD Article, Dataset y BreadcrumbList.", `JSON-LD de ciudad: ${cityLd.join(", ")}.`);
+    const cityApi = await fetch(`${BASE_URL}/api${cityPath}`);
+    check(cityApi.status === 200, "/api sirve el informe de ciudad.", `/api del informe de ciudad respondió ${cityApi.status}.`);
+    const missingCity = await fetch(`${BASE_URL}${marketCityEditionPath("medellin", cityFile.period)}`);
+    const missingMonth = await fetch(`${BASE_URL}${marketCityEditionPath("bogota", "1999-01")}`);
+    check(missingCity.status === 404 && missingMonth.status === 404, "Ciudad sin informe o mes inexistente: 404 real.", `Respondieron ${missingCity.status}/${missingMonth.status}.`);
+    check(index.includes(cityPath) && sitemap.includes(`https://buscotrabajo.co${cityPath}</loc>`) && hub.includes(cityPath),
+      "/informes, el sitemap y el hub de Bogotá enlazan el informe de la ciudad.", "Falta el enlace al informe de ciudad en /informes, el sitemap o el hub.");
 
     await stopServer(server);
     server = startServer({ MARKET_REPORTS_DIR: dir, REPORTS_ENABLED: "false" });
