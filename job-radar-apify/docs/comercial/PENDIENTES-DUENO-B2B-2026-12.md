@@ -84,10 +84,11 @@ empresa concreta: consulta en Supabase
 
 - **Google Signals / CMP:** siguen apagados (sin banner de consentimiento
   certificado no hay datos demográficos). No bloquea nada de lo anterior.
-- **M4 (vacante destacada / empresa verificada):** no se construyó. Antes
-  hace falta que definas: qué significa «verificada» (cómo se comprueba que
-  quien escribe representa a la empresa), qué se vende, a qué precio y cómo
-  se cobra (hoy no hay pagos activos). Con eso se implementa detrás de un
-  flag apagado.
+- **M4 (vacante destacada / empresa verificada):** construido y **apagado**
+  (`EMPLOYER_PROGRAMS_ENABLED` sin definir, `data/employer-programs.json`
+  vacío). Para encenderlo hace falta que definas qué significa «verificada»
+  (qué prueba se acepta y quién la revisa), qué se vende, a qué precio y
+  cómo se cobra (hoy no hay pagos activos), y los términos. Lista completa
+  en `docs/comercial/EMPLOYER-PROGRAMS.md`.
 - **Media kit:** actualizar sus cifras cuando haya 4 semanas de contadores
   propios (fecha sugerida: 2027-01-05).

@@ -1,5 +1,6 @@
 import type { ReputationEntryProps } from "../components/ReputationBadges.js";
 import type { Job } from "../sources/types.js";
+import type { CompanyProgramView } from "./employer-programs-view.js";
 import { buildCompanyPath } from "./job-seo.js";
 
 // Client side of GET /api/companies/:slug. Links to a company start the
@@ -14,6 +15,8 @@ export interface CompanyPagePayload {
   officialCareersUrl: string | null;
   jobs: Job[];
   total: number;
+  /** B2B M4: only present when the program flag is on and the company has a reviewed record. */
+  program?: CompanyProgramView;
 }
 
 // What a company link already knows, so the company page can paint its

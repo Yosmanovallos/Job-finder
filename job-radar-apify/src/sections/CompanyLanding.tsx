@@ -11,7 +11,8 @@ import { fetchCompanyPage, type CompanyPagePayload, type CompanyPreview } from "
 import { Button } from "../components/ui/button.js";
 import { trackCompanyPageView } from "../lib/analytics.js";
 import { Job } from "../sources/types.js";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { FEATURED_LABEL, VERIFIED_LABEL, type CompanyProgramView } from "../lib/employer-programs-view.js";
+import { ArrowLeft, BadgeCheck, ExternalLink } from "lucide-react";
 
 type LoadState = "loading" | "found" | "not-found";
 
@@ -26,6 +27,7 @@ type SsrCompanyWindow = Window & {
     officialCareersUrl?: string | null;
     jobs?: Job[];
     total?: number;
+    program?: CompanyProgramView;
   };
 };
 
@@ -65,7 +67,8 @@ export default function CompanyLanding() {
         reputation: ssrCompany.reputation || [],
         officialCareersUrl: ssrCompany.officialCareersUrl || null,
         jobs: ssrCompany.jobs || [],
-        total: ssrCompany.total || 0
+        total: ssrCompany.total || 0,
+        ...(ssrCompany.program ? { program: ssrCompany.program } : {})
       };
       return { slug, data, state: "found", fromSsr: true };
     }
@@ -79,6 +82,7 @@ export default function CompanyLanding() {
   const officialCareersUrl = current.data?.officialCareersUrl ?? null;
   const jobs = current.data?.jobs ?? [];
   const total = current.data?.total ?? 0;
+  const program = current.data?.program ?? null;
   const showingSsr = page.slug === slug && page.fromSsr === true;
 
   useEffect(() => {
@@ -192,6 +196,12 @@ export default function CompanyLanding() {
                     <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-primary" />
                     {headerTotal.toLocaleString("es-CO")} vacante{headerTotal === 1 ? "" : "s"} activa{headerTotal === 1 ? "" : "s"}
                   </span>
+                  {state === "found" && program?.verified && (
+                    <span className="ink-card-sm inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-sm font-semibold shadow-none">
+                      <BadgeCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+                      {VERIFIED_LABEL}
+                    </span>
+                  )}
                   {/* Employers whose own vacancies can't be read: a link to
                       their careers site, nothing copied
                       (src/data/official-careers-links.ts). */}
@@ -247,6 +257,9 @@ export default function CompanyLanding() {
               <ul className="sr-stagger grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
                 {jobs.map((job) => (
                   <li key={job.jobId} className="sr">
+                    {program?.featuredJobId === job.jobId && (
+                      <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-primary">{FEATURED_LABEL}</p>
+                    )}
                     <CategoryJobRow job={job} showCompany={false} origin={{ label: companyName, path: location.pathname }} />
                   </li>
                 ))}

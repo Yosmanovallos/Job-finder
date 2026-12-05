@@ -236,6 +236,7 @@ import {
   staticHubRobots,
   MARKET_REPORT_INDEX_PATH
 } from "./lib/market-report.js";
+import { companyProgramFor, companyProgramSlug, FEATURED_LABEL, VERIFIED_LABEL, withFeaturedFirst } from "./lib/employer-programs.js";
 import { getMarketCityFiles, getMarketEditions, latestMarketSnapshot } from "./server/market-reports.js";
 import { HOME_POPULAR_ROLES } from "./lib/home-stats.js";
 import type { PublicContent } from "./lib/agent-readiness.js";
@@ -1268,7 +1269,20 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const companyView = companyPage.view;
     const companyName = companyView.displayName;
     const matched = { jobs: companyPage.jobs, total: companyPage.total };
-    const page = liveListingJobs(maskLockedFields(matched.jobs, tier));
+    const listed = liveListingJobs(maskLockedFields(matched.jobs, tier));
+    // B2B M4 (dormant): null unless EMPLOYER_PROGRAMS_ENABLED and a reviewed
+    // record exist, and then the payload is exactly what it was before.
+    // Eligibility uses the same anonymous list the SSR page shows, so the
+    // API and the server HTML always agree on which job is featured.
+    const program =
+      country === "CO" || country === "VE"
+        ? companyProgramFor(
+            companyProgramSlug(companyName, country),
+            country,
+            liveListingJobs(maskLockedFields(matched.jobs, "free").filter(isPubliclyDescribable)).map((job) => job.jobId)
+          )
+        : null;
+    const page = withFeaturedFirst(listed, program?.featuredJobId);
 
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(
@@ -1278,7 +1292,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         reputation: companyView.reputation,
         officialCareersUrl: companyView.officialCareersUrl,
         jobs: page,
-        total: matched.total
+        total: matched.total,
+        ...(program ? { program } : {})
       })
     );
     return;
@@ -2599,7 +2614,14 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // Never link a job in the visible SSR list that wouldn't also render
     // for the same anonymous visitor — same filter the sitemap/category
     // branches already apply.
-    const page = liveListingJobs(maskLockedFields(matched.jobs, "free").filter(isPubliclyDescribable));
+    const listed = liveListingJobs(maskLockedFields(matched.jobs, "free").filter(isPubliclyDescribable));
+    // B2B M4 (dormant): same rule as the API handler; null changes nothing.
+    const program = companyProgramFor(
+      companyProgramSlug(companyName, requestCountry),
+      requestCountry,
+      listed.map((job) => job.jobId)
+    );
+    const page = withFeaturedFirst(listed, program?.featuredJobId);
 
     const reputation = companyView.reputation;
     const meta = buildCompanyMeta(companyName, matched.total, requestCountry);
@@ -2614,11 +2636,13 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const jobItems = page
       .map((job) => {
         const href = buildJobPath(job);
-        return `<li><a href="${href}">${escapeHtml(job.title)}</a> — ${escapeHtml(job.location || countryConfig.name)}</li>`;
+        const featured = program?.featuredJobId === job.jobId ? ` (${escapeHtml(FEATURED_LABEL)})` : "";
+        return `<li><a href="${href}">${escapeHtml(job.title)}</a> — ${escapeHtml(job.location || countryConfig.name)}${featured}</li>`;
       })
       .join("\n");
     const ssrSnippet =
       `<h1>${escapeHtml(companyName)}</h1>\n` +
+      (program?.verified ? `<p>${escapeHtml(VERIFIED_LABEL)}</p>\n` : "") +
       (reputationItems ? `<ul aria-label="Reputación">\n${reputationItems}\n</ul>` : "") +
       (companyView.officialCareersUrl
         ? `<p><a href="${escapeHtml(companyView.officialCareersUrl)}" rel="nofollow noopener" target="_blank">Ver todas sus vacantes en su portal oficial</a></p>\n`
@@ -2634,7 +2658,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       reputation,
       officialCareersUrl: companyView.officialCareersUrl,
       jobs: page,
-      total: matched.total
+      total: matched.total,
+      ...(program ? { program } : {})
     });
     indexHtml = indexHtml.replace(
       "</head>",
