@@ -29,7 +29,11 @@ export function buildTestEnvironment(parent: NodeJS.ProcessEnv, options: TestOpt
     TEST_DATABASE_URL: options.databaseUrl,
     DATABASE_URL: options.databaseUrl,
     TEST_DATABASE_PORT: new URL(options.databaseUrl).port,
-    TEST_HTTP_PORT: String(options.httpPort)
+    TEST_HTTP_PORT: String(options.httpPort),
+    // Hermetic: suites never read the real data/market-reports editions (an
+    // edition changes hub robots and the categories sitemap). A suite that
+    // needs editions passes its own directory (validate-market-report.ts).
+    MARKET_REPORTS_DIR: path.join(options.directory, "market-reports-empty")
   };
 }
 
