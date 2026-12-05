@@ -179,30 +179,23 @@ export function marketCityLabels(country: "CO" | "VE"): string[] {
   return country === "CO" ? [...CITY_OPTIONS] : [...getCountryConfig("VE").cities];
 }
 
-/**
- * Aggregates the canonical rows of one country into a publishable snapshot.
- * Yields to the event loop between cities and roles (200 matchers over the
- * distinct titles), so even a 40k-row run never blocks for long.
- */
-export async function buildMarketSnapshot(
-  rows: readonly MarketRow[],
-  options: { country: "CO" | "VE"; cutoff: Date }
-): Promise<MarketSnapshot> {
-  const { country, cutoff } = options;
-  const jobs = rows.map(toJob);
-  const cutoffMs = cutoff.getTime();
+/** Figures every report shares (country or city), computed from one set of rows. */
+export interface MarketAggregate {
+  total: number;
+  last7Days: CellCount;
+  roles: MarketCount[];
+  roleHubs: number;
+  withoutRole: CellCount;
+  modalities: Record<JobModality, CellCount>;
+  official: CellCount;
+  sources: MarketCount[];
+  companies: MarketCount[];
+  companyCount: number;
+  salaryJobs: CellCount;
+  salary: MarketSnapshot["salary"];
+}
 
-  const cityLabels = marketCityLabels(country);
-  const cities: MarketCount[] = [];
-  const placed = new Set<Job>();
-  for (const label of cityLabels) {
-    const matched = applyJobFilters(jobs, cityHubFilters({ kind: "ciudad", label, country }));
-    for (const job of matched) placed.add(job);
-    if (matched.length >= MARKET_MIN_CELL) cities.push({ label, count: matched.length });
-    await yieldToEventLoop();
-  }
-  cities.sort(byCount);
-
+async function aggregateMarketRows(rows: readonly MarketRow[], cutoffMs: number): Promise<MarketAggregate> {
   const titleCounts = new Map<string, number>();
   for (const row of rows) titleCounts.set(row.title, (titleCounts.get(row.title) || 0) + 1);
   const titles = [...titleCounts.entries()];
@@ -266,17 +259,8 @@ export async function buildMarketSnapshot(
     [...names.entries()].sort(([a, x], [b, y]) => y - x || a.length - b.length || a.localeCompare(b))[0]![0];
 
   return {
-    version: 1,
-    country,
-    cutoff: cutoff.toISOString(),
-    period: bogotaPeriod(cutoff),
-    minCell: MARKET_MIN_CELL,
-    methodology: marketMethodology(getCountryConfig(country).name),
     total: rows.length,
     last7Days: cell(last7Days),
-    cities,
-    cityHubs: cityLabels.length,
-    withoutCity: cell(rows.length - placed.size),
     roles,
     roleHubs: DEFAULT_ROLES_200.length,
     withoutRole: cell(withoutRole),
@@ -295,6 +279,56 @@ export async function buildMarketSnapshot(
     companyCount: companies.size,
     salaryJobs: cell(salaryJobs),
     salary
+  };
+}
+
+/**
+ * Aggregates the canonical rows of one country into a publishable snapshot.
+ * Yields to the event loop between cities and roles (200 matchers over the
+ * distinct titles), so even a 40k-row run never blocks for long.
+ */
+export async function buildMarketSnapshot(
+  rows: readonly MarketRow[],
+  options: { country: "CO" | "VE"; cutoff: Date }
+): Promise<MarketSnapshot> {
+  const { country, cutoff } = options;
+  const jobs = rows.map(toJob);
+  const cutoffMs = cutoff.getTime();
+
+  const cityLabels = marketCityLabels(country);
+  const cities: MarketCount[] = [];
+  const placed = new Set<Job>();
+  for (const label of cityLabels) {
+    const matched = applyJobFilters(jobs, cityHubFilters({ kind: "ciudad", label, country }));
+    for (const job of matched) placed.add(job);
+    if (matched.length >= MARKET_MIN_CELL) cities.push({ label, count: matched.length });
+    await yieldToEventLoop();
+  }
+  cities.sort(byCount);
+
+  const aggregate = await aggregateMarketRows(rows, cutoffMs);
+  return {
+    version: 1,
+    country,
+    cutoff: cutoff.toISOString(),
+    period: bogotaPeriod(cutoff),
+    minCell: MARKET_MIN_CELL,
+    methodology: marketMethodology(getCountryConfig(country).name),
+    total: aggregate.total,
+    last7Days: aggregate.last7Days,
+    cities,
+    cityHubs: cityLabels.length,
+    withoutCity: cell(rows.length - placed.size),
+    roles: aggregate.roles,
+    roleHubs: aggregate.roleHubs,
+    withoutRole: aggregate.withoutRole,
+    modalities: aggregate.modalities,
+    official: aggregate.official,
+    sources: aggregate.sources,
+    companies: aggregate.companies,
+    companyCount: aggregate.companyCount,
+    salaryJobs: aggregate.salaryJobs,
+    salary: aggregate.salary
   };
 }
 
@@ -530,7 +564,11 @@ export function buildMarketReportContent(
   };
 }
 
-export function buildMarketReportIndexContent(latest: MarketSnapshot | null, editions: string[]): PublicContent {
+export function buildMarketReportIndexContent(
+  latest: MarketSnapshot | null,
+  editions: string[],
+  latestCities: MarketCityEditions | null = null
+): PublicContent {
   return {
     pathname: MARKET_REPORT_INDEX_PATH,
     title: "Informes del mercado laboral en Colombia | BuscoTrabajo",
@@ -550,6 +588,20 @@ export function buildMarketReportIndexContent(latest: MarketSnapshot | null, edi
         ],
         links: editions.map((period) => ({ label: `Informe de ${marketPeriodLabel(period)}`, href: marketEditionPath(period) }))
       },
+      ...(latestCities && latestCities.cities.length > 0
+        ? [
+            {
+              heading: "Informes por ciudad",
+              paragraphs: [
+                `Las ciudades con al menos ${integer(latestCities.minCityJobs)} vacantes activas y salarios publicados suficientes tienen su propio informe: cargos que más piden, empresas, modalidad y salario publicado, comparados con Colombia. Edición de ${marketPeriodLabel(latestCities.period)}, con corte del ${formatMarketDate(latestCities.cutoff)}.`
+              ],
+              links: latestCities.cities.map((city) => ({
+                label: `${city.label}: ${vacancies(city.total)}`,
+                href: marketCityEditionPath(city.slug, latestCities.period)
+              }))
+            }
+          ]
+        : []),
       {
         heading: "Cómo se calculan",
         paragraphs: ["Con las mismas reglas de deduplicación, vigencia y filtros que el buscador y las páginas de ciudad y cargo. Solo se publican agregados de al menos diez vacantes. El detalle está en la sección de metodología de cada informe y en la página de metodología del sitio."],
@@ -781,18 +833,376 @@ export function homeRolesContext(figures: HomeMarketFigures | null | undefined):
   return `Cifras del informe del mercado laboral de ${marketPeriodLabel(figures.period)} (corte del ${formatMarketDate(figures.cutoff)}). Los cargos sin cifra tenían menos de ${MARKET_MIN_CELL} vacantes en ese corte.`;
 }
 
+// ---- city reports -----------------------------------------------------
+//
+// One frozen file per month (data/market-reports/CO-AAAA-MM-ciudades.json)
+// with a report for every city that has enough data, built from the same
+// rows and the same aggregation as the national edition. The national figures
+// it compares against are computed in the same run (same cutoff), so the
+// city/country comparisons never mix two dates. The national edition file is
+// never touched.
+
+/** A city gets its own report only with at least this many active vacancies (and a publishable salary). */
+export const MARKET_CITY_MIN_JOBS = 500;
+const capitalize = (text: string) => text.replace(/^./, (letter) => letter.toUpperCase());
+const companiesText = (count: number) => (count === 1 ? "1 empresa identificada" : `${integer(count)} empresas identificadas`);
+
+/** A role «pesa más» in a city when its share there is at least this many times its national share. */
+const CITY_ROLE_OVERWEIGHT = 1.5;
+
+export interface MarketCityReport extends MarketAggregate {
+  label: string;
+  slug: string;
+}
+
+export interface MarketCityEditions {
+  version: 1;
+  kind: "cities";
+  country: "CO";
+  cutoff: string;
+  period: string;
+  minCell: number;
+  minCityJobs: number;
+  methodology: string[];
+  /** The whole country at the same cutoff: what every city is compared with. */
+  national: MarketAggregate;
+  /** Biggest first. */
+  cities: MarketCityReport[];
+}
+
+/** Same slug as the city hub (/empleos/<slug>). */
+export function marketCitySlug(label: string): string {
+  const hubPath = buildCategoryPath({ kind: "ciudad", label, country: "CO" });
+  return hubPath.slice(hubPath.lastIndexOf("/") + 1);
+}
+
+export function marketCityEditionPath(slug: string, period: string): string {
+  return `${MARKET_REPORT_INDEX_PATH}/empleo-${slug}-${period}`;
+}
+
+export function marketCityMethodology(minCityJobs: number): string[] {
+  return [
+    ...marketMethodology("Colombia"),
+    `Un informe de ciudad cuenta las vacantes que pasan el mismo filtro de ubicación que la página de empleos de esa ciudad. Solo tienen informe propio las ciudades con al menos ${integer(minCityJobs)} vacantes activas y al menos ${MARKET_MIN_SALARY_JOBS} con salario publicado en una misma moneda. Las cifras de Colombia con las que se compara cada ciudad son del mismo corte.`
+  ];
+}
+
+/**
+ * City reports of one cutoff. `minCityJobs` only changes in tests (the seeded
+ * corpus is small); production always uses MARKET_CITY_MIN_JOBS.
+ */
+export async function buildMarketCityEditions(
+  rows: readonly MarketRow[],
+  options: { cutoff: Date; minCityJobs?: number }
+): Promise<MarketCityEditions> {
+  const minCityJobs = options.minCityJobs ?? MARKET_CITY_MIN_JOBS;
+  const cutoffMs = options.cutoff.getTime();
+  const national = await aggregateMarketRows(rows, cutoffMs);
+  const jobs = rows.map(toJob);
+  const cities: MarketCityReport[] = [];
+  for (const label of marketCityLabels("CO")) {
+    // «Remoto» is not a place: it has its own hub, not a city report.
+    if (labelKey(label) === "remoto") continue;
+    const matched = applyJobFilters(jobs, cityHubFilters({ kind: "ciudad", label, country: "CO" }));
+    if (matched.length < minCityJobs) continue;
+    const cityRows = matched.map((job) => rows[Number(job.jobId)]!);
+    const aggregate = await aggregateMarketRows(cityRows, cutoffMs);
+    if (aggregate.salary) cities.push({ label, slug: marketCitySlug(label), ...aggregate });
+    await yieldToEventLoop();
+  }
+  cities.sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, "es"));
+  return {
+    version: 1,
+    kind: "cities",
+    country: "CO",
+    cutoff: options.cutoff.toISOString(),
+    period: bogotaPeriod(options.cutoff),
+    minCell: MARKET_MIN_CELL,
+    minCityJobs,
+    methodology: marketCityMethodology(minCityJobs),
+    national,
+    cities
+  };
+}
+
+function isMarketAggregate(value: unknown): value is MarketAggregate {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  const isCell = (item: unknown) => item === null || (Number.isInteger(item) && (item as number) >= MARKET_MIN_CELL);
+  const isCountList = (list: unknown) =>
+    Array.isArray(list) &&
+    list.every((item) => !!item && typeof item === "object" && typeof (item as MarketCount).label === "string" &&
+      Number.isInteger((item as MarketCount).count) && (item as MarketCount).count >= MARKET_MIN_CELL);
+  return (
+    Number.isInteger(v.total) && (v.total as number) >= 0 &&
+    Number.isInteger(v.roleHubs) && Number.isInteger(v.companyCount) &&
+    [v.last7Days, v.withoutRole, v.official, v.salaryJobs].every(isCell) &&
+    isCountList(v.roles) && isCountList(v.companies) && isCountList(v.sources) &&
+    !!v.modalities && typeof v.modalities === "object" &&
+    MODALITIES.every((modality) => isCell((v.modalities as Record<string, unknown>)[modality])) &&
+    (v.salary === null || (!!v.salary && typeof v.salary === "object" && Number.isFinite((v.salary as { median: number }).median)))
+  );
+}
+
+/** Shape check for a city file read from disk. */
+export function isMarketCityEditions(value: unknown): value is MarketCityEditions {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  return (
+    v.version === 1 &&
+    v.kind === "cities" &&
+    v.country === "CO" &&
+    typeof v.cutoff === "string" && Number.isFinite(Date.parse(v.cutoff)) &&
+    typeof v.period === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v.period) &&
+    v.minCell === MARKET_MIN_CELL &&
+    Number.isInteger(v.minCityJobs) && (v.minCityJobs as number) >= MARKET_MIN_CELL &&
+    Array.isArray(v.methodology) && v.methodology.length > 0 && v.methodology.every((item) => typeof item === "string") &&
+    isMarketAggregate(v.national) &&
+    Array.isArray(v.cities) &&
+    v.cities.every((city) => {
+      const c = city as Record<string, unknown>;
+      return isMarketAggregate(city) && typeof c.label === "string" && typeof c.slug === "string" &&
+        /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(c.slug) && c.slug !== "colombia" && c.salary !== null;
+    })
+  );
+}
+
+const ratioText = (city: number, country: number) => {
+  if (country <= 0) return "";
+  const ratio = city / country;
+  if (Math.abs(ratio - 1) < 0.05) return "prácticamente igual que en Colombia";
+  return ratio > 1 ? `${percent((ratio - 1) * 100)} más que en Colombia` : `${percent((1 - ratio) * 100)} menos que en Colombia`;
+};
+
+const shareVersus = (cityPart: CellCount, cityTotal: number, countryPart: CellCount, countryTotal: number) =>
+  cityPart === null
+    ? `${SMALL} vacantes`
+    : `${vacancies(cityPart)} (${pct(cityPart, cityTotal)}${countryPart === null ? "" : `; en Colombia, ${pct(countryPart, countryTotal)}`})`;
+
+/** Roles whose share in the city is clearly above their national share, strongest first. */
+function overweightRoles(city: MarketCityReport, national: MarketAggregate): Array<{ label: string; cityShare: number; countryShare: number }> {
+  return city.roles
+    .map((role) => {
+      const nationalRole = findLabel(national.roles, role.label);
+      if (!nationalRole) return null;
+      const cityShare = share(role.count, city.total);
+      const countryShare = share(nationalRole.count, national.total);
+      return countryShare > 0 && cityShare / countryShare >= CITY_ROLE_OVERWEIGHT ? { label: role.label, cityShare, countryShare } : null;
+    })
+    .filter((role): role is { label: string; cityShare: number; countryShare: number } => role !== null)
+    .sort((a, b) => b.cityShare / b.countryShare - a.cityShare / a.countryShare || a.label.localeCompare(b.label, "es"))
+    .slice(0, 3);
+}
+
+/**
+ * The page of one city in one month. `previous` is the same city in the
+ * newest earlier city file, or null («sin datos suficientes»). `nationalPeriods`
+ * lists the national editions, to link the one of the same month.
+ */
+export function buildMarketCityReportContent(
+  edition: MarketCityEditions,
+  city: MarketCityReport,
+  previous: { period: string; cutoff: string; city: MarketCityReport } | null,
+  nationalPeriods: string[] = []
+): PublicContent {
+  const { national } = edition;
+  const month = marketPeriodLabel(edition.period);
+  const cutoffDate = formatMarketDate(edition.cutoff);
+  const total = city.total;
+  const name = city.label;
+  const topRoles = city.roles.slice(0, TOP_ROLES);
+  const overweight = overweightRoles(city, national);
+  const hubPath = buildCategoryPath({ kind: "ciudad", label: name, country: "CO" });
+  const nationalRank = [...edition.cities].findIndex((entry) => entry.slug === city.slug) + 1;
+
+  const roleParagraphs = topRoles.length > 0
+    ? [
+        `El cargo con más vacantes en ${name} es ${topRoles[0]!.label} (${vacancies(topRoles[0]!.count)}, ${pct(topRoles[0]!.count, total)} de la ciudad).` +
+          (topRoles[1] ? ` Después vienen ${topRoles.slice(1, 4).map((role) => `${role.label} (${integer(role.count)})`).join(", ")}.` : ""),
+        overweight.length > 0
+          ? `Pesan más en ${name} que en el país: ${overweight.map((role) => `${role.label} (${percent(role.cityShare)} de las vacantes de la ciudad frente a ${percent(role.countryShare)} en Colombia)`).join("; ")}.`
+          : `Ningún cargo con al menos ${MARKET_MIN_CELL} vacantes pesa en ${name} una vez y media más que en el país: su reparto por cargo se parece al de Colombia.`,
+        `Una vacante puede contar en más de un cargo si su título encaja en varios. ${capitalize(cellText(city.withoutRole, total))} no encajan en ninguno de los ${city.roleHubs} cargos que seguimos.`
+      ]
+    : [`Sin datos suficientes: ningún cargo alcanza ${MARKET_MIN_CELL} vacantes en ${name}.`];
+
+  const remote = city.modalities.remoto;
+  const modalityParagraphs = [
+    `Remotas: ${shareVersus(remote, total, national.modalities.remoto, national.total)}. Presenciales: ${cellText(city.modalities.presencial, total)}. Híbridas: ${cellText(city.modalities.hibrido, total)}. Proyectos freelance: ${cellText(city.modalities.freelance, total)}.`,
+    `${capitalize(cellText(city.modalities.unknown, total))} no dicen si son presenciales, híbridas o remotas. Una vacante remota cuenta aquí cuando su ubicación menciona ${name}.`
+  ];
+
+  const sourceParagraphs = [
+    `Del portal de empleo del propio empleador: ${shareVersus(city.official, total, national.official, national.total)}. El resto proviene de portales de empleo de terceros, siempre con enlace a la publicación original.`,
+    city.sources.length > 0
+      ? `Fuente principal de cada vacante en ${name}: ${city.sources.map((source) => `${source.label} ${integer(source.count)} (${pct(source.count, total)})`).join(", ")}.`
+      : "Sin datos suficientes para repartir por fuente."
+  ];
+
+  const companiesTotal = city.companies.reduce((sum, company) => sum + company.count, 0);
+  const companyParagraphs = [
+    `${capitalize(companiesText(city.companyCount))} ${city.companyCount === 1 ? "publica" : "publican"} vacantes activas en ${name}; las ofertas de empleador confidencial no cuentan como empresa.`,
+    city.companies.length > 0
+      ? `Las que más publican: ${city.companies.map((company) => `${company.label} (${integer(company.count)})`).join(", ")}. Juntas suman ${vacancies(companiesTotal)}, el ${pct(companiesTotal, total)} de la ciudad.`
+      : `Sin datos suficientes: ninguna empresa alcanza ${MARKET_MIN_CELL} vacantes activas en ${name}.`
+  ];
+
+  const salary = city.salary!;
+  const countrySalary = national.salary && national.salary.currency === salary.currency ? national.salary : null;
+  const salaryParagraphs = [
+    `${capitalize(shareVersus(city.salaryJobs, total, national.salaryJobs, national.total))} publican un salario.`,
+    `Entre las ${integer(salary.jobs)} que lo publican en ${salary.currency === "COP" ? "pesos colombianos" : salary.currency}, el valor central (mediana del punto medio de cada rango) es ${money(salary.currency, salary.median)}; la mitad de esas ofertas está entre ${money(salary.currency, salary.p25)} y ${money(salary.currency, salary.p75)}.`,
+    countrySalary
+      ? `En Colombia, en el mismo corte, el valor central es ${money(countrySalary.currency, countrySalary.median)}: en ${name} es ${ratioText(salary.median, countrySalary.median)}. Es el valor tal como lo publica la fuente: no siempre dice si es mensual ni si incluye prestaciones.`
+      : "Es el valor tal como lo publica la fuente: no siempre dice si es mensual ni si incluye prestaciones."
+  ];
+
+  const variationParagraphs = previous
+    ? [
+        `Frente al corte del ${formatMarketDate(previous.cutoff)} (${marketPeriodLabel(previous.period)}), las vacantes activas en ${name} pasaron de ${integer(previous.city.total)} a ${integer(total)}: ${signed(total - previous.city.total)}${previous.city.total > 0 ? ` (${total >= previous.city.total ? "+" : "−"}${percent(Math.abs(share(total - previous.city.total, previous.city.total)))})` : ""}.`,
+        `Valor central del salario publicado: de ${money(previous.city.salary!.currency, previous.city.salary!.median)} a ${money(salary.currency, salary.median)}${previous.city.salary!.currency === salary.currency ? "" : " (en otra moneda: no son comparables)"}.`
+      ]
+    : [`Sin datos suficientes: la comparación necesita el informe de ${name} de un mes anterior, y todavía no existe. Aparecerá aquí desde la siguiente edición.`];
+
+  const otherCities = edition.cities.filter((entry) => entry.slug !== city.slug);
+  const sameMonthNational = nationalPeriods.includes(edition.period);
+
+  return {
+    pathname: marketCityEditionPath(city.slug, edition.period),
+    title: `Mercado laboral en ${name}, ${month} | BuscoTrabajo`,
+    description: `${vacancies(total)} activas en ${name} al ${cutoffDate}: cargos, empresas, modalidad y salarios publicados, comparados con Colombia. Datos propios de BuscoTrabajo.`,
+    heading: `Mercado laboral en ${name}: informe de ${month}`,
+    introduction: [
+      `Fecha de corte: ${formatMarketDateTime(edition.cutoff)} (hora de Colombia). En ese momento ${name} tenía ${vacancies(total)} activas y sin duplicados, el ${pct(total, national.total)} de las ${integer(national.total)} de Colombia en el mismo corte, de ${companiesText(city.companyCount)}; ${city.last7Days === null ? SMALL : `${integer(city.last7Days)} (${pct(city.last7Days, total)})`} se publicaron en los 7 días anteriores.`,
+      `Es la ciudad número ${nationalRank} de las ${edition.cities.length} que tienen informe propio este mes. La edición está congelada: sus cifras no cambian aunque cambie el corpus.`
+    ],
+    sections: [
+      {
+        heading: `Cargos con más vacantes en ${name}`,
+        paragraphs: roleParagraphs,
+        links: topRoles.slice(0, 8).map((role) => ({ label: `${role.label}: ${vacancies(role.count)}`, href: buildCategoryPath({ kind: "rol", label: role.label, country: "CO" }) }))
+      },
+      { heading: "Modalidad de trabajo", paragraphs: modalityParagraphs },
+      { heading: "De dónde vienen las vacantes", paragraphs: sourceParagraphs },
+      { heading: `Empresas que más publican en ${name}`, paragraphs: companyParagraphs },
+      { heading: "Salarios publicados", paragraphs: salaryParagraphs },
+      { heading: "Variación respecto al mes anterior", paragraphs: variationParagraphs },
+      { heading: "Metodología", paragraphs: edition.methodology, links: [{ label: "Metodología de BuscoTrabajo", href: "/metodologia" }] },
+      {
+        heading: "Límites de estos datos",
+        paragraphs: [
+          `Es una foto de las vacantes de ${name} publicadas en internet en los portales que reunimos, no una estadística oficial de empleo ni de desempleo de la ciudad: para eso están el DANE y el Servicio Público de Empleo. Muchas contrataciones no pasan por un portal.`,
+          `Una vacante cuenta en ${name} cuando su ubicación la menciona; las que solo dicen «Colombia» o no dicen dónde no entran en ningún informe de ciudad. Cuando una cifra no tiene cobertura suficiente se indica «${SMALL}» en lugar de estimarla.`
+        ]
+      },
+      {
+        heading: "Más informes",
+        paragraphs: [`Las vacantes activas de hoy en ${name} están en su página de empleos; este informe es la foto congelada del corte del ${cutoffDate}.`],
+        links: [
+          { label: `Vacantes activas en ${name}`, href: hubPath },
+          ...(sameMonthNational ? [{ label: `Informe de Colombia de ${month}`, href: marketEditionPath(edition.period) }] : []),
+          ...otherCities.map((entry) => ({ label: `Informe de ${entry.label} de ${month}`, href: marketCityEditionPath(entry.slug, edition.period) })),
+          { label: "Todos los informes", href: MARKET_REPORT_INDEX_PATH }
+        ]
+      }
+    ]
+  };
+}
+
+/** Inicio › Informes › <ciudad, mes>. */
+export function marketCityBreadcrumbJsonLd(edition: MarketCityEditions, city: MarketCityReport, origin: string): Record<string, unknown> {
+  const items = [
+    { name: "Inicio", url: `${origin}/` },
+    { name: "Informes", url: `${origin}${MARKET_REPORT_INDEX_PATH}` },
+    { name: `${city.label}, ${marketPeriodLabel(edition.period)}`, url: `${origin}${marketCityEditionPath(city.slug, edition.period)}` }
+  ];
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, item: item.url }))
+  };
+}
+
+/** Same Article + Dataset pair as the national edition, for one city. */
+export function marketCityReportJsonLd(edition: MarketCityEditions, city: MarketCityReport, origin: string): Record<string, unknown>[] {
+  const content = buildMarketCityReportContent(edition, city, null);
+  const url = `${origin}${marketCityEditionPath(city.slug, edition.period)}`;
+  const organization = { "@type": "Organization", name: "BuscoTrabajo", url: origin };
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: content.heading,
+      description: content.description,
+      inLanguage: "es-CO",
+      url,
+      mainEntityOfPage: { "@type": "WebPage", "@id": url },
+      image: `${origin}/og-image.png`,
+      datePublished: edition.cutoff,
+      dateModified: edition.cutoff,
+      author: organization,
+      publisher: organization,
+      about: { "@id": `${url}#dataset` },
+      isPartOf: { "@type": "CollectionPage", name: MARKET_INDEX_NAME, url: `${origin}${MARKET_REPORT_INDEX_PATH}` }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Dataset",
+      "@id": `${url}#dataset`,
+      name: `Vacantes activas en ${city.label}: ${marketPeriodLabel(edition.period)}`,
+      description: `Agregados de ${integer(city.total)} vacantes activas y deduplicadas en ${city.label} con corte del ${formatMarketDate(edition.cutoff)}: por cargo, modalidad, fuente, empresa y salario publicado, comparados con Colombia. Se suprimen los grupos de menos de ${MARKET_MIN_CELL} vacantes.`,
+      url,
+      inLanguage: "es-CO",
+      isAccessibleForFree: true,
+      creator: organization,
+      publisher: organization,
+      dateModified: edition.cutoff,
+      temporalCoverage: edition.cutoff.slice(0, 10),
+      spatialCoverage: { "@type": "Place", name: `${city.label}, Colombia` },
+      measurementTechnique: "Inventario vivo y deduplicado de portales de empleo en la fecha de corte, con el mismo filtro de ubicación que la página de empleos de la ciudad.",
+      variableMeasured: ["Vacantes por cargo", "Modalidad de trabajo", "Fuente de la vacante", "Empresas que más publican", "Salarios publicados"]
+    }
+  ];
+}
+
+/** The same city in the newest city file before `period` (files newest first). */
+export function previousCityReport(
+  files: readonly MarketCityEditions[],
+  slug: string,
+  period: string
+): { period: string; cutoff: string; city: MarketCityReport } | null {
+  for (const file of files) {
+    if (file.period >= period) continue;
+    const city = file.cities.find((entry) => entry.slug === slug);
+    if (city) return { period: file.period, cutoff: file.cutoff, city };
+  }
+  return null;
+}
+
 // ---- routes -----------------------------------------------------------
 
-export type MarketReportRoute = { kind: "index" } | { kind: "latest" } | { kind: "edition"; period: string };
+export type MarketReportRoute =
+  | { kind: "index" }
+  | { kind: "latest" }
+  | { kind: "edition"; period: string }
+  | { kind: "city"; slug: string; period: string };
+
+const CITY_EDITION_PATH = /^\/informes\/empleo-([a-z0-9]+(?:-[a-z0-9]+)*)-(\d{4})-(\d{2})$/;
 
 export function parseMarketReportPath(pathname: string): MarketReportRoute | null {
   if (pathname === MARKET_REPORT_INDEX_PATH) return { kind: "index" };
   if (pathname === MARKET_REPORT_PATH) return { kind: "latest" };
   const match = EDITION_PATH.exec(pathname);
-  if (!match) return null;
-  const month = Number(match[2]);
-  if (month < 1 || month > 12) return null;
-  return { kind: "edition", period: `${match[1]}-${match[2]}` };
+  if (match) {
+    const month = Number(match[2]);
+    if (month < 1 || month > 12) return null;
+    return { kind: "edition", period: `${match[1]}-${match[2]}` };
+  }
+  const city = CITY_EDITION_PATH.exec(pathname);
+  if (!city || city[1] === "colombia") return null;
+  const cityMonth = Number(city[3]);
+  if (cityMonth < 1 || cityMonth > 12) return null;
+  return { kind: "city", slug: city[1]!, period: `${city[2]}-${city[3]}` };
 }
 
 export function marketReportsEnabled(env: Record<string, string | undefined> = process.env): boolean {
@@ -805,9 +1215,13 @@ export function marketReportsEnabled(env: Record<string, string | undefined> = p
  * once at least one edition exists (an empty index is thin), none with the
  * switch off.
  */
-export function marketReportSitemapEntries(enabled: boolean, editions: string[]): string[] {
+export function marketReportSitemapEntries(enabled: boolean, editions: string[], cityFiles: readonly MarketCityEditions[] = []): string[] {
   if (!enabled || editions.length === 0) return [];
-  return [MARKET_REPORT_INDEX_PATH, ...editions.map(marketEditionPath)];
+  return [
+    MARKET_REPORT_INDEX_PATH,
+    ...editions.map(marketEditionPath),
+    ...cityFiles.flatMap((file) => file.cities.map((city) => marketCityEditionPath(city.slug, file.period)))
+  ];
 }
 
 /** The newest edition strictly before `period`, from a newest-first list. */

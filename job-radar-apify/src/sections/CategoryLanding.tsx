@@ -59,6 +59,8 @@ interface SsrCategoryPayload {
   intentLinks?: IntentLink[];
   /** adsense-readiness F4: this hub against the country (src/lib/market-report.ts). */
   comparison?: string;
+  /** The city's own monthly report, when it has one. */
+  comparisonReport?: { href: string; label: string };
 }
 
 declare global {
@@ -79,6 +81,7 @@ interface CategoryPageState {
   answer?: IntentAnswer | null;
   intentLinks?: IntentLink[];
   comparison?: string | null;
+  comparisonReport?: { href: string; label: string } | null;
   fromSsr?: boolean;
 }
 
@@ -141,14 +144,18 @@ export default function CategoryLanding() {
         newToday: isNewTodayBlock(ssrCategory.newToday) ? ssrCategory.newToday : null,
         answer: isIntentAnswer(ssrCategory.answer) ? ssrCategory.answer : null,
         intentLinks: isIntentLinks(ssrCategory.intentLinks) ? ssrCategory.intentLinks : [],
-        comparison: typeof ssrCategory.comparison === "string" ? ssrCategory.comparison : null
+        comparison: typeof ssrCategory.comparison === "string" ? ssrCategory.comparison : null,
+        comparisonReport:
+          ssrCategory.comparisonReport && typeof ssrCategory.comparisonReport.href === "string" && typeof ssrCategory.comparisonReport.label === "string"
+            ? ssrCategory.comparisonReport
+            : null
       };
     }
     return { id: pageKey, jobs: [], total: 0, insights: null, state: category ? "loading" : "not-found" };
   });
   const current: CategoryPageState =
     page.id === pageKey ? page : { id: pageKey, jobs: [], total: 0, insights: null, state: category ? "loading" : "not-found" };
-  const { jobs, total, insights, state, newToday, answer, intentLinks = [], comparison } = current;
+  const { jobs, total, insights, state, newToday, answer, intentLinks = [], comparison, comparisonReport } = current;
 
   useEffect(() => {
     if (!category) {
@@ -458,8 +465,8 @@ export default function CategoryLanding() {
               </h2>
               <p className="sr text-sm md:text-base leading-relaxed text-[#3d413e] max-w-[900px]">{comparison}</p>
               <p className="sr mt-3 text-sm">
-                <Link to={MARKET_REPORT_INDEX_PATH} className="font-bold text-primary underline underline-offset-4">
-                  Informe del mercado laboral
+                <Link to={comparisonReport?.href ?? MARKET_REPORT_INDEX_PATH} className="font-bold text-primary underline underline-offset-4">
+                  {comparisonReport?.label ?? "Informe del mercado laboral"}
                 </Link>
               </p>
             </section>

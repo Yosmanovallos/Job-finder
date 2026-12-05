@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isMarketSnapshot, type MarketSnapshot } from "../lib/market-report.js";
+import { isMarketCityEditions, isMarketSnapshot, type MarketCityEditions, type MarketSnapshot } from "../lib/market-report.js";
 
 // Frozen editions of the monthly labour-market report (adsense-readiness F4).
 // scripts/build-market-report.ts writes them, aggregates only, to
@@ -14,18 +14,54 @@ import { isMarketSnapshot, type MarketSnapshot } from "../lib/market-report.js";
 
 const DEFAULT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "data", "market-reports");
 const FILE_NAME = /^(CO|VE)-(\d{4}-\d{2})\.json$/;
+/** City reports of one month: CO-AAAA-MM-ciudades.json (never matches FILE_NAME). */
+const CITY_FILE_NAME = /^(CO)-(\d{4}-\d{2})-ciudades\.json$/;
 
 let loaded: Map<string, MarketSnapshot[]> | null = null;
+let loadedCities: MarketCityEditions[] | null = null;
+
+function reportsDir(): string {
+  return process.env.MARKET_REPORTS_DIR || DEFAULT_DIR;
+}
+
+function listFiles(): string[] {
+  try {
+    return fs.readdirSync(reportsDir());
+  } catch {
+    return [];
+  }
+}
+
+function loadCities(): MarketCityEditions[] {
+  const list: MarketCityEditions[] = [];
+  for (const file of listFiles()) {
+    const match = CITY_FILE_NAME.exec(file);
+    if (!match) continue;
+    try {
+      const value: unknown = JSON.parse(fs.readFileSync(path.join(reportsDir(), file), "utf-8"));
+      if (!isMarketCityEditions(value) || value.country !== match[1] || value.period !== match[2]) {
+        console.warn(JSON.stringify({ event: "market_report_skipped", file }));
+        continue;
+      }
+      list.push(value);
+    } catch {
+      console.warn(JSON.stringify({ event: "market_report_skipped", file }));
+    }
+  }
+  return list.sort((a, b) => b.period.localeCompare(a.period));
+}
+
+/** Every city file, newest month first. Only Colombia has city reports. */
+export function getMarketCityFiles(): readonly MarketCityEditions[] {
+  loadedCities ??= loadCities();
+  return loadedCities;
+}
 
 function load(): Map<string, MarketSnapshot[]> {
   const byCountry = new Map<string, MarketSnapshot[]>();
-  const dir = process.env.MARKET_REPORTS_DIR || DEFAULT_DIR;
-  let files: string[] = [];
-  try {
-    files = fs.readdirSync(dir);
-  } catch {
-    return byCountry;
-  }
+  const dir = reportsDir();
+  const files = listFiles();
+  if (files.length === 0) return byCountry;
   for (const file of files) {
     const match = FILE_NAME.exec(file);
     if (!match) continue;
