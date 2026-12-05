@@ -596,6 +596,8 @@ export function marketReportJsonLd(snapshot: MarketSnapshot, origin: string): Re
       inLanguage: "es-CO",
       url,
       mainEntityOfPage: { "@type": "WebPage", "@id": url },
+      // The page's own share image (og:image in index.html, 1200×630).
+      image: `${origin}/og-image.png`,
       datePublished: snapshot.cutoff,
       dateModified: snapshot.cutoff,
       author: organization,
