@@ -287,8 +287,20 @@ ninguna página.
       sitemap vuelve a listar todos los hubs (vuelve el mismo aviso)
 - [ ] Después del despliegue: `/seo drift compare` de un hub y de `/`, y
       la comprobación en producción del runbook (URL única, `MISS`)
-- [ ] Posible seguimiento (no en esta fase): automatizar la edición
-      mensual con un cron o un Action que abra un PR con el JSON
+- [x] Automatizar la edición mensual (2026-12-05, rama
+      `codex/market-report-monthly`, opción B aprobada por el propietario):
+      `.github/workflows/market-report-monthly.yml` corre el día 28 a las
+      10:00 de Bogotá (y a mano con `workflow_dispatch`), genera CO y VE
+      con `DATABASE_URL` en la misma transacción `READ ONLY` del script y
+      propone los JSON en la rama `market-report/AAAA-MM` con un PR (o un
+      issue con el enlace de comparación si Actions no puede abrir PR).
+      Nada llega a producción sin fusionar ese PR
+- [x] JSON-LD del informe (2026-12-05): cada edición lleva `Article`
+      (fechas = corte congelado) sobre un `Dataset` (sin licencia ni
+      descarga que no existen) + `BreadcrumbList`; `/informes` lleva
+      `CollectionPage` con `ItemList` + `BreadcrumbList` solo cuando ya es
+      indexable. `<title>` de la edición acortado a ~60 caracteres. ADS-061
+      y dos comprobaciones nuevas en `validate-market-report.ts`
 - **Gate:** CX-2, CX-6, SP-2, SP-6, AV-1 y AV-2 tienen cobertura de
   pruebas. Quedan en CUMPLE en producción cuando exista la primera edición
   (paso del propietario de arriba)

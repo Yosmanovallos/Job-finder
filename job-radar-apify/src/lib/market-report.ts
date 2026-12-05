@@ -482,7 +482,8 @@ export function buildMarketReportContent(
 
   return {
     pathname,
-    title: `Mercado laboral en ${countryName}, ${month}: vacantes por ciudad y cargo | BuscoTrabajo`,
+    // ~60 characters so the result title is not cut; ciudad/cargo live in the description and H2s.
+    title: `Mercado laboral en ${countryName}, ${month} | BuscoTrabajo`,
     description: `${vacancies(total)} activas en ${countryName} al ${cutoffDate}: reparto por ciudad, cargo, modalidad y fuente, salarios publicados y metodología. Datos propios de BuscoTrabajo.`,
     heading: `Mercado laboral en ${countryName}: informe de ${month}`,
     introduction: [
@@ -534,7 +535,7 @@ export function buildMarketReportIndexContent(latest: MarketSnapshot | null, edi
     pathname: MARKET_REPORT_INDEX_PATH,
     title: "Informes del mercado laboral en Colombia | BuscoTrabajo",
     description: "Informes mensuales con datos propios de BuscoTrabajo: vacantes activas por ciudad, cargo, modalidad y fuente, con fecha de corte, metodología y límites.",
-    heading: "Informes del mercado laboral",
+    heading: MARKET_INDEX_NAME,
     introduction: [
       "Cada mes publicamos un informe con las vacantes activas en Colombia que reúne BuscoTrabajo: cuántas hay por ciudad y por cargo, qué parte es remota, cuántas vienen del portal oficial del empleador, qué empresas publican más y qué salarios se publican.",
       "Las cifras se calculan por código con el corpus deduplicado, llevan su fecha de corte y dicen qué no miden. Cuando una cifra no tiene cobertura suficiente, el informe lo dice en vez de estimarla."
@@ -555,6 +556,92 @@ export function buildMarketReportIndexContent(latest: MarketSnapshot | null, edi
         links: [{ label: "Metodología de BuscoTrabajo", href: "/metodologia" }]
       }
     ]
+  };
+}
+
+// ---- structured data (JSON-LD) -----------------------------------------
+
+const MARKET_INDEX_NAME = "Informes del mercado laboral";
+
+/** Inicio › Informes › <edición>, matching the page's own «Todos los informes» link. */
+export function marketReportBreadcrumbJsonLd(period: string | null, origin: string): Record<string, unknown> {
+  const items: Array<{ name: string; url: string }> = [
+    { name: "Inicio", url: `${origin}/` },
+    { name: "Informes", url: `${origin}${MARKET_REPORT_INDEX_PATH}` }
+  ];
+  if (period) items.push({ name: `Informe de ${marketPeriodLabel(period)}`, url: `${origin}${marketEditionPath(period)}` });
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, item: item.url }))
+  };
+}
+
+/**
+ * One edition as an Article (the page) about a Dataset (the frozen figures).
+ * Dates are the edition's cutoff: the figures never change after it. Only
+ * facts the snapshot holds: no license and no download that do not exist.
+ */
+export function marketReportJsonLd(snapshot: MarketSnapshot, origin: string): Record<string, unknown>[] {
+  const content = buildMarketReportContent(snapshot, null);
+  const url = `${origin}${marketEditionPath(snapshot.period)}`;
+  const countryName = getCountryConfig(snapshot.country).name;
+  const organization = { "@type": "Organization", name: "BuscoTrabajo", url: origin };
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: content.heading,
+      description: content.description,
+      inLanguage: "es-CO",
+      url,
+      mainEntityOfPage: { "@type": "WebPage", "@id": url },
+      datePublished: snapshot.cutoff,
+      dateModified: snapshot.cutoff,
+      author: organization,
+      publisher: organization,
+      about: { "@id": `${url}#dataset` },
+      isPartOf: { "@type": "CollectionPage", name: MARKET_INDEX_NAME, url: `${origin}${MARKET_REPORT_INDEX_PATH}` }
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Dataset",
+      "@id": `${url}#dataset`,
+      name: `Vacantes activas en ${countryName}: ${marketPeriodLabel(snapshot.period)}`,
+      description: `Agregados de ${integer(snapshot.total)} vacantes activas y deduplicadas en ${countryName} con corte del ${formatMarketDate(snapshot.cutoff)}: por ciudad, cargo, modalidad, fuente, empresa y salario publicado. Se suprimen los grupos de menos de ${MARKET_MIN_CELL} vacantes.`,
+      url,
+      inLanguage: "es-CO",
+      isAccessibleForFree: true,
+      creator: organization,
+      publisher: organization,
+      dateModified: snapshot.cutoff,
+      temporalCoverage: snapshot.cutoff.slice(0, 10),
+      spatialCoverage: { "@type": "Place", name: countryName },
+      measurementTechnique: "Inventario vivo y deduplicado de portales de empleo en la fecha de corte, con los mismos filtros que el buscador.",
+      variableMeasured: ["Vacantes por ciudad", "Vacantes por cargo", "Modalidad de trabajo", "Fuente de la vacante", "Empresas que más publican", "Salarios publicados"]
+    }
+  ];
+}
+
+/** /informes as a CollectionPage listing the editions, newest first. */
+export function marketReportIndexJsonLd(editions: string[], origin: string): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: MARKET_INDEX_NAME,
+    url: `${origin}${MARKET_REPORT_INDEX_PATH}`,
+    inLanguage: "es-CO",
+    publisher: { "@type": "Organization", name: "BuscoTrabajo", url: origin },
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: editions.length,
+      itemListElement: editions.map((period, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        url: `${origin}${marketEditionPath(period)}`,
+        name: `Informe de ${marketPeriodLabel(period)}`
+      }))
+    }
   };
 }
 
