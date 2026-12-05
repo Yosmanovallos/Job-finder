@@ -41,9 +41,11 @@ test("flag is off unless exactly true/1/on", () => {
   for (const v of ["true", "1", "on", " TRUE "]) assert.equal(employerProgramsEnabled({ EMPLOYER_PROGRAMS_ENABLED: v }), true);
 });
 
-test("the repo's record file ships empty and valid", () => {
+test("the repo's record file parses and every record in it is complete", () => {
+  // Gate for the reviewed records added later: an incomplete one fails CI
+  // instead of silently showing nothing in production.
   const raw = JSON.parse(fs.readFileSync(PROGRAMS_FILE, "utf-8"));
-  assert.deepEqual(parseEmployerPrograms(raw), { records: [], skipped: [] });
+  assert.deepEqual(parseEmployerPrograms(raw).skipped, []);
 });
 
 test("a record missing any verification field is skipped (no badge)", () => {

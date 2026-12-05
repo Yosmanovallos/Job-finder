@@ -1272,9 +1272,15 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const listed = liveListingJobs(maskLockedFields(matched.jobs, tier));
     // B2B M4 (dormant): null unless EMPLOYER_PROGRAMS_ENABLED and a reviewed
     // record exist, and then the payload is exactly what it was before.
+    // Eligibility uses the same anonymous list the SSR page shows, so the
+    // API and the server HTML always agree on which job is featured.
     const program =
       country === "CO" || country === "VE"
-        ? companyProgramFor(companyProgramSlug(companyName, country), country, listed.map((job) => job.jobId))
+        ? companyProgramFor(
+            companyProgramSlug(companyName, country),
+            country,
+            liveListingJobs(maskLockedFields(matched.jobs, "free").filter(isPubliclyDescribable)).map((job) => job.jobId)
+          )
         : null;
     const page = withFeaturedFirst(listed, program?.featuredJobId);
 
