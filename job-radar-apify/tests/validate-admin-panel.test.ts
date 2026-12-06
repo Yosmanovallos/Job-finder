@@ -208,6 +208,17 @@ test("Google parsers: zero-filled days, GA4 monthly sessions as GA4 gives them, 
   assert.equal(get("2026-12-06", "view_job"), 0);
   assert.ok(!ev.some((r) => r.metric === "page_view"), "solo los eventos comparados");
 
+  // People who clicked «postular»: per day, zero-filled inside the range, never summed into the monthly table.
+  const usersBody = m.ga4DailyApplyUsersBody("2026-12-05", "2026-12-06") as { metrics: { name: string }[]; dimensionFilter: { filter: { stringFilter: { value: string } } } };
+  assert.equal(usersBody.metrics[0].name, "totalUsers");
+  assert.equal(usersBody.dimensionFilter.filter.stringFilter.value, "outbound_apply");
+  assert.deepEqual(
+    m.parseGa4DailyApplyUsers({ rows: [{ dimensionValues: [{ value: "20261205" }], metricValues: [{ value: "9" }] }, { dimensionValues: [{ value: "x" }], metricValues: [{ value: "5" }] }] }, "2026-12-05", "2026-12-06").map((r) => [r.period, r.metric, r.value]),
+    [["2026-12-05", "outbound_apply_users", 9], ["2026-12-06", "outbound_apply_users", 0]]
+  );
+  assert.match(read("src/db/admin-panel-repository.ts"), /IN \(\('gsc', 'clicks'\), \('gsc', 'impressions'\), \('ga4', 'outbound_apply'\)\)\)/, "personas nunca se suman al mes");
+  assert.match(read("src/sections/AdminPanel.tsx"), /d\.serverApply < d\.ga4ApplyUsers/, "⚠ solo contra personas, no contra clics repetidos");
+
   const sessions = m.parseGa4MonthlySessions({ rows: [{ dimensionValues: [{ value: "202611" }], metricValues: [{ value: "7096" }] }, { dimensionValues: [{ value: "bad" }], metricValues: [{ value: "1" }] }] });
   assert.deepEqual(sessions, [{ periodType: "month", period: "2026-11-01", source: "ga4", metric: "sessions", value: 7096 }]);
 

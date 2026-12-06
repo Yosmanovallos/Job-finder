@@ -91,9 +91,12 @@ dueño guarde `ADMIN_USER_ID` en Render.
     - «Impresiones» son apariciones en Google, no visitas.
     - El evento `outbound_apply` de GA4 existe desde el 2026-09-26.
   - **Comparación diaria** (días completos, hora de Bogotá):
-    - Clics para postularse: el contador propio debería quedar igual o por
-      encima de GA4, porque GA4 no ve bloqueadores. Un día por debajo se marca
-      para revisar.
+    - Clics para postularse: el contador propio cuenta cada vacante una vez
+      por pestaña; GA4 cuenta cada clic. Con clics repetidos GA4 queda por
+      encima sin error (el 5 dic 2026, 22 de 33 clics fueron de una sola
+      persona). La regla que sí debe cumplirse: propio ≥ personas que hicieron
+      clic según GA4 (`outbound_apply_users`, usuarios por día, nunca se suman
+      al mes). Un día por debajo se marca ⚠ para revisar.
     - Vistas: se muestran como referencia y no son comparables uno a uno.
   - **Para encenderlo** (pasos del dueño):
     1. Aprobar el SQL del bloque `measurement-snapshots` de `schema.sql` y

@@ -26,11 +26,13 @@ import {
   GSC_SITE,
   HISTORY_START,
   addDays,
+  ga4DailyApplyUsersBody,
   ga4DailyEventsBody,
   ga4MonthlySessionsBody,
   googleErrorSummary,
   gscDailyBody,
   lastGscDay,
+  parseGa4DailyApplyUsers,
   parseGa4DailyEvents,
   parseGa4MonthlySessions,
   parseGscDaily,
@@ -110,7 +112,13 @@ async function readGa4(eventsStart: string, end: string): Promise<{ rows: Snapsh
     if (!events.ok) return { rows: [], status: { source: "ga4", ok: false, message: googleErrorSummary(events.status, events.text), dataThrough: null } };
     const sessions = await postJson(url, token, ga4MonthlySessionsBody(HISTORY_START, end));
     if (!sessions.ok) return { rows: [], status: { source: "ga4", ok: false, message: googleErrorSummary(sessions.status, sessions.text), dataThrough: null } };
-    const rows = [...parseGa4DailyEvents(JSON.parse(events.text), eventsStart, end), ...parseGa4MonthlySessions(JSON.parse(sessions.text))];
+    const users = await postJson(url, token, ga4DailyApplyUsersBody(eventsStart, end));
+    if (!users.ok) return { rows: [], status: { source: "ga4", ok: false, message: googleErrorSummary(users.status, users.text), dataThrough: null } };
+    const rows = [
+      ...parseGa4DailyEvents(JSON.parse(events.text), eventsStart, end),
+      ...parseGa4DailyApplyUsers(JSON.parse(users.text), eventsStart, end),
+      ...parseGa4MonthlySessions(JSON.parse(sessions.text))
+    ];
     return { rows, status: { source: "ga4", ok: true, message: "ok", dataThrough: end } };
   } catch (error) {
     return { rows: [], status: { source: "ga4", ok: false, message: (error as Error).message.slice(0, 240), dataThrough: null } };
@@ -120,6 +128,7 @@ async function readGa4(eventsStart: string, end: string): Promise<{ rows: Snapsh
 function monthlyTotals(rows: SnapshotRow[]): Map<string, Map<string, number>> {
   const out = new Map<string, Map<string, number>>();
   for (const r of rows) {
+    if (r.metric === "outbound_apply_users") continue; // people are not additive across days
     const key = `${r.source}:${r.metric}`;
     const month = r.period.slice(0, 7);
     const inner = out.get(month) ?? new Map<string, number>();
