@@ -96,6 +96,23 @@ export function ga4DailyEventsBody(startDate: string, endDate: string): Record<s
   };
 }
 
+/**
+ * People (GA4 users) who clicked «postular» at least once that day. Every
+ * such person makes the site's own counter add at least 1 (it counts once
+ * per posting and tab), so the counter must not fall below this number;
+ * GA4's click count can exceed it legitimately (repeated clicks). Users are
+ * not additive across days: stored per day, never summed.
+ */
+export function ga4DailyApplyUsersBody(startDate: string, endDate: string): Record<string, unknown> {
+  return {
+    dateRanges: [{ startDate, endDate }],
+    dimensions: [{ name: "date" }],
+    metrics: [{ name: "totalUsers" }],
+    dimensionFilter: { filter: { fieldName: "eventName", stringFilter: { matchType: "EXACT", value: "outbound_apply" } } },
+    limit: 1000
+  };
+}
+
 export function ga4MonthlySessionsBody(startDate: string, endDate: string): Record<string, unknown> {
   return {
     dateRanges: [{ startDate, endDate }],
@@ -125,6 +142,23 @@ export function parseGa4DailyEvents(json: unknown, startDate: string, endDate: s
   return daysBetween(startDate, endDate).flatMap((day) =>
     GA4_EVENTS.map((event) => ({ periodType: "day" as const, period: day, source: "ga4" as const, metric: event, value: counts.get(`${day}|${event}`) ?? 0 }))
   );
+}
+
+export function parseGa4DailyApplyUsers(json: unknown, startDate: string, endDate: string): SnapshotRow[] {
+  const users = new Map<string, number>();
+  for (const row of (json as Ga4Response)?.rows ?? []) {
+    const day = ga4Day(row.dimensionValues?.[0]?.value ?? "");
+    const value = Number(row.metricValues?.[0]?.value);
+    if (!day || !Number.isFinite(value)) continue;
+    users.set(day, Math.round(value));
+  }
+  return daysBetween(startDate, endDate).map((day) => ({
+    periodType: "day" as const,
+    period: day,
+    source: "ga4" as const,
+    metric: "outbound_apply_users",
+    value: users.get(day) ?? 0
+  }));
 }
 
 export function parseGa4MonthlySessions(json: unknown): SnapshotRow[] {

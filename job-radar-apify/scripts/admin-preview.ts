@@ -43,7 +43,8 @@ const BLOCKS = [
   "site-feedback",
   "signup-attribution",
   "employer-stats",
-  "employer-leads"
+  "employer-leads",
+  "measurement-snapshots"
 ];
 
 // Obviously invented names: nothing here may look like a real company's figures.
@@ -105,6 +106,29 @@ async function seed(client: pg.Client): Promise<void> {
     `INSERT INTO employer_daily_stats (day, country, dim_type, dim_key, metric, count)
      SELECT * FROM unnest($1::date[], $2::varchar[], $3::varchar[], $4::varchar[], $5::varchar[], $6::int[])`,
     [0, 1, 2, 3, 4, 5].map((c) => rows.map((r) => r[c]))
+  );
+
+  // Historial: synthetic GA4 rows for the last complete days, so the daily
+  // comparison renders. The last day has the own counter below the GA4
+  // people (⚠); the others have more GA4 clicks than the counter (repeated
+  // clicks) but not more people (✓).
+  const totals = new Map<string, number>();
+  for (const r of rows) if (r[2] === "total" && r[4] === "outbound_apply") totals.set(r[0], (totals.get(r[0]) ?? 0) + r[5]);
+  const snapshots: Array<[string, string, string, number]> = [];
+  for (let i = 1; i <= 10; i++) {
+    const day = new Date(today.getTime() - i * 86400000).toISOString().slice(0, 10);
+    const server = totals.get(day) ?? 0;
+    const people = i === 1 ? server + 3 : Math.max(0, server - 2 - (i % 3));
+    snapshots.push([day, "ga4", "outbound_apply", server + 5 + (i % 4)], [day, "ga4", "outbound_apply_users", people], [day, "ga4", "view_job", server * 9]);
+  }
+  await client.query(
+    `INSERT INTO measurement_snapshots (period_type, period, source, metric, value)
+     SELECT 'day', * FROM unnest($1::date[], $2::varchar[], $3::varchar[], $4::bigint[])`,
+    [0, 1, 2, 3].map((c) => snapshots.map((r) => r[c]))
+  );
+  await client.query(
+    `INSERT INTO measurement_sources (source, ok, message, data_through, checked_at)
+     VALUES ('ga4', true, 'ok', CURRENT_DATE - 1, NOW())`
   );
 
   // [utm_source, referrer host]; null/null with a path = direct, no path = no first touch.

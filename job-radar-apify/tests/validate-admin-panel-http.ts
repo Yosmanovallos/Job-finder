@@ -234,16 +234,19 @@ async function main() {
         pool,
         [
           ...[3, 2, 1].map((d) => ({ periodType: "day" as const, period: day(d), source: "ga4" as const, metric: "outbound_apply", value: d === 1 ? 30 : 33 })),
+          // People who clicked (GA4 users): day(2) has none stored (older rows) -> «sin dato».
+          { periodType: "day" as const, period: day(3), source: "ga4" as const, metric: "outbound_apply_users", value: 9 },
+          { periodType: "day" as const, period: day(1), source: "ga4" as const, metric: "outbound_apply_users", value: 12 },
           { periodType: "month" as const, period: "2026-11-01", source: "ga4" as const, metric: "sessions", value: 7000 }
         ],
         [{ source: "ga4", ok: true, message: "ok", dataThrough: day(1) }]
       );
-      const cmp = (await (await fetch(`${BASE_URL}/api/panel/history`, auth)).json()) as History & { comparison: { days: { day: string; serverApply: number; ga4Apply: number; partial: boolean }[] } };
+      const cmp = (await (await fetch(`${BASE_URL}/api/panel/history`, auth)).json()) as History & { comparison: { days: { day: string; serverApply: number; ga4Apply: number; ga4ApplyUsers: number | null; partial: boolean }[] } };
       assert.equal(cmp.ga4.mode, "auto");
       assert.equal(cmp.months.find((m) => m.month === "2026-11")?.ga4Sessions, 7000, "sesiones del total mensual de GA4");
       assert.deepEqual(
-        cmp.comparison.days.map((d) => [d.day, d.serverApply, d.ga4Apply, d.partial]),
-        [[day(3), 5, 33, true], [day(2), 42, 33, false], [day(1), 10, 30, false]],
+        cmp.comparison.days.map((d) => [d.day, d.serverApply, d.ga4Apply, d.ga4ApplyUsers, d.partial]),
+        [[day(3), 5, 33, 9, true], [day(2), 42, 33, null, false], [day(1), 10, 30, 12, false]],
         "CO+VE sumados, primer día marcado incompleto, hoy excluido"
       );
       await pool.query(`DELETE FROM employer_daily_stats WHERE dim_type = 'total'`);

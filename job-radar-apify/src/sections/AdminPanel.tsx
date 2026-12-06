@@ -477,7 +477,7 @@ interface HistoryPayload {
   months: { month: string; gscClicks: number | null; gscImpressions: number | null; ga4Sessions: number | null; ga4ApplyClicks: number | null }[];
   comparison: {
     firstServerDay: string | null;
-    days: { day: string; serverApply: number; ga4Apply: number; serverViews: number; ga4Views: number; partial: boolean }[];
+    days: { day: string; serverApply: number; ga4Apply: number; ga4ApplyUsers: number | null; serverViews: number; ga4Views: number; partial: boolean }[];
   } | null;
 }
 
@@ -561,7 +561,7 @@ function HistorySection({ token }: { token: string }) {
       </Card>
       <Card
         title="Comparación diaria: contador propio y GA4"
-        note="Días completos (hora de Bogotá). Clics para postularse: el contador propio debería quedar igual o por encima de GA4, porque GA4 no ve a quien bloquea anuncios o rechaza cookies; un día por debajo se marca para revisar. Vistas: no son comparables uno a uno (el contador propio cuenta cada vacante una vez por pestaña; GA4 cuenta cada apertura), se muestran solo como referencia."
+        note="Días completos (hora de Bogotá). El contador propio cuenta cada vacante una vez por pestaña; GA4 cuenta cada clic, así que con clics repetidos GA4 puede quedar por encima sin que haya error. Lo que no puede pasar: que el contador propio quede por debajo de las personas que hicieron clic según GA4 (cada una suma al menos 1); ese día se marca para revisar. Vistas: no son comparables uno a uno, se muestran solo como referencia."
       >
         {h.comparison === null ? (
           <p className="text-sm text-muted-foreground">
@@ -578,6 +578,7 @@ function HistorySection({ token }: { token: string }) {
                   <th className="py-2 pr-3 font-medium">Día</th>
                   <th className="py-2 pl-3 text-right font-medium">Clics postular · propio</th>
                   <th className="py-2 pl-3 text-right font-medium">Clics postular · GA4</th>
+                  <th className="py-2 pl-3 text-right font-medium">Personas que hicieron clic · GA4</th>
                   <th className="py-2 pl-3 font-medium">Revisión</th>
                   <th className="py-2 pl-3 text-right font-medium">Vistas · propio</th>
                   <th className="py-2 pl-3 text-right font-medium">Vistas · GA4</th>
@@ -585,17 +586,20 @@ function HistorySection({ token }: { token: string }) {
               </thead>
               <tbody>
                 {h.comparison.days.map((d) => {
-                  const low = !d.partial && d.serverApply < d.ga4Apply;
+                  const low = !d.partial && d.ga4ApplyUsers !== null && d.serverApply < d.ga4ApplyUsers;
                   return (
                     <tr key={d.day} className="border-b border-border">
                       <td className="py-2 pr-3 text-foreground">{fmtDay(d.day, true)}</td>
                       <td className={cell}><span className="tabular-nums text-foreground">{numberFmt.format(d.serverApply)}</span></td>
                       <td className={cell}><span className="tabular-nums text-foreground">{numberFmt.format(d.ga4Apply)}</span></td>
+                      <td className={cell}><span className="tabular-nums text-foreground">{d.ga4ApplyUsers === null ? "—" : numberFmt.format(d.ga4ApplyUsers)}</span></td>
                       <td className="py-2 pl-3 text-xs">
                         {d.partial ? (
                           <span className="text-muted-foreground">día incompleto (el contador empezó ese día)</span>
                         ) : low ? (
-                          <span className="rounded-full bg-gold-1/30 px-2 py-0.5 text-gold-ink">⚠ propio por debajo de GA4</span>
+                          <span className="rounded-full bg-gold-1/30 px-2 py-0.5 text-gold-ink">⚠ propio por debajo de las personas de GA4</span>
+                        ) : d.ga4ApplyUsers === null ? (
+                          <span className="text-muted-foreground">sin dato de personas</span>
                         ) : (
                           <span className="text-primary">✓ coherente</span>
                         )}

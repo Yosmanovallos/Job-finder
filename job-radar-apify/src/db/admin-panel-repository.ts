@@ -493,7 +493,7 @@ export interface HistoryData {
   /** Server counters vs GA4, complete Bogotá days only; null until GA4 is read automatically. */
   comparison: {
     firstServerDay: string | null;
-    days: { day: string; serverApply: number; ga4Apply: number; serverViews: number; ga4Views: number; partial: boolean }[];
+    days: { day: string; serverApply: number; ga4Apply: number; ga4ApplyUsers: number | null; serverViews: number; ga4Views: number; partial: boolean }[];
   } | null;
 }
 
@@ -561,7 +561,7 @@ export async function readHistory(): Promise<HistoryData> {
           `SELECT to_char(MIN(day), 'YYYY-MM-DD') AS first_day FROM employer_daily_stats WHERE dim_type = 'total'`
         );
         const firstServerDay = first.rows[0]?.first_day ?? null;
-        const { rows } = await client.query<{ day: string; server_apply: number; ga4_apply: number; server_views: number; ga4_views: number }>(
+        const { rows } = await client.query<{ day: string; server_apply: number; ga4_apply: number; ga4_apply_users: number; server_views: number; ga4_views: number }>(
           `WITH days AS (
              SELECT generate_series($1::date - $2::int, $1::date - 1, interval '1 day')::date AS day
            )
@@ -569,6 +569,7 @@ export async function readHistory(): Promise<HistoryData> {
                   COALESCE((SELECT SUM(count) FROM employer_daily_stats s WHERE s.day = d.day AND s.dim_type = 'total' AND s.metric = 'outbound_apply'), 0)::int AS server_apply,
                   COALESCE((SELECT SUM(count) FROM employer_daily_stats s WHERE s.day = d.day AND s.dim_type = 'total' AND s.metric = 'job_view'), 0)::int AS server_views,
                   COALESCE((SELECT value FROM measurement_snapshots m WHERE m.period_type = 'day' AND m.period = d.day AND m.source = 'ga4' AND m.metric = 'outbound_apply'), -1)::int AS ga4_apply,
+                  COALESCE((SELECT value FROM measurement_snapshots m WHERE m.period_type = 'day' AND m.period = d.day AND m.source = 'ga4' AND m.metric = 'outbound_apply_users'), -1)::int AS ga4_apply_users,
                   COALESCE((SELECT SUM(value) FROM measurement_snapshots m WHERE m.period_type = 'day' AND m.period = d.day AND m.source = 'ga4' AND m.metric IN ('view_job', 'select_job')), -1)::int AS ga4_views
              FROM days d
             ORDER BY d.day`,
@@ -581,6 +582,7 @@ export async function readHistory(): Promise<HistoryData> {
             day: r.day,
             serverApply: r.server_apply,
             ga4Apply: r.ga4_apply,
+            ga4ApplyUsers: r.ga4_apply_users >= 0 ? r.ga4_apply_users : null,
             serverViews: r.server_views,
             ga4Views: Math.max(0, r.ga4_views),
             partial: r.day === firstServerDay
