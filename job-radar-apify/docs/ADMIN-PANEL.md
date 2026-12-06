@@ -69,18 +69,46 @@ dueño guarde `ADMIN_USER_ID` en Render.
     (búsqueda)»; `google_jobs_apply` es «Google Empleos».
   - Cuenta todas las cuentas (antes se cortaba en 12 filas). La prueba HTTP
     comprueba que canales más «Sin dato» suman el total.
-- **Historial** (`/admin/historial`):
-  - Clics e impresiones de Search Console, y sesiones y clics para
-    postularse de GA4, por mes.
-  - Las cifras están copiadas a mano de las pantallas de Google en
-    `src/lib/traffic-history.ts`, con la fecha de lectura y de corte de
-    cada fuente.
-  - Nunca se suman entre sí ni con los contadores propios.
-  - «Impresiones» son apariciones en Google, no visitas.
-  - El evento `outbound_apply` de GA4 existe desde el 2026-09-26; antes
-    figura «sin medir».
-  - Para agregar un mes: leer las mismas pantallas con los mismos rangos y
-    añadir una fila.
+- **Historial** (`/admin/historial`): clics e impresiones de Search Console,
+  y sesiones y clics para postularse de GA4, por mes, más una comparación
+  diaria entre el contador propio y GA4.
+  - **Automático.** `.github/workflows/measurement-sync.yml` corre cada día a
+    las 07:30 de Bogotá. Llama a `scripts/sync-measurements.ts`, que lee las
+    API oficiales con la cuenta de servicio
+    `indexing-bot@job-finder-503421.iam.gserviceaccount.com` y guarda los
+    totales del sitio en `measurement_snapshots` y `measurement_sources`.
+    - Cada corrida vuelve a leer los últimos días y **reemplaza** los valores;
+      repetirla no duplica nada.
+    - El servidor web solo lee esas tablas y nunca llama a Google.
+  - **Mientras una fuente no tenga datos automáticos**, el panel muestra la
+    copia manual de `src/lib/traffic-history.ts` con la etiqueta «copia
+    manual», y el error de la última lectura si la hubo. Nunca mezcla fuentes
+    en silencio.
+  - **Reglas.**
+    - Search Console usa la hora del Pacífico: se muestra por mes, nunca se
+      compara día a día.
+    - Las sesiones de GA4 salen del total mensual de GA4, no de sumar días.
+    - «Impresiones» son apariciones en Google, no visitas.
+    - El evento `outbound_apply` de GA4 existe desde el 2026-09-26.
+  - **Comparación diaria** (días completos, hora de Bogotá):
+    - Clics para postularse: el contador propio debería quedar igual o por
+      encima de GA4, porque GA4 no ve bloqueadores. Un día por debajo se marca
+      para revisar.
+    - Vistas: se muestran como referencia y no son comparables uno a uno.
+  - **Para encenderlo** (pasos del dueño):
+    1. Aprobar el SQL del bloque `measurement-snapshots` de `schema.sql` y
+       correr `measurement-sync.yml` en modo `migrate-dry-run` y luego en
+       `migrate`.
+    2. Para GA4:
+       - Activar «Google Analytics Data API» en el proyecto de Google Cloud
+         de la cuenta de servicio.
+       - Agregar la cuenta de servicio como «Lector» en GA4 → Administrar →
+         Acceso a la propiedad.
+    3. La primera corrida con las tablas vacías carga todo desde el
+       2026-07-01.
+  - **Comprobado el 2026-12-06** en modo simulación con la API real: julio a
+    noviembre dan exactamente las cifras copiadas a mano de la pantalla de
+    Search Console.
 - **Empresas**:
   - Ranking de empresas, ciudades y cargos (CO y VE; 7, 30 o 90 días).
   - Detalle de una empresa: totales, gráficas por día, su participación en

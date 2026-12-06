@@ -1,0 +1,76 @@
+name: Measurement Sync
+
+# Owner panel «Historial» (job-radar-apify/scripts/sync-measurements.ts):
+# reads Search Console and GA4 through their official APIs once a day and
+# stores site totals in measurement_snapshots. The web server only reads
+# that table and never calls Google. Read-only towards Google.
+#
+# Modes (manual): dry-run reads and prints, writes nothing. migrate-dry-run
+# and migrate create the two tables (owner-approved SQL, schema.sql block
+# measurement-snapshots), never on the schedule. sync-backfill reloads
+# everything since 2026-07-01. The schedule runs `sync`, which re-reads the
+# last days and replaces their values (never adds), so reruns are safe.
+
+on:
+  schedule:
+    - cron: "30 12 * * *" # 07:30 Bogotá: Google has published the previous days
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run | sync | sync-backfill | migrate-dry-run | migrate"
+        type: choice
+        default: dry-run
+        options:
+          - dry-run
+          - sync
+          - sync-backfill
+          - migrate-dry-run
+          - migrate
+
+permissions:
+  contents: read
+
+concurrency:
+  group: measurement-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24.18.0"
+          package-manager-cache: false
+
+      - name: Install Dependencies
+        run: |
+          cd job-radar-apify
+          npm ci || npm install
+
+      - name: Run
+        env:
+          MODE: ${{ github.event_name == 'schedule' && 'sync' || inputs.mode }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GOOGLE_INDEXING_CLIENT_EMAIL: ${{ secrets.GOOGLE_INDEXING_CLIENT_EMAIL }}
+          GOOGLE_INDEXING_PRIVATE_KEY: ${{ secrets.GOOGLE_INDEXING_PRIVATE_KEY }}
+        run: |
+          cd job-radar-apify
+          set -o pipefail
+          case "$MODE" in
+            dry-run)         cmd="npx tsx scripts/sync-measurements.ts --backfill" ;;
+            sync)            cmd="npx tsx scripts/sync-measurements.ts --execute --allow-remote-db" ;;
+            sync-backfill)   cmd="npx tsx scripts/sync-measurements.ts --execute --backfill --allow-remote-db" ;;
+            migrate-dry-run) cmd="npx tsx scripts/migrate-measurement-snapshots.ts --dry-run --allow-remote-db" ;;
+            migrate)         cmd="npx tsx scripts/migrate-measurement-snapshots.ts --allow-remote-db" ;;
+            *) echo "modo desconocido: $MODE"; exit 1 ;;
+          esac
+          echo "## Measurement sync — $MODE" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          $cmd 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

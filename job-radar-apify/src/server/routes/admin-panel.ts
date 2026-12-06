@@ -1,12 +1,12 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { adminPanelEnabled, bearerToken, isAdminPanelPath, isOwnerAuthId, isPreviewBearer } from "../../lib/admin-access.js";
 export { isAdminPanelPath } from "../../lib/admin-access.js";
-import { TRAFFIC_HISTORY } from "../../lib/traffic-history.js";
 import {
   readCompanies,
   readCompany,
   readLeads,
   readOverview,
+  readHistory,
   readProblems,
   readSignups,
   type Country
@@ -113,7 +113,7 @@ export async function handleAdminPanelRoute(req: IncomingMessage, res: ServerRes
         return true;
       }
       case "/api/panel/history":
-        sendJson(res, 200, TRAFFIC_HISTORY);
+        sendJson(res, 200, await readHistory());
         return true;
       case "/api/panel/companies":
         sendJson(res, 200, { data: await readCompanies(country(params), days(params), 50) });

@@ -460,28 +460,54 @@ function SignupsSection({ token }: { token: string }) {
   );
 }
 
+interface HistorySource {
+  mode: "auto" | "manual";
+  ok: boolean | null;
+  message: string | null;
+  dataThrough: string | null;
+  checkedAt: string | null;
+}
 interface HistoryPayload {
-  readAt: string;
+  today: string;
+  gsc: HistorySource;
+  ga4: HistorySource;
+  manualReadAt: string;
   gscFirstDay: string;
   ga4ApplyFirstDay: string;
-  months: {
-    month: string;
-    gscThrough?: string;
-    ga4Through?: string;
-    gscClicks: number | null;
-    gscImpressions: number | null;
-    ga4Sessions: number | null;
-    ga4ApplyClicks: number | null;
-  }[];
+  months: { month: string; gscClicks: number | null; gscImpressions: number | null; ga4Sessions: number | null; ga4ApplyClicks: number | null }[];
+  comparison: {
+    firstServerDay: string | null;
+    days: { day: string; serverApply: number; ga4Apply: number; serverViews: number; ga4Views: number; partial: boolean }[];
+  } | null;
 }
 
 function HistoryBar({ value, max, color }: { value: number | null; max: number; color: string }) {
-  if (value === null) return <span className="text-muted-foreground">sin medir</span>;
+  if (value === null) return <span className="text-muted-foreground">—</span>;
   return (
     <span className="flex items-center justify-end gap-2">
       <span className="hidden h-2 rounded-full sm:inline-block" style={{ width: `${Math.max(2, (value / Math.max(1, max)) * 90)}px`, background: color }} />
       <span className="tabular-nums text-foreground">{numberFmt.format(value)}</span>
     </span>
+  );
+}
+
+/** Where a column's numbers come from, and how fresh they are. */
+function SourceLine({ name, s, manualReadAt, manualThrough }: { name: string; s: HistorySource; manualReadAt: string; manualThrough: string }) {
+  const failed = s.ok === false;
+  return (
+    <li className="flex flex-wrap items-baseline gap-x-2 text-sm">
+      <span className="font-medium text-foreground">{name}:</span>
+      {s.mode === "auto" ? (
+        <span className="text-foreground/80">automático (lectura diaria de la API de Google), datos hasta el {s.dataThrough ? fmtDay(s.dataThrough, true) : "—"}.</span>
+      ) : (
+        <span className="text-foreground/80">copia manual de las pantallas de Google del {fmtDay(manualReadAt, true)}, datos hasta el {fmtDay(manualThrough, true)}.</span>
+      )}
+      {failed && (
+        <span className="rounded-full bg-gold-1/30 px-2 py-0.5 text-xs text-gold-ink">
+          Última lectura automática falló{s.checkedAt ? ` (${fmtDay(s.checkedAt.slice(0, 10), true)})` : ""}: {s.message}
+        </span>
+      )}
+    </li>
   );
 }
 
@@ -491,12 +517,19 @@ function HistorySection({ token }: { token: string }) {
   const h = load.data;
   const max = (key: "gscClicks" | "gscImpressions" | "ga4Sessions" | "ga4ApplyClicks") => Math.max(1, ...h.months.map((m) => m[key] ?? 0));
   const cell = "py-2 pl-3 text-right";
+  const current = h.today.slice(0, 7);
   return (
     <div className="space-y-5">
-      <p className="rounded-xl bg-background px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-        Cifras copiadas tal cual de Google Search Console y Google Analytics (GA4) el {fmtDay(h.readAt, true)}. Son mediciones distintas: no se suman
-        entre sí ni con los contadores propios del Resumen, que empezaron el 5 de diciembre de 2026. Sin estimaciones.
-      </p>
+      <Card title="De dónde salen estas cifras">
+        <ul className="space-y-1.5">
+          <SourceLine name="Search Console" s={h.gsc} manualReadAt={h.manualReadAt} manualThrough="2026-12-04" />
+          <SourceLine name="GA4" s={h.ga4} manualReadAt={h.manualReadAt} manualThrough="2026-12-05" />
+        </ul>
+        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+          Son mediciones distintas: no se suman entre sí ni con los contadores propios del Resumen (desde el 5 de diciembre de 2026). Sin
+          estimaciones. Search Console usa la hora del Pacífico de EE. UU., por eso se muestra por mes y no se compara día a día.
+        </p>
+      </Card>
       <Card title="Tráfico por mes">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -514,11 +547,7 @@ function HistorySection({ token }: { token: string }) {
                 <tr key={m.month} className="border-b border-border">
                   <td className="py-2 pr-3 text-foreground">
                     {fmtMonth(m.month)}
-                    {(m.gscThrough || m.ga4Through) && (
-                      <span className="block text-xs text-muted-foreground">
-                        parcial: Search Console hasta el {fmtDay(m.gscThrough ?? m.ga4Through ?? "")}, GA4 hasta el {fmtDay(m.ga4Through ?? m.gscThrough ?? "")}
-                      </span>
-                    )}
+                    {m.month === current && <span className="block text-xs text-muted-foreground">mes en curso</span>}
                   </td>
                   <td className={cell}><HistoryBar value={m.gscClicks} max={max("gscClicks")} color="hsl(var(--primary))" /></td>
                   <td className={cell}><HistoryBar value={m.gscImpressions} max={max("gscImpressions")} color="hsl(var(--muted-foreground))" /></td>
@@ -530,12 +559,64 @@ function HistorySection({ token }: { token: string }) {
           </table>
         </div>
       </Card>
+      <Card
+        title="Comparación diaria: contador propio y GA4"
+        note="Días completos (hora de Bogotá). Clics para postularse: el contador propio debería quedar igual o por encima de GA4, porque GA4 no ve a quien bloquea anuncios o rechaza cookies; un día por debajo se marca para revisar. Vistas: no son comparables uno a uno (el contador propio cuenta cada vacante una vez por pestaña; GA4 cuenta cada apertura), se muestran solo como referencia."
+      >
+        {h.comparison === null ? (
+          <p className="text-sm text-muted-foreground">
+            Aparece cuando GA4 se lea automáticamente. Falta activar la API de Google Analytics en el proyecto de la cuenta de servicio y darle
+            acceso de «Lector» en GA4.
+          </p>
+        ) : h.comparison.days.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Todavía no hay días medidos por ambos lados.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th className="py-2 pr-3 font-medium">Día</th>
+                  <th className="py-2 pl-3 text-right font-medium">Clics postular · propio</th>
+                  <th className="py-2 pl-3 text-right font-medium">Clics postular · GA4</th>
+                  <th className="py-2 pl-3 font-medium">Revisión</th>
+                  <th className="py-2 pl-3 text-right font-medium">Vistas · propio</th>
+                  <th className="py-2 pl-3 text-right font-medium">Vistas · GA4</th>
+                </tr>
+              </thead>
+              <tbody>
+                {h.comparison.days.map((d) => {
+                  const low = !d.partial && d.serverApply < d.ga4Apply;
+                  return (
+                    <tr key={d.day} className="border-b border-border">
+                      <td className="py-2 pr-3 text-foreground">{fmtDay(d.day, true)}</td>
+                      <td className={cell}><span className="tabular-nums text-foreground">{numberFmt.format(d.serverApply)}</span></td>
+                      <td className={cell}><span className="tabular-nums text-foreground">{numberFmt.format(d.ga4Apply)}</span></td>
+                      <td className="py-2 pl-3 text-xs">
+                        {d.partial ? (
+                          <span className="text-muted-foreground">día incompleto (el contador empezó ese día)</span>
+                        ) : low ? (
+                          <span className="rounded-full bg-gold-1/30 px-2 py-0.5 text-gold-ink">⚠ propio por debajo de GA4</span>
+                        ) : (
+                          <span className="text-primary">✓ coherente</span>
+                        )}
+                      </td>
+                      <td className={cell}><span className="tabular-nums text-foreground/80">{numberFmt.format(d.serverViews)}</span></td>
+                      <td className={cell}><span className="tabular-nums text-foreground/80">{numberFmt.format(d.ga4Views)}</span></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
       <Card title="Qué significa cada columna">
         <ul className="list-disc space-y-1.5 pl-5 text-sm text-foreground/80">
           <li><strong>Clics desde Google</strong> (Search Console): personas que llegaron desde la Búsqueda de Google. Datos desde el {fmtDay(h.gscFirstDay, true)}.</li>
           <li><strong>Apariciones en Google</strong> (Search Console, «impresiones»): veces que el sitio salió en los resultados. No son visitas.</li>
-          <li><strong>Visitas</strong> (GA4, sesiones de todos los canales). GA4 cuenta de menos: no ve a quien bloquea anuncios o rechaza cookies.</li>
-          <li><strong>Clics para postularse</strong> (GA4, evento outbound_apply): clics hacia la fuente; no es una postulación confirmada. El evento existe desde el {fmtDay(h.ga4ApplyFirstDay, true)}; antes figura «sin medir».</li>
+          <li><strong>Visitas</strong> (GA4, sesiones de todos los canales, total mensual de GA4). GA4 cuenta de menos: no ve a quien bloquea anuncios o rechaza cookies.</li>
+          <li><strong>Clics para postularse</strong> (GA4, evento outbound_apply): clics hacia la fuente; no es una postulación confirmada. El evento existe desde el {fmtDay(h.ga4ApplyFirstDay, true)}; antes figura «—».</li>
+          <li>«—» en un mes reciente: la fuente todavía no tiene dato de ese mes.</li>
         </ul>
       </Card>
     </div>

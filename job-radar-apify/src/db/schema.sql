@@ -1111,3 +1111,34 @@ CREATE INDEX IF NOT EXISTS idx_employer_leads_created
 ALTER TABLE employer_leads ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON employer_leads FROM anon, authenticated;
 -- END employer-leads
+
+-- BEGIN measurement-snapshots
+-- Panel del dueño, «Historial»: cifras de Search Console y GA4 leídas por
+-- sus APIs oficiales (scripts/sync-measurements.ts, programado en
+-- .github/workflows/measurement-sync.yml). Aditivo e idempotente; lo aplica
+-- scripts/migrate-measurement-snapshots.ts. Solo totales del sitio por día o
+-- por mes: nada de personas. Cada corrida reemplaza el valor del periodo
+-- (nunca suma), así repetirla no duplica nada. El servidor web solo lee.
+CREATE TABLE IF NOT EXISTS measurement_snapshots (
+    period_type VARCHAR(5) NOT NULL CHECK (period_type IN ('day', 'month')),
+    period      DATE NOT NULL,
+    source      VARCHAR(8) NOT NULL CHECK (source IN ('gsc', 'ga4')),
+    metric      VARCHAR(32) NOT NULL,
+    value       BIGINT NOT NULL CHECK (value >= 0),
+    fetched_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (period_type, period, source, metric)
+);
+ALTER TABLE measurement_snapshots ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON measurement_snapshots FROM anon, authenticated;
+-- Estado de la última lectura de cada fuente: el panel muestra el error
+-- (por ejemplo «GA4: sin acceso») junto a las cifras, nunca en silencio.
+CREATE TABLE IF NOT EXISTS measurement_sources (
+    source       VARCHAR(8) PRIMARY KEY CHECK (source IN ('gsc', 'ga4')),
+    ok           BOOLEAN NOT NULL,
+    message      VARCHAR(300) NOT NULL,
+    data_through DATE,
+    checked_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE measurement_sources ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON measurement_sources FROM anon, authenticated;
+-- END measurement-snapshots
