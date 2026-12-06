@@ -48,6 +48,8 @@ const PublicInfoPage = lazy(() => import("./sections/PublicInfoPage.js"));
 const MarketReportPage = lazy(() => import("./sections/MarketReportPage.js"));
 const Opiniones = lazy(() => import("./sections/Opiniones.js"));
 const ParaEmpresas = lazy(() => import("./sections/ParaEmpresas.js"));
+// Owner-only panel (server answers 404 unless ADMIN_USER_ID is set).
+const AdminPanel = lazy(() => import("./sections/AdminPanel.js"));
 // /guias (adsense-readiness F3): only routed while GUIDES_ENABLED is on.
 const GuidesIndex = lazy(() => import("./sections/Guides.js").then((module) => ({ default: module.GuidesIndex })));
 const GuidePage = lazy(() => import("./sections/Guides.js").then((module) => ({ default: module.GuidePage })));
@@ -101,6 +103,8 @@ function AppRoutes() {
     // effect replay from creating a duplicate initial view.
     if (lastPageViewPath.current === path) return;
     lastPageViewPath.current = path;
+    // The owner's panel is not site traffic: never sent to GA4.
+    if (path === "/admin" || path.startsWith("/admin/")) return;
     const timer = window.setTimeout(() => trackPageView(path), 0);
     return () => window.clearTimeout(timer);
   }, [path]);
@@ -160,6 +164,7 @@ function AppRoutes() {
       <Route path="/privacy" element={<PublicInfoPage />} />
       {GUIDES_ENABLED ? <Route path="/guias" element={<GuidesIndex />} /> : null}
       {GUIDES_ENABLED ? <Route path="/guias/:slug" element={<GuidePage />} /> : null}
+      <Route path="/admin/*" element={<AdminPanel />} />
       <Route path="/herramientas" element={<ToolsIndex />} />
       <Route path="/herramientas/calculadora-de-liquidacion" element={<LiquidationToolPage />} />
       <Route path="/herramientas/calculadora-salario-neto" element={<NetSalaryToolPage />} />
@@ -262,6 +267,9 @@ export default function App() {
 // and the server's home render (src/server/home-ssr.tsx, StaticRouter) so
 // both produce the same tree for hydrateRoot.
 export function AppBody() {
+  // The owner's panel has its own header: no site chrome around it.
+  const { pathname } = useLocation();
+  const panel = pathname === "/admin" || pathname.startsWith("/admin/");
   return (
         <SavedJobsProvider>
         <ScrollToTop />
@@ -280,15 +288,15 @@ export function AppBody() {
             ProductFeaturesPricingFaq) already scope their own
             overflow-x-hidden locally instead. */}
         <div className="min-h-screen bg-background text-foreground font-sans">
-          <Header />
+          {!panel && <Header />}
           <RevealMain>
             <Suspense fallback={<RouteFallback />}>
               <AppRoutes />
             </Suspense>
           </RevealMain>
-          <Footer />
-          <BottomNav />
-          <FeedbackButton />
+          {!panel && <Footer />}
+          {!panel && <BottomNav />}
+          {!panel && <FeedbackButton />}
         </div>
         </SavedJobsProvider>
   );

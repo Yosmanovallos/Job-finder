@@ -35,6 +35,17 @@ function extractBearerToken(req: IncomingMessage): string | null {
 }
 
 /**
+ * Supabase auth id for a bearer token, verified against Supabase's auth
+ * server, WITHOUT touching Postgres (no getOrCreateUser upsert). Used only
+ * by the owner admin panel, which compares it to ADMIN_USER_ID.
+ */
+export async function verifyAuthUserId(token: string): Promise<string | null> {
+  const { data, error } = await supabaseServer.auth.getUser(token);
+  if (error || !data.user) return null;
+  return data.user.id;
+}
+
+/**
  * Verifies the Supabase JWT from the Authorization header against Supabase's
  * auth server — never trusts a client-supplied user id or tier — then
  * upserts/loads the matching Postgres row to resolve the real subscription tier.

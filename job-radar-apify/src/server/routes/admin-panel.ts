@@ -1,0 +1,131 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { adminPanelEnabled, bearerToken, isAdminPanelPath, isOwnerAuthId, isPreviewBearer } from "../../lib/admin-access.js";
+export { isAdminPanelPath } from "../../lib/admin-access.js";
+import {
+  readCompanies,
+  readCompany,
+  readLeads,
+  readOverview,
+  readProblems,
+  type Country
+} from "../../db/admin-panel-repository.js";
+
+// Owner admin panel: GET /admin[/...] (the SPA shell) and GET /api/panel/*.
+// See src/lib/admin-access.ts for who gets in. Off = real 404 for all of it.
+// Never cached, never indexed, never in the sitemap, OpenAPI, llms.txt or
+// any agent surface. Read-only: every endpoint is a GET over
+// src/db/admin-panel-repository.ts.
+
+export interface AdminPanelContext {
+  pathname: string;
+  method: string;
+  parsedUrl: URL;
+  loadIndexHtml: () => Promise<string>;
+  /** Supabase token -> auth id; injected so tests never call Supabase. */
+  verifyAuthUserId: (token: string) => Promise<string | null>;
+}
+
+const PRIVATE_HEADERS = {
+  "Cache-Control": "no-store, private",
+  "X-Robots-Tag": "noindex, nofollow",
+  "Referrer-Policy": "no-referrer"
+};
+const ALLOWED_DAYS = new Set([7, 30, 90]);
+/** Same id as index.html's gtag config. */
+export const GA_MEASUREMENT_ID = "G-QV1E0K4KZF";
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", ...PRIVATE_HEADERS });
+  res.end(JSON.stringify(body));
+}
+
+function notFound(res: ServerResponse): void {
+  sendJson(res, 404, { error: "No encontrado" });
+}
+
+function days(params: URLSearchParams): number {
+  const value = Number(params.get("days") || 30);
+  return ALLOWED_DAYS.has(value) ? value : 30;
+}
+
+function country(params: URLSearchParams): Country {
+  return params.get("country") === "VE" ? "VE" : "CO";
+}
+
+async function isOwner(req: IncomingMessage, ctx: AdminPanelContext): Promise<boolean> {
+  const token = bearerToken(req.headers.authorization);
+  if (!token) return false;
+  if (isPreviewBearer(token)) return true;
+  if (token.startsWith("preview:")) return false;
+  try {
+    return isOwnerAuthId(await ctx.verifyAuthUserId(token));
+  } catch {
+    return false;
+  }
+}
+
+/** Returns true when it answered; false lets the request fall through (panel off = ordinary 404). */
+export async function handleAdminPanelRoute(req: IncomingMessage, res: ServerResponse, ctx: AdminPanelContext): Promise<boolean> {
+  const { pathname, method, parsedUrl } = ctx;
+  if (!isAdminPanelPath(pathname) || !adminPanelEnabled()) return false;
+  if (method !== "GET" && method !== "HEAD") {
+    notFound(res);
+    return true;
+  }
+
+  // The page itself holds no data: every figure comes from /api/panel/*,
+  // which checks the owner on each call.
+  if (!pathname.startsWith("/api/")) {
+    // The owner's visits are not site traffic: GA's official opt-out flag
+    // runs before the inline gtag config, so no hit is ever sent from here.
+    const html = (await ctx.loadIndexHtml())
+      .replace("<head>", `<head><script>window["ga-disable-${GA_MEASUREMENT_ID}"]=true;</script>`)
+      .replace("</head>", '<meta name="robots" content="noindex, nofollow"></head>');
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", ...PRIVATE_HEADERS });
+    res.end(method === "HEAD" ? undefined : html);
+    return true;
+  }
+
+  if (!(await isOwner(req, ctx))) {
+    notFound(res);
+    return true;
+  }
+
+  const params = parsedUrl.searchParams;
+  try {
+    switch (pathname) {
+      case "/api/panel/me":
+        sendJson(res, 200, { admin: true });
+        return true;
+      case "/api/panel/overview":
+        sendJson(res, 200, await readOverview(days(params)));
+        return true;
+      case "/api/panel/companies":
+        sendJson(res, 200, { data: await readCompanies(country(params), days(params), 50) });
+        return true;
+      case "/api/panel/company": {
+        const slug = (params.get("slug") || "").trim();
+        if (!SLUG.test(slug) || slug.length > 160) {
+          sendJson(res, 400, { error: "Empresa inválida" });
+          return true;
+        }
+        sendJson(res, 200, { data: await readCompany(slug, country(params), days(params)) });
+        return true;
+      }
+      case "/api/panel/leads":
+        sendJson(res, 200, { data: await readLeads(200) });
+        return true;
+      case "/api/panel/problems":
+        sendJson(res, 200, await readProblems());
+        return true;
+      default:
+        notFound(res);
+        return true;
+    }
+  } catch (error) {
+    console.error(`[admin-panel] lectura fallida en ${pathname}: ${(error as Error)?.message || String(error)}`);
+    sendJson(res, 503, { error: "Datos no disponibles temporalmente" });
+    return true;
+  }
+}
