@@ -21,6 +21,7 @@ const suites: Record<string, string[]> = {
     "validate-employers-page.test.ts",
     "validate-employer-stats.test.ts",
     "validate-employer-programs.test.ts",
+    "validate-admin-panel.test.ts",
     "validate-test-safety.test.ts",
     "validate-stale-cache.test.ts",
     "validate-job-internal-links.test.ts",
@@ -115,6 +116,7 @@ const suites: Record<string, string[]> = {
     "validate-employer-leads-http.ts",
     "validate-employer-stats-http.ts",
     "validate-employer-programs-http.ts",
+    "validate-admin-panel-http.ts",
     "validate-job-modality.ts",
     "validate-search-narrowing.ts"
   ],
@@ -139,6 +141,7 @@ const suites: Record<string, string[]> = {
   "employer-leads": ["validate-employers-page.test.ts", "validate-employer-leads-http.ts"],
   "employer-stats": ["validate-employer-stats.test.ts", "validate-employer-stats-http.ts"],
   "employer-programs": ["validate-employer-programs.test.ts", "validate-employer-programs-http.ts"],
+  "admin-panel": ["validate-admin-panel.test.ts", "validate-admin-panel-http.ts"],
   baseline: ["validate-public-baseline.ts"],
   "adsense-audit": ["run-adsense-audit.ts"],
   "adsense-audit-baseline": ["validate-adsense-audit.ts"],

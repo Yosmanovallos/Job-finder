@@ -155,11 +155,12 @@ import {
   type CompanyJobsSnapshot
 } from "./lib/job-company-links.js";
 import { reputationLabel, reputationReviewText, reputationScoreText } from "./lib/reputation-labels.js";
-import { verifySession } from "./auth/verify-session.js";
+import { verifyAuthUserId, verifySession } from "./auth/verify-session.js";
 import { isNewAccount, parseFirstTouch, TIKTOK_SHORT_LINK_TARGET } from "./lib/first-touch.js";
 import { startPaymentCheckout } from "./payments/checkout.js";
 import { handleWompiWebhook } from "./payments/webhook.js";
 import { handleRunsRoute, isRunsRoute } from "./server/routes/runs.js";
+import { handleAdminPanelRoute, isAdminPanelPath } from "./server/routes/admin-panel.js";
 import {
   handleAgentReadinessRoute,
   sendStructuredApiError
@@ -1026,6 +1027,22 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   // 3. GET /api/runs (public-safe) + GET /api/admin/runs[/:id] (operator
   //    token) — persisted run observability, see server/routes/runs.ts (P2).
   if (isRunsRoute(pathname) && (await handleRunsRoute(req, res, { pathname, method, parsedUrl }))) {
+    return;
+  }
+
+  // Owner admin panel (src/lib/admin-access.ts): /admin and /api/panel/*.
+  // ADMIN_USER_ID unset = this never answers and both fall through to the
+  // ordinary 404, so production is byte-identical until the owner turns it on.
+  if (
+    isAdminPanelPath(pathname) &&
+    (await handleAdminPanelRoute(req, res, {
+      pathname,
+      method,
+      parsedUrl,
+      loadIndexHtml: async () => (await readStaticFile(path.join(PUBLIC_DIR, "index.html"))).toString("utf8"),
+      verifyAuthUserId
+    }))
+  ) {
     return;
   }
 
