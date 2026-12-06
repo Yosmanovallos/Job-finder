@@ -31,6 +31,10 @@ const EDITION_PATH = /^\/informes\/empleo-colombia-(\d{4})-(\d{2})$/;
 
 /** Smallest group the snapshot publishes: fewer vacancies than this is «menos de 10». */
 export const MARKET_MIN_CELL = 10;
+/** Owner's choice (2026-12-06): the report figures are CC BY 4.0. */
+export const MARKET_REPORT_LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
+export const MARKET_REPORT_LICENSE_TEXT =
+  "Licencia: puedes reutilizar estas cifras bajo Creative Commons Atribución 4.0 (CC BY 4.0), citando a BuscoTrabajo y enlazando este informe.";
 /** Minimum vacancies with a published salary (in one currency) before any salary figure is shown. */
 export const MARKET_MIN_SALARY_JOBS = 30;
 /** Same as the hub inventory guard (MIN_LISTING_JOBS_FOR_ADS / intentRobots). */
@@ -544,7 +548,7 @@ export function buildMarketReportContent(
       { heading: "Empresas que más publican", paragraphs: companyParagraphs },
       { heading: "Salarios publicados", paragraphs: salaryParagraphs },
       { heading: "Variación respecto al mes anterior", paragraphs: variationParagraphs },
-      { heading: "Metodología", paragraphs: snapshot.methodology, links: [{ label: "Metodología de BuscoTrabajo", href: "/metodologia" }] },
+      { heading: "Metodología", paragraphs: [...snapshot.methodology, MARKET_REPORT_LICENSE_TEXT], links: [{ label: "Metodología de BuscoTrabajo", href: "/metodologia" }] },
       {
         heading: "Límites de estos datos",
         paragraphs: [
@@ -633,7 +637,8 @@ export function marketReportBreadcrumbJsonLd(period: string | null, origin: stri
 /**
  * One edition as an Article (the page) about a Dataset (the frozen figures).
  * Dates are the edition's cutoff: the figures never change after it. Only
- * facts the snapshot holds: no license and no download that do not exist.
+ * facts the snapshot holds: no download that does not exist; the license is
+ * the owner's CC BY 4.0 choice, also stated on the page.
  */
 export function marketReportJsonLd(snapshot: MarketSnapshot, origin: string): Record<string, unknown>[] {
   const content = buildMarketReportContent(snapshot, null);
@@ -667,6 +672,7 @@ export function marketReportJsonLd(snapshot: MarketSnapshot, origin: string): Re
       url,
       inLanguage: "es-CO",
       isAccessibleForFree: true,
+      license: MARKET_REPORT_LICENSE_URL,
       creator: organization,
       publisher: organization,
       dateModified: snapshot.cutoff,
@@ -1088,7 +1094,7 @@ export function buildMarketCityReportContent(
       { heading: `Empresas que más publican en ${name}`, paragraphs: companyParagraphs },
       { heading: "Salarios publicados", paragraphs: salaryParagraphs },
       { heading: "Variación respecto al mes anterior", paragraphs: variationParagraphs },
-      { heading: "Metodología", paragraphs: edition.methodology, links: [{ label: "Metodología de BuscoTrabajo", href: "/metodologia" }] },
+      { heading: "Metodología", paragraphs: [...edition.methodology, MARKET_REPORT_LICENSE_TEXT], links: [{ label: "Metodología de BuscoTrabajo", href: "/metodologia" }] },
       {
         heading: "Límites de estos datos",
         paragraphs: [
@@ -1155,6 +1161,7 @@ export function marketCityReportJsonLd(edition: MarketCityEditions, city: Market
       url,
       inLanguage: "es-CO",
       isAccessibleForFree: true,
+      license: MARKET_REPORT_LICENSE_URL,
       creator: organization,
       publisher: organization,
       dateModified: edition.cutoff,
