@@ -39,9 +39,12 @@ IVA. BuscoTrabajo no debe ponerse precio hasta tener cifras propias de M2.
 
 ## 3. Texto de privacidad para el formulario (M3)
 
-Borrador en `PRIVACIDAD-CONTACTOS-EMPRESAS-BORRADOR.md`. Mientras no lo
-apruebes, `/para-empresas` solo muestra el correo y el formulario sigue
-apagado.
+✅ Hecho. Aprobado por el dueño el 2026-12-05 tal como estaba (conservación
+24 meses) y publicado en `/legal/privacidad` (PR #175). Tabla
+`employer_leads` migrada (RLS, sin permisos públicos) y
+`EMPLOYER_LEADS_ENABLED=true` en Render desde el 2026-12-06: el formulario de
+`/para-empresas` está encendido. Contactos: workflow `employer-leads-report`
+(sin datos personales); filas completas en Supabase.
 
 ## 4. Borradores de contacto a empresas (M5) — NO enviados
 
