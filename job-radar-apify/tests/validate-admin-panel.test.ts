@@ -128,3 +128,59 @@ test("real owner login path: only the configured Supabase id gets in (no databas
     }
   }
 });
+
+test("channels: same classifier as the signups report, folded into readable names, nothing dropped", async () => {
+  const { channelLabel, groupChannels } = await import("../src/lib/admin-channels.js");
+  const row = (o: Partial<{ path: string | null; referrer_host: string | null; utm_source: string | null; utm_medium: string | null }>) => ({
+    path: "/empleos/x",
+    referrer_host: null,
+    utm_source: null,
+    utm_medium: null,
+    ...o
+  });
+  assert.equal(channelLabel(row({ utm_source: "google_jobs_apply" })), "Google Empleos");
+  for (const host of ["google.com", "www.google.com", "google.com.co", "com.google.android.googlequicksearchbox"]) {
+    assert.equal(channelLabel(row({ referrer_host: host })), "Google (búsqueda)", host);
+  }
+  assert.equal(channelLabel(row({ referrer_host: "chatgpt.com" })), "ChatGPT");
+  assert.equal(channelLabel(row({ utm_source: "chatgpt.com" })), "ChatGPT");
+  assert.equal(channelLabel(row({ utm_source: "openai" })), "ChatGPT");
+  assert.equal(channelLabel(row({ referrer_host: "gemini.google.com" })), "Otra IA (Gemini, Perplexity, Copilot)");
+  assert.equal(channelLabel(row({})), "Directo o app (sin sitio de origen)");
+  assert.equal(channelLabel(row({ referrer_host: "www.jobleads.com" })), "jobleads.com");
+  assert.equal(channelLabel(row({ path: null })), null, "no first touch = Sin dato");
+
+  // 30 distinct hosts: every account is still counted (the old panel cut at 12 rows).
+  const rows = [
+    ...Array.from({ length: 30 }, (_, i) => row({ referrer_host: `site${i}.example.com` })),
+    row({ referrer_host: "google.com" }),
+    row({ referrer_host: "www.google.com" }),
+    row({ path: null })
+  ];
+  const grouped = groupChannels(rows);
+  assert.equal(grouped.unknown, 1);
+  assert.equal(grouped.channels.reduce((sum, c) => sum + c.users, 0) + grouped.unknown, rows.length);
+  assert.deepEqual(grouped.channels[0], { label: "Google (búsqueda)", users: 2 });
+});
+
+test("traffic history: months in order, real readings only, sources kept apart", async () => {
+  const { TRAFFIC_HISTORY } = await import("../src/lib/traffic-history.js");
+  const months = TRAFFIC_HISTORY.months.map((m) => m.month);
+  assert.deepEqual([...months].sort(), months, "oldest first");
+  assert.equal(new Set(months).size, months.length, "one row per month");
+  for (const m of TRAFFIC_HISTORY.months) {
+    assert.match(m.month, /^\d{4}-(0[1-9]|1[0-2])$/);
+    for (const v of [m.gscClicks, m.gscImpressions, m.ga4Sessions, m.ga4ApplyClicks]) {
+      assert.ok(v === null || (Number.isInteger(v) && v >= 0), `${m.month}: entero o sin medir`);
+    }
+    if (m.gscClicks !== null && m.gscImpressions !== null) assert.ok(m.gscClicks <= m.gscImpressions, "clics ≤ impresiones");
+    // GA4 outbound_apply did not exist before its first day: those months must say «sin medir», never 0.
+    if (`${m.month}-31` < TRAFFIC_HISTORY.ga4ApplyFirstDay) assert.equal(m.ga4ApplyClicks, null, m.month);
+  }
+  // The Search Console screen showed 4.28 mil clicks and 118 mil impressions in total.
+  const sum = (k: "gscClicks" | "gscImpressions") => TRAFFIC_HISTORY.months.reduce((s, m) => s + (m[k] ?? 0), 0);
+  assert.equal(sum("gscClicks"), 4279);
+  assert.equal(Math.round(sum("gscImpressions") / 1000), 118);
+  // GA4 Eventos, 1 jul–5 dic 2026, filtered to outbound_apply: 4.546.
+  assert.equal(TRAFFIC_HISTORY.months.reduce((s, m) => s + (m.ga4ApplyClicks ?? 0), 0), 4546);
+});

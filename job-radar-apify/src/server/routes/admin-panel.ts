@@ -1,12 +1,14 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { adminPanelEnabled, bearerToken, isAdminPanelPath, isOwnerAuthId, isPreviewBearer } from "../../lib/admin-access.js";
 export { isAdminPanelPath } from "../../lib/admin-access.js";
+import { TRAFFIC_HISTORY } from "../../lib/traffic-history.js";
 import {
   readCompanies,
   readCompany,
   readLeads,
   readOverview,
   readProblems,
+  readSignups,
   type Country
 } from "../../db/admin-panel-repository.js";
 
@@ -100,6 +102,18 @@ export async function handleAdminPanelRoute(req: IncomingMessage, res: ServerRes
         return true;
       case "/api/panel/overview":
         sendJson(res, 200, await readOverview(days(params)));
+        return true;
+      case "/api/panel/signups": {
+        const month = params.get("month");
+        if (month !== null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+          sendJson(res, 400, { error: "Mes inválido" });
+          return true;
+        }
+        sendJson(res, 200, { data: await readSignups(month) });
+        return true;
+      }
+      case "/api/panel/history":
+        sendJson(res, 200, TRAFFIC_HISTORY);
         return true;
       case "/api/panel/companies":
         sendJson(res, 200, { data: await readCompanies(country(params), days(params), 50) });

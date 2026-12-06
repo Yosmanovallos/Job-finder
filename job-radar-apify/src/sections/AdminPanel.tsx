@@ -35,6 +35,8 @@ const METRIC_COLOR: Record<Metric, string> = {
 
 const SECTIONS = [
   { path: "/admin", label: "Resumen" },
+  { path: "/admin/registros", label: "Registros" },
+  { path: "/admin/historial", label: "Historial" },
   { path: "/admin/empresas", label: "Empresas" },
   { path: "/admin/contactos", label: "Contactos de empresas" },
   { path: "/admin/problemas", label: "Problemas" }
@@ -45,6 +47,13 @@ const numberFmt = new Intl.NumberFormat("es-CO");
 const pctFmt = new Intl.NumberFormat("es-CO", { style: "percent", maximumFractionDigits: 1 });
 const dayFmt = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDayFmt = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const monthFmt = new Intl.DateTimeFormat("es-CO", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** "2026-11" -> "noviembre de 2026". */
+function fmtMonth(month: string): string {
+  const date = new Date(`${month}-01T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? month : monthFmt.format(date);
+}
 
 function fmtDay(day: string, long = false): string {
   const date = new Date(`${day}T00:00:00Z`);
@@ -364,8 +373,9 @@ function OverviewSection({ token }: { token: string }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Registros nuevos por día" note="Cuentas creadas por día (hora de Bogotá).">
           {o.users ? <DailyBars series={o.users.perDay} color="hsl(var(--primary))" label="Registros nuevos" /> : <Unavailable what="Usuarios" />}
+          <Link to="/admin/registros" className="mt-3 inline-block text-sm text-primary hover:underline">Ver por mes →</Link>
         </Card>
-        <Card title={`Por dónde llegaron (últimos ${days} días)`} note="Primer contacto de cada cuenta nueva: utm_source, si no el sitio que la refirió, si no «directo». Las cuentas anteriores a la medición no tienen dato.">
+        <Card title={`Por dónde llegaron (últimos ${days} días)`} note={CHANNEL_NOTE}>
           {o.channels ? (
             <ChannelBars channels={o.channels} unknown={o.channelsUnknown ?? 0} />
           ) : (
@@ -377,6 +387,161 @@ function OverviewSection({ token }: { token: string }) {
   );
 }
 
+const CHANNEL_NOTE =
+  "Primer contacto de cada cuenta nueva: la campaña (utm), si no el sitio que la envió, si no «directo o app». Mismas reglas que el informe semanal de registros. «Sin dato»: cuentas sin primer contacto guardado (sobre todo las creadas antes de que empezara esta medición).";
+
+interface SignupsPayload {
+  data: {
+    today: string;
+    month: string;
+    months: { month: string; users: number }[];
+    total: number;
+    perDay: DayPoint[];
+    channels: { label: string; users: number }[] | null;
+    channelsUnknown: number | null;
+    attributionSince: string | null;
+  } | null;
+}
+
+function SignupsSection({ token }: { token: string }) {
+  const [month, setMonth] = useState<string | null>(null);
+  const load = usePanel<SignupsPayload>(token, `/api/panel/signups${month ? `?month=${month}` : ""}`);
+  if (load.state !== "ok") return <LoadState load={load} />;
+  const d = load.data.data;
+  if (!d) return <Unavailable what="Usuarios" />;
+  const chip = (active: boolean) =>
+    `rounded-full border px-3 py-1 text-sm ${active ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card text-foreground/80 hover:border-foreground/40"}`;
+  const partial = d.month === d.today.slice(0, 7);
+  const best = d.perDay.reduce<DayPoint | null>((top, p) => (top === null || p.value > top.value ? p : top), null);
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Mes">
+        {d.months.map((m) => (
+          <button key={m.month} type="button" className={chip(d.month === m.month)} onClick={() => setMonth(m.month)} aria-pressed={d.month === m.month}>
+            {fmtMonth(m.month)}
+          </button>
+        ))}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatTile label={`Registros en ${fmtMonth(d.month)}`} value={numberFmt.format(d.total)} hint={partial ? `Mes en curso, hasta el ${fmtDay(d.today, true)}.` : "Mes completo."} />
+        <StatTile label="Promedio por día" value={d.perDay.length > 0 ? numberFmt.format(Math.round((d.total / d.perDay.length) * 10) / 10) : "—"} hint={`${d.perDay.length} días contados`} />
+        <StatTile label="Mejor día" value={best && best.value > 0 ? numberFmt.format(best.value) : "—"} hint={best && best.value > 0 ? fmtDay(best.day, true) : undefined} />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="Registros por día" note="Cuentas creadas cada día (hora de Bogotá).">
+          <DailyBars series={d.perDay} color="hsl(var(--primary))" label="Registros" />
+        </Card>
+        <Card
+          title={`Por dónde llegaron (${fmtMonth(d.month)})`}
+          note={`${CHANNEL_NOTE}${d.attributionSince ? ` El primer contacto se guarda desde el ${fmtDay(d.attributionSince, true)}: las cuentas de antes figuran como «Sin dato».` : ""}`}
+        >
+          {d.channels ? <ChannelBars channels={d.channels} unknown={d.channelsUnknown ?? 0} /> : <Unavailable what="Origen de registros" />}
+        </Card>
+      </div>
+      <Card title="Registros por mes" note="Todas las cuentas creadas, por mes (hora de Bogotá).">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <th className="py-2 pr-3 font-medium">Mes</th>
+              <th className="py-2 text-right font-medium">Registros</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.months.map((m) => (
+              <tr key={m.month} className="border-b border-border">
+                <td className="py-2 pr-3 text-foreground">{fmtMonth(m.month)}{m.month === d.today.slice(0, 7) ? " (en curso)" : ""}</td>
+                <td className="py-2 text-right tabular-nums text-foreground">{numberFmt.format(m.users)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  );
+}
+
+interface HistoryPayload {
+  readAt: string;
+  gscFirstDay: string;
+  ga4ApplyFirstDay: string;
+  months: {
+    month: string;
+    gscThrough?: string;
+    ga4Through?: string;
+    gscClicks: number | null;
+    gscImpressions: number | null;
+    ga4Sessions: number | null;
+    ga4ApplyClicks: number | null;
+  }[];
+}
+
+function HistoryBar({ value, max, color }: { value: number | null; max: number; color: string }) {
+  if (value === null) return <span className="text-muted-foreground">sin medir</span>;
+  return (
+    <span className="flex items-center justify-end gap-2">
+      <span className="hidden h-2 rounded-full sm:inline-block" style={{ width: `${Math.max(2, (value / Math.max(1, max)) * 90)}px`, background: color }} />
+      <span className="tabular-nums text-foreground">{numberFmt.format(value)}</span>
+    </span>
+  );
+}
+
+function HistorySection({ token }: { token: string }) {
+  const load = usePanel<HistoryPayload>(token, "/api/panel/history");
+  if (load.state !== "ok") return <LoadState load={load} />;
+  const h = load.data;
+  const max = (key: "gscClicks" | "gscImpressions" | "ga4Sessions" | "ga4ApplyClicks") => Math.max(1, ...h.months.map((m) => m[key] ?? 0));
+  const cell = "py-2 pl-3 text-right";
+  return (
+    <div className="space-y-5">
+      <p className="rounded-xl bg-background px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+        Cifras copiadas tal cual de Google Search Console y Google Analytics (GA4) el {fmtDay(h.readAt, true)}. Son mediciones distintas: no se suman
+        entre sí ni con los contadores propios del Resumen, que empezaron el 5 de diciembre de 2026. Sin estimaciones.
+      </p>
+      <Card title="Tráfico por mes">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <th className="py-2 pr-3 font-medium">Mes</th>
+                <th className="py-2 pl-3 text-right font-medium">Clics desde Google</th>
+                <th className="py-2 pl-3 text-right font-medium">Apariciones en Google</th>
+                <th className="py-2 pl-3 text-right font-medium">Visitas (sesiones GA4)</th>
+                <th className="py-2 pl-3 text-right font-medium">Clics para postularse (GA4)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {h.months.map((m) => (
+                <tr key={m.month} className="border-b border-border">
+                  <td className="py-2 pr-3 text-foreground">
+                    {fmtMonth(m.month)}
+                    {(m.gscThrough || m.ga4Through) && (
+                      <span className="block text-xs text-muted-foreground">
+                        parcial: Search Console hasta el {fmtDay(m.gscThrough ?? m.ga4Through ?? "")}, GA4 hasta el {fmtDay(m.ga4Through ?? m.gscThrough ?? "")}
+                      </span>
+                    )}
+                  </td>
+                  <td className={cell}><HistoryBar value={m.gscClicks} max={max("gscClicks")} color="hsl(var(--primary))" /></td>
+                  <td className={cell}><HistoryBar value={m.gscImpressions} max={max("gscImpressions")} color="hsl(var(--muted-foreground))" /></td>
+                  <td className={cell}><HistoryBar value={m.ga4Sessions} max={max("ga4Sessions")} color="hsl(var(--primary))" /></td>
+                  <td className={cell}><HistoryBar value={m.ga4ApplyClicks} max={max("ga4ApplyClicks")} color="hsl(var(--accent))" /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      <Card title="Qué significa cada columna">
+        <ul className="list-disc space-y-1.5 pl-5 text-sm text-foreground/80">
+          <li><strong>Clics desde Google</strong> (Search Console): personas que llegaron desde la Búsqueda de Google. Datos desde el {fmtDay(h.gscFirstDay, true)}.</li>
+          <li><strong>Apariciones en Google</strong> (Search Console, «impresiones»): veces que el sitio salió en los resultados. No son visitas.</li>
+          <li><strong>Visitas</strong> (GA4, sesiones de todos los canales). GA4 cuenta de menos: no ve a quien bloquea anuncios o rechaza cookies.</li>
+          <li><strong>Clics para postularse</strong> (GA4, evento outbound_apply): clics hacia la fuente; no es una postulación confirmada. El evento existe desde el {fmtDay(h.ga4ApplyFirstDay, true)}; antes figura «sin medir».</li>
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
 function ChannelBars({ channels, unknown }: { channels: { label: string; users: number }[]; unknown: number }) {
   const max = Math.max(1, ...channels.map((c) => c.users), unknown);
   const rows = [...channels, ...(unknown > 0 ? [{ label: "Sin dato", users: unknown }] : [])];
@@ -384,7 +549,7 @@ function ChannelBars({ channels, unknown }: { channels: { label: string; users: 
   return (
     <ul className="space-y-2">
       {rows.map((c) => (
-        <li key={c.label} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-sm">
+        <li key={c.label} className="grid grid-cols-[minmax(0,14rem)_1fr_auto] items-center gap-3 text-sm">
           <span className="truncate text-foreground/80" title={c.label}>{c.label}</span>
           <span className="h-2.5 rounded-full" style={{ width: `${Math.max(2, (c.users / max) * 100)}%`, background: c.label === "Sin dato" ? "hsl(var(--border-strong))" : "hsl(var(--primary))" }} />
           <span className="tabular-nums text-foreground">{numberFmt.format(c.users)}</span>
@@ -671,6 +836,10 @@ export default function AdminPanel() {
   const content = useMemo(() => {
     if (!token) return null;
     switch (pathname.replace(/\/+$/, "")) {
+      case "/admin/registros":
+        return <SignupsSection token={token} />;
+      case "/admin/historial":
+        return <HistorySection token={token} />;
       case "/admin/empresas":
         return <CompaniesSection token={token} />;
       case "/admin/contactos":
