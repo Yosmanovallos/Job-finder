@@ -399,6 +399,7 @@ interface SignupsPayload {
     perDay: DayPoint[];
     channels: { label: string; users: number }[] | null;
     channelsUnknown: number | null;
+    attributionSince: string | null;
   } | null;
 }
 
@@ -430,7 +431,10 @@ function SignupsSection({ token }: { token: string }) {
         <Card title="Registros por día" note="Cuentas creadas cada día (hora de Bogotá).">
           <DailyBars series={d.perDay} color="hsl(var(--primary))" label="Registros" />
         </Card>
-        <Card title={`Por dónde llegaron (${fmtMonth(d.month)})`} note={CHANNEL_NOTE}>
+        <Card
+          title={`Por dónde llegaron (${fmtMonth(d.month)})`}
+          note={`${CHANNEL_NOTE}${d.attributionSince ? ` El primer contacto se guarda desde el ${fmtDay(d.attributionSince, true)}: las cuentas de antes figuran como «Sin dato».` : ""}`}
+        >
           {d.channels ? <ChannelBars channels={d.channels} unknown={d.channelsUnknown ?? 0} /> : <Unavailable what="Origen de registros" />}
         </Card>
       </div>

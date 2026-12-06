@@ -14,6 +14,9 @@ export const METRICS: readonly Metric[] = ["job_view", "outbound_apply", "compan
 
 const STATEMENT_TIMEOUT_MS = 5000;
 
+/** Real signups, the same definition as scripts/report-signup-attribution.ts: no test inboxes. */
+const REAL_USER = `email NOT ILIKE '%yopmail%' AND email NOT ILIKE '%example-test%'`;
+
 function isMissingTable(error: unknown): boolean {
   return (error as { code?: string })?.code === "42P01" || (error as { code?: string })?.code === "42703";
 }
@@ -101,13 +104,14 @@ export async function readOverview(days: number): Promise<OverviewData> {
         `SELECT COUNT(*) AS total,
                 COUNT(*) FILTER (WHERE (created_at AT TIME ZONE 'America/Bogota')::date > $1::date - $2::int) AS in_window,
                 COUNT(*) FILTER (WHERE (created_at AT TIME ZONE 'America/Bogota')::date > $1::date - 7) AS last7
-           FROM users`,
+           FROM users
+          WHERE ${REAL_USER}`,
         [today, days]
       );
       const perDay = await client.query<{ day: string; value: number }>(
         `SELECT to_char((created_at AT TIME ZONE 'America/Bogota')::date, 'YYYY-MM-DD') AS day, COUNT(*)::int AS value
            FROM users
-          WHERE (created_at AT TIME ZONE 'America/Bogota')::date > $1::date - $2::int
+          WHERE ${REAL_USER} AND (created_at AT TIME ZONE 'America/Bogota')::date > $1::date - $2::int
           GROUP BY 1`,
         [today, days]
       );
@@ -123,7 +127,7 @@ export async function readOverview(days: number): Promise<OverviewData> {
         `SELECT first_touch_path AS path, first_touch_referrer_host AS referrer_host,
                 first_touch_utm_source AS utm_source, first_touch_utm_medium AS utm_medium
            FROM users
-          WHERE (created_at AT TIME ZONE 'America/Bogota')::date > $1::date - $2::int`,
+          WHERE ${REAL_USER} AND (created_at AT TIME ZONE 'America/Bogota')::date > $1::date - $2::int`,
         [today, days]
       );
       return groupChannels(rows);
@@ -394,6 +398,8 @@ export interface SignupsData {
   perDay: DayPoint[];
   channels: ChannelCount[] | null;
   channelsUnknown: number | null;
+  /** First day (Bogotá) any account has a stored first touch: the start of channel attribution. */
+  attributionSince: string | null;
 }
 
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
@@ -426,10 +432,11 @@ export async function readSignups(month: string | null): Promise<SignupsData | n
       const { rows: months } = await client.query<{ month: string; users: number }>(
         `SELECT to_char(created_at AT TIME ZONE 'America/Bogota', 'YYYY-MM') AS month, COUNT(*)::int AS users
            FROM users
+          WHERE ${REAL_USER}
           GROUP BY 1
           ORDER BY 1`
       );
-      const inMonth = `to_char(created_at AT TIME ZONE 'America/Bogota', 'YYYY-MM') = $1`;
+      const inMonth = `${REAL_USER} AND to_char(created_at AT TIME ZONE 'America/Bogota', 'YYYY-MM') = $1`;
       const perDay = await client.query<{ day: string; value: number }>(
         `SELECT to_char((created_at AT TIME ZONE 'America/Bogota')::date, 'YYYY-MM-DD') AS day, COUNT(*)::int AS value
            FROM users
@@ -445,7 +452,10 @@ export async function readSignups(month: string | null): Promise<SignupsData | n
             WHERE ${inMonth}`,
           [wanted]
         );
-        return groupChannels(rows);
+        const since = await client.query<{ since: string | null }>(
+          `SELECT to_char(MIN(first_touch_at) AT TIME ZONE 'America/Bogota', 'YYYY-MM-DD') AS since FROM users WHERE ${REAL_USER}`
+        );
+        return { ...groupChannels(rows), since: since.rows[0]?.since ?? null };
       });
       return {
         today,
@@ -454,7 +464,8 @@ export async function readSignups(month: string | null): Promise<SignupsData | n
         total: months.find((m) => m.month === wanted)?.users ?? 0,
         perDay: monthDays(perDay.rows, wanted, today),
         channels: touch?.channels ?? null,
-        channelsUnknown: touch ? touch.unknown : null
+        channelsUnknown: touch ? touch.unknown : null,
+        attributionSince: touch?.since ?? null
       };
     });
   });

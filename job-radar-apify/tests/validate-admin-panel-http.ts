@@ -95,7 +95,9 @@ async function main() {
   const schema = fs.readFileSync(path.join(__dirname, "..", "src", "db", "schema.sql"), "utf8");
   await pool.query(/CREATE TABLE IF NOT EXISTS users \([\s\S]*?\);/.exec(schema)![0]);
   for (const alter of schema.match(/ALTER TABLE users ADD COLUMN IF NOT EXISTS [^;]+;/g) ?? []) await pool.query(alter);
-  await pool.query(`DELETE FROM users WHERE email LIKE 'zzpanel-%@example.com'`);
+  await pool.query(`DELETE FROM users WHERE email LIKE 'zzpanel-%@example.com' OR email LIKE 'zzpanel-%@yopmail.com'`);
+  // A test inbox: never a real signup (same rule as the weekly signups report).
+  await pool.query(`INSERT INTO users (email, created_at, first_touch_path, first_touch_at) VALUES ('zzpanel-test@yopmail.com', NOW(), '/', NOW())`);
   const touches: Array<[string | null, string | null]> = [
     ["google_jobs_apply", null], [null, "google.com"], [null, "www.google.com"], [null, "chatgpt.com"], [null, null]
   ];
@@ -164,6 +166,19 @@ async function main() {
       assert.equal(signups.data.month, signups.data.today.slice(0, 7), "por defecto, el mes en curso");
       assert.equal(signups.data.perDay.reduce((s, p) => s + p.value, 0), signups.data.total, "los días suman el total del mes");
       assert.ok(signups.data.total > 0, "hay registros sintéticos este mes");
+      // Other suites may share this disposable database: compare with every
+      // account, the yopmail inbox (created this month) being the only one left out.
+      const counts = await pool.query<{ real_month: number; all_month: number; real_all: number }>(
+        `SELECT COUNT(*) FILTER (WHERE email NOT ILIKE '%yopmail%' AND email NOT ILIKE '%example-test%' AND m = $1)::int AS real_month,
+                COUNT(*) FILTER (WHERE m = $1)::int AS all_month,
+                COUNT(*) FILTER (WHERE email NOT ILIKE '%yopmail%' AND email NOT ILIKE '%example-test%')::int AS real_all
+           FROM (SELECT email, to_char(created_at AT TIME ZONE 'America/Bogota', 'YYYY-MM') AS m FROM users) u`,
+        [signups.data.month]
+      );
+      assert.equal(signups.data.total, counts.rows[0].real_month, "cuenta exacta del mes");
+      assert.ok(counts.rows[0].all_month > counts.rows[0].real_month, "la bandeja yopmail existe y queda fuera");
+      const overview30 = (await (await fetch(`${BASE_URL}/api/panel/overview?days=30`, auth)).json()) as { users: { total: number } };
+      assert.equal(overview30.users.total, counts.rows[0].real_all, "el total excluye yopmail");
       assert.ok(signups.data.months.some((m) => m.month === signups.data.month && m.users === signups.data.total));
       assert.ok(signups.data.channels, "canales disponibles");
       assert.ok(signups.data.channels!.some((c) => (c as { label?: string }).label === "Google (búsqueda)"), "google.com y www.google.com agrupados");
@@ -181,7 +196,7 @@ async function main() {
     console.log("\n🎉 [TEST SUITE PASSED] panel de administrador.");
   } finally {
     await pool.query(`DELETE FROM jobs WHERE url LIKE $1`, [`${URL_PREFIX}%`]);
-    await pool.query(`DELETE FROM users WHERE email LIKE 'zzpanel-%@example.com'`);
+    await pool.query(`DELETE FROM users WHERE email LIKE 'zzpanel-%@example.com' OR email LIKE 'zzpanel-%@yopmail.com'`);
     await pool.end();
   }
 }

@@ -181,4 +181,6 @@ test("traffic history: months in order, real readings only, sources kept apart",
   const sum = (k: "gscClicks" | "gscImpressions") => TRAFFIC_HISTORY.months.reduce((s, m) => s + (m[k] ?? 0), 0);
   assert.equal(sum("gscClicks"), 4279);
   assert.equal(Math.round(sum("gscImpressions") / 1000), 118);
+  // GA4 Eventos, 1 jul–5 dic 2026, filtered to outbound_apply: 4.546.
+  assert.equal(TRAFFIC_HISTORY.months.reduce((s, m) => s + (m.ga4ApplyClicks ?? 0), 0), 4546);
 });
