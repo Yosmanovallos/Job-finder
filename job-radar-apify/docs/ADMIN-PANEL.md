@@ -88,6 +88,18 @@ producción solo con la aprobación del dueño.
 
 No hace falta ninguna migración de base de datos.
 
+Lista de chequeo al desplegar (el cambio en `AppBody` va en el bundle de
+todas las páginas y en el SSR de la home: invariante protegido de
+rendimiento):
+
+- TTFB en frío y con URL única en `/`, `/dashboard` y `/ve/dashboard`,
+  comparado con `docs/DASHBOARD-PERFORMANCE-RUNBOOK.md`.
+- `/seo drift compare` en las líneas base, y la suite de agent-readiness.
+- `/admin` y `/api/panel/me` dan 404 en producción mientras
+  `ADMIN_USER_ID` no exista.
+- Nunca pegar en un chat capturas de las pestañas Usuarios o Contactos
+  reales: tienen correos reales.
+
 ### Vista previa local
 
 ```

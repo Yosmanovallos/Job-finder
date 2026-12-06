@@ -82,3 +82,49 @@ test("the panel is read-only and stays out of public surfaces", () => {
   const access = read("src/lib/admin-access.ts");
   assert.doesNotMatch(access.replace(/\/\/.*$/gm, ""), /user_metadata|subscription_tier|subscriptionTier/);
 });
+
+test("real owner login path: only the configured Supabase id gets in (no database touched)", async () => {
+  const previous = { ADMIN_USER_ID: process.env.ADMIN_USER_ID, ADMIN_PREVIEW_TOKEN: process.env.ADMIN_PREVIEW_TOKEN };
+  process.env.ADMIN_USER_ID = OWNER;
+  delete process.env.ADMIN_PREVIEW_TOKEN;
+  try {
+    const { handleAdminPanelRoute } = await import("../src/server/routes/admin-panel.js");
+    async function call(stub: () => Promise<string | null>, authorization = "Bearer some-token") {
+      let status = 0;
+      let headers: Record<string, string> = {};
+      let body = "";
+      const res = {
+        writeHead(code: number, h: Record<string, string>) {
+          status = code;
+          headers = h;
+        },
+        end(chunk?: string) {
+          body = chunk || "";
+        }
+      };
+      const req = { headers: authorization ? { authorization } : {} };
+      const answered = await handleAdminPanelRoute(req as never, res as never, {
+        pathname: "/api/panel/me",
+        method: "GET",
+        parsedUrl: new URL("http://x/api/panel/me"),
+        loadIndexHtml: async () => "",
+        verifyAuthUserId: stub
+      });
+      return { answered, status, headers, body };
+    }
+    const owner = await call(async () => OWNER);
+    assert.equal(owner.status, 200);
+    assert.deepEqual(JSON.parse(owner.body), { admin: true });
+    assert.match(owner.headers["Cache-Control"], /no-store, private/);
+    assert.match(owner.headers["X-Robots-Tag"], /noindex/);
+    assert.equal((await call(async () => "99999999-2222-4333-8444-555555555555")).status, 404, "otra cuenta");
+    assert.equal((await call(async () => null)).status, 404, "token inválido");
+    assert.equal((await call(async () => { throw new Error("supabase caído"); })).status, 404, "error de Supabase");
+    assert.equal((await call(async () => OWNER, "")).status, 404, "sin sesión");
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});

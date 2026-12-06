@@ -762,7 +762,7 @@ export default function AdminPanel() {
     return (
       <div className="mx-auto max-w-md p-8 text-center">
         <p className="text-slate-700">Inicia sesión para continuar.</p>
-        <Link to="/login" className="mt-3 inline-block text-blue-700 hover:underline">Iniciar sesión</Link>
+        <Link to="/login?return_to=%2Fadmin" className="mt-3 inline-block text-blue-700 hover:underline">Iniciar sesión</Link>
       </div>
     );
   }
