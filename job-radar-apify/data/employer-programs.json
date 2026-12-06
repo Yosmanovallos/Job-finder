@@ -1,3 +1,11 @@
 {
-  "programs": []
+  "programs": [
+    {
+      "slug": "bancolombia",
+      "country": "CO",
+      "verified_at": "2026-12-05",
+      "method": "Contacto desde un correo del dominio @bancolombia.com.co, revisado por el dueño",
+      "verified_by": "Dueño de BuscoTrabajo"
+    }
+  ]
 }
