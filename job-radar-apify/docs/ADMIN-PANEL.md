@@ -12,7 +12,10 @@ Pedido del dueño (2026-12-06): tres roles.
 Se construye en dos fases. Cada una se ve primero en local y pasa a
 producción solo con la aprobación del dueño.
 
-## Fase A: panel de administrador (construido, solo lectura)
+## Fase A: panel de administrador (solo lectura)
+
+Estado: desplegado APAGADO el 2026-12-06 (PR #180). Se enciende cuando el
+dueño guarde `ADMIN_USER_ID` en Render.
 
 | Pieza | Archivo |
 |---|---|
