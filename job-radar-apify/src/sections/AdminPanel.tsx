@@ -23,18 +23,19 @@ const METRIC_HINT: Record<Metric, string> = {
   outbound_apply: "Clics hacia la fuente para postularse. No es una postulación confirmada.",
   company_page_view: "Visitas a /empresas/<empresa>."
 };
-// Reference categorical slots 1-3 (dataviz palette), one per metric, fixed:
-// color follows the metric everywhere, never its rank.
+// The site's own design tokens (src/index.css), one per metric, fixed:
+// color follows the metric everywhere, never its rank. Every chart is a
+// single series with its name as title and a table view, so color is never
+// the only way to tell them apart.
 const METRIC_COLOR: Record<Metric, string> = {
-  job_view: "#257de0",
-  outbound_apply: "#f47230",
-  company_page_view: "#00b894"
+  job_view: "hsl(var(--primary))",
+  outbound_apply: "hsl(var(--accent))",
+  company_page_view: "hsl(var(--muted-foreground))"
 };
 
 const SECTIONS = [
   { path: "/admin", label: "Resumen" },
   { path: "/admin/empresas", label: "Empresas" },
-  { path: "/admin/usuarios", label: "Usuarios" },
   { path: "/admin/contactos", label: "Contactos de empresas" },
   { path: "/admin/problemas", label: "Problemas" }
 ] as const;
@@ -133,29 +134,29 @@ function usePanel<T>(token: string | null, url: string | null): Load<T> {
 
 function Card({ title, children, note }: { title?: string; children: ReactNode; note?: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      {title && <h2 className="mb-3 text-base font-semibold text-slate-900">{title}</h2>}
+    <section className="rounded-xl border border-border bg-card p-5 ">
+      {title && <h2 className="mb-3 font-heading text-base font-semibold text-foreground">{title}</h2>}
       {children}
-      {note && <p className="mt-3 text-xs leading-relaxed text-slate-500">{note}</p>}
+      {note && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{note}</p>}
     </section>
   );
 }
 
 function StatTile({ label, value, hint, accent }: { label: string; value: string; hint?: string; accent?: string }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+    <div className="rounded-xl border border-border bg-card p-4 ">
+      <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {accent && <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: accent }} />}
         {label}
       </div>
-      <div className="mt-1 text-3xl font-bold tabular-nums text-slate-900">{value}</div>
-      {hint && <div className="mt-1 text-xs leading-snug text-slate-500">{hint}</div>}
+      <div className="mt-1 font-heading text-3xl font-bold tabular-nums text-foreground">{value}</div>
+      {hint && <div className="mt-1 text-xs leading-snug text-muted-foreground">{hint}</div>}
     </div>
   );
 }
 
 function Unavailable({ what }: { what: string }) {
-  return <p className="text-sm text-slate-500">{what}: todavía no hay datos (la tabla aún no existe en esta base).</p>;
+  return <p className="text-sm text-muted-foreground">{what}: todavía no hay datos (la tabla aún no existe en esta base).</p>;
 }
 
 /** Daily columns, one series. Hover shows the day; a table view sits below. */
@@ -178,8 +179,8 @@ function DailyBars({ series, color, label, height = 150 }: { series: DayPoint[];
           const y = 8 + plotH - plotH * t;
           return (
             <g key={t}>
-              <line x1={padLeft} x2={width} y1={y} y2={y} stroke="#e5e7eb" strokeWidth={1} />
-              <text x={padLeft - 6} y={y + 4} textAnchor="end" fontSize={11} fill="#6b7280">
+              <line x1={padLeft} x2={width} y1={y} y2={y} stroke="hsl(var(--border))" strokeWidth={1} />
+              <text x={padLeft - 6} y={y + 4} textAnchor="end" fontSize={11} fill="hsl(var(--muted-foreground))">
                 {numberFmt.format(Math.round(max * t))}
               </text>
             </g>
@@ -203,25 +204,25 @@ function DailyBars({ series, color, label, height = 150 }: { series: DayPoint[];
         })}
         {series.length > 0 && (
           <>
-            <text x={padLeft} y={height - 4} fontSize={11} fill="#6b7280">{fmtDay(series[0].day)}</text>
-            <text x={width} y={height - 4} fontSize={11} fill="#6b7280" textAnchor="end">{fmtDay(series[series.length - 1].day)}</text>
+            <text x={padLeft} y={height - 4} fontSize={11} fill="hsl(var(--muted-foreground))">{fmtDay(series[0].day)}</text>
+            <text x={width} y={height - 4} fontSize={11} fill="hsl(var(--muted-foreground))" textAnchor="end">{fmtDay(series[series.length - 1].day)}</text>
           </>
         )}
       </svg>
       {point && (
-        <div className="pointer-events-none absolute right-2 top-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs shadow">
-          <span className="font-semibold text-slate-900">{numberFmt.format(point.value)}</span>
-          <span className="text-slate-500"> · {fmtDay(point.day, true)}</span>
+        <div className="pointer-events-none absolute right-2 top-0 rounded-lg border border-border bg-card px-3 py-1.5 text-xs shadow">
+          <span className="font-semibold text-foreground">{numberFmt.format(point.value)}</span>
+          <span className="text-muted-foreground"> · {fmtDay(point.day, true)}</span>
         </div>
       )}
-      <details className="mt-1 text-xs text-slate-500">
+      <details className="mt-1 text-xs text-muted-foreground">
         <summary className="cursor-pointer select-none">Ver tabla</summary>
         <table className="mt-2 w-full max-w-xs">
           <tbody>
             {series.filter((p) => p.value > 0).map((p) => (
-              <tr key={p.day} className="border-b border-slate-100">
+              <tr key={p.day} className="border-b border-border">
                 <td className="py-0.5">{fmtDay(p.day, true)}</td>
-                <td className="py-0.5 text-right tabular-nums text-slate-900">{numberFmt.format(p.value)}</td>
+                <td className="py-0.5 text-right tabular-nums text-foreground">{numberFmt.format(p.value)}</td>
               </tr>
             ))}
           </tbody>
@@ -245,7 +246,7 @@ function MetricCharts({ perDay }: { perDay: Record<Metric, DayPoint[]> }) {
 
 function Filters({ days, setDays, country, setCountry }: { days: number; setDays: (d: number) => void; country?: Country; setCountry?: (c: Country) => void }) {
   const chip = (active: boolean) =>
-    `rounded-full border px-3 py-1 text-sm ${active ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-500"}`;
+    `rounded-full border px-3 py-1 text-sm ${active ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card text-foreground/80 hover:border-foreground/40"}`;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {[7, 30, 90].map((d) => (
@@ -268,7 +269,7 @@ function Filters({ days, setDays, country, setCountry }: { days: number; setDays
 
 function AccuracyNote({ firstDay }: { firstDay: string | null }) {
   return (
-    <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-600">
+    <p className="rounded-xl bg-background px-4 py-3 text-xs leading-relaxed text-muted-foreground">
       Cifras propias de BuscoTrabajo, contadas en el servidor (no dependen de bloqueadores de anuncios).
       {firstDay ? ` Se miden desde el ${fmtDay(firstDay, true)}.` : " Aún no hay días medidos."} Cada despliegue puede perder
       como máximo 5 minutos de conteos. Un clic para postularse lleva a la fuente: no es una postulación confirmada. Sin
@@ -282,12 +283,12 @@ function RankTable({ rows, label, onPick }: { rows: RankedRow[]; label: string; 
   const max = Math.max(1, ...rows.map((r) => r.job_view));
   // Company-page visits only exist per company, never per city or role.
   const company = label === "Empresa";
-  if (rows.length === 0) return <p className="text-sm text-slate-500">Sin datos en este periodo.</p>;
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">Sin datos en este periodo.</p>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+          <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
             <th className="py-2 pr-3 font-medium">{label}</th>
             <th className="py-2 pr-3 font-medium">Vistas</th>
             <th className="py-2 pr-3 text-right font-medium">Clics postular</th>
@@ -296,24 +297,24 @@ function RankTable({ rows, label, onPick }: { rows: RankedRow[]; label: string; 
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.key} className="border-b border-slate-100">
+            <tr key={row.key} className="border-b border-border">
               <td className="py-2 pr-3">
                 {onPick ? (
-                  <button type="button" className="text-left font-medium text-blue-700 hover:underline" onClick={() => onPick(row.key)}>
+                  <button type="button" className="text-left font-medium text-primary hover:underline" onClick={() => onPick(row.key)}>
                     {label === "Empresa" ? companyLabel(row.key) : placeLabel(row.key)}
                   </button>
                 ) : (
-                  <span className="text-slate-800">{placeLabel(row.key)}</span>
+                  <span className="text-foreground">{placeLabel(row.key)}</span>
                 )}
               </td>
               <td className="py-2 pr-3">
                 <div className="flex items-center gap-2">
                   <span className="h-2 rounded-full" style={{ width: `${Math.max(2, (row.job_view / max) * 120)}px`, background: METRIC_COLOR.job_view }} />
-                  <span className="tabular-nums text-slate-900">{numberFmt.format(row.job_view)}</span>
+                  <span className="tabular-nums text-foreground">{numberFmt.format(row.job_view)}</span>
                 </div>
               </td>
-              <td className="py-2 pr-3 text-right tabular-nums text-slate-900">{numberFmt.format(row.outbound_apply)}</td>
-              {company && <td className="py-2 text-right tabular-nums text-slate-900">{numberFmt.format(row.company_page_view)}</td>}
+              <td className="py-2 pr-3 text-right tabular-nums text-foreground">{numberFmt.format(row.outbound_apply)}</td>
+              {company && <td className="py-2 text-right tabular-nums text-foreground">{numberFmt.format(row.company_page_view)}</td>}
             </tr>
           ))}
         </tbody>
@@ -362,7 +363,7 @@ function OverviewSection({ token }: { token: string }) {
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Registros nuevos por día" note="Cuentas creadas por día (hora de Bogotá).">
-          {o.users ? <DailyBars series={o.users.perDay} color="#257de0" label="Registros nuevos" /> : <Unavailable what="Usuarios" />}
+          {o.users ? <DailyBars series={o.users.perDay} color="hsl(var(--primary))" label="Registros nuevos" /> : <Unavailable what="Usuarios" />}
         </Card>
         <Card title={`Por dónde llegaron (últimos ${days} días)`} note="Primer contacto de cada cuenta nueva: utm_source, si no el sitio que la refirió, si no «directo». Las cuentas anteriores a la medición no tienen dato.">
           {o.channels ? (
@@ -379,14 +380,14 @@ function OverviewSection({ token }: { token: string }) {
 function ChannelBars({ channels, unknown }: { channels: { label: string; users: number }[]; unknown: number }) {
   const max = Math.max(1, ...channels.map((c) => c.users), unknown);
   const rows = [...channels, ...(unknown > 0 ? [{ label: "Sin dato", users: unknown }] : [])];
-  if (rows.length === 0) return <p className="text-sm text-slate-500">Sin registros en este periodo.</p>;
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">Sin registros en este periodo.</p>;
   return (
     <ul className="space-y-2">
       {rows.map((c) => (
         <li key={c.label} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-sm">
-          <span className="truncate text-slate-700" title={c.label}>{c.label}</span>
-          <span className="h-2.5 rounded-full" style={{ width: `${Math.max(2, (c.users / max) * 100)}%`, background: c.label === "Sin dato" ? "#cbd5e1" : "#257de0" }} />
-          <span className="tabular-nums text-slate-900">{numberFmt.format(c.users)}</span>
+          <span className="truncate text-foreground/80" title={c.label}>{c.label}</span>
+          <span className="h-2.5 rounded-full" style={{ width: `${Math.max(2, (c.users / max) * 100)}%`, background: c.label === "Sin dato" ? "hsl(var(--border-strong))" : "hsl(var(--primary))" }} />
+          <span className="tabular-nums text-foreground">{numberFmt.format(c.users)}</span>
         </li>
       ))}
     </ul>
@@ -453,10 +454,10 @@ function CompanyDetail({ token, slug, country, onBack }: { token: string; slug: 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={onBack} className="text-sm text-blue-700 hover:underline">← Todas las empresas</button>
+        <button type="button" onClick={onBack} className="text-sm text-primary hover:underline">← Todas las empresas</button>
         <Link
           to={`/admin/presentacion?empresa=${encodeURIComponent(slug)}&pais=${country}&dias=${days}`}
-          className="rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
+          className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-white hover:opacity-90"
         >
           Abrir modo presentación
         </Link>
@@ -473,8 +474,8 @@ function CompanyReport({ data, big = false }: { data: NonNullable<CompanyPayload
   return (
     <div className="space-y-5">
       <div>
-        <h2 className={`${big ? "text-4xl" : "text-2xl"} font-bold text-slate-900`}>{companyLabel(data.slug)}</h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <h2 className={`${big ? "text-4xl" : "text-2xl"} font-heading font-bold text-foreground`}>{companyLabel(data.slug)}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           {data.country === "CO" ? "Colombia" : "Venezuela"} · últimos {data.days} días, hasta el {fmtDay(data.today, true)}
         </p>
       </div>
@@ -485,7 +486,7 @@ function CompanyReport({ data, big = false }: { data: NonNullable<CompanyPayload
         <StatTile label="Clics por cada vista" value={ctr === null ? "—" : pctFmt.format(ctr)} hint="Clics para postularse ÷ vistas de sus vacantes." />
       </div>
       {data.viewShare !== null && data.rank !== null && (
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-foreground/80">
           Sus vacantes recibieron el <strong>{pctFmt.format(data.viewShare)}</strong> de todas las vistas de vacantes en{" "}
           {data.country === "CO" ? "Colombia" : "Venezuela"} en este periodo: puesto <strong>{data.rank}</strong> de{" "}
           {numberFmt.format(data.companiesWithViews)} empresas con vistas.
@@ -505,17 +506,17 @@ function PresentationMode({ token, preview }: { token: string; preview: boolean 
   const days = [7, 30, 90].includes(Number(params.get("dias"))) ? Number(params.get("dias")) : 30;
   const load = usePanel<CompanyPayload>(token, slug ? `/api/panel/company?slug=${encodeURIComponent(slug)}&country=${country}&days=${days}` : null);
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-6xl px-6 py-10">
         <div className="mb-8 flex items-center justify-between">
-          <span className="text-lg font-bold text-slate-900">BuscoTrabajo<span className="text-blue-600">.co</span></span>
-          <span className="text-xs text-slate-500">
-            {preview && <span className="mr-2 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-900">Datos de prueba</span>}
+          <img src="/BT.png" alt="BuscoTrabajo.co" width={482} height={59} className="block h-7 w-auto" />
+          <span className="text-xs text-muted-foreground">
+            {preview && <span className="mr-2 rounded-full bg-gold-1/40 px-2.5 py-0.5 font-medium text-gold-ink">Datos de prueba</span>}
             Informe para la empresa
           </span>
         </div>
         {!slug ? (
-          <p className="text-slate-600">Elige una empresa desde el panel.</p>
+          <p className="text-muted-foreground">Elige una empresa desde el panel.</p>
         ) : load.state !== "ok" ? (
           <LoadState load={load} />
         ) : !load.data.data ? (
@@ -524,75 +525,11 @@ function PresentationMode({ token, preview }: { token: string; preview: boolean 
           <CompanyReport data={load.data.data} big />
         )}
         <div className="mt-10 print:hidden">
-          <Link to={`/admin/empresas?empresa=${encodeURIComponent(slug)}&pais=${country}`} className="text-sm text-blue-700 hover:underline">
+          <Link to={`/admin/empresas?empresa=${encodeURIComponent(slug)}&pais=${country}`} className="text-sm text-primary hover:underline">
             ← Volver al panel
           </Link>
         </div>
       </div>
-    </div>
-  );
-}
-
-interface UsersPayload {
-  data: { total: number; users: { id: string; email: string; name: string | null; tier: string; created_at: string; channel: string | null; first_path: string | null }[] } | null;
-}
-
-function UsersSection({ token }: { token: string }) {
-  const [input, setInput] = useState("");
-  const [query, setQuery] = useState("");
-  const [offset, setOffset] = useState(0);
-  const load = usePanel<UsersPayload>(token, `/api/panel/users?q=${encodeURIComponent(query)}&offset=${offset}`);
-  return (
-    <div className="space-y-4">
-      <PrivateBanner />
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setOffset(0);
-          setQuery(input.trim());
-        }}
-      >
-        <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Buscar por correo o nombre" className="w-full max-w-sm rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <button type="submit" className="rounded-lg bg-slate-900 px-4 py-2 text-sm text-white">Buscar</button>
-      </form>
-      {load.state !== "ok" ? (
-        <LoadState load={load} />
-      ) : !load.data.data ? (
-        <Unavailable what="Usuarios" />
-      ) : (
-        <Card>
-          <p className="mb-2 text-sm text-slate-600">{numberFmt.format(load.data.data.total)} cuentas{query ? ` que coinciden con «${query}»` : ""}.</p>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
-                  <th className="py-2 pr-3 font-medium">Correo</th>
-                  <th className="py-2 pr-3 font-medium">Nombre</th>
-                  <th className="py-2 pr-3 font-medium">Plan</th>
-                  <th className="py-2 pr-3 font-medium">Registro</th>
-                  <th className="py-2 font-medium">Llegó por</th>
-                </tr>
-              </thead>
-              <tbody>
-                {load.data.data.users.map((u) => (
-                  <tr key={u.id} className="border-b border-slate-100">
-                    <td className="py-2 pr-3 text-slate-900">{u.email}</td>
-                    <td className="py-2 pr-3 text-slate-700">{u.name || "—"}</td>
-                    <td className="py-2 pr-3 text-slate-700">{u.tier}</td>
-                    <td className="py-2 pr-3 tabular-nums text-slate-700">{u.created_at}</td>
-                    <td className="py-2 text-slate-700">{u.channel || (u.first_path ? `directo (${u.first_path})` : "—")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="mt-3 flex gap-2">
-            <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 50))} className="rounded-lg border border-slate-300 px-3 py-1 text-sm disabled:opacity-40">Anteriores</button>
-            <button type="button" disabled={offset + 50 >= load.data.data.total} onClick={() => setOffset(offset + 50)} className="rounded-lg border border-slate-300 px-3 py-1 text-sm disabled:opacity-40">Siguientes</button>
-          </div>
-        </Card>
-      )}
     </div>
   );
 }
@@ -618,24 +555,24 @@ function LeadsSection({ token }: { token: string }) {
       ) : !load.data.data ? (
         <Unavailable what="Contactos de empresas" />
       ) : load.data.data.length === 0 ? (
-        <Card><p className="text-sm text-slate-600">Todavía no llegó ningún contacto desde /para-empresas.</p></Card>
+        <Card><p className="text-sm text-muted-foreground">Todavía no llegó ningún contacto desde /para-empresas.</p></Card>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {load.data.data.map((lead) => (
             <Card key={lead.id}>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="font-semibold text-slate-900">{lead.company}</div>
-                  <div className="text-sm text-slate-600">{lead.contact_name}{lead.contact_role ? ` · ${lead.contact_role}` : ""}</div>
+                  <div className="font-semibold text-foreground">{lead.company}</div>
+                  <div className="text-sm text-muted-foreground">{lead.contact_name}{lead.contact_role ? ` · ${lead.contact_role}` : ""}</div>
                 </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-700">{lead.status === "new" ? "Nuevo" : lead.status === "contacted" ? "Contactado" : "Cerrado"}</span>
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-foreground/80">{lead.status === "new" ? "Nuevo" : lead.status === "contacted" ? "Contactado" : "Cerrado"}</span>
               </div>
-              <div className="mt-2 text-sm text-slate-700">
-                <a className="text-blue-700 hover:underline" href={`mailto:${lead.email}`}>{lead.email}</a>
+              <div className="mt-2 text-sm text-foreground/80">
+                <a className="text-primary hover:underline" href={`mailto:${lead.email}`}>{lead.email}</a>
                 {lead.phone ? ` · ${lead.phone}` : ""}
               </div>
-              <div className="mt-2 text-xs text-slate-500">{INTEREST_LABEL[lead.interest] || lead.interest} · {lead.created_at}</div>
-              {lead.message && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-800">{lead.message}</p>}
+              <div className="mt-2 text-xs text-muted-foreground">{INTEREST_LABEL[lead.interest] || lead.interest} · {lead.created_at}</div>
+              {lead.message && <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">{lead.message}</p>}
             </Card>
           ))}
         </div>
@@ -661,19 +598,19 @@ function ProblemsSection({ token }: { token: string }) {
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Ejecuciones de búsqueda de vacantes (24 h)" note="Solo lectura: el panel no cambia nada de los scrapers.">
-          {!p.runs ? <Unavailable what="Ejecuciones" /> : p.runs.length === 0 ? <p className="text-sm text-slate-500">Sin ejecuciones en 24 h.</p> : (
+          {!p.runs ? <Unavailable what="Ejecuciones" /> : p.runs.length === 0 ? <p className="text-sm text-muted-foreground">Sin ejecuciones en 24 h.</p> : (
             <ul className="space-y-1 text-sm">
               {p.runs.map((r) => (
-                <li key={r.status} className="flex justify-between"><span className="text-slate-700">{r.status}</span><span className="tabular-nums text-slate-900">{numberFmt.format(r.runs)}</span></li>
+                <li key={r.status} className="flex justify-between"><span className="text-foreground/80">{r.status}</span><span className="tabular-nums text-foreground">{numberFmt.format(r.runs)}</span></li>
               ))}
             </ul>
           )}
         </Card>
         <Card title="Fuentes pausadas por fallos">
-          {!p.openCircuits ? <Unavailable what="Fuentes" /> : p.openCircuits.length === 0 ? <p className="text-sm text-slate-500">Ninguna fuente pausada.</p> : (
+          {!p.openCircuits ? <Unavailable what="Fuentes" /> : p.openCircuits.length === 0 ? <p className="text-sm text-muted-foreground">Ninguna fuente pausada.</p> : (
             <ul className="space-y-1 text-sm">
               {p.openCircuits.map((c) => (
-                <li key={c.source} className="flex justify-between gap-3"><span className="text-slate-700">{c.source}</span><span className="text-slate-500">{c.failures} fallos · hasta {c.open_until}</span></li>
+                <li key={c.source} className="flex justify-between gap-3"><span className="text-foreground/80">{c.source}</span><span className="text-muted-foreground">{c.failures} fallos · hasta {c.open_until}</span></li>
               ))}
             </ul>
           )}
@@ -683,21 +620,21 @@ function ProblemsSection({ token }: { token: string }) {
         <Card title="Últimas ejecuciones fallidas (7 días)">
           <ul className="space-y-1 text-sm">
             {p.recentFailures.map((f, i) => (
-              <li key={i} className="text-slate-700">{f.started_at} · {f.workflow}{f.country ? ` ${f.country}` : ""} · {f.status}{f.reason ? ` (${f.reason})` : ""}</li>
+              <li key={i} className="text-foreground/80">{f.started_at} · {f.workflow}{f.country ? ` ${f.country}` : ""} · {f.status}{f.reason ? ` (${f.reason})` : ""}</li>
             ))}
           </ul>
         </Card>
       )}
       <Card title="Problemas reportados por usuarios" note="Desde «Opiniones y ayuda». Primero los pendientes.">
-        {!p.feedback ? <Unavailable what="Reportes" /> : p.feedback.length === 0 ? <p className="text-sm text-slate-500">Nadie ha reportado problemas.</p> : (
-          <ul className="divide-y divide-slate-100">
+        {!p.feedback ? <Unavailable what="Reportes" /> : p.feedback.length === 0 ? <p className="text-sm text-muted-foreground">Nadie ha reportado problemas.</p> : (
+          <ul className="divide-y divide-border">
             {p.feedback.map((f) => (
               <li key={f.id} className="py-2 text-sm">
-                <div className="flex justify-between gap-3 text-xs text-slate-500">
+                <div className="flex justify-between gap-3 text-xs text-muted-foreground">
                   <span>{f.category}{f.page_path ? ` · ${f.page_path}` : ""}</span>
                   <span>{FEEDBACK_STATUS[f.status] || f.status} · {f.created_at}</span>
                 </div>
-                <p className="mt-0.5 whitespace-pre-wrap text-slate-800">{f.message || "(sin mensaje)"}</p>
+                <p className="mt-0.5 whitespace-pre-wrap text-foreground">{f.message || "(sin mensaje)"}</p>
               </li>
             ))}
           </ul>
@@ -709,16 +646,16 @@ function ProblemsSection({ token }: { token: string }) {
 
 function PrivateBanner() {
   return (
-    <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
+    <p className="rounded-xl border border-gold-1 bg-gold-1/20 px-4 py-2 text-xs text-gold-ink">
       Datos personales: solo para el administrador. No compartas esta pantalla en una demo; usa el modo presentación de una empresa.
     </p>
   );
 }
 
 function LoadState<T>({ load }: { load: Load<T> }) {
-  if (load.state === "loading") return <p className="text-sm text-slate-500">Cargando…</p>;
+  if (load.state === "loading") return <p className="text-sm text-muted-foreground">Cargando…</p>;
   if (load.state === "error") {
-    return <p className="text-sm text-slate-600">{load.status === 404 ? "No encontrado." : "No se pudieron cargar los datos. Intenta de nuevo en un momento."}</p>;
+    return <p className="text-sm text-muted-foreground">{load.status === 404 ? "No encontrado." : "No se pudieron cargar los datos. Intenta de nuevo en un momento."}</p>;
   }
   return null;
 }
@@ -736,8 +673,6 @@ export default function AdminPanel() {
     switch (pathname.replace(/\/+$/, "")) {
       case "/admin/empresas":
         return <CompaniesSection token={token} />;
-      case "/admin/usuarios":
-        return <UsersSection token={token} />;
       case "/admin/contactos":
         return <LeadsSection token={token} />;
       case "/admin/problemas":
@@ -749,7 +684,7 @@ export default function AdminPanel() {
 
   const navClass = useCallback(
     (path: string) =>
-      `whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${pathname.replace(/\/+$/, "") === path ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-200"}`,
+      `whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${pathname.replace(/\/+$/, "") === path ? "bg-primary text-primary-foreground" : "text-foreground/80 hover:bg-muted"}`,
     [pathname]
   );
 
@@ -757,27 +692,27 @@ export default function AdminPanel() {
     document.title = "Panel · BuscoTrabajo";
   }, []);
 
-  if (loading) return <p className="p-8 text-sm text-slate-500">Cargando…</p>;
+  if (loading) return <p className="p-8 text-sm text-muted-foreground">Cargando…</p>;
   if (!logged) {
     return (
       <div className="mx-auto max-w-md p-8 text-center">
-        <p className="text-slate-700">Inicia sesión para continuar.</p>
-        <Link to="/login?return_to=%2Fadmin" className="mt-3 inline-block text-blue-700 hover:underline">Iniciar sesión</Link>
+        <p className="text-foreground/80">Inicia sesión para continuar.</p>
+        <Link to="/login?return_to=%2Fadmin" className="mt-3 inline-block text-primary hover:underline">Iniciar sesión</Link>
       </div>
     );
   }
-  if (me.state === "loading") return <p className="p-8 text-sm text-slate-500">Cargando…</p>;
-  if (me.state === "error") return <p className="p-8 text-sm text-slate-600">No encontrado.</p>;
+  if (me.state === "loading") return <p className="p-8 text-sm text-muted-foreground">Cargando…</p>;
+  if (me.state === "error") return <p className="p-8 text-sm text-muted-foreground">No encontrado.</p>;
   if (pathname.startsWith("/admin/presentacion")) return <PresentationMode token={token as string} preview={preview} />;
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-border bg-card">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-3">
           <div className="flex items-center gap-3">
-            <Link to="/" className="text-lg font-bold text-slate-900">BuscoTrabajo<span className="text-blue-600">.co</span></Link>
-            <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-medium text-white">Administrador</span>
-            {preview && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-900">Vista previa local · datos de prueba</span>}
+            <Link to="/" aria-label="BuscoTrabajo — inicio"><img src="/BT.png" alt="BuscoTrabajo.co" width={482} height={59} className="block h-7 w-auto" /></Link>
+            <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-medium text-white">Administrador</span>
+            {preview && <span className="rounded-full bg-gold-1/40 px-2.5 py-0.5 text-xs font-medium text-gold-ink">Vista previa local · datos de prueba</span>}
           </div>
           <nav className="flex gap-1 overflow-x-auto">
             {SECTIONS.map((s) => (

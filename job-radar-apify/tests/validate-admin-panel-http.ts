@@ -22,7 +22,7 @@ const URL_PREFIX = "https://www.example.com/job/admin-panel-";
 const OWNER = "11111111-2222-4333-8444-555555555555";
 const PREVIEW = "p".repeat(40);
 const PUBLIC_PATHS = ["/empresas/zzpanel-sas", "/api/companies/zzpanel-sas?country=CO", "/para-empresas", "/robots.txt", "/sitemap-pages.xml"];
-const PANEL_API = ["/api/panel/me", "/api/panel/overview", "/api/panel/companies", "/api/panel/company?slug=zzpanel-sas", "/api/panel/users", "/api/panel/leads", "/api/panel/problems"];
+const PANEL_API = ["/api/panel/me", "/api/panel/overview", "/api/panel/companies", "/api/panel/company?slug=zzpanel-sas", "/api/panel/leads", "/api/panel/problems"];
 
 function job(id: string): Job {
   return {
@@ -139,6 +139,7 @@ async function main() {
       assert.equal(await status("/api/panel/company?slug=../etc", auth), 400);
       assert.equal(await status("/api/panel/overview", { ...auth, method: "POST" }), 404, "solo lectura");
       assert.equal(await status("/api/panel/no-existe", auth), 404);
+      assert.equal(await status("/api/panel/users", auth), 404, "el panel no lista usuarios");
       assert.equal(await status(`/api/panel/me`, { headers: { Authorization: `Bearer preview:${PREVIEW}x` } }), 404);
     });
     console.log("✅ Vista previa de prueba: endpoints del dueño responden, privados y de solo lectura.");

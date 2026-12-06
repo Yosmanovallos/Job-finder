@@ -290,44 +290,6 @@ export async function readCompany(slug: string, country: Country, days: number):
   });
 }
 
-// ------------------------------------------------------------------ users
-
-export interface UserRow {
-  id: string;
-  email: string;
-  name: string | null;
-  tier: string;
-  created_at: string;
-  channel: string | null;
-  first_path: string | null;
-}
-
-export async function readUsers(query: string, limit: number, offset: number): Promise<{ total: number; users: UserRow[] } | null> {
-  return readOnly(async (client) =>
-    optional(client, async () => {
-      const pattern = query ? `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
-      const where = pattern ? `WHERE email ILIKE $1 OR name ILIKE $1` : "";
-      const params: unknown[] = pattern ? [pattern] : [];
-      const count = await client.query<{ total: number }>(`SELECT COUNT(*)::int AS total FROM users ${where}`, params);
-      const safeLimit = Math.min(Math.max(Math.trunc(limit) || 50, 1), 100);
-      const safeOffset = Math.max(Math.trunc(offset) || 0, 0);
-      const limitParam = `$${params.length + 1}`;
-      const offsetParam = `$${params.length + 2}`;
-      const { rows } = await client.query<UserRow>(
-        `SELECT id::text AS id, email, name, COALESCE(subscription_tier, 'free') AS tier,
-                to_char(created_at AT TIME ZONE 'America/Bogota', 'YYYY-MM-DD HH24:MI') AS created_at,
-                COALESCE(NULLIF(first_touch_utm_source, ''), NULLIF(first_touch_referrer_host, '')) AS channel,
-                first_touch_path AS first_path
-           FROM users ${where}
-          ORDER BY created_at DESC, id
-          LIMIT ${limitParam} OFFSET ${offsetParam}`,
-        [...params, safeLimit, safeOffset]
-      );
-      return { total: count.rows[0].total, users: rows };
-    })
-  );
-}
-
 // ------------------------------------------------------------------ leads
 
 export interface LeadRow {

@@ -7,7 +7,6 @@ import {
   readLeads,
   readOverview,
   readProblems,
-  readUsers,
   type Country
 } from "../../db/admin-panel-repository.js";
 
@@ -112,12 +111,6 @@ export async function handleAdminPanelRoute(req: IncomingMessage, res: ServerRes
           return true;
         }
         sendJson(res, 200, { data: await readCompany(slug, country(params), days(params)) });
-        return true;
-      }
-      case "/api/panel/users": {
-        const q = (params.get("q") || "").trim().slice(0, 100);
-        const offset = Math.max(0, Math.trunc(Number(params.get("offset") || 0)) || 0);
-        sendJson(res, 200, { data: await readUsers(q, 50, offset) });
         return true;
       }
       case "/api/panel/leads":

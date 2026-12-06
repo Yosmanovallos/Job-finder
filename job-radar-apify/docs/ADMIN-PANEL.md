@@ -19,7 +19,7 @@ producción solo con la aprobación del dueño.
 | Quién entra | `src/lib/admin-access.ts` |
 | Rutas `/admin` y `/api/panel/*` | `src/server/routes/admin-panel.ts` |
 | Consultas (solo lectura) | `src/db/admin-panel-repository.ts` |
-| Pantallas | `src/sections/AdminPanel.tsx` |
+| Pantallas (con el design system del sitio: tokens de `src/index.css`, Space Grotesk/Inter, logo `/BT.png`) | `src/sections/AdminPanel.tsx` |
 | Pruebas | `tests/validate-admin-panel.test.ts`, `tests/validate-admin-panel-http.ts` (suite `admin-panel`) |
 | Vista previa local con datos de prueba | `scripts/admin-preview.ts` |
 
@@ -61,8 +61,9 @@ producción solo con la aprobación del dueño.
 - **Modo presentación** (`/admin/presentacion?empresa=…`): una sola
   empresa, sin datos personales ni cifras de otras empresas. Es lo que se
   muestra en la demo a un cliente.
-- **Usuarios**: correo, nombre, plan, fecha de registro y canal de llegada.
-  Tiene un buscador. Son datos personales: no se muestran en demos.
+- **Usuarios**: el panel no lista personas (decisión del dueño, 2026-12-06).
+  Solo muestra totales: registrados y nuevos por día. Las cuentas siguen en
+  la base de datos como siempre.
 - **Contactos de empresas**: los formularios de `/para-empresas`.
 - **Problemas**: los reportes de usuarios y el estado de las ejecuciones de
   búsqueda de vacantes de las últimas 24 h (fuentes pausadas y fallos).
@@ -97,8 +98,8 @@ rendimiento):
 - `/seo drift compare` en las líneas base, y la suite de agent-readiness.
 - `/admin` y `/api/panel/me` dan 404 en producción mientras
   `ADMIN_USER_ID` no exista.
-- Nunca pegar en un chat capturas de las pestañas Usuarios o Contactos
-  reales: tienen correos reales.
+- Nunca pegar en un chat capturas de la pestaña Contactos real: tiene
+  correos reales.
 
 ### Vista previa local
 
