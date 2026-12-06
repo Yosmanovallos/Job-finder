@@ -57,6 +57,30 @@ dueño guarde `ADMIN_USER_ID` en Render.
   - Vistas de vacantes, clics para postularse y visitas a páginas de
     empresa, por día.
   - Pendientes (contactos y problemas).
+- **Registros** (`/admin/registros`):
+  - Elige cualquier mes con cuentas, no solo 7, 30 o 90 días.
+  - Registros por día del mes, total, promedio y mejor día.
+  - Por dónde llegaron en ese mes y una tabla de registros por mes.
+- **Por dónde llegaron** (en Resumen y en Registros):
+  - Usa el mismo clasificador que el informe semanal de registros
+    (`classifySource`), agrupado en nombres legibles por
+    `src/lib/admin-channels.ts`.
+  - Ejemplo: google.com, www.google.com y la app de Google son «Google
+    (búsqueda)»; `google_jobs_apply` es «Google Empleos».
+  - Cuenta todas las cuentas (antes se cortaba en 12 filas). La prueba HTTP
+    comprueba que canales más «Sin dato» suman el total.
+- **Historial** (`/admin/historial`):
+  - Clics e impresiones de Search Console, y sesiones y clics para
+    postularse de GA4, por mes.
+  - Las cifras están copiadas a mano de las pantallas de Google en
+    `src/lib/traffic-history.ts`, con la fecha de lectura y de corte de
+    cada fuente.
+  - Nunca se suman entre sí ni con los contadores propios.
+  - «Impresiones» son apariciones en Google, no visitas.
+  - El evento `outbound_apply` de GA4 existe desde el 2026-09-26; antes
+    figura «sin medir».
+  - Para agregar un mes: leer las mismas pantallas con los mismos rangos y
+    añadir una fila.
 - **Empresas**:
   - Ranking de empresas, ciudades y cargos (CO y VE; 7, 30 o 90 días).
   - Detalle de una empresa: totales, gráficas por día, su participación en

@@ -2,6 +2,7 @@ import "./require-isolated-database.js";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "child_process";
 import { createHash } from "node:crypto";
+import fs from "node:fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { saveJobs } from "../src/db/job-repository.js";
@@ -22,7 +23,7 @@ const URL_PREFIX = "https://www.example.com/job/admin-panel-";
 const OWNER = "11111111-2222-4333-8444-555555555555";
 const PREVIEW = "p".repeat(40);
 const PUBLIC_PATHS = ["/empresas/zzpanel-sas", "/api/companies/zzpanel-sas?country=CO", "/para-empresas", "/robots.txt", "/sitemap-pages.xml"];
-const PANEL_API = ["/api/panel/me", "/api/panel/overview", "/api/panel/companies", "/api/panel/company?slug=zzpanel-sas", "/api/panel/leads", "/api/panel/problems"];
+const PANEL_API = ["/api/panel/me", "/api/panel/overview", "/api/panel/companies", "/api/panel/company?slug=zzpanel-sas", "/api/panel/leads", "/api/panel/problems", "/api/panel/signups", "/api/panel/signups?month=2026-11", "/api/panel/history"];
 
 function job(id: string): Job {
   return {
@@ -89,6 +90,24 @@ async function main() {
   console.log("\n🧪 SUITE: panel de administrador (apagado por defecto)\n");
   await pool.query(`DELETE FROM jobs WHERE url LIKE $1`, [`${URL_PREFIX}%`]);
   await saveJobs([job("p1"), job("p2")], "Test Admin Panel");
+  // users is not in the disposable baseline: its CREATE and additive columns
+  // from schema.sql, plus synthetic accounts for the monthly signups checks.
+  const schema = fs.readFileSync(path.join(__dirname, "..", "src", "db", "schema.sql"), "utf8");
+  await pool.query(/CREATE TABLE IF NOT EXISTS users \([\s\S]*?\);/.exec(schema)![0]);
+  for (const alter of schema.match(/ALTER TABLE users ADD COLUMN IF NOT EXISTS [^;]+;/g) ?? []) await pool.query(alter);
+  await pool.query(`DELETE FROM users WHERE email LIKE 'zzpanel-%@example.com'`);
+  const touches: Array<[string | null, string | null]> = [
+    ["google_jobs_apply", null], [null, "google.com"], [null, "www.google.com"], [null, "chatgpt.com"], [null, null]
+  ];
+  for (let i = 0; i < 14; i++) {
+    const [utm, host] = touches[i % touches.length];
+    const known = i % 7 !== 6; // two accounts with no first touch at all (Sin dato)
+    await pool.query(
+      `INSERT INTO users (email, created_at, first_touch_utm_source, first_touch_referrer_host, first_touch_path, first_touch_at)
+       VALUES ($1, NOW() - make_interval(hours => $2), $3, $4, $5, $6)`,
+      [`zzpanel-${i}@example.com`, i * 3, known ? utm : null, known ? host : null, known ? "/empleos/x" : null, known ? new Date() : null]
+    );
+  }
 
   try {
     // 1. Off: 404 everywhere, public pages as they are.
@@ -137,6 +156,22 @@ async function main() {
       assert.equal(overview.days, 7);
       assert.equal((await (await fetch(`${BASE_URL}/api/panel/overview?days=999`, auth)).json() as { days: number }).days, 30, "días fuera de lista = 30");
       assert.equal(await status("/api/panel/company?slug=../etc", auth), 400);
+      assert.equal(await status("/api/panel/signups?month=2026-13", auth), 400, "mes inválido");
+      assert.equal(await status("/api/panel/signups?month=2026-11'--", auth), 400, "mes inválido");
+      const signups = (await (await fetch(`${BASE_URL}/api/panel/signups`, auth)).json()) as {
+        data: { month: string; today: string; total: number; perDay: { value: number }[]; months: { month: string; users: number }[]; channels: { users: number }[] | null; channelsUnknown: number | null };
+      };
+      assert.equal(signups.data.month, signups.data.today.slice(0, 7), "por defecto, el mes en curso");
+      assert.equal(signups.data.perDay.reduce((s, p) => s + p.value, 0), signups.data.total, "los días suman el total del mes");
+      assert.ok(signups.data.total > 0, "hay registros sintéticos este mes");
+      assert.ok(signups.data.months.some((m) => m.month === signups.data.month && m.users === signups.data.total));
+      assert.ok(signups.data.channels, "canales disponibles");
+      assert.ok(signups.data.channels!.some((c) => (c as { label?: string }).label === "Google (búsqueda)"), "google.com y www.google.com agrupados");
+      if (signups.data.channels) {
+        assert.equal(signups.data.channels.reduce((s, c) => s + c.users, 0) + (signups.data.channelsUnknown ?? 0), signups.data.total, "los canales suman el total");
+      }
+      const future = (await (await fetch(`${BASE_URL}/api/panel/signups?month=2999-01`, auth)).json()) as { data: { month: string; today: string } };
+      assert.equal(future.data.month, future.data.today.slice(0, 7), "un mes futuro cae al mes en curso");
       assert.equal(await status("/api/panel/overview", { ...auth, method: "POST" }), 404, "solo lectura");
       assert.equal(await status("/api/panel/no-existe", auth), 404);
       assert.equal(await status("/api/panel/users", auth), 404, "el panel no lista usuarios");
@@ -146,6 +181,7 @@ async function main() {
     console.log("\n🎉 [TEST SUITE PASSED] panel de administrador.");
   } finally {
     await pool.query(`DELETE FROM jobs WHERE url LIKE $1`, [`${URL_PREFIX}%`]);
+    await pool.query(`DELETE FROM users WHERE email LIKE 'zzpanel-%@example.com'`);
     await pool.end();
   }
 }

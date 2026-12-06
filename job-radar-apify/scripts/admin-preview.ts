@@ -107,14 +107,19 @@ async function seed(client: pg.Client): Promise<void> {
     [0, 1, 2, 3, 4, 5].map((c) => rows.map((r) => r[c]))
   );
 
-  const channels = ["google", "tiktok", "facebook", null, "instagram", "google", "google", null];
-  for (let i = 0; i < 140; i++) {
-    const daysAgo = Math.floor(noise(i * 3) * 40);
-    const channel = channels[i % channels.length];
+  // [utm_source, referrer host]; null/null with a path = direct, no path = no first touch.
+  const touches: Array<[string | null, string | null, boolean]> = [
+    ["google_jobs_apply", null, true], [null, "www.google.com", true], [null, "google.com", true], [null, "chatgpt.com", true],
+    [null, null, true], ["tiktok", null, true], [null, "l.facebook.com", true], [null, null, false]
+  ];
+  for (let i = 0; i < 260; i++) {
+    // More accounts in recent weeks, a few as far back as ~4 months.
+    const daysAgo = Math.floor(Math.pow(noise(i * 3), 2) * 120);
+    const [utm, host, known] = touches[i % touches.length];
     await client.query(
-      `INSERT INTO users (email, name, subscription_tier, created_at, first_touch_utm_source, first_touch_path, first_touch_at)
-       VALUES ($1, $2, 'free', NOW() - make_interval(days => $3::int, hours => $4::int), $5, $6, NOW() - make_interval(days => $3::int))`,
-      [`persona${i + 1}@example.com`, `Persona de prueba ${i + 1}`, daysAgo, i % 20, channel, channel ? null : "/empleos/bogota"]
+      `INSERT INTO users (email, name, subscription_tier, created_at, first_touch_utm_source, first_touch_referrer_host, first_touch_path, first_touch_at)
+       VALUES ($1, $2, 'free', NOW() - make_interval(days => $3::int, hours => $4::int), $5, $6, $7, CASE WHEN $8 THEN NOW() - make_interval(days => $3::int) END)`,
+      [`persona${i + 1}@example.com`, `Persona de prueba ${i + 1}`, daysAgo, i % 20, utm, host, known ? "/empleos/bogota" : null, known]
     );
   }
 

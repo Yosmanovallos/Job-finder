@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 import { pool } from "./client.js";
+import { groupChannels, type ChannelCount, type FirstTouchRow } from "../lib/admin-channels.js";
 
 // Owner admin panel (src/server/routes/admin-panel.ts). Every function here
 // is READ ONLY: each runs inside `BEGIN READ ONLY` with a short statement
@@ -118,18 +119,14 @@ export async function readOverview(days: number): Promise<OverviewData> {
       };
     });
     const channelRows = await optional(client, async () => {
-      const { rows } = await client.query<{ label: string | null; users: number }>(
-        `SELECT COALESCE(NULLIF(first_touch_utm_source, ''), NULLIF(first_touch_referrer_host, ''),
-                         CASE WHEN first_touch_at IS NOT NULL THEN 'directo' END) AS label,
-                COUNT(*)::int AS users
+      const { rows } = await client.query<FirstTouchRow>(
+        `SELECT first_touch_path AS path, first_touch_referrer_host AS referrer_host,
+                first_touch_utm_source AS utm_source, first_touch_utm_medium AS utm_medium
            FROM users
-          WHERE (created_at AT TIME ZONE 'America/Bogota')::date > $1::date - $2::int
-          GROUP BY 1
-          ORDER BY 2 DESC
-          LIMIT 12`,
+          WHERE (created_at AT TIME ZONE 'America/Bogota')::date > $1::date - $2::int`,
         [today, days]
       );
-      return rows;
+      return groupChannels(rows);
     });
     const stats = await optional(client, async () => {
       const first = await client.query<{ first_day: string | null }>(
@@ -169,9 +166,16 @@ export async function readOverview(days: number): Promise<OverviewData> {
       );
       return { pending: rows[0].pending };
     });
-    const known = channelRows?.filter((r) => r.label !== null).map((r) => ({ label: r.label as string, users: r.users })) ?? null;
-    const unknown = channelRows ? channelRows.find((r) => r.label === null)?.users ?? 0 : null;
-    return { today, days, users, channels: known, channelsUnknown: unknown, stats, leads, problems };
+    return {
+      today,
+      days,
+      users,
+      channels: channelRows?.channels ?? null,
+      channelsUnknown: channelRows ? channelRows.unknown : null,
+      stats,
+      leads,
+      problems
+    };
   });
 }
 
@@ -375,5 +379,83 @@ export async function readProblems(): Promise<ProblemsData> {
       return rows;
     });
     return { feedback, runs, recentFailures, openCircuits };
+  });
+}
+
+// ---------------------------------------------------------------- signups
+
+export interface SignupsData {
+  today: string;
+  month: string;
+  /** Every month with at least one account, oldest first (Bogotá calendar). */
+  months: { month: string; users: number }[];
+  total: number;
+  /** Day 1 of the month through its last day, or through today for the current month. */
+  perDay: DayPoint[];
+  channels: ChannelCount[] | null;
+  channelsUnknown: number | null;
+}
+
+const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+
+export function isMonth(value: string): boolean {
+  return MONTH.test(value);
+}
+
+/** Days of `month` (YYYY-MM) up to `today`, zero-filled. */
+function monthDays(rows: Array<{ day: string; value: number }>, month: string, today: string): DayPoint[] {
+  const byDay = new Map(rows.map((r) => [r.day, Number(r.value)]));
+  const [y, m] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const out: DayPoint[] = [];
+  for (let d = 1; d <= last; d++) {
+    const day = `${month}-${String(d).padStart(2, "0")}`;
+    if (day > today) break;
+    out.push({ day, value: byDay.get(day) ?? 0 });
+  }
+  return out;
+}
+
+/** Signups for one calendar month (default: the current one), by day and by channel. */
+export async function readSignups(month: string | null): Promise<SignupsData | null> {
+  return readOnly(async (client) => {
+    const today = await bogotaToday(client);
+    const current = today.slice(0, 7);
+    const wanted = month && isMonth(month) && month <= current ? month : current;
+    return optional(client, async () => {
+      const { rows: months } = await client.query<{ month: string; users: number }>(
+        `SELECT to_char(created_at AT TIME ZONE 'America/Bogota', 'YYYY-MM') AS month, COUNT(*)::int AS users
+           FROM users
+          GROUP BY 1
+          ORDER BY 1`
+      );
+      const inMonth = `to_char(created_at AT TIME ZONE 'America/Bogota', 'YYYY-MM') = $1`;
+      const perDay = await client.query<{ day: string; value: number }>(
+        `SELECT to_char((created_at AT TIME ZONE 'America/Bogota')::date, 'YYYY-MM-DD') AS day, COUNT(*)::int AS value
+           FROM users
+          WHERE ${inMonth}
+          GROUP BY 1`,
+        [wanted]
+      );
+      const touch = await optional(client, async () => {
+        const { rows } = await client.query<FirstTouchRow>(
+          `SELECT first_touch_path AS path, first_touch_referrer_host AS referrer_host,
+                  first_touch_utm_source AS utm_source, first_touch_utm_medium AS utm_medium
+             FROM users
+            WHERE ${inMonth}`,
+          [wanted]
+        );
+        return groupChannels(rows);
+      });
+      return {
+        today,
+        month: wanted,
+        months,
+        total: months.find((m) => m.month === wanted)?.users ?? 0,
+        perDay: monthDays(perDay.rows, wanted, today),
+        channels: touch?.channels ?? null,
+        channelsUnknown: touch ? touch.unknown : null
+      };
+    });
   });
 }
