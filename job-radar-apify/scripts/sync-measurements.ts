@@ -45,7 +45,7 @@ const MAX_ATTEMPTS = 3;
 const GSC_WINDOW_DAYS = 10;
 const GA4_WINDOW_DAYS = 5;
 
-type SourceStatus = { source: "gsc" | "ga4"; ok: boolean; message: string; dataThrough: string | null };
+import type { SourceStatus } from "../src/db/measurement-repository.js";
 
 function bogotaToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
@@ -129,44 +129,34 @@ function monthlyTotals(rows: SnapshotRow[]): Map<string, Map<string, number>> {
   return out;
 }
 
-async function store(rows: SnapshotRow[], statuses: SourceStatus[]): Promise<void> {
+/** null = the tables don't exist yet (migration not approved/applied). */
+async function storedRowCount(): Promise<number | null> {
   const { pool } = await import("../src/db/client.js");
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    if (rows.length > 0) {
-      await client.query(
-        `INSERT INTO measurement_snapshots (period_type, period, source, metric, value)
-         SELECT * FROM unnest($1::varchar[], $2::date[], $3::varchar[], $4::varchar[], $5::bigint[])
-         ON CONFLICT (period_type, period, source, metric)
-         DO UPDATE SET value = EXCLUDED.value, fetched_at = NOW()`,
-        [rows.map((r) => r.periodType), rows.map((r) => r.period), rows.map((r) => r.source), rows.map((r) => r.metric), rows.map((r) => r.value)]
-      );
-    }
-    for (const s of statuses) {
-      // A failed read keeps the last good data_through: the panel shows the
-      // stored numbers with the error next to them, never silently.
-      await client.query(
-        `INSERT INTO measurement_sources (source, ok, message, data_through, checked_at)
-         VALUES ($1, $2, $3, $4, NOW())
-         ON CONFLICT (source) DO UPDATE SET ok = EXCLUDED.ok, message = EXCLUDED.message,
-           data_through = COALESCE(EXCLUDED.data_through, measurement_sources.data_through), checked_at = NOW()`,
-        [s.source, s.ok, s.message, s.dataThrough]
-      );
-    }
-    await client.query("COMMIT");
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
-    await pool.end();
-  }
+  const exists = await pool.query(
+    `SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('measurement_snapshots', 'measurement_sources')`
+  );
+  if (exists.rowCount !== 2) return null;
+  const { rows } = await pool.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM measurement_snapshots`);
+  return rows[0].n;
 }
 
 async function main(): Promise<void> {
   const execute = process.argv.includes("--execute");
-  const backfill = process.argv.includes("--backfill");
+  let backfill = process.argv.includes("--backfill");
+  if (execute) {
+    const { assertDirectDatabaseAllowed } = await import("../src/direct/db-guard.js");
+    assertDirectDatabaseAllowed(process.env.DATABASE_URL, process.argv);
+    const stored = await storedRowCount();
+    if (stored === null) {
+      // Before the owner approves and applies the migration: nothing to do,
+      // and not an error (the panel keeps its labeled manual snapshot).
+      console.log("[sync-measurements] Las tablas measurement_snapshots/measurement_sources aún no existen: nada guardado.");
+      const { pool } = await import("../src/db/client.js");
+      await pool.end();
+      return;
+    }
+    if (stored === 0) backfill = true; // first run: load the whole history
+  }
   const today = bogotaToday();
   const end = addDays(today, -1); // complete days only
   const gscStart = backfill ? HISTORY_START : addDays(end, -(GSC_WINDOW_DAYS - 1));
@@ -202,9 +192,13 @@ async function main(): Promise<void> {
     console.log("\nSimulación: nada se escribió. Usa --execute --allow-remote-db para guardar.");
     return;
   }
-  const { assertDirectDatabaseAllowed } = await import("../src/direct/db-guard.js");
-  assertDirectDatabaseAllowed(process.env.DATABASE_URL, process.argv);
-  await store(rows, [gsc.status, ga4.status]);
+  const { writeMeasurements } = await import("../src/db/measurement-repository.js");
+  const { pool } = await import("../src/db/client.js");
+  try {
+    await writeMeasurements(pool, rows, [gsc.status, ga4.status]);
+  } finally {
+    await pool.end();
+  }
   console.log(`\nGuardado: ${rows.length} valores (reemplazan los anteriores del mismo periodo).`);
   if (!gsc.status.ok && !ga4.status.ok) process.exitCode = 1;
 }

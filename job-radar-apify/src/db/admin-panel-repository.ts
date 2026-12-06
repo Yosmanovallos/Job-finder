@@ -470,3 +470,134 @@ export async function readSignups(month: string | null): Promise<SignupsData | n
     });
   });
 }
+
+// ---------------------------------------------------------------- history
+
+export interface HistorySourceState {
+  /** auto = read from the API by the daily job; manual = the hand-copied snapshot. */
+  mode: "auto" | "manual";
+  ok: boolean | null;
+  message: string | null;
+  dataThrough: string | null;
+  checkedAt: string | null;
+}
+
+export interface HistoryData {
+  today: string;
+  gsc: HistorySourceState;
+  ga4: HistorySourceState;
+  manualReadAt: string;
+  gscFirstDay: string;
+  ga4ApplyFirstDay: string;
+  months: { month: string; gscClicks: number | null; gscImpressions: number | null; ga4Sessions: number | null; ga4ApplyClicks: number | null }[];
+  /** Server counters vs GA4, complete Bogotá days only; null until GA4 is read automatically. */
+  comparison: {
+    firstServerDay: string | null;
+    days: { day: string; serverApply: number; ga4Apply: number; serverViews: number; ga4Views: number; partial: boolean }[];
+  } | null;
+}
+
+const COMPARE_DAYS = 14;
+
+export async function readHistory(): Promise<HistoryData> {
+  const { TRAFFIC_HISTORY } = await import("../lib/traffic-history.js");
+  const { HISTORY_START } = await import("../lib/measurement-sync.js");
+  return readOnly(async (client) => {
+    const today = await bogotaToday(client);
+    const sources = await optional(client, async () => {
+      const { rows } = await client.query<{ source: "gsc" | "ga4"; ok: boolean; message: string; data_through: string | null; checked_at: string }>(
+        `SELECT source, ok, message, to_char(data_through, 'YYYY-MM-DD') AS data_through, checked_at::text AS checked_at FROM measurement_sources`
+      );
+      return rows;
+    });
+    const monthly = await optional(client, async () => {
+      // Clicks, impressions and events add up across days; GA4 sessions do
+      // not, so they come from GA4's own monthly rows.
+      const { rows } = await client.query<{ month: string; source: string; metric: string; value: string }>(
+        `SELECT to_char(period, 'YYYY-MM') AS month, source, metric, SUM(value)::text AS value
+           FROM measurement_snapshots
+          WHERE (period_type = 'day' AND (source, metric) IN (('gsc', 'clicks'), ('gsc', 'impressions'), ('ga4', 'outbound_apply')))
+             OR (period_type = 'month' AND source = 'ga4' AND metric = 'sessions')
+          GROUP BY 1, 2, 3`
+      );
+      return rows;
+    });
+    const has = (source: string) => (monthly ?? []).some((r) => r.source === source);
+    const state = (source: "gsc" | "ga4"): HistorySourceState => {
+      const s = sources?.find((r) => r.source === source);
+      return {
+        mode: has(source) ? "auto" : "manual",
+        ok: s ? s.ok : null,
+        message: s ? s.message : null,
+        dataThrough: s?.data_through ?? null,
+        checkedAt: s?.checked_at ?? null
+      };
+    };
+    const gsc = state("gsc");
+    const ga4 = state("ga4");
+    const auto = new Map((monthly ?? []).map((r) => [`${r.month}|${r.source}:${r.metric}`, Number(r.value)]));
+    const manual = new Map(TRAFFIC_HISTORY.months.map((m) => [m.month, m]));
+
+    const months: HistoryData["months"] = [];
+    for (let m = HISTORY_START.slice(0, 7); m <= today.slice(0, 7); ) {
+      const hand = manual.get(m);
+      const a = (k: string) => auto.get(`${m}|${k}`) ?? null;
+      const applyExists = `${m}-31` >= TRAFFIC_HISTORY.ga4ApplyFirstDay;
+      months.push({
+        month: m,
+        gscClicks: gsc.mode === "auto" ? a("gsc:clicks") : hand?.gscClicks ?? null,
+        gscImpressions: gsc.mode === "auto" ? a("gsc:impressions") : hand?.gscImpressions ?? null,
+        ga4Sessions: ga4.mode === "auto" ? a("ga4:sessions") : hand?.ga4Sessions ?? null,
+        ga4ApplyClicks: !applyExists ? null : ga4.mode === "auto" ? a("ga4:outbound_apply") : hand?.ga4ApplyClicks ?? null
+      });
+      const [y, mo] = m.split("-").map(Number);
+      m = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`;
+    }
+
+    let comparison: HistoryData["comparison"] = null;
+    if (ga4.mode === "auto") {
+      comparison = await optional(client, async () => {
+        const first = await client.query<{ first_day: string | null }>(
+          `SELECT to_char(MIN(day), 'YYYY-MM-DD') AS first_day FROM employer_daily_stats WHERE dim_type = 'total'`
+        );
+        const firstServerDay = first.rows[0]?.first_day ?? null;
+        const { rows } = await client.query<{ day: string; server_apply: number; ga4_apply: number; server_views: number; ga4_views: number }>(
+          `WITH days AS (
+             SELECT generate_series($1::date - $2::int, $1::date - 1, interval '1 day')::date AS day
+           )
+           SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
+                  COALESCE((SELECT SUM(count) FROM employer_daily_stats s WHERE s.day = d.day AND s.dim_type = 'total' AND s.metric = 'outbound_apply'), 0)::int AS server_apply,
+                  COALESCE((SELECT SUM(count) FROM employer_daily_stats s WHERE s.day = d.day AND s.dim_type = 'total' AND s.metric = 'job_view'), 0)::int AS server_views,
+                  COALESCE((SELECT value FROM measurement_snapshots m WHERE m.period_type = 'day' AND m.period = d.day AND m.source = 'ga4' AND m.metric = 'outbound_apply'), -1)::int AS ga4_apply,
+                  COALESCE((SELECT SUM(value) FROM measurement_snapshots m WHERE m.period_type = 'day' AND m.period = d.day AND m.source = 'ga4' AND m.metric IN ('view_job', 'select_job')), -1)::int AS ga4_views
+             FROM days d
+            ORDER BY d.day`,
+          [today, COMPARE_DAYS]
+        );
+        // Only days both sides measured: from the counters' first day, with a GA4 row.
+        const days = rows
+          .filter((r) => firstServerDay !== null && r.day >= firstServerDay && r.ga4_apply >= 0)
+          .map((r) => ({
+            day: r.day,
+            serverApply: r.server_apply,
+            ga4Apply: r.ga4_apply,
+            serverViews: r.server_views,
+            ga4Views: Math.max(0, r.ga4_views),
+            partial: r.day === firstServerDay
+          }));
+        return { firstServerDay, days };
+      });
+    }
+
+    return {
+      today,
+      gsc,
+      ga4,
+      manualReadAt: TRAFFIC_HISTORY.readAt,
+      gscFirstDay: TRAFFIC_HISTORY.gscFirstDay,
+      ga4ApplyFirstDay: TRAFFIC_HISTORY.ga4ApplyFirstDay,
+      months,
+      comparison
+    };
+  });
+}

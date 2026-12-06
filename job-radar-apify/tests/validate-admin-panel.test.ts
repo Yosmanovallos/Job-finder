@@ -184,3 +184,49 @@ test("traffic history: months in order, real readings only, sources kept apart",
   // GA4 Eventos, 1 jul–5 dic 2026, filtered to outbound_apply: 4.546.
   assert.equal(TRAFFIC_HISTORY.months.reduce((s, m) => s + (m.ga4ApplyClicks ?? 0), 0), 4546);
 });
+
+test("Google parsers: zero-filled days, GA4 monthly sessions as GA4 gives them, errors without secrets", async () => {
+  const m = await import("../src/lib/measurement-sync.js");
+  const gsc = { rows: [{ keys: ["2026-12-01"], clicks: 156, impressions: 4763 }, { keys: ["2026-12-03"], clicks: 135.0, impressions: 3914 }] };
+  const rows = m.parseGscDaily(gsc, "2026-12-01", "2026-12-03");
+  assert.equal(rows.length, 6, "3 días x 2 métricas");
+  assert.deepEqual(rows.filter((r) => r.period === "2026-12-02").map((r) => r.value), [0, 0], "día sin filas = 0 dentro del rango respondido");
+  assert.equal(m.lastGscDay(gsc), "2026-12-03");
+  assert.equal(m.lastGscDay({}), null);
+
+  const events = {
+    rows: [
+      { dimensionValues: [{ value: "20261205" }, { value: "outbound_apply" }], metricValues: [{ value: "33" }] },
+      { dimensionValues: [{ value: "20261205" }, { value: "view_job" }], metricValues: [{ value: "133" }] },
+      { dimensionValues: [{ value: "20261205" }, { value: "page_view" }], metricValues: [{ value: "999" }] }
+    ]
+  };
+  const ev = m.parseGa4DailyEvents(events, "2026-12-05", "2026-12-06");
+  const get = (day: string, metric: string) => ev.find((r) => r.period === day && r.metric === metric)?.value;
+  assert.equal(get("2026-12-05", "outbound_apply"), 33);
+  assert.equal(get("2026-12-05", "select_job"), 0);
+  assert.equal(get("2026-12-06", "view_job"), 0);
+  assert.ok(!ev.some((r) => r.metric === "page_view"), "solo los eventos comparados");
+
+  const sessions = m.parseGa4MonthlySessions({ rows: [{ dimensionValues: [{ value: "202611" }], metricValues: [{ value: "7096" }] }, { dimensionValues: [{ value: "bad" }], metricValues: [{ value: "1" }] }] });
+  assert.deepEqual(sessions, [{ periodType: "month", period: "2026-11-01", source: "ga4", metric: "sessions", value: 7096 }]);
+
+  const err = m.googleErrorSummary(403, JSON.stringify({ error: { message: "Google Analytics Data API has not been used" } }));
+  assert.equal(err, "HTTP 403: Google Analytics Data API has not been used");
+  assert.equal(m.googleErrorSummary(500, "<html>"), "HTTP 500");
+  assert.deepEqual(m.daysBetween("2026-11-30", "2026-12-02"), ["2026-11-30", "2026-12-01", "2026-12-02"]);
+});
+
+test("measurement sync stays out of the web server and writes only on --execute", () => {
+  const server = read("src/server.ts") + read("src/server/routes/admin-panel.ts") + read("src/db/admin-panel-repository.ts");
+  assert.ok(!server.includes("measurement-repository"), "el servidor web no importa el módulo que escribe");
+  assert.ok(!/googleapis\.com/.test(server), "el servidor web nunca llama a Google");
+  const script = read("scripts/sync-measurements.ts");
+  assert.match(script, /const execute = process\.argv\.includes\("--execute"\)/);
+  assert.match(script, /if \(!execute\) \{[\s\S]*?return;/, "sin --execute no escribe");
+  assert.match(read("src/db/measurement-repository.ts"), /DO UPDATE SET value = EXCLUDED\.value/, "reemplaza, nunca suma");
+  const block = /-- BEGIN measurement-snapshots\r?\n([\s\S]*?)-- END measurement-snapshots/.exec(read("src/db/schema.sql"))?.[1] ?? "";
+  assert.match(block, /ENABLE ROW LEVEL SECURITY[\s\S]*REVOKE ALL ON measurement_snapshots FROM anon, authenticated/);
+  assert.match(block, /REVOKE ALL ON measurement_sources FROM anon, authenticated/);
+  assert.ok(!/ALTER TABLE (?!measurement_)|DROP |DELETE |UPDATE /i.test(block), "solo aditivo");
+});

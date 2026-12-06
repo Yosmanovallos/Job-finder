@@ -107,10 +107,6 @@ on:
           - employer-stats-migrate-dry-run
           - employer-stats-migrate
           - employer-stats-report
-          # Not direct-employer work either: owner panel «Historial»
-          # (scripts/sync-measurements.ts). Read-only against Google; writes
-          # nothing (the scheduled sync lives in measurement-sync.yml).
-          - measurement-sync-dry-run
           # Not direct-employer work either: B2B M3 /para-empresas lead form
           # (scripts/migrate-employer-leads.ts). One new table with RLS +
           # REVOKE. employer-leads-report is read-only and prints no personal
@@ -167,20 +163,7 @@ jobs:
       # Migration and seed run only when dispatched by hand, never on the
       # schedule (schema changes are explicit — job-radar-apify/CLAUDE.md).
       # Discovery runs daily (insert-only) and by hand.
-      # Google credentials only reach this read-only step, never the others.
-      - name: Measurement sync (dry run)
-        if: ${{ github.event_name != 'schedule' && inputs.mode == 'measurement-sync-dry-run' }}
-        env:
-          GOOGLE_INDEXING_CLIENT_EMAIL: ${{ secrets.GOOGLE_INDEXING_CLIENT_EMAIL }}
-          GOOGLE_INDEXING_PRIVATE_KEY: ${{ secrets.GOOGLE_INDEXING_PRIVATE_KEY }}
-        run: |
-          cd job-radar-apify
-          set -o pipefail
-          echo "## Mediciones de Google (simulación)" >> "$GITHUB_STEP_SUMMARY"
-          npx tsx scripts/sync-measurements.ts --backfill 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
-
       - name: Run
-        if: ${{ github.event_name == 'schedule' || inputs.mode != 'measurement-sync-dry-run' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           MODE: ${{ github.event_name == 'schedule' && 'tick' || inputs.mode }}

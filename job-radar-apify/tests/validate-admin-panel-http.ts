@@ -185,6 +185,70 @@ async function main() {
       if (signups.data.channels) {
         assert.equal(signups.data.channels.reduce((s, c) => s + c.users, 0) + (signups.data.channelsUnknown ?? 0), signups.data.total, "los canales suman el total");
       }
+      // Historial: without the tables, the labeled manual snapshot.
+      type History = { gsc: { mode: string; ok: boolean | null }; ga4: { mode: string; ok: boolean | null; message: string | null }; months: { month: string; gscClicks: number | null; ga4Sessions: number | null; ga4ApplyClicks: number | null }[]; comparison: unknown };
+      const manual = (await (await fetch(`${BASE_URL}/api/panel/history`, auth)).json()) as History;
+      assert.equal(manual.gsc.mode, "manual");
+      assert.equal(manual.months.find((m) => m.month === "2026-11")?.gscClicks, 3518, "copia manual");
+      assert.equal(manual.comparison, null);
+      // With the tables and one sync: Search Console automatic, GA4 «sin acceso» stays manual and says why.
+      const block = /-- BEGIN measurement-snapshots\r?\n([\s\S]*?)-- END measurement-snapshots/.exec(schema)![1];
+      // Supabase's public roles, which a disposable PostgreSQL lacks, so the REVOKE runs as in production.
+      for (const role of ["anon", "authenticated"]) {
+        const found = await pool.query(`SELECT 1 FROM pg_roles WHERE rolname = $1`, [role]);
+        if (!found.rowCount) await pool.query(`CREATE ROLE ${role} NOLOGIN`);
+      }
+      await pool.query(block);
+      const { writeMeasurements } = await import("../src/db/measurement-repository.js");
+      const rows = [
+        { periodType: "day" as const, period: "2026-11-02", source: "gsc" as const, metric: "clicks", value: 100 },
+        { periodType: "day" as const, period: "2026-11-03", source: "gsc" as const, metric: "clicks", value: 23 },
+        { periodType: "day" as const, period: "2026-11-02", source: "gsc" as const, metric: "impressions", value: 900 }
+      ];
+      const statuses = [
+        { source: "gsc" as const, ok: true, message: "ok", dataThrough: "2026-11-03" },
+        { source: "ga4" as const, ok: false, message: "HTTP 403: API disabled", dataThrough: null }
+      ];
+      await writeMeasurements(pool, rows, statuses);
+      await writeMeasurements(pool, rows, statuses); // a rerun replaces, never adds
+      const auto = (await (await fetch(`${BASE_URL}/api/panel/history`, auth)).json()) as History;
+      assert.equal(auto.gsc.mode, "auto");
+      assert.equal(auto.months.find((m) => m.month === "2026-11")?.gscClicks, 123, "suma de días, sin duplicar al repetir");
+      assert.equal(auto.ga4.mode, "manual");
+      assert.equal(auto.ga4.ok, false);
+      assert.equal(auto.ga4.message, "HTTP 403: API disabled");
+      assert.equal(auto.months.find((m) => m.month === "2026-11")?.ga4Sessions, 7096, "GA4 sigue con la copia manual, rotulada");
+      assert.equal(auto.months.find((m) => m.month === "2026-08")?.ga4ApplyClicks, null, "antes del evento: sin medir");
+      assert.equal(auto.comparison, null, "sin GA4 automático no hay comparación");
+      // GA4 automatic: the daily comparison appears, complete days only.
+      const day = (d: number) => new Date(Date.now() - d * 86400000).toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+      await pool.query(/-- BEGIN employer-stats\r?\n([\s\S]*?)-- END employer-stats/.exec(schema)![1]);
+      await pool.query(`DELETE FROM employer_daily_stats WHERE dim_type = 'total'`);
+      await pool.query(
+        `INSERT INTO employer_daily_stats (day, country, dim_type, dim_key, metric, count) VALUES
+           ($1, 'CO', 'total', 'all', 'outbound_apply', 5), ($2, 'CO', 'total', 'all', 'outbound_apply', 40), ($2, 'VE', 'total', 'all', 'outbound_apply', 2),
+           ($3, 'CO', 'total', 'all', 'outbound_apply', 10)`,
+        [day(3), day(2), day(1)]
+      );
+      await writeMeasurements(
+        pool,
+        [
+          ...[3, 2, 1].map((d) => ({ periodType: "day" as const, period: day(d), source: "ga4" as const, metric: "outbound_apply", value: d === 1 ? 30 : 33 })),
+          { periodType: "month" as const, period: "2026-11-01", source: "ga4" as const, metric: "sessions", value: 7000 }
+        ],
+        [{ source: "ga4", ok: true, message: "ok", dataThrough: day(1) }]
+      );
+      const cmp = (await (await fetch(`${BASE_URL}/api/panel/history`, auth)).json()) as History & { comparison: { days: { day: string; serverApply: number; ga4Apply: number; partial: boolean }[] } };
+      assert.equal(cmp.ga4.mode, "auto");
+      assert.equal(cmp.months.find((m) => m.month === "2026-11")?.ga4Sessions, 7000, "sesiones del total mensual de GA4");
+      assert.deepEqual(
+        cmp.comparison.days.map((d) => [d.day, d.serverApply, d.ga4Apply, d.partial]),
+        [[day(3), 5, 33, true], [day(2), 42, 33, false], [day(1), 10, 30, false]],
+        "CO+VE sumados, primer día marcado incompleto, hoy excluido"
+      );
+      await pool.query(`DELETE FROM employer_daily_stats WHERE dim_type = 'total'`);
+      await pool.query(`DROP TABLE measurement_snapshots; DROP TABLE measurement_sources;`);
+
       const future = (await (await fetch(`${BASE_URL}/api/panel/signups?month=2999-01`, auth)).json()) as { data: { month: string; today: string } };
       assert.equal(future.data.month, future.data.today.slice(0, 7), "un mes futuro cae al mes en curso");
       assert.equal(await status("/api/panel/overview", { ...auth, method: "POST" }), 404, "solo lectura");
