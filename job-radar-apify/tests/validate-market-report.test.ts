@@ -364,7 +364,8 @@ test("ADS-061 structured data: Article + Dataset + breadcrumbs from the snapshot
   assert.equal(article!.about["@id"], dataset!["@id"]);
   assert.ok(String(dataset!.description).includes(snapshot.total.toLocaleString("es-CO")));
   assert.equal(dataset!.temporalCoverage, "2026-11-14");
-  assert.equal(dataset!.license, undefined, "no license the site never declared");
+  assert.equal(dataset!.license, "https://creativecommons.org/licenses/by/4.0/", "the CC BY 4.0 the owner chose");
+  assert.ok(content.sections.some((s) => s.paragraphs.some((p) => p.includes("CC BY 4.0"))), "the license is also stated on the page");
   assert.equal(dataset!.distribution, undefined, "no download that does not exist");
   const crumbs = marketReportBreadcrumbJsonLd("2026-11", origin) as { itemListElement: Array<{ item: string }> };
   assert.deepEqual(crumbs.itemListElement.map((item) => item.item), [`${origin}/`, `${origin}/informes`, url]);
@@ -490,6 +491,7 @@ test("ADS-066 city structured data: Article + Dataset + breadcrumbs", async () =
   assert.equal(dataset!["@type"], "Dataset");
   assert.equal(dataset!["@id"], `${url}#dataset`);
   assert.match(String((dataset!.spatialCoverage as { name: string }).name), new RegExp(city.label));
+  assert.equal(dataset!.license, "https://creativecommons.org/licenses/by/4.0/");
   const crumbs = marketCityBreadcrumbJsonLd(file, city, "https://buscotrabajo.co") as { itemListElement: Array<{ item: string }> };
   assert.deepEqual(crumbs.itemListElement.map((item) => item.item), ["https://buscotrabajo.co/", "https://buscotrabajo.co/informes", url]);
   const content = buildMarketCityReportContent(file, city, null, []);
