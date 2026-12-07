@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { matchColombia } from "./colombia-location.js";
 import { listAltipal } from "./ats/altipal.js";
 import { EIGHTFOLD_REF, listEightfold } from "./ats/eightfold.js";
 import { listFrisby } from "./ats/frisby.js";
@@ -8,6 +9,7 @@ import { listPhenom, PHENOM_REF } from "./ats/phenom.js";
 import { listSuccessFactors } from "./ats/successfactors.js";
 import { listTeamtailor } from "./ats/teamtailor.js";
 import { listTp } from "./ats/tp.js";
+import { listWorkable, WORKABLE_REF } from "./ats/workable.js";
 import { listWorkeando } from "./ats/workeando.js";
 import { listWorkday, WORKDAY_REF } from "./ats/workday.js";
 import { SITE_REF } from "./ats/site.js";
@@ -285,14 +287,94 @@ interface Connector {
   postingUrl?(ref: string, id: string): string;
 }
 
+const GreenhouseDetail = z.object({
+  content: z.string().nullable().optional()
+});
+
+async function listGreenhouse(ref: string, http: HttpGet, options: ListOptions): Promise<BoardListing> {
+  const baseUrl = `https://boards-api.greenhouse.io/v1/boards/${ref}/jobs`;
+  const response = await http(baseUrl, {
+    ifNoneMatch: options.ifNoneMatch ?? undefined,
+    ifModifiedSince: options.ifModifiedSince ?? undefined
+  });
+  if (response.status === 304) {
+    return {
+      kind: "not_modified",
+      detail: "HTTP 304 Not Modified",
+      etag: response.headers?.etag ?? options.ifNoneMatch ?? null,
+      lastModified: response.headers?.["last-modified"] ?? options.ifModifiedSince ?? null
+    };
+  }
+  if (response.status === 404) return { kind: "not_found", detail: "el ATS respondió 404 para este tablero" };
+  if (response.status !== 200) return { kind: "error", detail: `HTTP ${response.status}` };
+
+  const postings = greenhouse(safeJson(response.body));
+  if (!postings) return { kind: "error", detail: "respuesta con forma inesperada" };
+
+  const known = options.knownIds ?? new Set<string>();
+  let budget = options.detailBudget ?? 0;
+
+  for (const posting of postings) {
+    if (posting.descriptionText !== null) continue;
+    const isColombia =
+      matchColombia({
+        locationTexts: posting.locationTexts,
+        countryCodes: posting.countryCodes,
+        structuredCity: posting.structuredCity
+      }) !== null;
+    if (isColombia && budget > 0 && !known.has(posting.externalId)) {
+      budget--;
+      try {
+        const detailResp = await http(`${baseUrl}/${posting.externalId}`);
+        if (detailResp.status === 200) {
+          const detailParsed = GreenhouseDetail.safeParse(safeJson(detailResp.body));
+          if (detailParsed.success && detailParsed.data.content) {
+            posting.descriptionText = htmlToText(detailParsed.data.content) || null;
+            posting.partial = false;
+            continue;
+          }
+        }
+      } catch {
+        // Detail enrichment stays best-effort; preserve partial=true below.
+      }
+    }
+    posting.partial = true;
+  }
+
+  return {
+    kind: "complete",
+    boardTotal: postings.length,
+    postings,
+    etag: response.headers?.etag ?? null,
+    lastModified: response.headers?.["last-modified"] ?? null
+  };
+}
+
 function singlePage(url: (ref: string) => string, parse: (body: unknown) => RawAtsPosting[] | null) {
-  return async (ref: string, http: HttpGet): Promise<BoardListing> => {
-    const response = await http(url(ref));
+  return async (ref: string, http: HttpGet, options: ListOptions): Promise<BoardListing> => {
+    const response = await http(url(ref), {
+      ifNoneMatch: options.ifNoneMatch ?? undefined,
+      ifModifiedSince: options.ifModifiedSince ?? undefined
+    });
+    if (response.status === 304) {
+      return {
+        kind: "not_modified",
+        detail: "HTTP 304 Not Modified",
+        etag: response.headers?.etag ?? options.ifNoneMatch ?? null,
+        lastModified: response.headers?.["last-modified"] ?? options.ifModifiedSince ?? null
+      };
+    }
     if (response.status === 404) return { kind: "not_found", detail: "el ATS respondió 404 para este tablero" };
     if (response.status !== 200) return { kind: "error", detail: `HTTP ${response.status}` };
     const postings = parse(safeJson(response.body));
     if (!postings) return { kind: "error", detail: "respuesta con forma inesperada" };
-    return { kind: "complete", boardTotal: postings.length, postings };
+    return {
+      kind: "complete",
+      boardTotal: postings.length,
+      postings,
+      etag: response.headers?.etag ?? null,
+      lastModified: response.headers?.["last-modified"] ?? null
+    };
   };
 }
 
@@ -300,7 +382,7 @@ const CONNECTORS: Record<DirectAtsType, Connector> = {
   greenhouse: {
     refPattern: TOKEN_REF,
     portalUrl: (ref) => `https://job-boards.greenhouse.io/${ref}`,
-    list: singlePage((ref) => `https://boards-api.greenhouse.io/v1/boards/${ref}/jobs?content=true`, greenhouse),
+    list: listGreenhouse,
     postingUrl: (ref, id) => `https://boards-api.greenhouse.io/v1/boards/${ref}/jobs/${id}`
   },
   lever: {
@@ -401,6 +483,12 @@ const CONNECTORS: Record<DirectAtsType, Connector> = {
     refPattern: /^creeser$/,
     portalUrl: () => "https://creeser.hr-suite.app/vacantes.php",
     list: listAltipal
+  },
+  // Workable public unpaginated jobs widget API (docs/source-catalog/workable.md).
+  workable: {
+    refPattern: WORKABLE_REF,
+    portalUrl: (ref) => `https://apply.workable.com/${ref}/`,
+    list: listWorkable
   }
 };
 
@@ -448,12 +536,29 @@ export async function listBoard(ref: EmployerSourceRef, http: HttpGet, options: 
   }
 }
 
-async function listSmartRecruiters(identifier: string, http: HttpGet): Promise<BoardListing> {
+async function listSmartRecruiters(identifier: string, http: HttpGet, options: ListOptions): Promise<BoardListing> {
   const postings: RawAtsPosting[] = [];
   const pageSize = 100;
+  let firstEtag: string | null = null;
+  let firstLastModified: string | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
     const url = `https://api.smartrecruiters.com/v1/companies/${identifier}/postings?country=co&limit=${pageSize}&offset=${page * pageSize}`;
-    const response = await http(url);
+    const response = await http(
+      url,
+      page === 0 ? { ifNoneMatch: options.ifNoneMatch ?? undefined, ifModifiedSince: options.ifModifiedSince ?? undefined } : undefined
+    );
+    if (page === 0 && response.status === 304) {
+      return {
+        kind: "not_modified",
+        detail: "HTTP 304 Not Modified",
+        etag: response.headers?.etag ?? options.ifNoneMatch ?? null,
+        lastModified: response.headers?.["last-modified"] ?? options.ifModifiedSince ?? null
+      };
+    }
+    if (page === 0) {
+      firstEtag = response.headers?.etag ?? null;
+      firstLastModified = response.headers?.["last-modified"] ?? null;
+    }
     if (response.status === 404) return { kind: "not_found", detail: "el ATS respondió 404 para esta empresa" };
     if (response.status !== 200) return { kind: "error", detail: `HTTP ${response.status} en la página ${page + 1}` };
     const parsed = SmartRecruitersPage.safeParse(safeJson(response.body));
@@ -462,7 +567,7 @@ async function listSmartRecruiters(identifier: string, http: HttpGet): Promise<B
     if (parsed.data.content.length < pageSize || postings.length >= parsed.data.totalFound) {
       // totalFound is the Colombia count (country=co), so the board total
       // used for the mass-drop guard is the same subset.
-      return { kind: "complete", boardTotal: parsed.data.totalFound, postings };
+      return { kind: "complete", boardTotal: parsed.data.totalFound, postings, etag: firstEtag, lastModified: firstLastModified };
     }
   }
   return { kind: "error", detail: `más de ${MAX_PAGES} páginas: listado incompleto, no se cierra nada` };

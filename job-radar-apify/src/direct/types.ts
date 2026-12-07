@@ -4,7 +4,7 @@
  * here is ever written to that table.
  */
 
-export const DIRECT_ATS_TYPES = ["greenhouse", "lever", "ashby", "smartrecruiters", "successfactors", "teamtailor", "workday", "phenom", "eightfold", "magneto", "google", "tp", "workeando", "frisby", "altipal"] as const;
+export const DIRECT_ATS_TYPES = ["greenhouse", "lever", "ashby", "smartrecruiters", "successfactors", "teamtailor", "workday", "phenom", "eightfold", "magneto", "google", "tp", "workeando", "frisby", "altipal", "workable"] as const;
 export type DirectAtsType = (typeof DIRECT_ATS_TYPES)[number];
 
 export type Workplace = "onsite" | "hybrid" | "remote";
@@ -72,7 +72,10 @@ export type BoardListing =
        * nothing, and the next read fetches them.
        */
       deferred?: number;
+      etag?: string | null;
+      lastModified?: string | null;
     }
+  | { kind: "not_modified"; detail: string; etag?: string | null; lastModified?: string | null }
   | { kind: "not_found"; detail: string }
   | { kind: "error"; detail: string };
 
@@ -84,6 +87,8 @@ export type BoardListing =
 export interface ListOptions {
   knownIds?: ReadonlySet<string>;
   detailBudget?: number;
+  ifNoneMatch?: string | null;
+  ifModifiedSince?: string | null;
 }
 
 export interface EmployerSourceRef {
@@ -95,8 +100,8 @@ export interface EmployerSourceRef {
 export interface HttpResponse {
   status: number;
   body: string;
-  /** Only pagination headers used by public WordPress collection endpoints. */
-  headers?: { "x-wp-total"?: string; "x-wp-totalpages"?: string };
+  /** Only pagination and conditional-cache headers used by public endpoints. */
+  headers?: { "x-wp-total"?: string; "x-wp-totalpages"?: string; etag?: string; "last-modified"?: string };
   /** Parsed HTTP Retry-After delay in milliseconds when provided by the host. */
   retryAfterMs?: number | null;
 }
@@ -109,6 +114,10 @@ export interface HttpRequestInit {
   json?: unknown;
   /** Asks for HTML/XML. Such requests never follow redirects: a 3xx comes back as is. */
   accept?: string;
+  /** Optional ETag sent as If-None-Match on GET requests. */
+  ifNoneMatch?: string;
+  /** Optional Last-Modified sent as If-Modified-Since on GET requests. */
+  ifModifiedSince?: string;
   /**
    * Callers that implement their own bounded 429 retry (Workday) pass true so
    * boundedGet does not stack an inner retry on top of the connector retry.

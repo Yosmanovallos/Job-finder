@@ -948,6 +948,17 @@ END
 $revoke$;
 -- END direct-inventory
 
+-- BEGIN direct-perf
+-- Cabeceras HTTP condicionales (ETag / Last-Modified), caché de robots.txt y
+-- metadatos de configuración por tablero (Workable / Phenom / Greenhouse delta).
+-- Aditivo e idempotente (nullable columns sobre employer_sources).
+ALTER TABLE employer_sources ADD COLUMN IF NOT EXISTS last_etag TEXT;
+ALTER TABLE employer_sources ADD COLUMN IF NOT EXISTS last_modified TEXT;
+ALTER TABLE employer_sources ADD COLUMN IF NOT EXISTS robots_checked_at TIMESTAMPTZ;
+ALTER TABLE employer_sources ADD COLUMN IF NOT EXISTS robots_allowed BOOLEAN;
+ALTER TABLE employer_sources ADD COLUMN IF NOT EXISTS site_meta JSONB;
+-- END direct-perf
+
 -- BEGIN saved-jobs
 -- Vacantes guardadas / postuladas por usuario ("Mi cuenta", 2026-10-27).
 -- Aditivo e idempotente; lo aplica scripts/migrate-saved-jobs.ts. Sin FK

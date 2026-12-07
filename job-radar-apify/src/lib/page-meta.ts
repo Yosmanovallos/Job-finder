@@ -126,3 +126,12 @@ export function companiesDirectoryMeta(countryName: string): { title: string; he
     description: `Explora las empresas que están contratando en ${countryName}: vacantes activas, reputación como empleador y enlace al portal original de cada oferta. Gratis.`
   };
 }
+
+export function officialCompaniesDirectoryMeta(countryName: string): { title: string; heading: string; description: string } {
+  const heading = `Empresas con portal oficial en ${countryName}`;
+  return {
+    heading,
+    title: `${heading} | BuscoTrabajo`,
+    description: `Explora las empresas con portal oficial en ${countryName}: vacantes directas sin intermediarios, reputación y enlace al sitio de carreras de cada empresa.`
+  };
+}

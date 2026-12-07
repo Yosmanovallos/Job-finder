@@ -9,7 +9,7 @@ import { SMARTRECRUITERS_NOT_A_COMPANY, workdayRefFromUrl } from "./cc-refs.js";
 /** ATS types discovery can recognise; only some have a connector (src/direct/types.ts). */
 export const DETECTABLE_ATS_TYPES = [
   "greenhouse", "lever", "ashby", "smartrecruiters",
-  "workday", "successfactors", "gupy", "buk", "teamtailor", "eightfold", "icims", "magneto", "phenom", "google", "tp"
+  "workday", "successfactors", "gupy", "buk", "teamtailor", "eightfold", "icims", "magneto", "phenom", "google", "tp", "workable"
 ] as const;
 export type DetectableAtsType = (typeof DETECTABLE_ATS_TYPES)[number];
 
@@ -58,6 +58,11 @@ export function atsLinkFromUrl(raw: string): AtsLink | null {
   }
   if (host === "jobs.lever.co" || host === "jobs.eu.lever.co") return found("lever", firstSegment(url)?.toLowerCase() ?? null);
   if (host === "jobs.ashbyhq.com") return found("ashby", firstSegment(url));
+  if (host === "apply.workable.com") {
+    const widget = /^\/api\/v1\/widget\/accounts\/([A-Za-z0-9][A-Za-z0-9-]{0,99})/.exec(url.pathname);
+    if (widget) return found("workable", widget[1].toLowerCase());
+    return found("workable", firstSegment(url)?.toLowerCase() ?? null);
+  }
   if (host === "jobs.smartrecruiters.com" || host === "careers.smartrecruiters.com") {
     const id = firstSegment(url);
     return found("smartrecruiters", id && !SMARTRECRUITERS_NOT_A_COMPANY.has(id) ? id : null);

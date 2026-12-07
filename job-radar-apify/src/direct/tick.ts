@@ -1,7 +1,7 @@
 import { canConfirmClosure, confirmPostingGone, listBoard } from "./connectors.js";
 import { isSuspectDrop, selectColombianPostings, SUSPECT_LISTINGS_BEFORE_ACCEPTING, type SelectionStats } from "./ingest.js";
 import type { EmployerSourceRow, SaveListingResult, SourceOutcome } from "../db/direct-repository.js";
-import type { DirectPosting, HttpGet } from "./types.js";
+import type { DirectAtsType, DirectPosting, HttpGet } from "./types.js";
 
 /**
  * One official-vacancy tick (ADR 0006): read each due board, keep its live
@@ -14,6 +14,7 @@ export interface TickDeps {
   http: HttpGet;
   saveListing(source: EmployerSourceRow, postings: DirectPosting[], applyClosures: boolean): Promise<SaveListingResult>;
   recordOutcome(sourceId: string, outcome: SourceOutcome): Promise<void>;
+  recordNotModified?(sourceId: string, meta?: { etag?: string | null; lastModified?: string | null }): Promise<void>;
   closeConfirmed(sourceId: string, externalIds: string[]): Promise<number>;
   /** External ids already stored for the board (connectors fetch details only for new ones). */
   knownIds?(sourceId: string): Promise<Set<string>>;
@@ -45,9 +46,19 @@ export interface SourceReport {
   saved: SaveListingResult | null;
 }
 
-// Boards read at once. The four APIs are different hosts, but one tick may
-// hold many boards of the same host; 3 keeps every host far under its limits.
+// Slow lane (Workday / HTML / heavy boards) stays bounded at 3 with pod pauses.
 const CONCURRENCY = 3;
+// Fast lane (JSON API boards) runs higher fan-out while capping concurrent hits per ATS host.
+export const FAST_CONCURRENCY = 8;
+export const MAX_FAST_PER_HOST = 3;
+export const FAST_LANE_ATS = new Set<DirectAtsType>([
+  "greenhouse",
+  "lever",
+  "ashby",
+  "smartrecruiters",
+  "workable",
+  "teamtailor"
+]);
 
 export const WORKDAY_POD_PAUSE_MS = 2_500;
 export const WORKDAY_POD_429_COOLDOWN_MS = 10_000;
@@ -97,7 +108,25 @@ export function interleaveSourcesByHost(sources: EmployerSourceRow[]): EmployerS
 export async function runSource(source: EmployerSourceRow, deps: TickDeps, now = new Date()): Promise<SourceReport> {
   const board = `${source.atsType}:${source.atsRef}`;
   const knownIds = deps.knownIds ? await deps.knownIds(source.id) : new Set<string>();
-  const listing = await listBoard(source, deps.http, { knownIds, detailBudget: DETAIL_BUDGET });
+  const listing = await listBoard(source, deps.http, {
+    knownIds,
+    detailBudget: DETAIL_BUDGET,
+    ifNoneMatch: source.lastEtag ?? null,
+    ifModifiedSince: source.lastModified ?? null
+  });
+  if (listing.kind === "not_modified") {
+    if (deps.recordNotModified) {
+      await deps.recordNotModified(source.id, { etag: listing.etag, lastModified: listing.lastModified });
+    } else {
+      await deps.recordOutcome(source.id, {
+        status: "not_modified",
+        detail: listing.detail,
+        etag: listing.etag,
+        lastModified: listing.lastModified
+      });
+    }
+    return { employer: source.employerSlug, board, status: "not_modified", detail: listing.detail, stats: null, saved: null };
+  }
   if (listing.kind !== "complete") {
     await deps.recordOutcome(source.id, { status: listing.kind, detail: listing.detail });
     return { employer: source.employerSlug, board, status: listing.kind, detail: listing.detail, stats: null, saved: null };
@@ -131,7 +160,13 @@ export async function runSource(source: EmployerSourceRow, deps: TickDeps, now =
     source.id,
     suspect
       ? { status: "suspect", detail: detail! }
-      : { status: "ok", boardTotal: listing.boardTotal, colombiaTotal: stats.colombia }
+      : {
+          status: "ok",
+          boardTotal: listing.boardTotal,
+          colombiaTotal: stats.colombia,
+          etag: listing.etag,
+          lastModified: listing.lastModified
+        }
   );
   return { employer: source.employerSlug, board, status: suspect ? "suspect" : "ok", detail, stats, saved };
 }
@@ -156,14 +191,14 @@ export async function runDirectTick(
   deadline: number = Number.POSITIVE_INFINITY,
   options: DirectTickOptions = {}
 ): Promise<SourceReport[]> {
-  const ordered = interleaveSourcesByHost(sources);
+  const fastSources = interleaveSourcesByHost(sources.filter((source) => FAST_LANE_ATS.has(source.atsType)));
+  const slowSources = interleaveSourcesByHost(sources.filter((source) => !FAST_LANE_ATS.has(source.atsType)));
   const pauseMs = options.workdayPodPauseMs ?? WORKDAY_POD_PAUSE_MS;
   const cooldownMs = options.workdayPod429CooldownMs ?? WORKDAY_POD_429_COOLDOWN_MS;
   const maxConsecutive429 = options.workdayPodMaxConsecutive429 ?? WORKDAY_POD_MAX_CONSECUTIVE_429;
   const sleep = options.sleep ?? defaultSleep;
   const podStates = new Map<string, WorkdayPodState>();
   const reports: SourceReport[] = [];
-  let next = 0;
 
   const executeSource = async (source: EmployerSourceRow): Promise<SourceReport | null> => {
     if (Date.now() >= deadline) return null;
@@ -183,51 +218,94 @@ export async function runDirectTick(
     }
   };
 
-  await Promise.all(
-    Array.from({ length: Math.min(CONCURRENCY, ordered.length) }, async () => {
-      while (next < ordered.length && Date.now() < deadline) {
-        const source = ordered[next++];
-        const pod = workdayPodOf(source);
-        if (!pod) {
-          const report = await executeSource(source);
+  // Caps simultaneous connections per fast ATS host so higher fast-lane fan-out
+  // spreads load instead of bursting a single vendor API.
+  const hostInFlight = new Map<string, number>();
+  const hostWaiters = new Map<string, (() => void)[]>();
+  const withHostCap = async <T>(hostKey: string, fn: () => Promise<T>): Promise<T> => {
+    while ((hostInFlight.get(hostKey) ?? 0) >= MAX_FAST_PER_HOST) {
+      await new Promise<void>((resolve) => {
+        const waiters = hostWaiters.get(hostKey) ?? [];
+        waiters.push(resolve);
+        hostWaiters.set(hostKey, waiters);
+      });
+    }
+    hostInFlight.set(hostKey, (hostInFlight.get(hostKey) ?? 0) + 1);
+    try {
+      return await fn();
+    } finally {
+      const remaining = Math.max(0, (hostInFlight.get(hostKey) ?? 1) - 1);
+      hostInFlight.set(hostKey, remaining);
+      const nextWaiter = hostWaiters.get(hostKey)?.shift();
+      if (nextWaiter) nextWaiter();
+    }
+  };
+
+  const runFastLane = async (): Promise<void> => {
+    if (fastSources.length === 0) return;
+    let fastNext = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(FAST_CONCURRENCY, fastSources.length) }, async () => {
+        while (fastNext < fastSources.length && Date.now() < deadline) {
+          const source = fastSources[fastNext++];
+          const report = await withHostCap(source.atsType, () => executeSource(source));
           if (report) reports.push(report);
-          continue;
         }
-        let state = podStates.get(pod);
-        if (!state) {
-          state = { chain: Promise.resolve(), lastFinishedAt: 0, consecutive429: 0, tripped: false };
-          podStates.set(pod, state);
+      })
+    );
+  };
+
+  const runSlowLane = async (): Promise<void> => {
+    if (slowSources.length === 0) return;
+    let slowNext = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, slowSources.length) }, async () => {
+        while (slowNext < slowSources.length && Date.now() < deadline) {
+          const source = slowSources[slowNext++];
+          const pod = workdayPodOf(source);
+          if (!pod) {
+            const report = await executeSource(source);
+            if (report) reports.push(report);
+            continue;
+          }
+          let state = podStates.get(pod);
+          if (!state) {
+            state = { chain: Promise.resolve(), lastFinishedAt: 0, consecutive429: 0, tripped: false };
+            podStates.set(pod, state);
+          }
+          const currentState = state;
+          const resultPromise = currentState.chain.then(async (): Promise<SourceReport | null> => {
+            if (currentState.tripped || Date.now() >= deadline) return null;
+            if (currentState.lastFinishedAt > 0) {
+              const gapMs = currentState.consecutive429 > 0 ? cooldownMs : pauseMs;
+              const remainingMs = gapMs - (Date.now() - currentState.lastFinishedAt);
+              if (remainingMs > 0) {
+                if (Date.now() + remainingMs >= deadline) return null;
+                await sleep(remainingMs);
+              }
+            }
+            if (Date.now() >= deadline) return null;
+            const report = await executeSource(source);
+            currentState.lastFinishedAt = Date.now();
+            if (report) {
+              const is429 = report.status === "error" && /\bHTTP 429\b/.test(report.detail ?? "");
+              if (is429) {
+                currentState.consecutive429++;
+                if (currentState.consecutive429 >= maxConsecutive429) currentState.tripped = true;
+              } else {
+                currentState.consecutive429 = 0;
+              }
+            }
+            return report;
+          });
+          currentState.chain = resultPromise.then(() => undefined, () => undefined);
+          const report = await resultPromise;
+          if (report) reports.push(report);
         }
-        const currentState = state;
-        const resultPromise = currentState.chain.then(async (): Promise<SourceReport | null> => {
-          if (currentState.tripped || Date.now() >= deadline) return null;
-          if (currentState.lastFinishedAt > 0) {
-            const gapMs = currentState.consecutive429 > 0 ? cooldownMs : pauseMs;
-            const remainingMs = gapMs - (Date.now() - currentState.lastFinishedAt);
-            if (remainingMs > 0) {
-              if (Date.now() + remainingMs >= deadline) return null;
-              await sleep(remainingMs);
-            }
-          }
-          if (Date.now() >= deadline) return null;
-          const report = await executeSource(source);
-          currentState.lastFinishedAt = Date.now();
-          if (report) {
-            const is429 = report.status === "error" && /\bHTTP 429\b/.test(report.detail ?? "");
-            if (is429) {
-              currentState.consecutive429++;
-              if (currentState.consecutive429 >= maxConsecutive429) currentState.tripped = true;
-            } else {
-              currentState.consecutive429 = 0;
-            }
-          }
-          return report;
-        });
-        currentState.chain = resultPromise.then(() => undefined, () => undefined);
-        const report = await resultPromise;
-        if (report) reports.push(report);
-      }
-    })
-  );
+      })
+    );
+  };
+
+  await Promise.all([runFastLane(), runSlowLane()]);
   return reports;
 }

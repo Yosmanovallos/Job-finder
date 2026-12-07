@@ -8,7 +8,7 @@ import { isValidRef, listBoard, portalUrl } from "../src/direct/connectors.js";
 import { assertDirectDatabaseAllowed } from "../src/direct/db-guard.js";
 import { isSuspectDrop, isTestPosting, selectColombianPostings } from "../src/direct/ingest.js";
 import { parseEmployerSeed } from "../src/direct/seed.js";
-import { runDirectTick } from "../src/direct/tick.js";
+import { runDirectTick, runSource } from "../src/direct/tick.js";
 import type { HttpGet, RawAtsPosting } from "../src/direct/types.js";
 
 /**
@@ -112,7 +112,7 @@ test("workplace only when the text states it", () => {
 
 test("Greenhouse: entity-encoded HTML to text, office names count as locations, dates as stated", async () => {
   const http = fakeHttp({
-    "https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true": {
+    "https://boards-api.greenhouse.io/v1/boards/acme/jobs": {
       status: 200,
       body: {
         jobs: [
@@ -391,4 +391,105 @@ test("the web server never imports the direct-employer module", () => {
   };
   walk(root);
   assert.deepEqual(offenders, []);
+});
+
+test("HTTP 304 in runSource calls recordNotModified and skips saveListing", async () => {
+  let savedCalled = 0;
+  let notModArgs: { id: string; etag?: string | null } | null = null;
+  const http: HttpGet = async (_url, init) => {
+    assert.equal(init?.ifNoneMatch, '"abc-1"');
+    return { status: 304, body: "", headers: { etag: '"abc-1"' } };
+  };
+  const report = await runSource(
+    {
+      id: "src-304",
+      employerId: "emp-1",
+      employerSlug: "acme-304",
+      atsType: "lever",
+      atsRef: "acme",
+      lastBoardTotal: 5,
+      lastColombiaTotal: 2,
+      consecutiveSuspect: 0,
+      lastEtag: '"abc-1"'
+    },
+    {
+      http,
+      saveListing: async () => {
+        savedCalled++;
+        return { inserted: 0, updated: 0, closed: 0, markedMissing: 0, missingIds: [] };
+      },
+      recordOutcome: async () => {
+        throw new Error("should not overwrite totals via recordOutcome");
+      },
+      recordNotModified: async (id, meta) => {
+        notModArgs = { id, etag: meta?.etag };
+      },
+      closeConfirmed: async () => 0
+    }
+  );
+  assert.equal(report.status, "not_modified");
+  assert.equal(savedCalled, 0);
+  assert.deepEqual(notModArgs, { id: "src-304", etag: '"abc-1"' });
+});
+
+test("Greenhouse delta detail fetch enriches only unseen Colombian postings within budget", async () => {
+  const http: HttpGet = async (url) => {
+    if (url === "https://boards-api.greenhouse.io/v1/boards/acme/jobs") {
+      return {
+        status: 200,
+        body: JSON.stringify({
+          jobs: [
+            { id: 10, title: "Known CO", absolute_url: "https://job-boards.greenhouse.io/acme/jobs/10", location: { name: "Bogotá, Colombia" } },
+            { id: 20, title: "New CO", absolute_url: "https://job-boards.greenhouse.io/acme/jobs/20", location: { name: "Medellín, Colombia" } },
+            { id: 30, title: "New US", absolute_url: "https://job-boards.greenhouse.io/acme/jobs/30", location: { name: "New York, NY" } }
+          ]
+        })
+      };
+    }
+    if (url === "https://boards-api.greenhouse.io/v1/boards/acme/jobs/20") {
+      return { status: 200, body: JSON.stringify({ content: "<p>Nueva vacante Colombia</p>" }) };
+    }
+    throw new Error(`unexpected URL: ${url}`);
+  };
+  const listing = await listBoard(
+    { atsType: "greenhouse", atsRef: "acme" },
+    http,
+    { knownIds: new Set(["10"]), detailBudget: 5 }
+  );
+  assert.equal(listing.kind, "complete");
+  if (listing.kind !== "complete") return;
+  assert.equal(listing.postings.find((p) => p.externalId === "10")?.partial, true);
+  assert.equal(listing.postings.find((p) => p.externalId === "20")?.descriptionText, "Nueva vacante Colombia");
+  assert.equal(listing.postings.find((p) => p.externalId === "20")?.partial, false);
+  assert.equal(listing.postings.find((p) => p.externalId === "30")?.partial, true);
+});
+
+test("Fast lane fans out while capping concurrent hits per ATS host", async () => {
+  let maxConcurrentLever = 0;
+  let currentLever = 0;
+  const http: HttpGet = async () => {
+    currentLever++;
+    if (currentLever > maxConcurrentLever) maxConcurrentLever = currentLever;
+    await new Promise((r) => setTimeout(r, 15));
+    currentLever--;
+    return { status: 200, body: JSON.stringify([]) };
+  };
+  const sources = Array.from({ length: 7 }, (_, i) => ({
+    id: `s-${i}`,
+    employerId: `e-${i}`,
+    employerSlug: `emp-${i}`,
+    atsType: "lever" as const,
+    atsRef: `org${i}`,
+    lastBoardTotal: 0,
+    lastColombiaTotal: 0,
+    consecutiveSuspect: 0
+  }));
+  const reports = await runDirectTick(sources, {
+    http,
+    saveListing: async () => ({ inserted: 0, updated: 0, closed: 0, markedMissing: 0, missingIds: [] }),
+    recordOutcome: async () => {},
+    closeConfirmed: async () => 0
+  });
+  assert.equal(reports.length, 7);
+  assert.ok(maxConcurrentLever <= 3, `expected <= 3 concurrent Lever calls, got ${maxConcurrentLever}`);
 });

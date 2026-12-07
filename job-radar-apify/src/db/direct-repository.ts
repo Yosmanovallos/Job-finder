@@ -18,6 +18,8 @@ export interface EmployerSourceRow {
   lastBoardTotal: number | null;
   lastColombiaTotal: number | null;
   consecutiveSuspect: number;
+  lastEtag?: string | null;
+  lastModified?: string | null;
 }
 
 // ---------- employers ----------
@@ -100,23 +102,60 @@ export async function upsertEmployer(seed: EmployerSeed): Promise<EmployerSeedRe
  * Enabled boards due for a run: never run, or last run older than
  * `minIntervalHours`. Oldest first, so a capped tick rotates fairly.
  */
-export async function pickDueSources(options: {
+export interface PickDueSourcesOptions {
   limit: number;
   minIntervalHours: number;
   employerSlug?: string;
-}): Promise<EmployerSourceRow[]> {
+  shard?: { index: number; total: number };
+  atsTypes?: DirectAtsType[];
+  adaptiveCadence?: boolean;
+}
+
+let perfColumnsCached = false;
+
+async function hasPerfColumns(): Promise<boolean> {
+  if (perfColumnsCached) return true;
+  const result = await pool.query<{ n: number }>(
+    `SELECT COUNT(*)::int AS n FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'employer_sources'
+       AND column_name IN ('last_etag', 'last_modified')`
+  );
+  if (result.rows[0]?.n === 2) {
+    perfColumnsCached = true;
+    return true;
+  }
+  return false;
+}
+
+export async function pickDueSources(options: PickDueSourcesOptions): Promise<EmployerSourceRow[]> {
+  const atsTypes = options.atsTypes && options.atsTypes.length > 0 ? options.atsTypes : [...DIRECT_ATS_TYPES];
+  const shardTotal = options.shard && options.shard.total > 1 ? options.shard.total : 1;
+  const shardIndex = shardTotal > 1 ? ((options.shard!.index % shardTotal) + shardTotal) % shardTotal : 0;
+  const adaptive = options.adaptiveCadence === true;
+  const perfCols = await hasPerfColumns();
+  const perfSelect = perfCols ? ", s.last_etag, s.last_modified" : "";
   const result = await pool.query(
     `SELECT s.id, s.employer_id, e.slug, s.ats_type, s.ats_ref, s.last_board_total,
-            s.last_colombia_total, s.consecutive_suspect
+            s.last_colombia_total, s.consecutive_suspect${perfSelect}
      FROM employer_sources s JOIN employers e ON e.id = s.employer_id
      WHERE s.enabled
        -- A board of an ATS this build has no connector for waits for it.
        AND s.ats_type = ANY($4::text[])
        AND ($3::text IS NULL OR e.slug = $3)
-       AND (s.last_run_at IS NULL OR s.last_run_at < NOW() - make_interval(hours => $2::int))
+       AND (
+         CASE WHEN $5::boolean THEN (
+           s.last_run_at IS NULL
+           OR (s.consecutive_failures > 0 AND s.last_run_at < NOW() - make_interval(hours => LEAST(168, 6 * POWER(2, GREATEST(0, s.consecutive_failures - 1)))::int))
+           OR (s.consecutive_failures = 0 AND COALESCE(s.last_colombia_total, 1) > 0 AND s.last_run_at < NOW() - make_interval(hours => $2::int))
+           OR (s.consecutive_failures = 0 AND s.last_colombia_total = 0 AND s.last_run_at < NOW() - INTERVAL '24 hours')
+         )
+         ELSE (s.last_run_at IS NULL OR s.last_run_at < NOW() - make_interval(hours => $2::int))
+         END
+       )
+       AND ($6::int <= 1 OR MOD(ABS(hashtext(s.id::text)::bigint), $6::int) = $7::int)
      ORDER BY s.last_run_at NULLS FIRST, s.id
      LIMIT $1`,
-    [options.limit, options.minIntervalHours, options.employerSlug ?? null, [...DIRECT_ATS_TYPES]]
+    [options.limit, options.minIntervalHours, options.employerSlug ?? null, atsTypes, adaptive, shardTotal, shardIndex]
   );
   return result.rows.map((row) => ({
     id: row.id,
@@ -126,7 +165,9 @@ export async function pickDueSources(options: {
     atsRef: row.ats_ref,
     lastBoardTotal: row.last_board_total,
     lastColombiaTotal: row.last_colombia_total,
-    consecutiveSuspect: row.consecutive_suspect
+    consecutiveSuspect: row.consecutive_suspect,
+    lastEtag: row.last_etag ?? null,
+    lastModified: row.last_modified ?? null
   }));
 }
 
@@ -178,6 +219,9 @@ function upsertDirectJobsSql(partial: boolean): string {
            last_seen_at = NOW(),
            missing_count = 0,
            closed_at = NULL
+         WHERE direct_jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+            OR direct_jobs.closed_at IS NOT NULL
+            OR direct_jobs.missing_count > 0
          RETURNING (xmax = 0) AS inserted`;
 }
 
@@ -222,9 +266,16 @@ export async function saveListing(
       const upsert = { rows: upserted };
       inserted = upsert.rows.filter((row) => row.inserted).length;
       updated = upsert.rows.length - inserted;
-      if (upsert.rows.length !== postings.length) {
-        throw new Error(`[direct] upsert escribió ${upsert.rows.length} filas, se esperaban ${postings.length}`);
-      }
+      // Unchanged open rows skip the full UPDATE above; refresh last_seen_at at most every 6h.
+      await client.query(
+        `UPDATE direct_jobs SET last_seen_at = NOW()
+         WHERE employer_source_id = $1
+           AND external_id = ANY($2::text[])
+           AND closed_at IS NULL
+           AND missing_count = 0
+           AND last_seen_at < NOW() - INTERVAL '6 hours'`,
+        [source.id, postings.map((posting) => posting.externalId)]
+      );
     }
 
     let closed = 0;
@@ -272,20 +323,69 @@ export async function closeConfirmedGone(sourceId: string, externalIds: string[]
 }
 
 export type SourceOutcome =
-  | { status: "ok"; boardTotal: number; colombiaTotal: number }
+  | { status: "ok"; boardTotal: number; colombiaTotal: number; etag?: string | null; lastModified?: string | null }
+  | { status: "not_modified"; detail?: string; etag?: string | null; lastModified?: string | null }
   | { status: "suspect"; detail: string }
   | { status: "not_found" | "error"; detail: string };
 
-/** Records the board's health after a run. Failures never touch postings. */
-export async function recordSourceOutcome(sourceId: string, outcome: SourceOutcome): Promise<void> {
-  if (outcome.status === "ok") {
+/** Lightweight touch after HTTP 304 Not Modified: refreshes board health and stale last_seen_at. */
+export async function recordNotModified(
+  sourceId: string,
+  meta?: { etag?: string | null; lastModified?: string | null }
+): Promise<void> {
+  if (await hasPerfColumns()) {
     await pool.query(
       `UPDATE employer_sources SET status = 'ok', last_run_at = NOW(), last_ok_at = NOW(),
-         last_board_total = $2, last_colombia_total = $3, consecutive_failures = 0,
-         consecutive_suspect = 0, last_error = NULL
+         consecutive_failures = 0, consecutive_suspect = 0, last_error = NULL,
+         last_etag = COALESCE($2, last_etag), last_modified = COALESCE($3, last_modified)
        WHERE id = $1`,
-      [sourceId, outcome.boardTotal, outcome.colombiaTotal]
+      [sourceId, meta?.etag ?? null, meta?.lastModified ?? null]
     );
+  } else {
+    await pool.query(
+      `UPDATE employer_sources SET status = 'ok', last_run_at = NOW(), last_ok_at = NOW(),
+         consecutive_failures = 0, consecutive_suspect = 0, last_error = NULL
+       WHERE id = $1`,
+      [sourceId]
+    );
+  }
+  await pool.query(
+    `UPDATE direct_jobs SET last_seen_at = NOW()
+     WHERE employer_source_id = $1
+       AND closed_at IS NULL
+       AND last_seen_at < NOW() - INTERVAL '6 hours'`,
+    [sourceId]
+  );
+}
+
+/** Records the board's health after a run. Failures never touch postings. */
+export async function recordSourceOutcome(sourceId: string, outcome: SourceOutcome): Promise<void> {
+  if (outcome.status === "not_modified") {
+    await recordNotModified(sourceId, { etag: outcome.etag, lastModified: outcome.lastModified });
+    return;
+  }
+  if (outcome.status === "ok") {
+    if (await hasPerfColumns()) {
+      const hasEtag = outcome.etag !== undefined;
+      const hasLastModified = outcome.lastModified !== undefined;
+      await pool.query(
+        `UPDATE employer_sources SET status = 'ok', last_run_at = NOW(), last_ok_at = NOW(),
+           last_board_total = $2, last_colombia_total = $3, consecutive_failures = 0,
+           consecutive_suspect = 0, last_error = NULL,
+           last_etag = CASE WHEN $4::boolean THEN $5 ELSE last_etag END,
+           last_modified = CASE WHEN $6::boolean THEN $7 ELSE last_modified END
+         WHERE id = $1`,
+        [sourceId, outcome.boardTotal, outcome.colombiaTotal, hasEtag, outcome.etag ?? null, hasLastModified, outcome.lastModified ?? null]
+      );
+    } else {
+      await pool.query(
+        `UPDATE employer_sources SET status = 'ok', last_run_at = NOW(), last_ok_at = NOW(),
+           last_board_total = $2, last_colombia_total = $3, consecutive_failures = 0,
+           consecutive_suspect = 0, last_error = NULL
+         WHERE id = $1`,
+        [sourceId, outcome.boardTotal, outcome.colombiaTotal]
+      );
+    }
     return;
   }
   if (outcome.status === "suspect") {

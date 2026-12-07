@@ -12,13 +12,15 @@ const TIMEOUT_MS = 15_000;
 const MAX_BODY_BYTES = 15 * 1024 * 1024;
 const MAX_RETRY_WAIT_MS = 10_000;
 
-async function once(url: string, init: HttpRequestInit = {}): Promise<{ status: number; body: string; headers: { "x-wp-total"?: string; "x-wp-totalpages"?: string }; retryAfterMs: number | null }> {
+async function once(url: string, init: HttpRequestInit = {}): Promise<{ status: number; body: string; headers: { "x-wp-total"?: string; "x-wp-totalpages"?: string; etag?: string; "last-modified"?: string }; retryAfterMs: number | null }> {
   const post = init.json !== undefined;
   const response = await fetch(url, {
     method: post ? "POST" : "GET",
     headers: {
       "User-Agent": USER_AGENT,
       Accept: init.accept ?? "application/json",
+      ...(!post && init.ifNoneMatch ? { "If-None-Match": init.ifNoneMatch } : {}),
+      ...(!post && init.ifModifiedSince ? { "If-Modified-Since": init.ifModifiedSince } : {}),
       ...(post ? { "Content-Type": "application/json" } : {})
     },
     body: post ? JSON.stringify(init.json) : undefined,
@@ -32,7 +34,7 @@ async function once(url: string, init: HttpRequestInit = {}): Promise<{ status: 
     await response.body?.cancel();
     throw new Error(`respuesta demasiado grande (${declared} bytes)`);
   }
-  const body = await response.text();
+  const body = response.status === 304 ? "" : await response.text();
   if (body.length > MAX_BODY_BYTES) throw new Error("respuesta demasiado grande");
   const retryAfter = Number(response.headers.get("retry-after"));
   return {
@@ -40,7 +42,9 @@ async function once(url: string, init: HttpRequestInit = {}): Promise<{ status: 
     body,
     headers: {
       "x-wp-total": response.headers.get("x-wp-total") ?? undefined,
-      "x-wp-totalpages": response.headers.get("x-wp-totalpages") ?? undefined
+      "x-wp-totalpages": response.headers.get("x-wp-totalpages") ?? undefined,
+      etag: response.headers.get("etag") ?? undefined,
+      "last-modified": response.headers.get("last-modified") ?? undefined
     },
     retryAfterMs: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : null
   };
@@ -48,6 +52,7 @@ async function once(url: string, init: HttpRequestInit = {}): Promise<{ status: 
 
 export const boundedGet: HttpGet = async (url, init) => {
   const first = await once(url, init);
+  if (first.status === 304) return first;
   if (first.status === 429 && init?.noRetryOn429) return first;
   if (first.status !== 429 && first.status < 500) return first;
   await new Promise((resolve) => setTimeout(resolve, Math.min(first.retryAfterMs ?? 2_000, MAX_RETRY_WAIT_MS)));

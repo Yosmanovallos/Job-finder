@@ -108,7 +108,7 @@ interface BoardCheck {
 /** Lists a supported board and counts its live Colombian postings with the tick's own filter. */
 async function checkBoard(atsType: DirectAtsType, atsRef: string, http: HttpGet, now: Date): Promise<BoardCheck> {
   const listing = await listBoard({ atsType, atsRef }, http);
-  if (listing.kind !== "complete") return { listing: listing.kind, detail: listing.detail };
+  if (listing.kind !== "complete") return { listing: listing.kind === "not_modified" ? "error" : listing.kind, detail: listing.detail };
   const { postings } = selectColombianPostings(listing.postings, now);
   return {
     listing: "complete",

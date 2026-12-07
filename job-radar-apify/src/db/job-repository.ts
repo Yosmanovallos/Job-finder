@@ -1224,6 +1224,30 @@ export async function searchActiveCompanies(
   );
 }
 
+/**
+ * Isolated directory query for `/empresas-oficiales`: returns only employers
+ * with live direct-employer (`direct_job_id IS NOT NULL`) postings, counting
+ * only those official vacancies without touching `companySearchCache`.
+ */
+export async function searchOfficialCompanies(
+  query: string,
+  country: string | undefined,
+  limit: number,
+  offset: number,
+  prioritizedCompanies: string[] = []
+): Promise<CompanyPage> {
+  const cacheKey = JSON.stringify({
+    query: foldSearchText(query),
+    country: country?.toUpperCase() || null,
+    limit,
+    offset,
+    prioritizedCompanies
+  });
+  return officialCompanySearchCache.get(cacheKey, () =>
+    querySearchActiveCompanies(query, country, limit, offset, prioritizedCompanies, "direct_job_id IS NOT NULL")
+  );
+}
+
 function cloneCompanyPage(page: CompanyPage): CompanyPage {
   return { total: page.total, companies: page.companies.map((item) => ({ ...item })) };
 }
@@ -1239,6 +1263,16 @@ const companySearchCache = new StaleWhileRevalidateCache<string, CompanyPage>({
   onBackgroundRefreshError: () => {
     // Same reasoning as jobsPageCache: the key can hold user-typed text.
     console.warn("[company-search-cache] Background refresh failed; serving the last valid page.");
+  }
+});
+
+const officialCompanySearchCache = new StaleWhileRevalidateCache<string, CompanyPage>({
+  freshForMs: JOBS_PAGE_CACHE_FRESH_MS,
+  staleForMs: JOBS_PAGE_CACHE_STALE_MS,
+  maxEntries: JOBS_PAGE_CACHE_MAX_ENTRIES,
+  clone: cloneCompanyPage,
+  onBackgroundRefreshError: () => {
+    console.warn("[official-company-search-cache] Background refresh failed; serving the last valid page.");
   }
 });
 
@@ -1272,7 +1306,8 @@ async function querySearchActiveCompanies(
   country: string | undefined,
   limit: number,
   offset: number,
-  prioritizedCompanies: string[]
+  prioritizedCompanies: string[],
+  prefilter = "TRUE"
 ): Promise<CompanyPage> {
   const sql = createSqlParts();
   const rowWhere = ["company IS NOT NULL", "trim(company) <> ''"];
@@ -1284,7 +1319,7 @@ async function querySearchActiveCompanies(
   const limitParam = sql.param(Math.min(Math.max(limit, 1), 100));
   const offsetParam = sql.param(Math.max(offset, 0));
   const result = await pool.query(
-    `WITH ${companyVariantsCte(rowWhere, prioritizedParam)}, grouped AS (
+    `WITH ${companyVariantsCte(rowWhere, prioritizedParam, prefilter)}, grouped AS (
        SELECT (array_agg(company ORDER BY ${DISPLAY_NAME_ORDER}))[1] AS company,
               SUM(count) AS count,
               bool_or(prioritized) AS prioritized
@@ -1301,7 +1336,7 @@ async function querySearchActiveCompanies(
   );
   const rows = result.rows as Array<{ company: string; count: string | number; total_count: string | number }>;
   if (rows.length === 0 && offset > 0) {
-    const first = await querySearchActiveCompanies(query, country, 1, 0, prioritizedCompanies);
+    const first = await querySearchActiveCompanies(query, country, 1, 0, prioritizedCompanies, prefilter);
     return { companies: [], total: first.total };
   }
   return {

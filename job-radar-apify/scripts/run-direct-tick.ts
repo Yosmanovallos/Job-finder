@@ -34,6 +34,20 @@ function argValue(name: string): string | undefined {
   return index >= 0 ? process.argv[index + 1] : undefined;
 }
 
+function parseShard(raw: string | undefined): { index: number; total: number } | undefined {
+  if (!raw) return undefined;
+  const match = /^(\d+)\/(\d+)$/.exec(raw.trim());
+  if (!match) {
+    throw new Error(`[direct-tick] --shard inválido (${raw}); formato esperado i/N (p. ej. 0/2).`);
+  }
+  const index = Number(match[1]);
+  const total = Number(match[2]);
+  if (!Number.isInteger(index) || !Number.isInteger(total) || total < 1 || index < 0 || index >= total) {
+    throw new Error(`[direct-tick] --shard fuera de rango (${raw}).`);
+  }
+  return { index, total };
+}
+
 async function dryRun(employerSlug: string | undefined): Promise<void> {
   const seeds = parseEmployerSeed(
     JSON.parse(await readFile(new URL("../data/direct-employers.seed.json", import.meta.url), "utf8"))
@@ -92,8 +106,10 @@ function printReports(reports: SourceReport[], purged: number): void {
     );
   }
   const failed = reports.filter((report) => report.status === "error" || report.status === "not_found").length;
+  const notModified = reports.filter((report) => report.status === "not_modified").length;
+  const cacheNote = notModified > 0 ? `, ${notModified} sin cambios (304)` : "";
   console.log(
-    `[direct-tick] OK — ${reports.length} tableros (${failed} con falla), ${inserted} vacantes nuevas, ` +
+    `[direct-tick] OK — ${reports.length} tableros (${failed} con falla${cacheNote}), ${inserted} vacantes nuevas, ` +
       `${closed} cerradas, ${purged} purgadas.`
   );
 }
@@ -114,29 +130,39 @@ async function main() {
       console.log("[direct-tick] Sin migración (falta direct_jobs): no se hace nada. Ver ADR 0006 fase D2.");
       return;
     }
-    const sources = await repository.pickDueSources({
-      limit,
-      minIntervalHours: process.argv.includes("--force") ? 0 : MIN_INTERVAL_HOURS,
-      employerSlug
-    });
-    const deadlineMin = Math.min(Math.max(Number(argValue("--deadline-min") ?? DEFAULT_DEADLINE_MIN) || DEFAULT_DEADLINE_MIN, 1), 18);
-    const reports = await runDirectTick(
-      sources,
-      {
-        http: boundedGet,
-        saveListing: repository.saveListing,
-        recordOutcome: repository.recordSourceOutcome,
-        closeConfirmed: repository.closeConfirmedGone,
-        knownIds: repository.knownExternalIds
-      },
-      new Date(),
-      Date.now() + deadlineMin * 60_000
-    );
-    if (reports.length < sources.length) {
-      console.log(`[direct-tick] Plazo de ${deadlineMin} min cumplido: ${sources.length - reports.length} tableros quedan para la próxima corrida.`);
+    const projectionOnly = process.argv.includes("--projection-only");
+    const skipProjection =
+      process.argv.includes("--no-projection") || process.argv.includes("--skip-projection");
+    if (!projectionOnly) {
+      const shard = parseShard(argValue("--shard"));
+      const adaptiveCadence = process.argv.includes("--adaptive-cadence");
+      const sources = await repository.pickDueSources({
+        limit,
+        minIntervalHours: process.argv.includes("--force") ? 0 : MIN_INTERVAL_HOURS,
+        employerSlug,
+        shard,
+        adaptiveCadence
+      });
+      const deadlineMin = Math.min(Math.max(Number(argValue("--deadline-min") ?? DEFAULT_DEADLINE_MIN) || DEFAULT_DEADLINE_MIN, 1), 18);
+      const reports = await runDirectTick(
+        sources,
+        {
+          http: boundedGet,
+          saveListing: repository.saveListing,
+          recordOutcome: repository.recordSourceOutcome,
+          recordNotModified: repository.recordNotModified,
+          closeConfirmed: repository.closeConfirmedGone,
+          knownIds: repository.knownExternalIds
+        },
+        new Date(),
+        Date.now() + deadlineMin * 60_000
+      );
+      if (reports.length < sources.length) {
+        console.log(`[direct-tick] Plazo de ${deadlineMin} min cumplido: ${sources.length - reports.length} tableros quedan para la próxima corrida.`);
+      }
+      const purged = await repository.purgeClosedDirectJobs();
+      printReports(reports, purged);
     }
-    const purged = await repository.purgeClosedDirectJobs();
-    printReports(reports, purged);
     // Phase D4 (ADR 0006 §10): project the live official vacancies into
     // `jobs` and hide their job-board copies — only once the additive
     // migration added the projection columns; before that, a clean no-op.
@@ -146,8 +172,8 @@ async function main() {
     );
     if (columns.rows[0].n !== 2) {
       console.log("[direct-tick] Sin columnas de proyección en jobs (falta la migración D4): no se proyecta nada.");
-    } else if (process.argv.includes("--no-projection")) {
-      console.log("[direct-tick] --no-projection: no se tocó jobs.");
+    } else if (skipProjection) {
+      console.log("[direct-tick] --skip-projection / --no-projection: no se tocó jobs.");
     } else {
       const { syncProjections } = await import("../src/db/direct-projection-repository.js");
       const projection = await syncProjections();

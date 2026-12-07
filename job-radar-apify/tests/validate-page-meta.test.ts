@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ROUTE_META, companiesDirectoryMeta, dashboardDescription } from "../src/lib/page-meta.js";
+import { ROUTE_META, companiesDirectoryMeta, dashboardDescription, officialCompaniesDirectoryMeta } from "../src/lib/page-meta.js";
 import { getHomeContent, injectPublicContent, injectRouteMeta } from "../src/lib/agent-readiness.js";
 import { buildCompanyMeta, firstSourceSentence } from "../src/lib/job-seo.js";
 
@@ -75,6 +75,10 @@ test("shared builders stay within the length limits", () => {
     // Bing flags descriptions under ~150 chars as too short (2026-11-06).
     assert.ok(directory.description.length >= 145 && directory.description.length <= 165, directory.description);
   }
+  const officialDir = officialCompaniesDirectoryMeta("Colombia");
+  assert.ok(officialDir.title.length > 0 && officialDir.title.length <= 60, officialDir.title);
+  assert.ok(officialDir.heading.includes("portal oficial"));
+  assert.ok(officialDir.description.length >= 145 && officialDir.description.length <= 165, officialDir.description);
   const company = buildCompanyMeta("Bancolombia", 97, "CO");
   assert.equal(company.title, "Empleos en Bancolombia | BuscoTrabajo");
   assert.match(company.description, /97 vacantes activas en Colombia/);

@@ -1,4 +1,5 @@
 import { companyKey } from "../lib/company-key.js";
+import { VERIFIED_LINK_ONLY_CAREERS_URLS } from "./verified-official-careers-links.js";
 
 // Employers whose official vacancies BuscoTrabajo can't read without breaking
 // their rules (ADR 0006 §10, owner decision 2026-10-22: "use other
@@ -42,7 +43,8 @@ const OFFICIAL_CAREERS_URLS: Record<string, string> = {
 /** The employer's own careers search for the first of these spellings that has one, or null. */
 export function getOfficialCareersUrl(names: readonly string[]): string | null {
   for (const name of names) {
-    const url = OFFICIAL_CAREERS_URLS[companyKey(name)];
+    const key = companyKey(name);
+    const url = OFFICIAL_CAREERS_URLS[key] ?? VERIFIED_LINK_ONLY_CAREERS_URLS[key];
     if (url) return url;
   }
   return null;

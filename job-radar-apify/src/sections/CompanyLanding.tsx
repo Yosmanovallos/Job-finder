@@ -142,6 +142,17 @@ export default function CompanyLanding() {
 
   const directoryPath = country === "VE" ? "/ve/empresas" : "/empresas";
   const dashboardPath = country === "VE" ? "/ve/dashboard" : "/dashboard";
+  const onlyOfficialView = new URLSearchParams(location.search).get("origen") === "oficial";
+  const officialJobs = jobs.filter((job) => job.source === "Portal oficial");
+  const visibleJobs = onlyOfficialView ? officialJobs : jobs;
+
+  const switchOrigin = (official: boolean) => {
+    const nextParams = new URLSearchParams(location.search);
+    if (official) nextParams.set("origen", "oficial");
+    else nextParams.delete("origen");
+    const qs = nextParams.toString();
+    navigate(qs ? `${location.pathname}?${qs}` : location.pathname, { replace: true });
+  };
 
   return (
     // While loading, the page keeps a screen's height so the footer never
@@ -246,16 +257,55 @@ export default function CompanyLanding() {
           )}
 
           <section className="sr-host max-w-[1240px] w-full mx-auto px-4 md:px-6 py-8 md:py-12">
-            <h2 className="sr font-heading font-bold text-[24px] md:text-[36px] leading-tight tracking-[-0.03em] mb-4 md:mb-6">
-              Vacantes activas de {companyName}
-            </h2>
-            {jobs.length === 0 ? (
-              <p className="sr ink-card-sm rounded-2xl bg-[#fdf1d3] p-5 text-[#3d413e]">
-                Sin vacantes activas de esta empresa por ahora.
-              </p>
+            <div className="mb-4 md:mb-6 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="sr font-heading font-bold text-[24px] md:text-[36px] leading-tight tracking-[-0.03em]">
+                Vacantes activas de {companyName}
+              </h2>
+              {(officialJobs.length > 0 || onlyOfficialView) && (
+                <div className="inline-flex flex-wrap items-center gap-1.5 ink-card-sm rounded-2xl bg-[#fbfaf6] p-1 shadow-none">
+                  <button
+                    type="button"
+                    onClick={() => switchOrigin(true)}
+                    aria-pressed={onlyOfficialView}
+                    className={`rounded-xl px-3 py-1.5 text-xs md:text-sm font-semibold transition-colors ${
+                      onlyOfficialView ? "bg-foreground text-white" : "text-foreground hover:bg-white"
+                    }`}
+                  >
+                    Solo portal oficial ({officialJobs.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchOrigin(false)}
+                    aria-pressed={!onlyOfficialView}
+                    className={`rounded-xl px-3 py-1.5 text-xs md:text-sm font-semibold transition-colors ${
+                      !onlyOfficialView ? "bg-foreground text-white" : "text-foreground hover:bg-white"
+                    }`}
+                  >
+                    Todas las vacantes ({jobs.length})
+                  </button>
+                </div>
+              )}
+            </div>
+            {visibleJobs.length === 0 ? (
+              <div className="sr ink-card-sm rounded-2xl bg-[#fdf1d3] p-5 text-[#3d413e]">
+                <p>
+                  {onlyOfficialView
+                    ? "Esta empresa no tiene vacantes proyectadas del portal oficial en este filtro."
+                    : "Sin vacantes activas de esta empresa por ahora."}
+                </p>
+                {onlyOfficialView && jobs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => switchOrigin(false)}
+                    className="mt-3 rounded-xl border-2 border-foreground bg-white px-3.5 py-1.5 text-sm font-semibold text-foreground"
+                  >
+                    Ver todas las vacantes ({jobs.length})
+                  </button>
+                )}
+              </div>
             ) : (
               <ul className="sr-stagger grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
-                {jobs.map((job) => (
+                {visibleJobs.map((job) => (
                   <li key={job.jobId} className="sr">
                     {program?.featuredJobId === job.jobId && (
                       <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-primary">{FEATURED_LABEL}</p>

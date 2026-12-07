@@ -142,6 +142,7 @@ function AppRoutes() {
       <Route path="/empleos/:id/:slug?" element={<EmpleosRoute />} />
       <Route path="/ve/empleos/:id" element={<EmpleosRoute />} />
       <Route path="/empresas" element={<CompaniesDirectory />} />
+      <Route path="/empresas-oficiales" element={<CompaniesDirectory onlyOfficial />} />
       <Route path="/empresas/:slug" element={<CompanyLanding />} />
       <Route path="/ve/empresas" element={<CompaniesDirectory />} />
       <Route path="/ve/empresas/:slug" element={<CompanyLanding />} />
