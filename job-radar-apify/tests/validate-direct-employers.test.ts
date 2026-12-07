@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { matchColombia, normalizeCountryCode, workplaceFromText } from "../src/direct/colombia-location.js";
 import { isValidRef, listBoard, portalUrl } from "../src/direct/connectors.js";
 import { assertDirectDatabaseAllowed } from "../src/direct/db-guard.js";
+import { companyKey, isPlaceholderEmployer } from "../src/direct/discovery/company-key.js";
 import { isSuspectDrop, isTestPosting, selectColombianPostings } from "../src/direct/ingest.js";
 import { parseEmployerSeed } from "../src/direct/seed.js";
 import { runDirectTick, runSource } from "../src/direct/tick.js";
@@ -565,4 +566,30 @@ test("runSource skips conditional ETag while hasMissingDescriptions is true", as
     }
   );
   assert.deepEqual(seenIfNoneMatch, [undefined]);
+});
+
+test("static/sitemap.xml includes /empresas-oficiales and curated aliases have unique keys without employment agencies", () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const sitemap = readFileSync(path.join(root, "static", "sitemap.xml"), "utf8");
+  assert.ok(sitemap.includes("<loc>https://buscotrabajo.co/empresas-oficiales</loc>"));
+
+  const aliasesFile = JSON.parse(readFileSync(path.join(root, "data", "curated-employer-aliases.json"), "utf8")) as {
+    employers: Array<{ atsType: string; atsRef: string; aliases: string[] }>;
+  };
+  assert.ok(aliasesFile.employers.length >= 9);
+  const seenKeys = new Map<string, string>();
+  for (const entry of aliasesFile.employers) {
+    for (const alias of entry.aliases) {
+      const key = companyKey(alias);
+      assert.ok(key.length >= 3, `expected non-empty key for ${alias}`);
+      assert.equal(isPlaceholderEmployer(alias), false, `${alias} must not be a placeholder`);
+      assert.ok(!/centro de empleo|agencia de empleo/i.test(alias), `agency excluded: ${alias}`);
+      const board = `${entry.atsType}:${entry.atsRef}`;
+      const prev = seenKeys.get(key);
+      assert.ok(!prev || prev === board, `alias collision ${key}: ${prev} vs ${board}`);
+      seenKeys.set(key, board);
+    }
+  }
+  assert.equal(seenKeys.get("dhlsupplychain"), "phenom:careers.dhl.com/amer/es");
+  assert.equal(seenKeys.get("movistar"), "successfactors:jobs.telefonica.com");
 });
