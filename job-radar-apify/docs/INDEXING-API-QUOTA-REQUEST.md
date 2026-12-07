@@ -1,5 +1,7 @@
 # Indexing API — material para solicitar más cuota
 
+> **Actualización verificada (2026-12-07):** Google retiró de su documentación oficial (`developers.google.com/search/apis/indexing-api`) el formulario público de solicitud de ampliación de cuota. El límite predeterminado de **200 solicitudes de publicación/día** es fijo, activar facturación en Google Cloud no lo amplía y dividir tráfico entre varios proyectos GCP viola los términos del servicio. Por tanto, el escalamiento de Google Empleos por encima de 200/día se sostiene sobre: **(1)** `sitemap-jobs.xml` + `sitemap-jobs-recent.xml` con `<lastmod>`, **(2)** priorizar la cuota de 200/día hacia las vacantes oficiales nuevas + limpiezas `URL_DELETED` (ya activo desde Fase 2B-2), y **(3)** elevar la elegibilidad `seo_ready` (`31,4% -> 50%+`).
+
 **Estado (2026-11-01): EN PAUSA, no es un paso listo para enviar.**
 
 - Preparado el 2026-09-18; cifras actualizadas con producción el 2026-11-01
