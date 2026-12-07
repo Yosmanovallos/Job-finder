@@ -139,16 +139,16 @@ async function main() {
       const batch = toInsert.slice(start, start + batchSize);
       const result = await pool.query<{ inserted: boolean }>(
         `INSERT INTO ats_board_inventory (ats_type, ats_ref, first_source, sources, status, declared_name)
-         SELECT r.ats_type, r.ats_ref, $4, ARRAY[$4], 'pending', r.declared_name
+         SELECT r.ats_type, r.ats_ref, $4::text, ARRAY[$4::text], 'pending', r.declared_name
          FROM unnest($1::text[], $2::text[], $3::text[]) AS r(ats_type, ats_ref, declared_name)
          ON CONFLICT (ats_type, ref_key) DO UPDATE
            SET sources = CASE
-                 WHEN NOT (ats_board_inventory.sources @> ARRAY[$4]::text[])
-                   THEN ARRAY(SELECT DISTINCT unnest(ats_board_inventory.sources || ARRAY[$4]::text[]) ORDER BY 1)
+                 WHEN NOT (ats_board_inventory.sources @> ARRAY[$4::text])
+                   THEN ARRAY(SELECT DISTINCT unnest(ats_board_inventory.sources || ARRAY[$4::text]) ORDER BY 1)
                  ELSE ats_board_inventory.sources
                END,
                updated_at = NOW()
-         WHERE NOT (ats_board_inventory.sources @> ARRAY[$4]::text[])
+         WHERE NOT (ats_board_inventory.sources @> ARRAY[$4::text])
          RETURNING (xmax = 0) AS inserted`,
         [
           batch.map((b) => b.atsType),
