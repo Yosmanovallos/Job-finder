@@ -6,14 +6,18 @@ import RelatedGuides from "../components/RelatedGuides.js";
 import {
   computeLiquidation,
   computeNetSalary,
+  computePrimaServicios,
+  nextColombiaHoliday,
   type ContractType,
   type SalaryType,
   type Termination
 } from "../lib/labor-calculators.js";
-import { LABOR_SOURCES, LABOR_VALUES, LABOR_VALUES_YEAR, formatPesos } from "../lib/labor-values.js";
+import { COLOMBIA_HOLIDAYS_2027, LABOR_SOURCES, LABOR_VALUES, LABOR_VALUES_YEAR, formatPesos } from "../lib/labor-values.js";
 import {
+  HOLIDAYS_2027_TOOL,
   LIQUIDATION_TOOL,
   NET_SALARY_TOOL,
+  PRIMA_TOOL,
   TOOLS_INDEX,
   TOOL_PAGES,
   TOOLS_PRIVACY_NOTE,
@@ -316,6 +320,187 @@ function NetSalaryCalculator() {
   );
 }
 
+const MONTH_LABELS: ReadonlyArray<{ value: number; label: string }> = [
+  { value: 0, label: "Todos los meses" },
+  { value: 1, label: "Enero" },
+  { value: 3, label: "Marzo" },
+  { value: 5, label: "Mayo" },
+  { value: 6, label: "Junio" },
+  { value: 7, label: "Julio" },
+  { value: 8, label: "Agosto" },
+  { value: 10, label: "Octubre" },
+  { value: 11, label: "Noviembre" },
+  { value: 12, label: "Diciembre" }
+];
+
+function PrimaServiciosCalculator() {
+  const [salary, setSalary] = useState(formatTyped(String(LABOR_VALUES.minimumWage)));
+  const [salaryType, setSalaryType] = useState<SalaryType>("ordinario");
+  const [transport, setTransport] = useState(true);
+  const [daysWorked, setDaysWorked] = useState("180");
+
+  const result = useMemo(
+    () =>
+      computePrimaServicios({
+        salary: parsePesos(salary),
+        salaryType,
+        transportAllowance: transport,
+        daysWorked: daysWorked.trim() === "" ? 0 : Number(daysWorked)
+      }),
+    [salary, salaryType, transport, daysWorked]
+  );
+
+  return (
+    <div className="grid grid-cols-1 gap-6 md:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <form className="ink-card-sm md:ink-card rounded-2xl md:rounded-3xl bg-white p-5 md:p-8 space-y-5" onSubmit={(event) => event.preventDefault()} aria-label="Datos de la prima de servicios">
+        <Field label="Salario mensual" hint="El salario base mensual, sin auxilio de transporte.">
+          {(id) => <MoneyInput id={id} value={salary} onChange={setSalary} />}
+        </Field>
+        <Choice legend="Tipo de salario" value={salaryType} onChange={setSalaryType} options={[{ value: "ordinario", label: "Ordinario" }, { value: "integral", label: "Integral" }]} />
+        {salaryType === "ordinario" ? (
+          <Checkbox
+            checked={transport}
+            onChange={setTransport}
+            label="Recibo auxilio de transporte"
+            hint={`Solo aplica si ganas hasta ${formatPesos(2 * LABOR_VALUES.minimumWage)}. Desmárcalo si haces teletrabajo o el empleador te da el transporte.`}
+          />
+        ) : null}
+        <Field label="Días trabajados en el semestre" hint="Semestre completo = 180 días (6 meses de 30 días, CST art. 306).">
+          {(id) => (
+            <input
+              id={id}
+              type="number"
+              min={1}
+              max={180}
+              inputMode="numeric"
+              value={daysWorked}
+              onChange={(event) => setDaysWorked(event.target.value)}
+              className={inputClass}
+            />
+          )}
+        </Field>
+      </form>
+      <ResultPanel error={"error" in result ? result.error : undefined}>
+        {"error" in result ? null : (
+          <>
+            <p className="mt-2 text-[14px] text-[#3d413e]">
+              Base de liquidación {formatPesos(result.base)} ({result.daysWorked} días en el semestre)
+            </p>
+            <dl className="mt-2">
+              <ResultRow label="Salario mensual" amount={parsePesos(salary)} />
+              {result.transport ? <ResultRow label="Auxilio de transporte" amount={result.transport} /> : null}
+              <ResultRow label="Prima de servicios estimada" amount={result.amount} formula={result.formula} emphasis />
+            </dl>
+            <p className="mt-2 text-[13px] leading-snug text-[#3d413e]">Se paga sin descuentos de salud ni pensión, a más tardar el 30 de junio y el 20 de diciembre.</p>
+            <SourceNote keys={["laborCode", "laborReform", "minimumWage", "transportAllowance"]} />
+          </>
+        )}
+      </ResultPanel>
+    </div>
+  );
+}
+
+function FestivosColombia2027View() {
+  const [selectedMonth, setSelectedMonth] = useState(0);
+  const [onlyBridges, setOnlyBridges] = useState(false);
+  const upcoming = useMemo(() => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    return nextColombiaHoliday(todayIso);
+  }, []);
+  const filtered = useMemo(
+    () =>
+      COLOMBIA_HOLIDAYS_2027.filter(
+        (holiday) => (selectedMonth === 0 || holiday.month === selectedMonth) && (!onlyBridges || holiday.isMondayBridge)
+      ),
+    [selectedMonth, onlyBridges]
+  );
+  const bridgeCount = COLOMBIA_HOLIDAYS_2027.filter((holiday) => holiday.isMondayBridge).length;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="ink-card-sm rounded-2xl bg-[#fdf1d3] p-5">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#5b605c]">Total oficial 2027</p>
+          <p className="mt-1 font-heading font-bold text-[28px]">{COLOMBIA_HOLIDAYS_2027.length} festivos</p>
+          <p className="mt-1 text-[13px] text-[#3d413e]">18 de Ley 51 de 1983 + 1 nuevo por Ley 2578 de 2026.</p>
+        </div>
+        <div className="ink-card-sm rounded-2xl bg-[#eef7f2] p-5">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#16704f]">Puentes festivos</p>
+          <p className="mt-1 font-heading font-bold text-[28px]">{bridgeCount} lunes</p>
+          <p className="mt-1 text-[13px] text-[#3d413e]">Incluye el nuevo puente del 12 de julio (Virgen de Chiquinquirá).</p>
+        </div>
+        <div className="ink-card-sm rounded-2xl bg-[#e3f1fb] p-5">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#3d413e]">Próximo festivo 2027</p>
+          {upcoming ? (
+            <>
+              <p className="mt-1 font-heading font-bold text-[20px] leading-snug">{upcoming.holiday.displayDate} · {upcoming.holiday.weekday}</p>
+              <p className="mt-1 text-[13px] text-[#3d413e]">{upcoming.holiday.name} (en {upcoming.daysRemaining} días).</p>
+            </>
+          ) : (
+            <p className="mt-1 text-[14px] text-[#3d413e]">Todos los festivos de 2027 figuran en el calendario abajo.</p>
+          )}
+        </div>
+      </div>
+
+      <div className="ink-card-sm md:ink-card rounded-2xl md:rounded-3xl bg-white p-5 md:p-8 space-y-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="sm:w-64">
+            <Field label="Filtrar por mes">
+              {(id) => (
+                <select
+                  id={id}
+                  value={selectedMonth}
+                  onChange={(event) => setSelectedMonth(Number(event.target.value))}
+                  className={inputClass}
+                >
+                  {MONTH_LABELS.map((month) => (
+                    <option key={month.value} value={month.value}>
+                      {month.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          </div>
+          <Checkbox
+            checked={onlyBridges}
+            onChange={setOnlyBridges}
+            label="Mostrar solo lunes festivos (puentes)"
+          />
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-[15px]">
+            <thead>
+              <tr className="border-b-2 border-foreground text-[13px] uppercase tracking-wide text-[#5b605c]">
+                <th className="py-3 pr-4">Fecha</th>
+                <th className="py-3 pr-4">Día</th>
+                <th className="py-3 pr-4">Festivo</th>
+                <th className="py-3">Norma</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((holiday) => (
+                <tr key={holiday.isoDate} className="border-b border-foreground/15">
+                  <td className="py-3 pr-4 font-semibold whitespace-nowrap">{holiday.displayDate}</td>
+                  <td className="py-3 pr-4 whitespace-nowrap">
+                    <span className={holiday.isMondayBridge ? "inline-flex rounded-full bg-[#eef7f2] px-2.5 py-0.5 text-[13px] font-semibold text-[#16704f]" : ""}>
+                      {holiday.weekday}
+                    </span>
+                  </td>
+                  <td className="py-3 pr-4">{holiday.name}</td>
+                  <td className="py-3 text-[13px] text-[#5b605c]">{holiday.rule}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {filtered.length === 0 ? <p className="py-4 text-[14px] text-[#5b605c]">No hay festivos para el filtro seleccionado en ese mes.</p> : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ToolExplanation({ tool }: { tool: ToolPage }) {
   return (
     <div className="max-w-[820px] space-y-10 md:space-y-12">
@@ -331,15 +516,32 @@ function ToolExplanation({ tool }: { tool: ToolPage }) {
             <ul className="mt-4 space-y-2 text-[15px] leading-snug">
               {section.links.map((link) => (
                 <li key={link.href}>
-                  <a href={link.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 break-words">
-                    {link.label}
-                  </a>
+                  {link.href.startsWith("/") ? (
+                    <Link to={link.href} className="font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 break-words">
+                      {link.label}
+                    </Link>
+                  ) : (
+                    <a href={link.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 break-words">
+                      {link.label}
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>
           ) : null}
         </section>
       ))}
+      <section>
+        <h2 className="font-heading font-bold text-[24px] md:text-[32px] leading-tight tracking-[-0.02em] text-foreground">Preguntas frecuentes</h2>
+        <dl className="mt-4 space-y-5">
+          {tool.faqs.map((item) => (
+            <div key={item.question} className="border-b border-foreground/15 pb-4">
+              <dt className="font-heading font-bold text-[18px] md:text-[20px] text-foreground">{item.question}</dt>
+              <dd className="mt-1.5 text-[16px] md:text-[17px] leading-relaxed text-[#2b2f2c]">{item.answer}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </div>
   );
 }
@@ -396,6 +598,24 @@ export function NetSalaryToolPage() {
   );
 }
 
+export function PrimaToolPage() {
+  return (
+    <ToolPageFrame tool={PRIMA_TOOL}>
+      <PrimaServiciosCalculator />
+    </ToolPageFrame>
+  );
+}
+
+export function Festivos2027ToolPage() {
+  return (
+    <ToolPageFrame tool={HOLIDAYS_2027_TOOL}>
+      <FestivosColombia2027View />
+    </ToolPageFrame>
+  );
+}
+
+const TOOL_CARD_COLORS = ["#fdf1d3", "#e3f1fb", "#eef7f2", "#fdf1d3"] as const;
+
 export function ToolsIndex() {
   usePageMeta({ title: TOOLS_INDEX.title, description: TOOLS_INDEX.description });
   return (
@@ -408,7 +628,7 @@ export function ToolsIndex() {
       <ContentSection>
         <ul className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
           {TOOL_PAGES.map((tool, index) => (
-            <li key={tool.slug} className="ink-card-sm md:ink-card rounded-2xl md:rounded-3xl p-5 md:p-8" style={{ backgroundColor: index === 0 ? "#fdf1d3" : "#e3f1fb" }}>
+            <li key={tool.slug} className="ink-card-sm md:ink-card rounded-2xl md:rounded-3xl p-5 md:p-8" style={{ backgroundColor: TOOL_CARD_COLORS[index % TOOL_CARD_COLORS.length] }}>
               <h2 className="font-heading font-bold text-[22px] md:text-[28px] leading-tight">
                 <Link to={tool.path} className="text-foreground no-underline hover:underline">
                   {tool.name}
@@ -419,7 +639,7 @@ export function ToolsIndex() {
                 to={tool.path}
                 className="mt-5 inline-flex h-[48px] items-center rounded-xl border-2 border-foreground bg-white px-5 font-bold text-foreground no-underline"
               >
-                Abrir la calculadora →
+                {tool.ctaLabel}
               </Link>
             </li>
           ))}

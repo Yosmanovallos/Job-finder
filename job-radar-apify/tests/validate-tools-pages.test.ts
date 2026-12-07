@@ -135,10 +135,11 @@ test("ADS-060 cross-links: guides point to the tools, tools to published guides 
   const guides = loadGuidesFrom(GUIDES_CONTENT_DIR).filter((guide: Guide) => guide.meta.slug === "liquidacion-del-contrato" || guide.meta.slug === "prestaciones-sociales");
   assert.equal(guides.length, 2);
   for (const guide of guides) {
-    assert.equal(toolLinksForGuide(guide.meta.slug).length, 2);
+    assert.ok(toolLinksForGuide(guide.meta.slug).length >= 2, guide.meta.slug);
     const html = renderGuidePageHtml(indexHtml, guide);
     assert.ok(html.includes(`href="${LIQUIDATION_TOOL.path}"`) && html.includes(`href="${NET_SALARY_TOOL.path}"`), guide.meta.slug);
   }
+  assert.ok(toolLinksForGuide("prestaciones-sociales").some((tool) => tool.path === "/herramientas/calculadora-prima-de-servicios"));
   assert.deepEqual(toolLinksForGuide("entrevista-de-trabajo"), []);
   const none = appHtml(renderToolPageHtml(indexHtml, LIQUIDATION_TOOL, []));
   assert.ok(!none.includes("data-related-guides"), "no published guide: no block, never a link to a 404");

@@ -55,3 +55,19 @@ export function buildFaqItems(country: string) {
     ...faqItemsRest
   ];
 }
+
+/** FAQPage JSON-LD built strictly from the visible FAQ items on /preguntas. */
+export function buildFaqPageJsonLd(country: string = "CO"): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: buildFaqItems(country).map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.answer
+      }
+    }))
+  };
+}

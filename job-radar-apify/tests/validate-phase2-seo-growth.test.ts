@@ -241,7 +241,7 @@ test("Phase 2 (2C-1 + 2C-2): 4 verified guarded hubs active, Aburrá/puerto-orda
     assert.ok(!COUNTRIES.CO.cities.includes(hub.label) && !COUNTRIES.VE.cities.includes(hub.label), hub.label);
   }
 
-  for (const deferred of ["itagui", "envigado", "bello", "puerto-ordaz"]) {
+  for (const deferred of ["puerto-ordaz", "copacabana", "girardota"]) {
     assert.equal(resolveCategorySlug(deferred, "CO"), null, deferred);
     assert.equal(resolveCategorySlug(deferred, "VE"), null, deferred);
   }

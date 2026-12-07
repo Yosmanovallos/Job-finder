@@ -13,6 +13,7 @@ import type { Guide } from "../../lib/guides.js";
 import {
   TOOLS_BASE_PATH,
   toolBySlug,
+  toolFaqJsonLd,
   toolJsonLd,
   toolPublicContent,
   toolsBreadcrumbJsonLd,
@@ -56,6 +57,7 @@ export function renderToolPageHtml(indexHtml: string, tool: ToolPage, guides: Gu
   html = appendToHead(html,
     `  <script type="application/ld+json">${escapeJsonForScriptTag(toolJsonLd(tool, SITE_ORIGIN))}</script>\n` +
     `  <script type="application/ld+json">${escapeJsonForScriptTag(toolsBreadcrumbJsonLd(tool, SITE_ORIGIN))}</script>\n` +
+    `  <script type="application/ld+json">${escapeJsonForScriptTag(toolFaqJsonLd(tool))}</script>\n` +
     related.head);
   // Original publisher content with a working tool: ads allowed (PP-1…PP-5).
   return markAdEligible(html);

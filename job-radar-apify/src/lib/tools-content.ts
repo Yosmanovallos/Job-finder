@@ -5,13 +5,29 @@
 // calculators themselves, never typed by hand.
 
 import type { PublicContent } from "./agent-readiness.js";
-import { computeLiquidation, computeNetSalary, type LiquidationResult, type NetSalaryResult } from "./labor-calculators.js";
-import { LABOR_SOURCES, LABOR_VALUES, LABOR_VALUES_YEAR, formatPesos, type LaborSourceKey } from "./labor-values.js";
+import {
+  computeLiquidation,
+  computeNetSalary,
+  computePrimaServicios,
+  type LiquidationResult,
+  type NetSalaryResult,
+  type PrimaResult
+} from "./labor-calculators.js";
+import { COLOMBIA_HOLIDAYS_2027, LABOR_SOURCES, LABOR_VALUES, LABOR_VALUES_YEAR, formatPesos, type LaborSourceKey } from "./labor-values.js";
 
 export const TOOLS_BASE_PATH = "/herramientas";
 export const SEO_TITLE_MAX = 60;
 
-export type ToolSlug = "calculadora-de-liquidacion" | "calculadora-salario-neto";
+export type ToolSlug =
+  | "calculadora-de-liquidacion"
+  | "calculadora-salario-neto"
+  | "calculadora-prima-de-servicios"
+  | "festivos-colombia-2027";
+
+export interface ToolFaq {
+  question: string;
+  answer: string;
+}
 
 export interface ToolPage {
   slug: ToolSlug;
@@ -23,8 +39,11 @@ export interface ToolPage {
   /** Card title on /herramientas and in menus. */
   name: string;
   summary: string;
+  ctaLabel: string;
+  applicationCategory?: string;
   introduction: string[];
   sections: PublicContent["sections"];
+  faqs: ReadonlyArray<ToolFaq>;
   sources: LaborSourceKey[];
   /** /guias tags for the «Guías relacionadas» block. */
   guideTags: string[];
@@ -85,6 +104,33 @@ function netExample(salary: number, transportAllowance: boolean): NetSalaryResul
   return result;
 }
 
+function primaExample(salary: number, transportAllowance: boolean, daysWorked: number): PrimaResult {
+  const result = computePrimaServicios({ salary, salaryType: "ordinario", transportAllowance, daysWorked });
+  if ("error" in result) throw new Error(`prima example failed: ${result.error}`);
+  return result;
+}
+
+function primaExampleParagraphs(): string[] {
+  const full = primaExample(SMMLV, true, 180);
+  const partial = primaExample(2_500_000, true, 90);
+  const high = primaExample(4_000_000, false, 180);
+  return [
+    `Semestre completo con salario mínimo (${P(SMMLV)}) y auxilio de transporte (${P(AUX)}): la base es ${P(full.base)}. Con ${full.daysWorked} días trabajados en el semestre, la cuenta es ${full.formula} = ${P(full.amount)}.`,
+    `Semestre parcial con salario de ${P(2_500_000)} y auxilio de transporte (hasta dos salarios mínimos, ${P(2 * SMMLV)}): la base es ${P(partial.base)}. Por ${partial.daysWorked} días trabajados, la prima proporcional es ${partial.formula} = ${P(partial.amount)}.`,
+    `Salario de ${P(4_000_000)} sin auxilio de transporte (supera dos salarios mínimos) durante todo el semestre (${high.daysWorked} días): la base es ${P(high.base)} y la prima equivale a medio salario: ${high.formula} = ${P(high.amount)}.`
+  ];
+}
+
+function holidaysListParagraphs(): string[] {
+  const bridges = COLOMBIA_HOLIDAYS_2027.filter((item) => item.isMondayBridge).length;
+  return [
+    `En 2027 Colombia tiene ${COLOMBIA_HOLIDAYS_2027.length} días festivos oficiales: 18 previstos en la Ley 51 de 1983 (Ley Emiliani) más el 9 de julio declarado por el artículo 6 de la Ley 2578 de 2026 en homenaje a Nuestra Señora del Rosario de Chiquinquirá. De esos ${COLOMBIA_HOLIDAYS_2027.length} días, ${bridges} caen o se trasladan a lunes para formar puente festivo.`,
+    ...COLOMBIA_HOLIDAYS_2027.map(
+      (item, index) => `${index + 1}. ${item.displayDate} de 2027 (${item.weekday}): ${item.name} — ${item.rule}.`
+    )
+  ];
+}
+
 function liquidationExampleParagraphs(): string[] {
   const r = liquidationExample();
   const line = (key: string) => r.lines.find((item) => item.key === key)!;
@@ -114,6 +160,7 @@ export const LIQUIDATION_TOOL: ToolPage = {
   heading: `Calculadora de liquidación de contrato ${LABOR_VALUES_YEAR}`,
   name: "Calculadora de liquidación",
   summary: "Prima, cesantías, intereses, vacaciones no disfrutadas e indemnización por despido sin justa causa, según el tipo de contrato.",
+  ctaLabel: "Abrir la calculadora →",
   introduction: [
     "Escribe tu salario, las fechas del contrato y cómo terminó, y la calculadora estima cada concepto de tu liquidación con la fórmula que fija la ley colombiana. Debajo de cada valor ves la operación con tus números, para que puedas compararla con la liquidación que te entregue tu empleador.",
     TOOLS_PRIVACY_NOTE,
@@ -166,6 +213,20 @@ export const LIQUIDATION_TOOL: ToolPage = {
     sourcesSection(["minimumWage", "minimumWageTransitory", "transportAllowance", "laborCode", "severanceInterest", "proportionalVacation", "laborReform", "transportInPrestaciones", "days360"])
   ],
   sources: ["minimumWage", "minimumWageTransitory", "transportAllowance", "laborCode", "severanceInterest", "proportionalVacation", "laborReform", "transportInPrestaciones", "days360"],
+  faqs: [
+    {
+      question: "¿Qué incluye la liquidación de un contrato de trabajo en Colombia?",
+      answer: "Incluye el salario pendiente, la prima de servicios proporcional, las cesantías del año no consignadas, los intereses sobre cesantías al 12 % anual y las vacaciones no disfrutadas. Si hubo despido sin justa causa, suma la indemnización del artículo 64 del CST."
+    },
+    {
+      question: "¿El auxilio de transporte se incluye en las vacaciones y en la indemnización?",
+      answer: "No. El auxilio de transporte solo se suma a la base de prima de servicios, cesantías e intereses sobre cesantías para quienes ganan hasta dos salarios mínimos (Ley 1 de 1963, art. 7)."
+    },
+    {
+      question: "¿Los contratos a término fijo y por obra tienen derecho a liquidación completa?",
+      answer: "Sí. Todos los trabajadores con contrato laboral tienen derecho a prestaciones y vacaciones proporcionales al tiempo trabajado, cualquiera que sea la duración (Ley 2466 de 2025, art. 6)."
+    }
+  ],
   guideTags: ["prestaciones", "contratos"]
 };
 
@@ -177,6 +238,7 @@ export const NET_SALARY_TOOL: ToolPage = {
   heading: `Calculadora de salario neto ${LABOR_VALUES_YEAR}`,
   name: "Calculadora de salario neto",
   summary: "Cuánto te queda al mes después de los aportes a salud, pensión y fondo de solidaridad pensional, con el auxilio de transporte si te corresponde.",
+  ctaLabel: "Abrir la calculadora →",
   introduction: [
     "Escribe tu salario mensual y la calculadora resta los aportes que la ley pone a cargo del trabajador: salud, pensión y, si ganas 4 salarios mínimos o más, el fondo de solidaridad pensional. Si ganas hasta dos salarios mínimos, suma el auxilio de transporte.",
     TOOLS_PRIVACY_NOTE,
@@ -230,18 +292,160 @@ export const NET_SALARY_TOOL: ToolPage = {
     sourcesSection(["minimumWage", "minimumWageTransitory", "transportAllowance", "health", "healthBase", "pensionRate", "pension", "transportInPrestaciones"])
   ],
   sources: ["minimumWage", "minimumWageTransitory", "transportAllowance", "health", "healthBase", "pensionRate", "pension", "transportInPrestaciones"],
+  faqs: [
+    {
+      question: "¿Cuánto le descuentan al trabajador de salud y pensión en Colombia?",
+      answer: "Al trabajador con contrato laboral le descuentan 4 % para salud y 4 % para pensión sobre su ingreso base de cotización. Quienes cotizan sobre 4 salarios mínimos o más aportan además entre 1 % y 2 % al fondo de solidaridad pensional."
+    },
+    {
+      question: "¿El auxilio de transporte tiene descuentos de salud y pensión?",
+      answer: "No. El auxilio de transporte no constituye salario para cotizar a seguridad social, por lo que no se incluye en el ingreso base de cotización de salud ni pensión."
+    },
+    {
+      question: "¿Cómo se calculan los aportes con salario integral?",
+      answer: "Quienes devengan salario integral (al menos 13 salarios mínimos) cotizan a salud, pensión y fondo de solidaridad pensional sobre el 70 % de su salario mensual (Ley 797 de 2003, art. 5)."
+    }
+  ],
   guideTags: ["prestaciones", "contratos"]
 };
 
-export const TOOL_PAGES: ToolPage[] = [LIQUIDATION_TOOL, NET_SALARY_TOOL];
+export const PRIMA_TOOL: ToolPage = {
+  slug: "calculadora-prima-de-servicios",
+  path: `${TOOLS_BASE_PATH}/calculadora-prima-de-servicios`,
+  title: `Calculadora de prima de servicios ${LABOR_VALUES_YEAR} | BuscoTrabajo`,
+  description: `Calcula gratis tu prima de servicios en Colombia con los valores de ${LABOR_VALUES_YEAR}, auxilio de transporte y días trabajados en el semestre según el art. 306 del CST.`,
+  heading: `Calculadora de prima de servicios ${LABOR_VALUES_YEAR}`,
+  name: "Calculadora de prima de servicios",
+  summary: "Calcula cuánto te corresponde de prima legal en junio o diciembre según tu salario, el auxilio de transporte y los días del semestre.",
+  ctaLabel: "Calcular mi prima →",
+  introduction: [
+    "Escribe tu salario mensual, indica si recibes auxilio de transporte y anota cuántos días trabajaste en el semestre (hasta 180 días). La calculadora estima tu prima de servicios con la fórmula exacta del artículo 306 del Código Sustantivo del Trabajo y muestra la operación paso a paso.",
+    TOOLS_PRIVACY_NOTE,
+    TOOLS_DISCLAIMER
+  ],
+  sections: [
+    VALUES_SECTION,
+    {
+      heading: "Fórmula oficial de la prima de servicios en Colombia",
+      paragraphs: [
+        "El artículo 306 del Código Sustantivo del Trabajo establece que el empleador está obligado a pagar al trabajador una prestación social llamada prima de servicios, equivalente a 30 días de salario por año trabajado. Se reconoce en dos pagos semestrales: medio salario a más tardar el 30 de junio y medio salario dentro de los primeros veinte días de diciembre.",
+        "La fórmula proporcional que aplica cuando trabajaste un semestre completo o una fracción es: (salario mensual + auxilio de transporte) × días trabajados en el semestre ÷ 360. Como un semestre comercial tiene 6 meses de 30 días (180 días), trabajar el semestre completo da exactamente la mitad de la base salarial (180 ÷ 360 = 0,5).",
+        "Para calcular los días del semestre se cuentan meses de 30 días y años de 360 días, incluyendo tanto el día de inicio como el último día del periodo, siguiendo el criterio administrativo recogido en el Concepto 328041 de 2021 de Función Pública."
+      ]
+    },
+    {
+      heading: "Quién tiene derecho, fechas límite y auxilio de transporte",
+      paragraphs: [
+        "Tienen derecho a la prima de servicios todos los trabajadores dependientes vinculados mediante contrato de trabajo a término indefinido, término fijo, obra o labor, medio tiempo o trabajo doméstico, sin importar si trabajaron todo el semestre o solo unos días (CST art. 306 y Ley 2466 de 2025, art. 6).",
+        `El auxilio de transporte (${P(AUX)} en ${LABOR_VALUES_YEAR}) se suma a la base de liquidación de la prima únicamente cuando el salario mensual ordinario no supera dos salarios mínimos (${P(2 * SMMLV)}), conforme al Decreto 1470 de 2025 y la Sentencia 2994 de 1989 de la Corte Suprema de Justicia.`,
+        "Quienes reciben pagos variables frecuentes, como comisiones, recargos nocturnos, dominicales, festivos o horas extra habituales, deben promediar lo devengado en el respectivo semestre para fijar la base real de la prima. Los contratistas por prestación de servicios independientes y quienes ganan salario integral no reciben prima adicional.",
+        `Si tienes salario integral (mínimo ${P(LABOR_VALUES.integralMinWages * SMMLV)} en ${LABOR_VALUES_YEAR}), el factor prestacional de al menos el 30 % ya remunera mensualmente prestaciones como la prima y las cesantías según el artículo 132 del CST.`
+      ]
+    },
+    {
+      heading: "Ejemplos resueltos",
+      paragraphs: primaExampleParagraphs()
+    },
+    {
+      heading: "Lo que la calculadora supone y no cubre",
+      paragraphs: [
+        "La herramienta calcula la prima sobre salario fijo ordinario dentro del semestre calendario vigente. Si cambiaste de salario durante el semestre o recibiste comisiones variables, el promedio semestral puede arrojar una base distinta.",
+        "Tampoco incluye sanciones moratorias si el empleador incumple las fechas límite del 30 de junio o del 20 de diciembre. Ante un retraso o diferencia, solicita el desprendible detallado por escrito o acude al Ministerio del Trabajo.",
+        "La reforma laboral (Ley 2466 de 2025) mantuvo sin cambios la fórmula del artículo 306 del CST y ratificó la proporcionalidad total de las prestaciones desde el primer día trabajado en contratos a término fijo y por obra o labor (art. 6)."
+      ]
+    },
+    sourcesSection(["minimumWage", "minimumWageTransitory", "transportAllowance", "laborCode", "laborReform", "transportInPrestaciones", "days360"])
+  ],
+  faqs: [
+    {
+      question: "¿Cuál es la fecha límite para pagar la prima de junio y de diciembre en Colombia?",
+      answer: "Por ley, la primera mitad de la prima se paga a más tardar el 30 de junio y la segunda mitad dentro de los primeros veinte días del mes de diciembre (CST art. 306)."
+    },
+    {
+      question: "¿Cómo se calcula la prima si trabajé menos de seis meses?",
+      answer: "Se multiplica tu base salarial (salario más auxilio de transporte si aplica) por los días trabajados en el semestre y se divide entre 360. Tienes derecho desde el primer día laborado."
+    },
+    {
+      question: "¿A la prima de servicios se le descuenta salud o pensión?",
+      answer: "No. La prima de servicios es una prestación social, no constituye salario para cotizar a seguridad social y se paga sin descuentos de salud ni pensión."
+    }
+  ],
+  sources: ["minimumWage", "minimumWageTransitory", "transportAllowance", "laborCode", "laborReform", "transportInPrestaciones", "days360"],
+  guideTags: ["prestaciones", "contratos"]
+};
+
+export const HOLIDAYS_2027_TOOL: ToolPage = {
+  slug: "festivos-colombia-2027",
+  path: `${TOOLS_BASE_PATH}/festivos-colombia-2027`,
+  title: "Festivos Colombia 2027: calendario oficial | BuscoTrabajo",
+  description: "Calendario oficial de los 19 festivos en Colombia 2027: puentes festivos, Ley Emiliani, nuevo festivo del 9 de julio (Ley 2578 de 2026) y recargos.",
+  heading: "Festivos en Colombia 2027: calendario oficial y puentes",
+  name: "Festivos Colombia 2027",
+  summary: "Lista oficial de los 19 días festivos de 2027 en Colombia, sus puentes de lunes, la nueva Ley 2578 de 2026 y cómo se pagan si trabajas.",
+  ctaLabel: "Ver calendario 2027 →",
+  applicationCategory: "UtilityApplication",
+  introduction: [
+    "Consulta todos los días festivos oficiales en Colombia para 2027 con filtro por mes, filtro de puentes festivos y contador hasta el próximo descanso. Incluye el nuevo festivo nacional creado por el artículo 6 de la Ley 2578 de 2026.",
+    TOOLS_PRIVACY_NOTE,
+    TOOLS_DISCLAIMER
+  ],
+  sections: [
+    {
+      heading: "Lista completa de los 19 festivos oficiales de Colombia en 2027",
+      paragraphs: holidaysListParagraphs()
+    },
+    {
+      heading: "Qué cambia en 2027 con la Ley 2578 de 2026 y la Ley Emiliani",
+      paragraphs: [
+        "Durante décadas Colombia contó con 18 días festivos nacionales bajo la Ley 51 de 1983 (conocida como Ley Emiliani). El 1 de junio de 2026 se promulgó la Ley 2578 de 2026, cuyo artículo 6 declaró el 9 de julio de cada año como nuevo día festivo nacional de descanso remunerado en homenaje a Nuestra Señora del Rosario de Chiquinquirá.",
+        "La misma Ley 2578 de 2026 dispone expresamente que a esa fecha se le aplican las reglas de traslado de la Ley 51 de 1983. Como el 9 de julio de 2027 cae viernes, el descanso remunerado obligatorio se traslada al lunes siguiente, 12 de julio de 2027, formando el segundo puente festivo consecutivo de julio después del 5 de julio (San Pedro y San Pablo).",
+        "En contraste, los festivos patrióticos y fechas fijas de la Ley 51 de 1983 (1 de enero, 1 de mayo, 20 de julio, 7 de agosto, 8 de diciembre y 25 de diciembre), junto con el Jueves y Viernes Santo (25 y 26 de marzo en 2027), nunca se trasladan al lunes. Por eso, el 1 de mayo (sábado), 7 de agosto (sábado) y 25 de diciembre (sábado) se conmemoran exactamente en sábado."
+      ]
+    },
+    {
+      heading: "Cómo se pagan los días festivos trabajados en Colombia",
+      paragraphs: [
+        "Todo trabajador dependiente tiene derecho a descanso remunerado en los 19 festivos oficiales de 2027 (Ley 51 de 1983, art. 1 y 2). Si por la naturaleza de tu cargo trabajas en un día festivo —frecuente en comercio, logística, salud, gastronomía o empleos de fines de semana—, la ley exige un recargo adicional sobre la hora ordinaria.",
+        "El artículo 179 del Código Sustantivo del Trabajo regula la remuneración del trabajo en domingo o festivo, modificado de manera progresiva por la reforma laboral (Ley 2466 de 2025) para elevar gradualmente el recargo dominical y festivo desde el 75 % tradicional hacia el 100 % entre 2025 y 2027, además del descanso compensatorio cuando el trabajo sea habitual.",
+        "Si estás buscando empleo con horarios flexibles o trabajo adicional en temporadas de alta demanda, explora nuestras vacantes activas por modalidad, jornada y ciudad:",
+      ],
+      links: [
+        { label: "Ofertas de trabajo los fines de semana en Colombia", href: "/empleos/fines-de-semana" },
+        { label: "Ofertas de trabajo por temporada en Colombia", href: "/empleos/temporada" },
+        { label: "Todas las ofertas de empleo activas en Colombia", href: "/empleos" },
+        { label: "Calculadora de prima de servicios", href: "/herramientas/calculadora-prima-de-servicios" },
+        { label: "Calculadora de liquidación laboral", href: "/herramientas/calculadora-de-liquidacion" }
+      ]
+    },
+    sourcesSection(["holidaysEmiliani", "holidaysChiquinquira", "laborCode", "laborReform"])
+  ],
+  faqs: [
+    {
+      question: "¿Cuántos días festivos tiene Colombia en 2027?",
+      answer: "Colombia tiene 19 días festivos oficiales en 2027: 18 regulados por la Ley 51 de 1983 más el festivo del 9 de julio creado por la Ley 2578 de 2026, que en 2027 se traslada al lunes 12 de julio."
+    },
+    {
+      question: "¿Cuántos puentes festivos habrá en Colombia en 2027?",
+      answer: "Habrá 11 lunes festivos (puentes) en 2027: 11 de enero, 22 de marzo, 10 de mayo, 31 de mayo, 7 de junio, 5 de julio, 12 de julio, 16 de agosto, 18 de octubre, 1 de noviembre y 15 de noviembre, además de Semana Santa (25 y 26 de marzo)."
+    },
+    {
+      question: "¿Se pagan más los festivos trabajados en Colombia?",
+      answer: "Sí. El trabajo en día festivo otorga un recargo legal sobre el valor de la hora ordinaria conforme al artículo 179 del CST y los incrementos graduales introducidos por la Ley 2466 de 2025."
+    }
+  ],
+  sources: ["holidaysEmiliani", "holidaysChiquinquira", "laborCode", "laborReform"],
+  guideTags: ["prestaciones", "contratos", "buscar-empleo"]
+};
+
+export const TOOL_PAGES: ToolPage[] = [LIQUIDATION_TOOL, NET_SALARY_TOOL, PRIMA_TOOL, HOLIDAYS_2027_TOOL];
 
 export const TOOLS_INDEX = {
   path: TOOLS_BASE_PATH,
   title: "Herramientas laborales gratis para Colombia | BuscoTrabajo",
-  description: `Calculadoras gratuitas de liquidación de contrato y salario neto en Colombia, con valores de ${LABOR_VALUES_YEAR} y la norma oficial citada. Sin registro y sin guardar tus datos.`,
+  description: `Calculadoras gratuitas de liquidación, salario neto, prima de servicios y calendario oficial de festivos Colombia 2027, con norma oficial citada.`,
   heading: "Herramientas para tu vida laboral",
   introduction: [
-    `Calculadoras para revisar tu liquidación y tu salario neto con los valores de ${LABOR_VALUES_YEAR}. Cada una explica la fórmula, cita la norma oficial y muestra la cuenta con tus propios números.`,
+    `Calculadoras laborales y calendario oficial de festivos para revisar tu liquidación, salario neto, prima de servicios (${LABOR_VALUES_YEAR}) y festivos 2027. Cada herramienta explica la fórmula, cita la norma oficial y funciona sin registro.`,
     TOOLS_PRIVACY_NOTE
   ]
 };
@@ -251,7 +455,14 @@ export function toolBySlug(slug: string): ToolPage | undefined {
 }
 
 export function toolPublicContent(tool: ToolPage): PublicContent {
-  return { pathname: tool.path, title: tool.title, description: tool.description, heading: tool.heading, introduction: tool.introduction, sections: tool.sections };
+  const faqSection: PublicContent["sections"][number] = {
+    heading: "Preguntas frecuentes",
+    paragraphs: tool.faqs.map((item) => `${item.question} ${item.answer}`)
+  };
+  const sections = [...tool.sections];
+  const insertAt = Math.max(0, sections.length - 1);
+  sections.splice(insertAt, 0, faqSection);
+  return { pathname: tool.path, title: tool.title, description: tool.description, heading: tool.heading, introduction: tool.introduction, sections };
 }
 
 export function toolsIndexPublicContent(): PublicContent {
@@ -279,7 +490,7 @@ export function toolJsonLd(tool: ToolPage, origin: string): Record<string, unkno
     name: tool.name,
     url: `${origin}${tool.path}`,
     description: tool.description,
-    applicationCategory: "FinanceApplication",
+    applicationCategory: tool.applicationCategory ?? "FinanceApplication",
     operatingSystem: "Cualquiera (se usa en el navegador)",
     browserRequirements: "Requiere JavaScript",
     inLanguage: "es-CO",
@@ -287,6 +498,22 @@ export function toolJsonLd(tool: ToolPage, origin: string): Record<string, unkno
     offers: { "@type": "Offer", price: "0", priceCurrency: "COP" },
     publisher: publisher(origin),
     citation: tool.sources.map((key) => LABOR_SOURCES[key].url)
+  };
+}
+
+/** FAQPage JSON-LD built strictly from the visible FAQ items of each tool. */
+export function toolFaqJsonLd(tool: ToolPage): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: tool.faqs.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.answer
+      }
+    }))
   };
 }
 
@@ -311,7 +538,9 @@ export function toolsItemListJsonLd(origin: string): Record<string, unknown> {
 /** Link to a calculator shown at the end of a guide (render code, not the signed prose). */
 export const GUIDE_TOOL_LINKS: Record<string, ToolSlug[]> = {
   "liquidacion-del-contrato": ["calculadora-de-liquidacion", "calculadora-salario-neto"],
-  "prestaciones-sociales": ["calculadora-de-liquidacion", "calculadora-salario-neto"]
+  "prestaciones-sociales": ["calculadora-de-liquidacion", "calculadora-salario-neto", "calculadora-prima-de-servicios"],
+  "trabajo-de-temporada": ["festivos-colombia-2027", "calculadora-prima-de-servicios"],
+  "medio-tiempo-fines-de-semana-por-dias": ["festivos-colombia-2027", "calculadora-salario-neto"]
 };
 
 export function toolLinksForGuide(slug: string): Array<{ name: string; path: string; summary: string }> {

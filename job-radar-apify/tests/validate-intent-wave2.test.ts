@@ -77,7 +77,7 @@ test("SIW-001 Medellín and Cali × sin experiencia resolve with their own canon
 });
 
 test("SIW-002 any other second segment keeps the city hub", () => {
-  for (const segments of [["medellin", "fines-de-semana"], ["cali", "medio-tiempo"], ["bogota", "temporada"], ["caracas", "sin-experiencia"]]) {
+  for (const segments of [["medellin", "desconocido"], ["cali", "fines-de-semana"], ["soacha", "sin-experiencia"], ["barquisimeto", "sin-experiencia"]]) {
     const page = resolveCategoryPath(segments, "CO")!;
     assert.equal(page.kind, "ciudad", segments.join("/"));
     assert.equal(buildCategoryPath(page), `/empleos/${segments[0]}`);
@@ -154,7 +154,26 @@ test("SIW-021 listIntentCategories is the exact page list of this phase", () => 
     "/empleos/temporada",
     "/empleos/bogota/sin-experiencia",
     "/empleos/medellin/sin-experiencia",
-    "/empleos/cali/sin-experiencia"
+    "/empleos/cali/sin-experiencia",
+    "/empleos/barranquilla/sin-experiencia",
+    "/empleos/bucaramanga/sin-experiencia",
+    "/empleos/cartagena/sin-experiencia",
+    "/empleos/pereira/sin-experiencia",
+    "/empleos/cucuta/sin-experiencia",
+    "/empleos/manizales/sin-experiencia",
+    "/empleos/caracas/sin-experiencia",
+    "/empleos/bogota/remoto",
+    "/empleos/medellin/remoto",
+    "/empleos/cali/remoto",
+    "/empleos/barranquilla/remoto",
+    "/empleos/bucaramanga/remoto",
+    "/empleos/bogota/medio-tiempo",
+    "/empleos/medellin/medio-tiempo",
+    "/empleos/cali/medio-tiempo",
+    "/empleos/bogota/fines-de-semana",
+    "/empleos/medellin/fines-de-semana",
+    "/empleos/bogota/temporada",
+    "/empleos/medellin/temporada"
   ]);
 });
 
@@ -191,9 +210,11 @@ test("SIW-032 hubs link new pages only with a known total of at least 10", () =>
     ["/empleos/fines-de-semana", "/empleos/medellin/sin-experiencia"]
   );
   assert.deepEqual(buildHubIntentLinks(medellin, () => undefined), []);
-  // A VE hub never links CO-only intents.
+  // A VE hub never links CO-only intents (only /ve/* or its own city × intent).
   const caracas = resolveCategorySlug("caracas", "VE")!;
-  assert.ok(buildHubIntentLinks(caracas, () => 100).every((link) => link.href.startsWith("/ve/")));
+  const caracasLinks = buildHubIntentLinks(caracas, () => 100);
+  assert.ok(caracasLinks.every((link) => link.href.startsWith("/ve/") || link.href.startsWith("/empleos/caracas/")));
+  assert.ok(!caracasLinks.some((link) => link.href === "/empleos/remoto" || link.href === "/empleos/fines-de-semana"));
 });
 
 test("SIW-033 the sitemap reuses known totals and loads only the unknown ones, in series", async () => {

@@ -1229,9 +1229,10 @@ async function runHttpTests() {
     }
     check(
       cityBreadcrumb !== null &&
-        cityBreadcrumb.itemListElement?.length === 2 &&
-        cityBreadcrumb.itemListElement[1].item.endsWith(cityPath),
-      `La página de categoría ${cityPath} incluye un BreadcrumbList JSON-LD válido con 2 niveles (Inicio → categoría).`,
+        cityBreadcrumb.itemListElement?.length === 3 &&
+        cityBreadcrumb.itemListElement[1].item.endsWith("/empleos") &&
+        cityBreadcrumb.itemListElement[2].item.endsWith(cityPath),
+      `La página de categoría ${cityPath} incluye un BreadcrumbList JSON-LD válido con 3 niveles (Inicio → /empleos → categoría).`,
       `No se encontró un BreadcrumbList JSON-LD válido en la página de categoría ${cityPath}.`
     );
     check(
