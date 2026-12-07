@@ -28,13 +28,15 @@ export const DUE_STATUSES = ["pending", "error", "blocked", "no_colombia"] as co
  * them. Read first: the first two scheduled runs (2026-10-28) spent their
  * whole budget on Ashby boards, which can never be enabled automatically.
  */
-export const NAME_DECLARING_ATS = ["greenhouse", "smartrecruiters", "teamtailor", "workday"] as const;
+export const NAME_DECLARING_ATS = ["greenhouse", "smartrecruiters", "teamtailor", "workday", "workable"] as const;
 
 export type ProbeStatus ="enabled" | "no_colombia" | "agency" | "ambiguous" | "blocked" | "error" | "owned";
 
-// Workday names the employer and the country only in a posting's detail:
-// a few detail reads per board are enough to find one Colombian posting.
+// ATSs that declare country/location or description only inside posting pages:
+// a bounded detail read per board in probe confirms live Colombia presence.
 export const WORKDAY_DETAIL_BUDGET = 5;
+export const PROBE_DETAIL_BUDGET = 5;
+const DETAIL_NEEDED_IN_PROBE = new Set<DirectAtsType>(["workday", "successfactors", "phenom", "magneto"]);
 
 export interface InventoryBoard {
   id: string;
@@ -67,7 +69,7 @@ function clip(value: string): string {
 /** Lists one board and counts its live Colombian postings. Never throws. */
 export async function readBoard(board: InventoryBoard, http: HttpGet, now: Date): Promise<BoardRead> {
   const ref = { atsType: board.atsType, atsRef: board.atsRef };
-  const listing = await listBoard(ref, http, board.atsType === "workday" ? { detailBudget: WORKDAY_DETAIL_BUDGET } : {});
+  const listing = await listBoard(ref, http, DETAIL_NEEDED_IN_PROBE.has(board.atsType) ? { detailBudget: PROBE_DETAIL_BUDGET } : {});
   if (listing.kind === "not_found") return { kind: "failed", status: "error", reason: `tablero inexistente: ${clip(listing.detail)}`, notFound: true };
   if (listing.kind === "not_modified") return { kind: "listed", totalCount: 0, colombiaCount: 0, deferred: 0, declaredNames: [] };
   if (listing.kind === "error") return { kind: "failed", status: failureStatus(listing.detail), reason: clip(listing.detail), notFound: false };

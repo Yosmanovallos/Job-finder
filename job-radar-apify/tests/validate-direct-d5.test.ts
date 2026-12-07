@@ -28,7 +28,7 @@ const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtur
 const fixture = (ats: string, name: string) => readFileSync(path.join(FIXTURES, ats, name), "utf8");
 const NOW = new Date("2026-10-20T12:00:00Z");
 
-type Route = { status: number; body: string } | ((init?: HttpRequestInit) => { status: number; body: string });
+type Route = { status: number; body: string; headers?: { location?: string } } | ((init?: HttpRequestInit) => { status: number; body: string; headers?: { location?: string } });
 function fakeHttp(routes: Record<string, Route>): HttpGet & { calls: string[] } {
   const calls: string[] = [];
   const http = (async (url: string, init?: HttpRequestInit) => {
@@ -287,6 +287,52 @@ test("SuccessFactors: a short read, a robots ban or an unreachable robots.txt is
     {}
   );
   assert.deepEqual(redirect, { kind: "error", detail: "HTTP 302 en la página 1" });
+
+  // Same-origin 301 from /search/ -> /en/search succeeds cleanly when robots allows it, while cross-origin / errorpage redirects are rejected.
+  const BAT = "https://careers.bat.com";
+  const batPage = countLabelTiles(1, ["10001", "10002"], 2);
+  const redirectedOk = await listSf(
+    { atsType: SF, atsRef: "careers.bat.com" },
+    fakeHttp({
+      [`${BAT}/robots.txt`]: { status: 404, body: "" },
+      [`${BAT}/search/?q=&sortColumn=referencedate&sortDirection=desc&startrow=0`]: {
+        status: 301,
+        body: "",
+        headers: { location: `${BAT}/en/search?q=&sortColumn=referencedate&sortDirection=desc&startrow=0` }
+      },
+      [`${BAT}/en/search?q=&sortColumn=referencedate&sortDirection=desc&startrow=0`]: { status: 200, body: batPage }
+    }),
+    {}
+  );
+  assert.equal(redirectedOk.kind, "complete");
+
+  const crossOriginRedirect = await listSf(
+    { atsType: SF, atsRef: "careers.bat.com" },
+    fakeHttp({
+      [`${BAT}/robots.txt`]: { status: 404, body: "" },
+      [`${BAT}/search/?q=&sortColumn=referencedate&sortDirection=desc&startrow=0`]: {
+        status: 302,
+        body: "",
+        headers: { location: "https://evil.example/search/" }
+      }
+    }),
+    {}
+  );
+  assert.deepEqual(crossOriginRedirect, { kind: "error", detail: "HTTP 302 en la página 1" });
+
+  const errorPageRedirect = await listSf(
+    { atsType: SF, atsRef: "careers.bat.com" },
+    fakeHttp({
+      [`${BAT}/robots.txt`]: { status: 404, body: "" },
+      [`${BAT}/search/?q=&sortColumn=referencedate&sortDirection=desc&startrow=0`]: {
+        status: 302,
+        body: "",
+        headers: { location: `${BAT}/errorpage` }
+      }
+    }),
+    {}
+  );
+  assert.deepEqual(errorPageRedirect, { kind: "error", detail: "HTTP 302 en la página 1" });
 });
 
 test("SuccessFactors: foreign rows get no page request and are filtered out", async () => {

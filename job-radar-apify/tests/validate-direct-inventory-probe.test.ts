@@ -4,6 +4,7 @@ import {
   conflictOf,
   failureStatus,
   judgeBoard,
+  NAME_DECLARING_ATS,
   nextProbeDays,
   readBoard,
   reviewVerdict,
@@ -298,4 +299,54 @@ test("human review: the person names the employer; the board must still list Col
   for (const name of ["Adecco", "Servicios Temporales SAS", "Grupo", "SGS", "Confidencial", ""]) {
     assert.equal(reviewVerdict(name, listed, AGENCIES).status, "refused", name);
   }
+});
+
+test("readBoard supplies detailBudget for Phenom/SuccessFactors/Magneto/Workday and Workable declares employer names", async () => {
+  assert.ok(NAME_DECLARING_ATS.includes("workable"));
+  const sfSearch = `<span id="tile-search-results-label">Showing 1 to 1 of 1 Jobs</span>
+    <ul id="job-tile-list"><li class="job-tile job-id-5555" data-url="/job/Bogota/5555/">
+    <a class="jobTitle-link fontcolor" href="/job/Bogota/5555/">Ingeniero</a>
+    <div id="job-5555-desktop-section-location-value">Bogotá, CO</div></li></ul>`;
+  const sfDetail = `<div itemtype="https://schema.org/JobPosting">
+    <meta itemprop="addressCountry" content="CO" />
+    <meta itemprop="datePosted" content="Mon, 26 Oct 2026 00:00:00 UTC" />
+    <div itemprop="description"><p>Rol en Bogotá</p></div></div>`;
+  const sfHttp = routes({
+    "https://careers.sf.test/robots.txt": { status: 404, body: "" },
+    "https://careers.sf.test/search/?q=&sortColumn=referencedate&sortDirection=desc&startrow=0": { status: 200, body: sfSearch },
+    "https://careers.sf.test/job/Bogota/5555/": { status: 200, body: sfDetail }
+  });
+  const sfRead = await readBoard(board("successfactors", "careers.sf.test"), sfHttp, NOW);
+  assert.equal(sfRead.kind, "listed");
+  if (sfRead.kind === "listed") {
+    assert.equal(sfRead.colombiaCount, 1);
+    assert.equal(sfRead.deferred, 0);
+  }
+
+  const workableRead = await readBoard(
+    board("workable", "company/bUvMhorvzzb9HBos8bM6n8"),
+    routes({
+      "https://jobs.workable.com/api/v1/companies/bUvMhorvzzb9HBos8bM6n8": {
+        status: 200,
+        body: JSON.stringify({
+          title: "Acme Tech",
+          jobs: [
+            {
+              id: "w1",
+              title: "Dev",
+              state: "published",
+              url: "https://jobs.workable.com/view/x/dev",
+              description: "<p>Backend</p>",
+              created: "2026-10-25T10:00:00Z",
+              location: { city: "Bogotá", countryName: "Colombia" }
+            }
+          ]
+        })
+      }
+    }),
+    NOW
+  );
+  const workableVerdict = judgeBoard("workable", workableRead, AGENCIES);
+  assert.equal(workableVerdict.status, "eligible");
+  assert.equal(workableVerdict.declaredName, "Acme Tech");
 });

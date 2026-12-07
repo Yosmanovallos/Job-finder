@@ -48,6 +48,16 @@ const Search = z.object({
   rows: z.array(Row)
 });
 
+const MagnetoApiVacancies = z.array(
+  z
+    .object({
+      id: z.number(),
+      title: z.string(),
+      slug: z.string()
+    })
+    .passthrough()
+);
+
 /** Magneto's country id for Colombia (its own config: {id: 47, country: "Colombia"}). */
 const COLOMBIA_ID = 47;
 
@@ -63,8 +73,18 @@ function itemListLength(html: string): number | null {
 
 export type MagnetoPage = { total: number; rows: z.infer<typeof Row>[] } | { error: string };
 
-/** Reads one company listing page; anything short of all counts agreeing is an error. */
-export function parseCompanyPage(html: string, slug: string): MagnetoPage {
+type ParsedCompanyPage =
+  | { kind: "complete"; total: number; rows: z.infer<typeof Row>[] }
+  | {
+      kind: "incomplete";
+      total: number;
+      rows: z.infer<typeof Row>[];
+      apiSlugCandidates: string[];
+      incompleteDetail: string;
+    }
+  | { error: string };
+
+function parseCompanyPageInternal(html: string, slug: string): ParsedCompanyPage {
   const stream = flightStream(html);
   const search = Search.safeParse(objectAfter(stream, "searchResponse"));
   if (!search.success) return { error: "no se halló searchResponse en la página" };
@@ -74,20 +94,147 @@ export function parseCompanyPage(html: string, slug: string): MagnetoPage {
   const { totalRows, totalHits, rows, counters } = search.data;
   const facet = counters?.find((counter) => counter.field === "company_show_slug")?.counts.find((count) => count.id === slug)?.total;
   const itemList = itemListLength(html);
-  if (rows.length !== totalRows || totalRows !== totalHits || facet !== totalHits || itemList !== rows.length) {
+  if (facet !== totalHits || itemList !== rows.length || rows.length > totalRows) {
     return {
       error: `listado incompleto: filas ${rows.length}, totalRows ${totalRows}, totalHits ${totalHits}, faceta ${facet ?? "—"}, ItemList ${itemList ?? "—"} (Magneto solo sirve 20 filas)`
     };
   }
   if (new Set(rows.map((row) => row.id)).size !== rows.length) return { error: "ids repetidos en el listado" };
-  return { total: totalHits, rows };
+  if (rows.length === totalRows) {
+    return { kind: "complete", total: totalRows, rows };
+  }
+  const extraSlugs = rows
+    .map((row) => text(row.companySlug))
+    .filter((candidate): candidate is string => Boolean(candidate && candidate !== slug && MAGNETO_REF.test(candidate)));
+  return {
+    kind: "incomplete",
+    total: totalRows,
+    rows,
+    apiSlugCandidates: [slug, ...new Set(extraSlugs)],
+    incompleteDetail: `listado incompleto: filas ${rows.length}, totalRows ${totalRows}, totalHits ${totalHits}, faceta ${facet ?? "—"}, ItemList ${itemList ?? "—"} (Magneto solo sirve 20 filas)`
+  };
+}
+
+/** Reads one company listing page; anything short of matching counts is an error. */
+export function parseCompanyPage(html: string, slug: string): MagnetoPage {
+  const parsed = parseCompanyPageInternal(html, slug);
+  if ("error" in parsed) return parsed;
+  if (parsed.kind === "incomplete") return { error: parsed.incompleteDetail };
+  return { total: parsed.total, rows: parsed.rows };
+}
+
+export interface MagnetoJobDetail {
+  description: string | null;
+  publishedAt: string | null;
+  validThrough: string | null;
+  employmentType: string | null;
+  companyName: string | null;
+  cities: string[];
+  countryCodes: string[];
+}
+
+function stringList(value: unknown): string[] {
+  if (typeof value === "string") {
+    const trimmed = text(value);
+    return trimmed ? [trimmed] : [];
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => (typeof item === "string" ? text(item) : null)).filter((v): v is string => v !== null);
+  }
+  return [];
+}
+
+function normalizeCountryCode(value: string): string | null {
+  const cleaned = text(value);
+  if (!cleaned) return null;
+  if (/^colombia$/i.test(cleaned) || /^co$/i.test(cleaned)) return "CO";
+  if (/^[A-Za-z]{2}$/.test(cleaned)) return cleaned.toUpperCase();
+  return cleaned.toUpperCase();
+}
+
+/** JobPosting detail fields from a posting page's JSON-LD. */
+export function magnetoDetail(html: string): MagnetoJobDetail | null {
+  for (const match of html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
+    const data = safeJson(match[1]) as
+      | {
+          "@type"?: unknown;
+          description?: unknown;
+          datePosted?: unknown;
+          validThrough?: unknown;
+          employmentType?: unknown;
+          hiringOrganization?: { name?: unknown } | null;
+          jobLocation?: unknown;
+        }
+      | undefined;
+    if (data?.["@type"] !== "JobPosting") continue;
+    const description = typeof data.description === "string" ? htmlToText(decodeEntities(data.description)) || null : null;
+    const cities: string[] = [];
+    const seenCities = new Set<string>();
+    const countryCodes: string[] = [];
+    const seenCodes = new Set<string>();
+    const locations = Array.isArray(data.jobLocation) ? data.jobLocation : data.jobLocation ? [data.jobLocation] : [];
+    for (const loc of locations) {
+      if (!loc || typeof loc !== "object") continue;
+      const address = (loc as { address?: Record<string, unknown> }).address;
+      if (!address || typeof address !== "object") continue;
+      for (const city of stringList(address.addressLocality)) {
+        const key = city.toLowerCase();
+        if (!seenCities.has(key)) {
+          seenCities.add(key);
+          cities.push(city);
+        }
+      }
+      const rawCountry = address.addressCountry;
+      const countryValues =
+        rawCountry && typeof rawCountry === "object" && "name" in rawCountry
+          ? stringList((rawCountry as { name?: unknown }).name)
+          : stringList(rawCountry);
+      for (const c of countryValues) {
+        const code = normalizeCountryCode(c);
+        if (code && !seenCodes.has(code)) {
+          seenCodes.add(code);
+          countryCodes.push(code);
+        }
+      }
+    }
+    return {
+      description,
+      publishedAt: typeof data.datePosted === "string" ? isoDate(data.datePosted) : null,
+      validThrough: typeof data.validThrough === "string" ? isoDate(data.validThrough) : null,
+      employmentType: typeof data.employmentType === "string" ? text(data.employmentType) : null,
+      companyName: typeof data.hiringOrganization?.name === "string" ? text(data.hiringOrganization.name) : null,
+      cities,
+      countryCodes
+    };
+  }
+  return null;
 }
 
 /** JobPosting description from a posting page's JSON-LD. */
 export function magnetoDescription(html: string): string | null {
-  for (const match of html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
-    const data = safeJson(match[1]) as { "@type"?: unknown; description?: unknown } | undefined;
-    if (data?.["@type"] === "JobPosting" && typeof data.description === "string") return htmlToText(decodeEntities(data.description)) || null;
+  return magnetoDetail(html)?.description ?? null;
+}
+
+type MagnetoApiRow = z.infer<typeof MagnetoApiVacancies>[number];
+
+async function fetchCompleteApiRows(
+  candidates: string[],
+  expectedTotal: number,
+  htmlRowIds: number[],
+  http: HttpGet
+): Promise<MagnetoApiRow[] | null> {
+  for (const candidate of candidates) {
+    const resp = await http(`https://api.magneto365.com/jobs/v1/vacancies/${candidate}`, {
+      accept: "application/json"
+    }).catch(() => null);
+    if (!resp || resp.status !== 200) continue;
+    const parsed = MagnetoApiVacancies.safeParse(safeJson(resp.body));
+    if (!parsed.success) continue;
+    const rows = parsed.data;
+    if (rows.length !== expectedTotal) continue;
+    const ids = new Set(rows.map((r) => r.id));
+    if (ids.size !== rows.length) continue;
+    if (htmlRowIds.every((id) => ids.has(id))) return rows;
   }
   return null;
 }
@@ -99,13 +246,27 @@ export async function listMagneto(ref: string, http: HttpGet, options: ListOptio
   const response = await http(url, { accept: "text/html" });
   // Magneto answers 500 (not 404) for a company that doesn't exist: never proof of anything.
   if (response.status !== 200) return { kind: "error", detail: `HTTP ${response.status}` };
-  const page = parseCompanyPage(response.body, ref);
+  const page = parseCompanyPageInternal(response.body, ref);
   if ("error" in page) return { kind: "error", detail: page.error };
+
+  let extraApiRows: MagnetoApiRow[] = [];
+  if (page.kind === "incomplete") {
+    const apiRows = await fetchCompleteApiRows(
+      page.apiSlugCandidates,
+      page.total,
+      page.rows.map((r) => r.id),
+      http
+    );
+    if (!apiRows) return { kind: "error", detail: page.incompleteDetail };
+    const htmlIds = new Set(page.rows.map((r) => r.id));
+    extraApiRows = apiRows.filter((row) => !htmlIds.has(row.id));
+  }
 
   const known = options.knownIds ?? new Set<string>();
   let budget = options.detailBudget ?? 0;
   let deferred = 0;
   const postings: RawAtsPosting[] = [];
+
   for (const row of page.rows) {
     if (!/^[a-z0-9-]{1,200}$/.test(row.jobSlug) || row.status !== "published") continue;
     const cities = (row.cities ?? []).map((city) => city.trim()).filter(Boolean);
@@ -137,9 +298,71 @@ export async function listMagneto(ref: string, http: HttpGet, options: ListOptio
       continue;
     }
     budget--;
-    const detail = await http(posting.applyUrl, { accept: "text/html" }).catch(() => null);
-    const description = detail?.status === 200 ? magnetoDescription(detail.body) : null;
-    postings.push({ ...posting, descriptionText: description, partial: description === null });
+    const detailResp = await http(posting.applyUrl, { accept: "text/html" }).catch(() => null);
+    const detail = detailResp?.status === 200 ? magnetoDetail(detailResp.body) : null;
+    postings.push({
+      ...posting,
+      descriptionText: detail?.description ?? null,
+      publishedAt: posting.publishedAt ?? detail?.publishedAt ?? null,
+      validThrough: posting.validThrough ?? detail?.validThrough ?? null,
+      employmentType: posting.employmentType ?? detail?.employmentType ?? null,
+      companyName: row.confidential ? null : (posting.companyName ?? detail?.companyName ?? null),
+      partial: (detail?.description ?? null) === null
+    });
   }
+
+  for (const apiRow of extraApiRows) {
+    if (!/^[a-z0-9-]{1,200}$/.test(apiRow.slug)) continue;
+    const externalId = String(apiRow.id);
+    const applyUrl = `${ORIGIN}/co/empresas/${ref}/empleos/${apiRow.slug}`;
+    if (known.has(externalId)) {
+      // Previously fetched full row from this /co/ company board: keep it alive without overwriting stored detail/city.
+      postings.push({
+        externalId,
+        title: apiRow.title.trim(),
+        applyUrl,
+        locationTexts: ["Colombia"],
+        countryCodes: ["CO"],
+        structuredCity: null,
+        workplace: null,
+        descriptionText: null,
+        department: null,
+        employmentType: null,
+        publishedAt: null,
+        validThrough: null,
+        companyName: null,
+        partial: true
+      });
+      continue;
+    }
+    if (!allowedUrl(robots, applyUrl) || budget <= 0) {
+      deferred++;
+      continue;
+    }
+    budget--;
+    const detailResp = await http(applyUrl, { accept: "text/html" }).catch(() => null);
+    const detail = detailResp?.status === 200 ? magnetoDetail(detailResp.body) : null;
+    if (!detail) {
+      deferred++;
+      continue;
+    }
+    postings.push({
+      externalId,
+      title: apiRow.title.trim(),
+      applyUrl,
+      locationTexts: detail.cities,
+      countryCodes: detail.countryCodes,
+      structuredCity: detail.cities.length === 1 ? detail.cities[0] : null,
+      workplace: null,
+      descriptionText: detail.description,
+      department: null,
+      employmentType: detail.employmentType,
+      publishedAt: detail.publishedAt,
+      validThrough: detail.validThrough,
+      companyName: detail.companyName,
+      partial: detail.description === null
+    });
+  }
+
   return { kind: "complete", boardTotal: page.total, postings, deferred };
 }

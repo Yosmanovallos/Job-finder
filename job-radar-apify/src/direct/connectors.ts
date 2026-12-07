@@ -522,10 +522,10 @@ const CONNECTORS: Record<DirectAtsType, Connector> = {
     portalUrl: () => "https://creeser.hr-suite.app/vacantes.php",
     list: listAltipal
   },
-  // Workable public unpaginated jobs widget API (docs/source-catalog/workable.md).
+  // Workable public widget API + jobs.workable.com company API (docs/source-catalog/workable.md).
   workable: {
     refPattern: WORKABLE_REF,
-    portalUrl: (ref) => `https://apply.workable.com/${ref}/`,
+    portalUrl: (ref) => (/^company\//i.test(ref) ? `https://jobs.workable.com/${ref}` : `https://apply.workable.com/${ref}/`),
     list: listWorkable
   }
 };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { listBoard, isValidRef } from "../src/direct/connectors.js";
+import { listBoard, isValidRef, portalUrl } from "../src/direct/connectors.js";
 import { atsLinkFromUrl } from "../src/direct/discovery/ats-links.js";
 import type { HttpGet, HttpResponse } from "../src/direct/types.js";
 
@@ -133,4 +133,106 @@ test("Workable: 404 returns not_found cleanly", async () => {
     routes({})
   );
   assert.equal(listing.kind, "not_found");
+});
+
+test("Workable public company (<hash>): ref, portalUrl, pagination, 304, and MAX_PAGES guard", async () => {
+  const hash = "bUvMhorvzzb9HBos8bM6n8";
+  const ref = `company/${hash}`;
+  assert.equal(isValidRef({ atsType: "workable", atsRef: ref }), true);
+  assert.equal(isValidRef({ atsType: "workable", atsRef: "company/short" }), false);
+  assert.equal(portalUrl({ atsType: "workable", atsRef: ref }), `https://jobs.workable.com/${ref}`);
+  assert.deepEqual(atsLinkFromUrl(`https://jobs.workable.com/${ref}/jobs-at-360dialog-gmbh`), {
+    atsType: "workable",
+    atsRef: ref,
+    url: `https://jobs.workable.com/${ref}/jobs-at-360dialog-gmbh`
+  });
+
+  const http: HttpGet = async (url, init) => {
+    if (url === `https://jobs.workable.com/api/v1/companies/${hash}`) {
+      if (init?.ifNoneMatch === '"pub-etag"') return { status: 304, body: "", headers: { etag: '"pub-etag"' } };
+      return {
+        status: 200,
+        headers: { etag: '"pub-etag"' },
+        body: JSON.stringify({
+          title: "360dialog GmbH",
+          totalSize: 2,
+          nextPageToken: "tok/2==",
+          jobs: [
+            {
+              id: "j1",
+              title: "Support Specialist",
+              state: "published",
+              url: "https://jobs.workable.com/view/abc/support",
+              description: "<p>Soporte técnico SaaS</p>",
+              requirementsSection: "<ul><li>Inglés C1</li></ul>",
+              benefitsSection: null,
+              employmentType: "Full-time",
+              department: ["CS LATAM"],
+              workplace: "remote",
+              created: "2026-12-01T16:35:27.150Z",
+              location: { city: "Bogotá", subregion: "Bogotá", countryName: "Colombia" },
+              locations: ["TELECOMMUTE", "Colombia"],
+              company: { title: "360dialog GmbH" }
+            }
+          ]
+        })
+      };
+    }
+    if (url === `https://jobs.workable.com/api/v1/companies/${hash}?pageToken=tok%2F2%3D%3D`) {
+      return {
+        status: 200,
+        body: JSON.stringify({
+          title: "360dialog GmbH",
+          totalSize: 2,
+          nextPageToken: null,
+          jobs: [
+            {
+              id: "j2",
+              title: "Senior Engineer",
+              state: "published",
+              url: "https://jobs.workable.com/view/def/senior",
+              description: "<p>Full stack</p>",
+              workplace: "hybrid",
+              created: "2026-12-02T10:00:00.000Z",
+              location: { city: "Medellín", countryName: "Colombia" }
+            },
+            {
+              id: "j-draft",
+              title: "Draft Role",
+              state: "draft",
+              url: "https://jobs.workable.com/view/ghi/draft",
+              location: { countryName: "Colombia" }
+            }
+          ]
+        })
+      };
+    }
+    return { status: 404, body: "" };
+  };
+
+  const listing = await listBoard({ atsType: "workable", atsRef: ref }, http, {});
+  assert.equal(listing.kind, "complete");
+  if (listing.kind !== "complete") return;
+  assert.equal(listing.boardTotal, 2);
+  assert.equal(listing.etag, '"pub-etag"');
+  const first = listing.postings.find((p) => p.externalId === "j1")!;
+  const second = listing.postings.find((p) => p.externalId === "j2")!;
+  assert.equal(first.partial, false);
+  assert.equal(first.descriptionText, "Soporte técnico SaaS\n\n- Inglés C1");
+  assert.equal(first.structuredCity, "Bogotá");
+  assert.deepEqual(first.countryCodes, ["CO"]);
+  assert.equal(first.workplace, "remote");
+  assert.equal(first.department, "CS LATAM");
+  assert.equal(second.structuredCity, "Medellín");
+  assert.equal(second.workplace, "hybrid");
+
+  const notMod = await listBoard({ atsType: "workable", atsRef: ref }, http, { ifNoneMatch: '"pub-etag"' });
+  assert.equal(notMod.kind, "not_modified");
+
+  const repeatedToken = await listBoard(
+    { atsType: "workable", atsRef: ref },
+    async () => ({ status: 200, body: JSON.stringify({ title: "X", nextPageToken: "loop", jobs: [] }) }),
+    {}
+  );
+  assert.equal(repeatedToken.kind, "error");
 });
