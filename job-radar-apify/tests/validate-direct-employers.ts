@@ -7,6 +7,7 @@ import {
   knownExternalIds,
   pickDueSources,
   purgeClosedDirectJobs,
+  recordNotModified,
   recordSourceOutcome,
   saveListing,
   upsertEmployer
@@ -80,9 +81,13 @@ async function run(): Promise<void> {
   const schema = await readFile(new URL("../src/db/schema.sql", import.meta.url), "utf8");
   const block = /-- BEGIN direct-employers\r?\n([\s\S]*?)-- END direct-employers/.exec(schema)?.[1];
   check(Boolean(block), "schema.sql contiene el bloque direct-employers.", "Falta el bloque direct-employers.");
+  const perfBlock = /-- BEGIN direct-perf\r?\n([\s\S]*?)-- END direct-perf/.exec(schema)?.[1];
+  check(Boolean(perfBlock), "schema.sql contiene el bloque direct-perf.", "Falta el bloque direct-perf.");
   await pool.query(block!);
   await pool.query(block!);
-  check(true, "El bloque es idempotente (aplicado dos veces).", "");
+  await pool.query(perfBlock!);
+  await pool.query(perfBlock!);
+  check(true, "Los bloques direct-employers y direct-perf son idempotentes (aplicados dos veces).", "");
 
   // A scraped job-board row for the same employer, written before anything
   // else: the report must count it, and nothing below may change `jobs`.
@@ -151,10 +156,37 @@ async function run(): Promise<void> {
   report = await runSource(await sourceRow(), deps);
   const idsAfter = (await openRows()).map((row) => row.id).join(",");
   check(
-    report.saved?.inserted === 0 && report.saved?.updated === 3 && idsBefore === idsAfter,
-    "Re-correr no crea filas nuevas y conserva los ids (sin churn de URLs).",
-    `Re-correr cambió filas: ${JSON.stringify(report.saved)}`
+    report.saved?.inserted === 0 && report.saved?.updated === 0 && idsBefore === idsAfter,
+    "Re-correr sin cambios salta el UPDATE SQL (updated === 0) y conserva los ids.",
+    `Re-correr inesperado: ${JSON.stringify(report.saved)}`
   );
+  // Real content change MUST still update updated_count === 1.
+  board = {
+    status: 200,
+    body: [
+      { ...leverPosting("a", "Bogotá", 3), text: "Analista a (Renombrado)" },
+      leverPosting("b", "Medellín, Colombia", null),
+      leverPosting("c", "Cali", 10),
+      leverPosting("d", "Lima, Peru", 1)
+    ]
+  };
+  const changedReport = await runSource(await sourceRow(), deps);
+  check(
+    changedReport.saved?.updated === 1,
+    "Un cambio real en content_hash sí actualiza exactamente esa fila (updated === 1).",
+    `Cambio real no actualizó 1 fila: ${JSON.stringify(changedReport.saved)}`
+  );
+  // Reset back to original title before section 2.
+  board = {
+    status: 200,
+    body: [
+      leverPosting("a", "Bogotá", 3),
+      leverPosting("b", "Medellín, Colombia", null),
+      leverPosting("c", "Cali", 10),
+      leverPosting("d", "Lima, Peru", 1)
+    ]
+  };
+  await runSource(await sourceRow(), deps);
   const undated = await pool.query(`SELECT published_at FROM direct_jobs WHERE external_id = 'b'`);
   check(undated.rows[0].published_at === null, "Una fecha que el ATS no da queda NULL.", "Se inventó una fecha de publicación.");
 
@@ -297,6 +329,38 @@ async function run(): Promise<void> {
   );
   const known = await knownExternalIds(pinSource.id);
   check(known.has("p") && known.has("c"), "knownExternalIds devuelve los ids guardados del tablero.", `ids: ${[...known].join(",")}`);
+
+  // 9) ETag / Last-Modified persistence & 304 recordNotModified + 2-shard partitioning.
+  await recordSourceOutcome(pinSource.id, {
+    status: "ok",
+    boardTotal: 4,
+    colombiaTotal: 3,
+    etag: '"etag-v1"',
+    lastModified: "Sun, 06 Dec 2026 10:00:00 GMT"
+  });
+  const afterOk = await pool.query(`SELECT last_etag, last_modified FROM employer_sources WHERE id = $1`, [pinSource.id]);
+  check(
+    afterOk.rows[0]?.last_etag === '"etag-v1"' && afterOk.rows[0]?.last_modified === "Sun, 06 Dec 2026 10:00:00 GMT",
+    "recordSourceOutcome persiste last_etag y last_modified.",
+    `Headers no guardados: ${JSON.stringify(afterOk.rows[0])}`
+  );
+  await recordNotModified(pinSource.id, { etag: '"etag-v2"' });
+  const after304 = await pool.query(`SELECT status, last_etag FROM employer_sources WHERE id = $1`, [pinSource.id]);
+  check(
+    after304.rows[0]?.status === "ok" && after304.rows[0]?.last_etag === '"etag-v2"',
+    "recordNotModified mantiene status='ok' y actualiza last_etag sin tocar vacantes.",
+    `304 inesperado: ${JSON.stringify(after304.rows[0])}`
+  );
+
+  await pool.query(`UPDATE employer_sources SET last_run_at = NULL`);
+  const s0 = await pickDueSources({ limit: 50, minIntervalHours: 0, shard: { index: 0, total: 2 } });
+  const s1 = await pickDueSources({ limit: 50, minIntervalHours: 0, shard: { index: 1, total: 2 } });
+  const unionIds = new Set([...s0.map((s) => s.id), ...s1.map((s) => s.id)]);
+  check(
+    unionIds.size === s0.length + s1.length && unionIds.has(pinSource.id),
+    "Sharding 0/2 y 1/2 particiona los tableros sin solapamiento.",
+    `Shard overlap o falta: s0=${s0.length}, s1=${s1.length}, union=${unionIds.size}`
+  );
 
   check((await jobsFingerprint()) === jobsBefore, "La tabla jobs quedó intacta.", "Se modificó la tabla jobs.");
 

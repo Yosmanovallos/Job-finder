@@ -19,6 +19,7 @@ import {
   getCompanyGroup,
   queryCompanyJobsPage,
   searchActiveCompanies,
+  searchOfficialCompanies,
   maskLockedFields,
   updateUserName,
   updateUserPreferredRoles,
@@ -177,7 +178,7 @@ import {
   renderContentMarkdown,
   wantsMarkdown
 } from "./lib/agent-readiness.js";
-import { ROUTE_META, companiesDirectoryMeta, dashboardDescription } from "./lib/page-meta.js";
+import { ROUTE_META, companiesDirectoryMeta, dashboardDescription, officialCompaniesDirectoryMeta } from "./lib/page-meta.js";
 import {
   SOURCE_DIRECTORY_SLUGS,
   SOURCES_PAGE_DESCRIPTION,
@@ -1228,13 +1229,11 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const limit = Math.min(Math.max(parseInt(params.get("limit") || "20", 10) || 20, 1), 100);
     const offset = Math.max(parseInt(params.get("offset") || "0", 10) || 0, 0);
     const country = params.get("country") || undefined;
-    const companyPage = await searchActiveCompanies(
-      q,
-      country,
-      limit,
-      offset,
-      Object.keys(COMPANY_LOGO_DOMAINS)
-    );
+    const onlyOfficial = params.get("onlyOfficial") === "true" || params.get("onlyOfficial") === "1";
+    const prioritized = Object.keys(COMPANY_LOGO_DOMAINS);
+    const companyPage = onlyOfficial
+      ? await searchOfficialCompanies(q, country, limit, offset, prioritized)
+      : await searchActiveCompanies(q, country, limit, offset, prioritized);
     // Country-scoped same as GET /api/jobs (country = $1 OR country IS NULL)
     // — a company directory browsed from Venezuela must never surface a
     // Colombia-only employer, and vice versa (remote-hiring companies still
@@ -2439,6 +2438,133 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     return;
   }
 
+  const renderCompaniesDirectoryHtml = (
+    templateHtml: string,
+    options: {
+      heading: string;
+      title: string;
+      description: string;
+      canonicalUrl: string;
+      companies: Array<{ company: string; count: number; logoUrl: string | null }>;
+      total: number;
+      requestCountry: string;
+      onlyOfficial: boolean;
+      hreflangTags?: string;
+    }
+  ): string => {
+    const items = options.companies
+      .map((c) => {
+        const baseHref = buildCompanyPath(c.company, options.requestCountry);
+        const href = options.onlyOfficial ? `${baseHref}?origen=oficial` : baseHref;
+        return `<li><a href="${href}">${escapeHtml(c.company)}</a> — ${c.count} vacante${c.count === 1 ? "" : "s"}</li>`;
+      })
+      .join("\n");
+    const navLabel = options.onlyOfficial ? "Empresas con portal oficial" : "Empresas";
+    const ssrSnippet = `<h1>${escapeHtml(options.heading)}</h1>\n<nav aria-label="${navLabel}"><ul>\n${items}\n</ul></nav>`;
+    let html = templateHtml.replace('<div id="app"></div>', () => `<div id="app">${ssrSnippet}</div>`);
+
+    const ssrCompaniesPayload = escapeJsonForScriptTag({
+      companies: options.companies,
+      total: options.total,
+      hasMore: 48 < options.total,
+      country: options.requestCountry,
+      ...(options.onlyOfficial ? { onlyOfficial: true } : {})
+    });
+    html = html.replace(
+      "</head>",
+      () => `  <script>window.__SSR_COMPANIES__=${ssrCompaniesPayload};</script>\n</head>`
+    );
+
+    const companiesItemList = buildCompaniesItemList(options.heading, options.companies, options.requestCountry);
+    html = html.replace(
+      "</head>",
+      () => `  <script type="application/ld+json">${escapeJsonForScriptTag(companiesItemList)}</script>\n</head>`
+    );
+
+    html = html
+      .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escapeHtml(options.title)}</title>`)
+      .replace(
+        /<meta[^>]*name=["']description["'][^>]*>/,
+        () => `<meta name="description" content="${escapeHtml(options.description)}" />`
+      )
+      .replace(
+        /<link[^>]*rel=["']canonical["'][^>]*>/,
+        () => `<link rel="canonical" href="${escapeHtml(options.canonicalUrl)}" />`
+      );
+
+    if (options.hreflangTags) {
+      html = html.replace(
+        /<link[^>]*rel=["']canonical["'][^>]*>/,
+        (canonicalTag) => `${canonicalTag}\n${options.hreflangTags}`
+      );
+    }
+
+    html = html
+      .replace(
+        /<meta[^>]*property=["']og:title["'][^>]*>/,
+        () => `<meta property="og:title" content="${escapeHtml(options.title)}" />`
+      )
+      .replace(
+        /<meta[^>]*property=["']og:description["'][^>]*>/,
+        () => `<meta property="og:description" content="${escapeHtml(options.description)}" />`
+      )
+      .replace(
+        /<meta[^>]*name=["']twitter:title["'][^>]*>/,
+        () => `<meta name="twitter:title" content="${escapeHtml(options.title)}" />`
+      )
+      .replace(
+        /<meta[^>]*name=["']twitter:description["'][^>]*>/,
+        () => `<meta name="twitter:description" content="${escapeHtml(options.description)}" />`
+      );
+    if (isAdEligibleListing(options.total, null)) html = markAdEligible(html);
+    return html;
+  };
+
+  if (pathname.startsWith("/empresas-oficiales/") && method === "GET") {
+    res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(
+      '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Página no encontrada | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Página no encontrada</h1><p><a href="/empresas-oficiales">Ver empresas con portal oficial</a></p></body></html>'
+    );
+    return;
+  }
+
+  if (pathname === "/empresas-oficiales" && method === "GET") {
+    let indexHtml: string;
+    try {
+      indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, "index.html"), "utf-8");
+    } catch {
+      res.writeHead(500, { "Content-Type": "text/plain" });
+      res.end("Server Error: build not found");
+      return;
+    }
+    const requestCountry = "CO";
+    const countryConfig = getCountryConfig(requestCountry);
+    const companyPage = await searchOfficialCompanies(
+      "",
+      requestCountry,
+      48,
+      0,
+      Object.keys(COMPANY_LOGO_DOMAINS)
+    );
+    const companies = companyPage.companies.map((item) => ({
+      ...item,
+      logoUrl: getCompanyLogoUrl(item.company)
+    }));
+    const directoryMeta = officialCompaniesDirectoryMeta(countryConfig.name);
+    const rendered = renderCompaniesDirectoryHtml(indexHtml, {
+      heading: directoryMeta.heading,
+      title: directoryMeta.title,
+      description: directoryMeta.description,
+      canonicalUrl: `${SITE_URL}/empresas-oficiales`,
+      companies,
+      total: companyPage.total,
+      requestCountry,
+      onlyOfficial: true
+    });
+    await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8" }, rendered);
+    return;
+  }
+
   // 7b-ter. GET /empresas, /ve/empresas (directory) and
   // /empresas/:slug, /ve/empresas/:slug (individual company) — same SSR
   // principle as /empleos/:id/:slug and the category branch above, applied
@@ -2496,91 +2622,25 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       const total = companyPage.total;
       const directoryMeta = companiesDirectoryMeta(countryConfig.name);
       const heading = directoryMeta.heading;
-      const meta = {
-        title: directoryMeta.title,
-        description: directoryMeta.description,
-        canonicalUrl: `${SITE_URL}${isVeEmpresas ? "/ve" : ""}/empresas`
-      };
-
-      const items = companies
-        .map((c) => {
-          const href = buildCompanyPath(c.company, requestCountry);
-          return `<li><a href="${href}">${escapeHtml(c.company)}</a> — ${c.count} vacante${c.count === 1 ? "" : "s"}</li>`;
-        })
-        .join("\n");
-      const ssrSnippet = `<h1>${escapeHtml(heading)}</h1>\n<nav aria-label="Empresas"><ul>\n${items}\n</ul></nav>`;
-      indexHtml = indexHtml.replace('<div id="app"></div>', () => `<div id="app">${ssrSnippet}</div>`);
-
-      const ssrCompaniesPayload = escapeJsonForScriptTag({
-        companies,
-        total,
-        hasMore: 48 < total,
-        country: requestCountry
-      });
-      indexHtml = indexHtml.replace(
-        "</head>",
-        () =>
-          `  <script>window.__SSR_COMPANIES__=${ssrCompaniesPayload};</script>\n</head>`
-      );
-
-      const companiesItemList = buildCompaniesItemList(heading, companies, requestCountry);
-      indexHtml = indexHtml.replace(
-        "</head>",
-        () =>
-          `  <script type="application/ld+json">${escapeJsonForScriptTag(companiesItemList)}</script>\n</head>`
-      );
-
-      indexHtml = indexHtml
-        .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escapeHtml(meta.title)}</title>`)
-        .replace(
-          /<meta[^>]*name=["']description["'][^>]*>/,
-          () =>
-            `<meta name="description" content="${escapeHtml(meta.description)}" />`
-        )
-        .replace(
-          /<link[^>]*rel=["']canonical["'][^>]*>/,
-          () =>
-            `<link rel="canonical" href="${escapeHtml(meta.canonicalUrl)}" />`
-        );
-
-      // Reciprocal hreflang — /empresas and /ve/empresas are two real,
-      // genuinely different directories (each country's own companies),
-      // same reasoning as /dashboard/ /ve/dashboard's pair.
       const coEmpresasUrl = `${SITE_URL}/empresas`;
       const veEmpresasUrl = `${SITE_URL}/ve/empresas`;
       const empresasHreflangTags =
         `    <link rel="alternate" hreflang="es-CO" href="${coEmpresasUrl}" />\n` +
         `    <link rel="alternate" hreflang="es-VE" href="${veEmpresasUrl}" />\n` +
         `    <link rel="alternate" hreflang="x-default" href="${coEmpresasUrl}" />`;
-      indexHtml = indexHtml.replace(
-        /<link[^>]*rel=["']canonical["'][^>]*>/,
-        (canonicalTag) => `${canonicalTag}\n${empresasHreflangTags}`
-      );
+      const rendered = renderCompaniesDirectoryHtml(indexHtml, {
+        heading,
+        title: directoryMeta.title,
+        description: directoryMeta.description,
+        canonicalUrl: `${SITE_URL}${isVeEmpresas ? "/ve" : ""}/empresas`,
+        companies,
+        total,
+        requestCountry,
+        onlyOfficial: false,
+        hreflangTags: empresasHreflangTags
+      });
 
-      indexHtml = indexHtml
-        .replace(
-          /<meta[^>]*property=["']og:title["'][^>]*>/,
-          () =>
-            `<meta property="og:title" content="${escapeHtml(meta.title)}" />`
-        )
-        .replace(
-          /<meta[^>]*property=["']og:description["'][^>]*>/,
-          () =>
-            `<meta property="og:description" content="${escapeHtml(meta.description)}" />`
-        )
-        .replace(
-          /<meta[^>]*name=["']twitter:title["'][^>]*>/,
-          () =>
-            `<meta name="twitter:title" content="${escapeHtml(meta.title)}" />`
-        )
-        .replace(
-          /<meta[^>]*name=["']twitter:description["'][^>]*>/,
-          () =>
-            `<meta name="twitter:description" content="${escapeHtml(meta.description)}" />`
-        );
-      if (isAdEligibleListing(total, null)) indexHtml = markAdEligible(indexHtml);
-
-      await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8" }, indexHtml);
+      await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8" }, rendered);
       return;
     }
 

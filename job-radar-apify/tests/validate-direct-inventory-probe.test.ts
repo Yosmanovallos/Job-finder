@@ -145,19 +145,19 @@ test("Greenhouse: the name is the board's own (/v1/boards/{token}), read only wh
     jobs: [{ id: 1, title: "Analista", absolute_url: "https://job-boards.greenhouse.io/acme/jobs/1", location: { name: "Bogotá, Colombia" }, first_published: "2026-10-25T00:00:00Z", company_name: "Ignored Inc" }]
   });
   const http = routes({
-    "https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true": { status: 200, body: jobs },
+    "https://boards-api.greenhouse.io/v1/boards/acme/jobs": { status: 200, body: jobs },
     "https://boards-api.greenhouse.io/v1/boards/acme": { status: 200, body: JSON.stringify({ name: "Acme Payments" }) }
   });
   const read = await readBoard(board("greenhouse", "acme"), http, NOW);
   assert.deepEqual(read.kind === "listed" && read.declaredNames, ["Acme Payments"]);
 
   const noName = routes({
-    "https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true": { status: 200, body: jobs },
+    "https://boards-api.greenhouse.io/v1/boards/acme/jobs": { status: 200, body: jobs },
     "https://boards-api.greenhouse.io/v1/boards/acme": { status: 502, body: "" }
   });
   assert.equal(judgeBoard("greenhouse", await readBoard(board("greenhouse", "acme"), noName, NOW), AGENCIES).status, "error");
 
-  const abroad = routes({ "https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true": { status: 200, body: JSON.stringify({ jobs: [] }) } });
+  const abroad = routes({ "https://boards-api.greenhouse.io/v1/boards/acme/jobs": { status: 200, body: JSON.stringify({ jobs: [] }) } });
   assert.equal(judgeBoard("greenhouse", await readBoard(board("greenhouse", "acme"), abroad, NOW), AGENCIES).status, "no_colombia");
   assert.equal(abroad.calls.length, 1, "no name request for a board without Colombia");
 });

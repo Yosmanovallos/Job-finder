@@ -196,7 +196,7 @@ function ats(pages: Record<string, unknown>): HttpGet {
   return async (url) => (url in pages ? { status: 200, body: JSON.stringify(pages[url]) } : { status: 404, body: "" });
 }
 const gh = (token: string) => `https://boards-api.greenhouse.io/v1/boards/${token}`;
-const ghJobs = (token: string) => `https://boards-api.greenhouse.io/v1/boards/${token}/jobs?content=true`;
+const ghJobs = (token: string) => `https://boards-api.greenhouse.io/v1/boards/${token}/jobs`;
 const lever = (token: string) => `https://api.lever.co/v0/postings/${token}?mode=json`;
 const smart = (id: string) => `https://api.smartrecruiters.com/v1/companies/${id}/postings?country=co&limit=100&offset=0`;
 const ghJob = (id: number, location: string) => ({ id, title: `Cargo ${id}`, absolute_url: `https://x/${id}`, location: { name: location }, first_published: RECENT });

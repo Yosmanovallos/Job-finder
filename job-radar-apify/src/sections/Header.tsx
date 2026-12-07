@@ -48,7 +48,7 @@ export function getCountryTargetHref(pathname: string, targetCode: string): stri
     if (alreadyVe) return pathname;
     if (pathname === "/") return "/ve";
     if (pathname === "/dashboard") return "/ve/dashboard";
-    if (pathname === "/empresas") return "/ve/empresas";
+    if (pathname === "/empresas" || pathname === "/empresas-oficiales") return "/ve/empresas";
     if (pathname.startsWith("/empresas/")) return `/ve${pathname}`;
     if (pathname === "/empleos" || pathname === "/empleos/") return "/ve/empleos";
     if (pathname === "/empleos/remoto") return "/ve/empleos/remoto";
@@ -224,7 +224,10 @@ export default function Header() {
   const homeHref = isVenezuela ? "/ve" : "/";
   const dashboardHref = isVenezuela ? "/ve/dashboard" : "/dashboard";
 
-  const isActive = (to: string) => location.pathname === to || location.pathname.startsWith(`${to}/`);
+  const isActive = (to: string) =>
+    location.pathname === to ||
+    location.pathname.startsWith(`${to}/`) ||
+    (to === "/empresas" && location.pathname === "/empresas-oficiales");
   const ghostButton =
     "ink-card-sm ink-lift inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-white px-3 xl:px-4 text-sm font-bold text-foreground no-underline";
   const ctaButton =

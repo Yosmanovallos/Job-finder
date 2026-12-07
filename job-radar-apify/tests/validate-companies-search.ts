@@ -42,6 +42,7 @@ const MERGE_COUNTRY = "ZzMerge Holdings Colombia";
 const DUP_COMPANY_A = "ZzDup Corp";
 const DUP_COMPANY_B = "ZzDup Corp S.A.S.";
 const COUNTRY_COMPANY = "ZzCountry Corp";
+const OFFICIAL_COMPANY = "ZzOfficial Portal S.A.S.";
 const PLACEHOLDER_VARIANTS = [
   "Empresa Confidencial",
   "CONFIDENCIAL",
@@ -149,9 +150,14 @@ async function runCompaniesSearchValidation() {
     makeJob("csearch_country_only_dup", COUNTRY_COMPANY, { title: "Analista ZzCountry", location: "Colombia" }),
     makeJob("csearch_country_city", COUNTRY_COMPANY, { title: "Analista ZzCountry", location: "Bogotá, D.C." }),
     makeJob("csearch_country_remote", COUNTRY_COMPANY, { title: "Analista ZzCountry", location: "Remoto" }),
-    makeJob("csearch_country_alone", COUNTRY_COMPANY, { title: "Gerente ZzCountry", location: "Colombia" })
+    makeJob("csearch_country_alone", COUNTRY_COMPANY, { title: "Gerente ZzCountry", location: "Colombia" }),
+    makeJob("csearch_official_0", OFFICIAL_COMPANY, { title: "Ingeniero Oficial Zz", location: "Bogotá" })
   ];
   await saveJobs(jobs, "Test Companies Search");
+  await pool.query(
+    `UPDATE jobs SET direct_job_id = id, source = 'Portal oficial' WHERE url = $1`,
+    [`${TEST_URL_PREFIX}csearch_official_0`]
+  );
 
   console.log(`🚀 [Test] Levantando servidor real en ${BASE_URL}...`);
   const server = startServer();
@@ -363,6 +369,36 @@ async function runCompaniesSearchValidation() {
       throw new Error(`[Test 12] /empresas/zzmerge-holdings-sas debía responder 200 con ${MERGE_DISPLAY} y total 6 (status ${ssr12.status}).`);
     }
     console.log(`✅ [PASSED] El caché conserva los 404 y la coherencia entre API y SSR.`);
+
+    // Test 13: onlyOfficial=true returns ONLY employers with direct_job_id IS NOT NULL
+    // and /empresas-oficiales SSR renders the official directory (404 on subpaths).
+    console.log(`\n🔍 [Test 13] onlyOfficial=true y SSR /empresas-oficiales...`);
+    const res13 = await fetch(`${BASE_URL}/api/companies/search?onlyOfficial=true&country=CO&limit=50`);
+    const body13 = companySearchResponseSchema.parse(await res13.json());
+    const officialNames13 = body13.companies.map((c) => c.company);
+    if (!officialNames13.includes(OFFICIAL_COMPANY) || officialNames13.includes(COMPANY_MANY) || officialNames13.includes(MERGE_DISPLAY)) {
+      throw new Error(`[Test 13] Esperaba solo ${OFFICIAL_COMPANY} y nunca bolsas. Body: ${JSON.stringify(body13)}`);
+    }
+    const res13q = await fetch(`${BASE_URL}/api/companies/search?onlyOfficial=true&q=zztest&country=CO`);
+    const body13q = companySearchResponseSchema.parse(await res13q.json());
+    if (body13q.companies.length !== 0 || body13q.total !== 0) {
+      throw new Error(`[Test 13] ZzTest (solo bolsa) no debía aparecer en onlyOfficial=true. Body: ${JSON.stringify(body13q)}`);
+    }
+    const ssrOfficial = await fetch(`${BASE_URL}/empresas-oficiales`);
+    const ssrOfficialHtml = await ssrOfficial.text();
+    if (
+      ssrOfficial.status !== 200 ||
+      !ssrOfficialHtml.includes(OFFICIAL_COMPANY) ||
+      !ssrOfficialHtml.includes('"onlyOfficial":true') ||
+      !ssrOfficialHtml.includes('href="https://buscotrabajo.co/empresas-oficiales"')
+    ) {
+      throw new Error(`[Test 13] /empresas-oficiales SSR inválido (status ${ssrOfficial.status}).`);
+    }
+    const ssrOfficial404 = await fetch(`${BASE_URL}/empresas-oficiales/no-existe`);
+    if (ssrOfficial404.status !== 404) {
+      throw new Error(`[Test 13] /empresas-oficiales/no-existe respondió ${ssrOfficial404.status}, esperaba 404.`);
+    }
+    console.log(`✅ [PASSED] onlyOfficial=true y /empresas-oficiales SSR + 404 verificados.`);
 
     console.log(`\n==================================================`);
     console.log(`🎉 [TEST SUITE PASSED] GET /api/companies/search (Fase E4) verificado contra el servidor HTTP real.`);

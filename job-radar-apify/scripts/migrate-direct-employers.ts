@@ -22,8 +22,9 @@ import { assertDirectDatabaseAllowed } from "../src/direct/db-guard.js";
 dotenv.config();
 
 const TABLES = ["employers", "employer_aliases", "employer_sources", "direct_jobs", "employer_discovery", "ats_board_inventory"];
-const BLOCKS = ["direct-employers", "direct-discovery", "direct-projection", "direct-inventory"];
+const BLOCKS = ["direct-employers", "direct-discovery", "direct-projection", "direct-inventory", "direct-perf"];
 const JOB_COLUMNS = ["direct_job_id", "superseded_by"];
+const SOURCE_PERF_COLUMNS = ["last_etag", "last_modified", "robots_checked_at", "robots_allowed", "site_meta"];
 
 async function main() {
   assertDirectDatabaseAllowed(process.env.DATABASE_URL, process.argv);
@@ -63,6 +64,13 @@ async function main() {
       [JOB_COLUMNS]
     );
     if (afterColumns.rows[0].n !== JOB_COLUMNS.length) throw new Error("faltan las columnas de proyección en jobs");
+    const afterPerfColumns = await pool.query<{ n: number }>(
+      `SELECT COUNT(*)::int AS n FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'employer_sources' AND column_name = ANY($1)`,
+      [SOURCE_PERF_COLUMNS]
+    );
+    if (afterPerfColumns.rows[0].n !== SOURCE_PERF_COLUMNS.length) {
+      throw new Error("faltan las columnas de rendimiento (direct-perf) en employer_sources");
+    }
     // Proof, not hope: on Supabase, RLS + REVOKE is the only barrier between
     // these tables and the public anon key (security audit 2026-08-02).
     const rls = await pool.query<{ relname: string }>(

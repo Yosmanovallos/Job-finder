@@ -69,6 +69,7 @@ export async function readBoard(board: InventoryBoard, http: HttpGet, now: Date)
   const ref = { atsType: board.atsType, atsRef: board.atsRef };
   const listing = await listBoard(ref, http, board.atsType === "workday" ? { detailBudget: WORKDAY_DETAIL_BUDGET } : {});
   if (listing.kind === "not_found") return { kind: "failed", status: "error", reason: `tablero inexistente: ${clip(listing.detail)}`, notFound: true };
+  if (listing.kind === "not_modified") return { kind: "listed", totalCount: 0, colombiaCount: 0, deferred: 0, declaredNames: [] };
   if (listing.kind === "error") return { kind: "failed", status: failureStatus(listing.detail), reason: clip(listing.detail), notFound: false };
   const colombiaCount = selectColombianPostings(listing.postings, now).postings.length;
   let declaredNames = [...new Set(listing.postings.map((posting) => posting.companyName?.trim()).filter((name): name is string => Boolean(name)))];
