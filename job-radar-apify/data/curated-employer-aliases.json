@@ -1,0 +1,87 @@
+{
+  "employers": [
+    {
+      "atsType": "phenom",
+      "atsRef": "careers.dhl.com/amer/es",
+      "aliases": [
+        "DHL",
+        "DHL Supply Chain",
+        "DHL Global Forwarding",
+        "DHL Express",
+        "Corporacion DHL"
+      ]
+    },
+    {
+      "atsType": "successfactors",
+      "atsRef": "trabajos.terpel.com",
+      "aliases": [
+        "Terpel",
+        "Organizacion Terpel",
+        "Terpel S.A."
+      ]
+    },
+    {
+      "atsType": "smartrecruiters",
+      "atsRef": "VeoliaEnvironnementSA",
+      "aliases": [
+        "Veolia",
+        "Veolia Colombia",
+        "Veolia Environnement"
+      ]
+    },
+    {
+      "atsType": "phenom",
+      "atsRef": "careers.allianz.com/global/en",
+      "aliases": [
+        "Allianz",
+        "Allianz Seguros",
+        "Allianz Seguros S.A."
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "jobs-nutresa",
+      "aliases": [
+        "Nutresa",
+        "Grupo Nutresa",
+        "Comercial Nutresa",
+        "Servicios Nutresa"
+      ]
+    },
+    {
+      "atsType": "successfactors",
+      "atsRef": "careers.capgemini.com",
+      "aliases": [
+        "Capgemini",
+        "Capgemini Engineering"
+      ]
+    },
+    {
+      "atsType": "successfactors",
+      "atsRef": "jobs.cemex.com",
+      "aliases": [
+        "Cemex",
+        "Cemex Colombia",
+        "Cemex Sur, Centro América y Caribe"
+      ]
+    },
+    {
+      "atsType": "successfactors",
+      "atsRef": "jobs.telefonica.com",
+      "aliases": [
+        "Telefónica",
+        "Movistar",
+        "Movistar Colombia",
+        "Telefónica Movistar"
+      ]
+    },
+    {
+      "atsType": "successfactors",
+      "atsRef": "trabajaconnosotros.colsubsidio.com",
+      "aliases": [
+        "Colsubsidio",
+        "Caja Colombiana de Subsidio Familiar Colsubsidio"
+      ]
+    }
+  ]
+}

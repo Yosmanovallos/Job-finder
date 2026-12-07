@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "tick | tick-sharded | projection-only | dry-run | dry-run-one | tick-one | migrate-dry-run | migrate | seed-dry-run | seed | seed-one-dry-run | seed-one | import-verified-inventory-dry-run | import-verified-inventory | domain-census | discover-dry-run | discover | coverage | computrabajo-coverage | computrabajo-backlog | browser-boards-coverage | directory-export | frisby-canary | altipal-canary | identity-canary | copy-audit | copy-audit-all | db-size | cc-tenants | ats-inventory-dry-run | ats-inventory | ats-probe-dry-run | ats-probe | ats-probe-recheck-dry-run | ats-probe-recheck | inventory-review-list | inventory-approve-dry-run | inventory-approve | inventory-approve-curated-dry-run | inventory-approve-curated | inventory-revert-dry-run | inventory-revert | review-list | review-approve-dry-run | review-approve | cv-purge-dry-run | cv-purge | saved-jobs-migrate-dry-run | saved-jobs-migrate | site-feedback-migrate-dry-run | site-feedback-migrate | signup-attribution-migrate-dry-run | signup-attribution-migrate | signups-report | employer-stats-migrate-dry-run | employer-stats-migrate | employer-stats-report | employer-leads-migrate-dry-run | employer-leads-migrate | employer-leads-report"
+        description: "tick | tick-sharded | projection-only | dry-run | dry-run-one | tick-one | migrate-dry-run | migrate | seed-dry-run | seed | seed-one-dry-run | seed-one | import-verified-inventory-dry-run | import-verified-inventory | sync-employer-aliases-dry-run | sync-employer-aliases | domain-census | discover-dry-run | discover | coverage | computrabajo-coverage | computrabajo-backlog | browser-boards-coverage | directory-export | frisby-canary | altipal-canary | identity-canary | copy-audit | copy-audit-all | db-size | cc-tenants | ats-inventory-dry-run | ats-inventory | ats-probe-dry-run | ats-probe | ats-probe-recheck-dry-run | ats-probe-recheck | inventory-review-list | inventory-approve-dry-run | inventory-approve | inventory-approve-curated-dry-run | inventory-approve-curated | inventory-revert-dry-run | inventory-revert | review-list | review-approve-dry-run | review-approve | cv-purge-dry-run | cv-purge | saved-jobs-migrate-dry-run | saved-jobs-migrate | site-feedback-migrate-dry-run | site-feedback-migrate | signup-attribution-migrate-dry-run | signup-attribution-migrate | signups-report | employer-stats-migrate-dry-run | employer-stats-migrate | employer-stats-report | employer-leads-migrate-dry-run | employer-leads-migrate | employer-leads-report"
         required: true
         default: "dry-run"
         type: choice
@@ -36,6 +36,8 @@ on:
           - seed-one
           - import-verified-inventory-dry-run
           - import-verified-inventory
+          - sync-employer-aliases-dry-run
+          - sync-employer-aliases
           # Phase D3 (ADR 0006 §7.1). domain-census, discover-dry-run and
           # coverage only READ the database; discover writes (insert-only).
           - domain-census
@@ -154,7 +156,7 @@ concurrency:
 
 jobs:
   direct-employers:
-    if: ${{ github.event_name == 'schedule' || inputs.mode != 'tick-sharded' }}
+    if: ${{ github.event_name != 'schedule' && inputs.mode != 'tick-sharded' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -211,6 +213,8 @@ jobs:
               [ "$MODE" = "seed-one-dry-run" ] && cmd="$cmd --dry-run" ;;
             import-verified-inventory-dry-run) cmd="npx tsx scripts/import-verified-portals-inventory.ts --dry-run --allow-remote-db" ;;
             import-verified-inventory)         cmd="npx tsx scripts/import-verified-portals-inventory.ts --execute --allow-remote-db" ;;
+            sync-employer-aliases-dry-run)     cmd="npx tsx scripts/sync-employer-aliases.ts --dry-run --allow-remote-db" ;;
+            sync-employer-aliases)             cmd="npx tsx scripts/sync-employer-aliases.ts --execute --allow-remote-db" ;;
             domain-census)   cmd="npx tsx scripts/direct-domain-census.ts --allow-remote-db" ;;
             discover-dry-run) cmd="npx tsx scripts/discover-direct-employers.ts --dry-run --allow-remote-db --limit 100" ;;
             discover)        cmd="npx tsx scripts/discover-direct-employers.ts --allow-remote-db --limit 1500 --max-enables 50 --deadline-min 16" ;;
@@ -284,7 +288,7 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
   direct-employers-shards:
-    if: ${{ inputs.mode == 'tick-sharded' }}
+    if: ${{ github.event_name == 'schedule' || inputs.mode == 'tick-sharded' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -318,7 +322,7 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
   direct-employers-projection:
-    if: ${{ inputs.mode == 'tick-sharded' }}
+    if: ${{ github.event_name == 'schedule' || inputs.mode == 'tick-sharded' }}
     needs: [direct-employers-shards]
     runs-on: ubuntu-latest
     timeout-minutes: 10

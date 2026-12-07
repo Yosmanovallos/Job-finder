@@ -26,6 +26,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://buscotrabajo.co/empresas-oficiales</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://buscotrabajo.co/ve/empresas</loc>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
