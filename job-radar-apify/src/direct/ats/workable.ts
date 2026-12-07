@@ -8,12 +8,20 @@ import type { BoardListing, HttpGet, ListOptions, RawAtsPosting } from "../types
  * docs/source-catalog/workable.md. Returns the entire published board in one
  * unpaginated JSON response, including structured country_code, city,
  * telecommuting flag, shortcode and created_at. When knownIds/detailBudget are
- * supplied, fetches descriptions for NEW Colombia-matching postings via the
- * public `/api/v3/accounts/{slug}/jobs/{shortcode}` endpoint without failing
- * the listing if detail calls are skipped or fail.
+ * supplied, fetches descriptions for NEW or previously undescribed
+ * Colombia-matching postings via `/api/v2/accounts/{slug}/jobs/{shortcode}`
+ * without failing the listing if detail calls are skipped or fail.
  */
 
 export const WORKABLE_REF = /^[a-z0-9][a-z0-9-]{0,99}$/i;
+
+const WORKABLE_WORKPLACE: Record<string, RawAtsPosting["workplace"]> = {
+  remote: "remote",
+  hybrid: "hybrid",
+  on_site: "onsite",
+  "on-site": "onsite",
+  onsite: "onsite"
+};
 
 const WorkableJob = z.object({
   title: z.string(),
@@ -36,7 +44,12 @@ const WorkableBoard = z.object({
 
 const WorkableDetail = z
   .object({
-    description: z.string().nullable().optional()
+    description: z.string().nullable().optional(),
+    requirements: z.string().nullable().optional(),
+    benefits: z.string().nullable().optional(),
+    workplace: z.string().nullable().optional(),
+    remote: z.boolean().nullable().optional(),
+    type: z.string().nullable().optional()
   })
   .passthrough();
 
@@ -72,18 +85,28 @@ export async function listWorkable(ref: string, http: HttpGet, options: ListOpti
     const structuredCity = countryCode === "CO" ? text(job.city) : null;
 
     let descriptionText: string | null = null;
+    let workplace: RawAtsPosting["workplace"] = job.telecommuting === true ? "remote" : null;
+    let employmentType = text(job.employment_type);
     let partial = true;
     const isColombia =
       matchColombia({ locationTexts, countryCodes, structuredCity }) !== null;
     if (isColombia && budget > 0 && !known.has(job.shortcode)) {
       budget--;
       try {
-        const detailResp = await http(`https://apply.workable.com/api/v3/accounts/${ref}/jobs/${job.shortcode}`);
+        const detailResp = await http(`https://apply.workable.com/api/v2/accounts/${ref}/jobs/${job.shortcode}`);
         if (detailResp.status === 200) {
           const detailParsed = WorkableDetail.safeParse(safeJson(detailResp.body));
-          if (detailParsed.success && detailParsed.data.description) {
-            descriptionText = htmlToText(detailParsed.data.description) || null;
+          if (detailParsed.success) {
+            const detail = detailParsed.data;
+            const sections = [detail.description, detail.requirements, detail.benefits]
+              .map((section) => (section ? htmlToText(section) : ""))
+              .filter(Boolean);
+            descriptionText = sections.length > 0 ? sections.join("\n\n") : null;
             if (descriptionText) partial = false;
+            const detailWorkplace = WORKABLE_WORKPLACE[(detail.workplace ?? "").trim().toLowerCase()];
+            if (detailWorkplace) workplace = detailWorkplace;
+            else if (detail.remote === true) workplace = "remote";
+            employmentType = employmentType ?? text(detail.type);
           }
         }
       } catch {
@@ -98,10 +121,10 @@ export async function listWorkable(ref: string, http: HttpGet, options: ListOpti
       locationTexts,
       countryCodes,
       structuredCity,
-      workplace: job.telecommuting === true ? "remote" : null,
+      workplace,
       descriptionText,
       department: text(job.department),
-      employmentType: text(job.employment_type),
+      employmentType,
       publishedAt: isoDate(job.created_at),
       validThrough: null,
       companyName,

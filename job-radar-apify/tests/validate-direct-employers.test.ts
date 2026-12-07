@@ -493,3 +493,76 @@ test("Fast lane fans out while capping concurrent hits per ATS host", async () =
   assert.equal(reports.length, 7);
   assert.ok(maxConcurrentLever <= 3, `expected <= 3 concurrent Lever calls, got ${maxConcurrentLever}`);
 });
+
+test("SmartRecruiters: fetches detail sections for unseen postings within budget", async () => {
+  const http: HttpGet = async (url) => {
+    if (url === "https://api.smartrecruiters.com/v1/companies/Acme/postings?country=co&limit=100&offset=0") {
+      return {
+        status: 200,
+        body: JSON.stringify({
+          totalFound: 2,
+          content: [
+            { id: "k1", name: "Known Role", releasedDate: DAYS(2), location: { city: "Bogotá", country: "co" } },
+            { id: "n1", name: "New Role", releasedDate: DAYS(1), location: { city: "Medellín", country: "co" } }
+          ]
+        })
+      };
+    }
+    if (url === "https://api.smartrecruiters.com/v1/companies/Acme/postings/n1") {
+      return {
+        status: 200,
+        body: JSON.stringify({
+          jobAd: {
+            sections: {
+              jobDescription: { text: "<p>Responsabilidades clave</p>" },
+              qualifications: { text: "<ul><li>Experiencia SQL</li></ul>" }
+            }
+          }
+        })
+      };
+    }
+    throw new Error(`unexpected URL: ${url}`);
+  };
+  const listing = await listBoard(
+    { atsType: "smartrecruiters", atsRef: "Acme" },
+    http,
+    { knownIds: new Set(["k1"]), detailBudget: 5 }
+  );
+  assert.equal(listing.kind, "complete");
+  if (listing.kind !== "complete") return;
+  const known = listing.postings.find((p) => p.externalId === "k1");
+  const added = listing.postings.find((p) => p.externalId === "n1");
+  assert.equal(known?.partial, true);
+  assert.equal(known?.descriptionText, null);
+  assert.equal(added?.partial, false);
+  assert.equal(added?.descriptionText, "Responsabilidades clave\n\n- Experiencia SQL");
+});
+
+test("runSource skips conditional ETag while hasMissingDescriptions is true", async () => {
+  const seenIfNoneMatch: Array<string | undefined> = [];
+  const http: HttpGet = async (_url, init) => {
+    seenIfNoneMatch.push(init?.ifNoneMatch);
+    return { status: 200, body: JSON.stringify([]) };
+  };
+  await runSource(
+    {
+      id: "src-backfill",
+      employerId: "emp-b",
+      employerSlug: "acme-b",
+      atsType: "lever",
+      atsRef: "acme",
+      lastBoardTotal: 1,
+      lastColombiaTotal: 1,
+      consecutiveSuspect: 0,
+      lastEtag: '"etag-old"',
+      hasMissingDescriptions: true
+    },
+    {
+      http,
+      saveListing: async () => ({ inserted: 0, updated: 0, closed: 0, markedMissing: 0, missingIds: [] }),
+      recordOutcome: async () => {},
+      closeConfirmed: async () => 0
+    }
+  );
+  assert.deepEqual(seenIfNoneMatch, [undefined]);
+});

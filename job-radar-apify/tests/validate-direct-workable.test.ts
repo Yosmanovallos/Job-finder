@@ -78,10 +78,15 @@ test("Workable: complete listing, delta detail fetch within budget, and HTTP 304
         })
       };
     }
-    if (url === "https://apply.workable.com/api/v3/accounts/acme/jobs/NEW1") {
+    if (url === "https://apply.workable.com/api/v2/accounts/acme/jobs/NEW1") {
       return {
         status: 200,
-        body: JSON.stringify({ description: "<p>Pruebas automatizadas en Colombia</p>" })
+        body: JSON.stringify({
+          description: "<p>Pruebas automatizadas en Colombia</p>",
+          requirements: "<ul><li>3 años con Playwright</li></ul>",
+          benefits: "<p>Seguro médico</p>",
+          workplace: "hybrid"
+        })
       };
     }
     return { status: 404, body: "" };
@@ -105,7 +110,11 @@ test("Workable: complete listing, delta detail fetch within budget, and HTTP 304
   assert.equal(known?.descriptionText, null);
   assert.equal(known?.workplace, "remote");
   assert.equal(added?.partial, false);
-  assert.equal(added?.descriptionText, "Pruebas automatizadas en Colombia");
+  assert.equal(
+    added?.descriptionText,
+    "Pruebas automatizadas en Colombia\n\n- 3 años con Playwright\n\nSeguro médico"
+  );
+  assert.equal(added?.workplace, "hybrid");
   assert.equal(foreign?.structuredCity, null);
 
   // Conditional 304 path

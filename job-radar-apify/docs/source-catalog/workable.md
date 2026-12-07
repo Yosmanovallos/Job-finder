@@ -6,7 +6,7 @@ Conector directo implementado en `src/direct/ats/workable.ts`.
 
 - Listado sin paginación por empresa: `GET https://apply.workable.com/api/v1/widget/accounts/{slug}`.
   - Devuelve `name` (nombre de la cuenta/empresa) y `jobs[]` con `title`, `shortcode`, `url`, `city`, `state`, `country`, `country_code`, `telecommuting`, `department`, `employment_type`, `created_at` en una sola llamada JSON (< 5 KB típico).
-- Detalle por vacante (solo delta para nuevas vacantes de Colombia dentro de `detailBudget`): `GET https://apply.workable.com/api/v3/accounts/{slug}/jobs/{shortcode}` -> campo `description` HTML.
+- Detalle por vacante (solo delta para nuevas o sin descripción dentro de `detailBudget`): `GET https://apply.workable.com/api/v2/accounts/{slug}/jobs/{shortcode}` -> campos `description`, `requirements`, `benefits` y `workplace`.
 - Filtro Colombia: determinista por `country_code === 'CO'` y `matchColombia()` en `src/direct/ingest.ts`. Nunca se asume modalidad presencial salvo que `telecommuting === true` (`remote`) o el título/texto lo declare.
 - Uso de UA identificable (`BuscoTrabajoBot/1.0`) y respeto estricto de `HTTP 403/429`.
 

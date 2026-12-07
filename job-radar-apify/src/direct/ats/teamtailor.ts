@@ -1,3 +1,4 @@
+import { matchColombia, normalizeCountryCode } from "../colombia-location.js";
 import { decodeEntities, htmlToText, isoDate, text } from "../text.js";
 import type { BoardListing, HttpGet, RawAtsPosting, Workplace } from "../types.js";
 
@@ -8,9 +9,9 @@ import type { BoardListing, HttpGet, RawAtsPosting, Workplace } from "../types.j
  * complete when it isn't. The feed has no total: complete = every page 200
  * with a valid channel, paged until a short page, no repeated id.
  *
- * `tt:city` is the configured office, not the posting's city (all 70
- * Colombian postings of one board say Bogotá, titles say Medellín…): only the
- * country is used, the city stays null.
+ * `tt:city` can reflect the configured office rather than the posting city;
+ * therefore city is populated ONLY for exclusively-Colombian postings and only
+ * when corroborated by the title or description text (never uncorroborated).
  */
 
 const PAGE_SIZE = 100;
@@ -18,9 +19,42 @@ const MAX_PAGES = 20;
 
 const WORKPLACE: Record<string, Workplace> = { onsite: "onsite", hybrid: "hybrid", remote: "remote" };
 
+function fold(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
 function tag(xml: string, name: string): string | null {
   const match = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(xml);
   return match ? text(decodeEntities(match[1].replace(/^<!\[CDATA\[|\]\]>$/g, ""))) : null;
+}
+
+function resolveCorroboratedCity(
+  title: string,
+  descriptionText: string | null,
+  countries: string[],
+  ttCities: string[]
+): string | null {
+  if (countries.length === 0 || !countries.every((country) => normalizeCountryCode(country) === "CO")) {
+    return null;
+  }
+  const titleCity =
+    matchColombia({ locationTexts: [`${title}, Colombia`], countryCodes: ["CO"], structuredCity: null })?.city ?? null;
+  if (titleCity) return titleCity;
+
+  const canonicalCandidates = [
+    ...new Set(
+      ttCities
+        .map((city) => matchColombia({ locationTexts: [`${city}, Colombia`], countryCodes: ["CO"], structuredCity: null })?.city)
+        .filter((city): city is string => Boolean(city))
+    )
+  ];
+  if (canonicalCandidates.length === 1 && descriptionText) {
+    const candidate = canonicalCandidates[0];
+    const foldedCandidate = fold(candidate).replace(/ /g, "\\s+");
+    const boundary = new RegExp(`(?:^|[^a-z0-9])${foldedCandidate}(?:$|[^a-z0-9])`);
+    if (boundary.test(fold(descriptionText))) return candidate;
+  }
+  return null;
 }
 
 export function parseTeamtailorFeed(xml: string): { company: string | null; postings: RawAtsPosting[] } | null {
@@ -35,17 +69,26 @@ export function parseTeamtailorFeed(xml: string): { company: string | null; post
     const countries = [...item.matchAll(/<tt:country>([\s\S]*?)<\/tt:country>/g)]
       .map((match) => text(decodeEntities(match[1])))
       .filter((value): value is string => value !== null);
+    const ttCities = [...item.matchAll(/<tt:city>([\s\S]*?)<\/tt:city>/g)]
+      .map((match) => text(decodeEntities(match[1])))
+      .filter((value): value is string => value !== null);
     const description = tag(item, "description");
+    const descriptionText = description ? htmlToText(description) || null : null;
+    const verifiedCity = resolveCorroboratedCity(title, descriptionText, countries, ttCities);
+    const uniqueCountries = [...new Set(countries)];
+    const locationTexts = verifiedCity
+      ? [...new Set([`${verifiedCity}, Colombia`, ...uniqueCountries])]
+      : uniqueCountries;
     postings.push({
       externalId: id,
       title,
       applyUrl: link,
-      locationTexts: [...new Set(countries)],
-      countryCodes: [...new Set(countries)],
-      structuredCity: null,
+      locationTexts,
+      countryCodes: uniqueCountries,
+      structuredCity: verifiedCity,
       // "none" means not stated.
       workplace: WORKPLACE[(tag(item, "remoteStatus") ?? "").toLowerCase()] ?? null,
-      descriptionText: description ? htmlToText(description) || null : null,
+      descriptionText,
       department: tag(item, "tt:department"),
       employmentType: null,
       publishedAt: isoDate(tag(item, "pubDate")),
