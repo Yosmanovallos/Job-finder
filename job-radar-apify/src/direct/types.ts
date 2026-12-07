@@ -100,8 +100,8 @@ export interface EmployerSourceRef {
 export interface HttpResponse {
   status: number;
   body: string;
-  /** Only pagination and conditional-cache headers used by public endpoints. */
-  headers?: { "x-wp-total"?: string; "x-wp-totalpages"?: string; etag?: string; "last-modified"?: string };
+  /** Only pagination, redirect and conditional-cache headers used by public endpoints. */
+  headers?: { "x-wp-total"?: string; "x-wp-totalpages"?: string; etag?: string; "last-modified"?: string; location?: string };
   /** Parsed HTTP Retry-After delay in milliseconds when provided by the host. */
   retryAfterMs?: number | null;
 }

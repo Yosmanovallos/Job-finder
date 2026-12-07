@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { flightStream, objectAfter, parseCompanyPage } from "../src/direct/ats/magneto.js";
+import { flightStream, magnetoDetail, objectAfter, parseCompanyPage } from "../src/direct/ats/magneto.js";
 import { isValidRef, listBoard, portalUrl } from "../src/direct/connectors.js";
 import { selectColombianPostings } from "../src/direct/ingest.js";
 import type { HttpGet } from "../src/direct/types.js";
@@ -101,4 +101,74 @@ test("Magneto: postings carry the declared dates, cities and country id; robots 
   assert.equal(vanti.kind, "error", "Vanti lists 20 of 25: nothing stored, nothing closed");
   const missing = await listBoard({ atsType: "magneto", atsRef: "no-existe" }, fakeHttp({ [`${ORIGIN}/robots.txt`]: { status: 200, body: robots }, [`${ORIGIN}/co/empresas/no-existe/empleos`]: { status: 500, body: "" } }), {});
   assert.deepEqual(missing, { kind: "error", detail: "HTTP 500" }, "a 500 is never 'not found'");
+});
+
+test("Magneto: rows == totalRows < totalHits is complete, and >20 boards complete via /v1/vacancies/{slug} + JSON-LD detail", async () => {
+  const robots = raw("robots.magneto365.com.txt");
+  // Simulate airplan-like HTML where 9 unique rows == totalRows, while totalHits == 25 (sum of quotas).
+  const multiQuotaHtml = claroPage().replace('\\"totalHits\\":9', '\\"totalHits\\":25').replace('\\"total\\":9', '\\"total\\":25');
+  const parsedAirplan = parseCompanyPage(multiQuotaHtml, "claro-colombia");
+  assert.ok(!("error" in parsedAirplan) && parsedAirplan.total === 9, "totalRows wins over totalHits when rows == totalRows");
+
+  // Simulate >20 board (vanti fixture: 20 HTML rows, totalRows = 21) completed via public API + JSON-LD detail.
+  const VANTI_FACET = '\\"counters\\":[{\\"field\\":\\"company_show_slug\\",\\"counts\\":[{\\"id\\":\\"vanti\\",\\"total\\":25}]}]';
+  const vantiHtml = raw("listing-vanti-incomplete.html").replace('\\"counters\\":[]', VANTI_FACET);
+  const detailHtml = `<html><script type="application/ld+json">${JSON.stringify({
+    "@type": "JobPosting",
+    datePosted: "2026-10-18",
+    validThrough: "2026-11-18",
+    employmentType: "FIXED_TERM",
+    hiringOrganization: { name: "Vanti" },
+    description: "<p>Coordinador de Proyectos en Ibagué</p>",
+    jobLocation: { "@type": "Place", address: { addressLocality: ["Ibagué"], addressCountry: "CO" } }
+  })}</script></html>`;
+
+  const parsedDetail = magnetoDetail(detailHtml);
+  assert.equal(parsedDetail?.cities[0], "Ibagué");
+  assert.deepEqual(parsedDetail?.countryCodes, ["CO"]);
+
+  const stream = flightStream(vantiHtml);
+  const vantiSearch = objectAfter(stream, "searchResponse") as { totalRows: number; rows: Array<{ id: number; title: string; jobSlug: string }> };
+  const vantiRowsIds = vantiSearch.rows.map((r) => r.id);
+  const missingCount = vantiSearch.totalRows - vantiRowsIds.length;
+  const apiFull = [
+    ...vantiSearch.rows.map((r) => ({ id: r.id, title: r.title, slug: r.jobSlug })),
+    ...Array.from({ length: missingCount }, (_, idx) => ({
+      id: 999900 + idx,
+      title: `Coordinador Extra ${idx + 1}`,
+      slug: `coordinador-extra-${idx + 1}-${999900 + idx}`
+    }))
+  ];
+  const extraId = String(999900 + missingCount - 1);
+  const extraSlug = `coordinador-extra-${missingCount}-${999900 + missingCount - 1}`;
+
+  const vantiComplete = await listBoard(
+    { atsType: "magneto", atsRef: "vanti" },
+    fakeHttp({
+      [`${ORIGIN}/robots.txt`]: { status: 200, body: robots },
+      [`${ORIGIN}/co/empresas/vanti/empleos`]: { status: 200, body: vantiHtml },
+      [`https://api.magneto365.com/jobs/v1/vacancies/vanti`]: { status: 200, body: JSON.stringify(apiFull) },
+      [`${ORIGIN}/co/empresas/vanti/empleos/${extraSlug}`]: { status: 200, body: detailHtml }
+    }),
+    { knownIds: new Set([...vantiRowsIds.map(String), ...apiFull.slice(vantiRowsIds.length, -1).map((r) => String(r.id))]), detailBudget: 5 }
+  );
+  assert.equal(vantiComplete.kind, "complete");
+  if (vantiComplete.kind !== "complete") return;
+  assert.equal(vantiComplete.boardTotal, vantiSearch.totalRows);
+  const extra = vantiComplete.postings.find((p) => p.externalId === extraId);
+  assert.ok(extra);
+  assert.equal(extra.structuredCity, "Ibagué");
+  assert.equal(extra.partial, false);
+
+  // If API count mismatches totalRows, must reject as incomplete error.
+  const vantiMismatch = await listBoard(
+    { atsType: "magneto", atsRef: "vanti" },
+    fakeHttp({
+      [`${ORIGIN}/robots.txt`]: { status: 200, body: robots },
+      [`${ORIGIN}/co/empresas/vanti/empleos`]: { status: 200, body: vantiHtml },
+      [`https://api.magneto365.com/jobs/v1/vacancies/vanti`]: { status: 200, body: JSON.stringify(apiFull.slice(0, 20)) }
+    }),
+    {}
+  );
+  assert.equal(vantiMismatch.kind, "error");
 });

@@ -165,24 +165,65 @@ export function parsePostingPage(html: string): PostingDetail | null {
   return { publishedAt: parseJavaDate(meta.datePosted ?? null), validThrough: parseJavaDate(meta.validThrough ?? null), country, descriptionText };
 }
 
-function searchUrl(origin: string, sitePath: string, startrow: number, colombiaOnly: boolean): string {
-  return `${origin}${sitePath}/search/?q=&sortColumn=referencedate&sortDirection=desc&startrow=${startrow}${colombiaOnly ? "&locationsearch=Colombia" : ""}`;
+const REJECTED_REDIRECT_PATH = /^\/(?:errorpage|login|signin)\b/i;
+
+function buildSearchUrl(origin: string, searchPath: string, startrow: number, colombiaOnly: boolean): string {
+  return `${origin}${searchPath}?q=&sortColumn=referencedate&sortDirection=desc&startrow=${startrow}${colombiaOnly ? "&locationsearch=Colombia" : ""}`;
 }
 
-async function readSearch(origin: string, sitePath: string, colombiaOnly: boolean, http: HttpGet): Promise<{ total: number; rows: SearchRow[] } | { error: string }> {
+function sameOriginSearchRedirect(
+  location: string | undefined,
+  origin: string,
+  robots: Awaited<ReturnType<typeof readRobots>>
+): string | null {
+  if (!location) return null;
+  let target: URL;
+  try {
+    target = new URL(location, origin);
+  } catch {
+    return null;
+  }
+  if (target.origin !== origin) return null;
+  if (REJECTED_REDIRECT_PATH.test(target.pathname)) return null;
+  if (!allowedUrl(robots, target.toString())) return null;
+  return target.pathname;
+}
+
+async function readSearch(
+  origin: string,
+  initialSearchPath: string,
+  colombiaOnly: boolean,
+  http: HttpGet,
+  robots: Awaited<ReturnType<typeof readRobots>>
+): Promise<{ total: number; rows: SearchRow[] } | { error: string }> {
   const rows: SearchRow[] = [];
   let total = 0;
+  let searchPath = initialSearchPath;
+  let redirected = false;
   for (let page = 0, start = 0; page < MAX_PAGES; page++) {
-    const response = await http(searchUrl(origin, sitePath, start, colombiaOnly), { accept: "text/html" });
+    const pageUrl = buildSearchUrl(origin, searchPath, start, colombiaOnly);
+    if (!allowedUrl(robots, pageUrl)) return { error: `robots.txt no permite ${searchPath}` };
+    let response = await http(pageUrl, { accept: "text/html" });
+    if (page === 0 && !redirected && (response.status === 301 || response.status === 302)) {
+      const redirectedPath = sameOriginSearchRedirect(response.headers?.location, origin, robots);
+      if (redirectedPath && redirectedPath !== searchPath) {
+        const nextUrl = buildSearchUrl(origin, redirectedPath, start, colombiaOnly);
+        if (allowedUrl(robots, nextUrl)) {
+          redirected = true;
+          searchPath = redirectedPath;
+          response = await http(nextUrl, { accept: "text/html" });
+        }
+      }
+    }
     if (response.status !== 200) return { error: `HTTP ${response.status} en la página ${page + 1}` };
     const parsed = parseSearchPage(response.body);
     if (!parsed) return { error: `forma inesperada en la página ${page + 1}` };
-    if (page === 0 && !colombiaOnly && parsed.total > MAX_FULL_LISTING) return readSearch(origin, sitePath, true, http);
+    if (page === 0 && !colombiaOnly && parsed.total > MAX_FULL_LISTING) return readSearch(origin, searchPath, true, http, robots);
     // Tiles without any location (Mota-Engil: 351 worldwide) would cost one
     // posting page per row to find the Colombian ones; the site's own
     // Colombia search narrows them first.
     if (page === 0 && !colombiaOnly && parsed.rows.length > 0 && parsed.rows.every((row) => row.location === null)) {
-      return readSearch(origin, sitePath, true, http);
+      return readSearch(origin, searchPath, true, http, robots);
     }
     if (page > 0 && parsed.total !== total) return { error: "el total cambió entre páginas: listado inconsistente" };
     total = parsed.total;
@@ -198,9 +239,10 @@ async function readSearch(origin: string, sitePath: string, colombiaOnly: boolea
 export async function listSuccessFactors(ref: string, http: HttpGet, options: ListOptions): Promise<BoardListing> {
   const { origin, sitePath } = splitSiteRef(ref);
   const robots = await readRobots(origin, http);
-  if (!allowedUrl(robots, searchUrl(origin, sitePath, 0, false))) return { kind: "error", detail: "robots.txt no permite /search/" };
+  const initialSearchPath = `${sitePath}/search/`;
+  if (!allowedUrl(robots, buildSearchUrl(origin, initialSearchPath, 0, false))) return { kind: "error", detail: "robots.txt no permite /search/" };
 
-  const search = await readSearch(origin, sitePath, false, http);
+  const search = await readSearch(origin, initialSearchPath, false, http, robots);
   if ("error" in search) return { kind: "error", detail: search.error };
 
   const known = options.knownIds ?? new Set<string>();

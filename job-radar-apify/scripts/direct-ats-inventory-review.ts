@@ -13,8 +13,12 @@
  *   npx tsx scripts/direct-ats-inventory-review.ts revert <ats_type:ats_ref | all> [--dry-run]
  *       Rollback: boards the inventory enabled are switched off and become
  *       `ambiguous` with the reason. Nothing is deleted.
+ *   npx tsx scripts/direct-ats-inventory-review.ts approve-curated [--limit 300] [--max-enable 100] [--deadline-min 12] [--ats <csv>] [--execute] [--allow-remote-db]
+ *       Dry-run by default: validates ambiguous/error/pending boards that appear in
+ *       data/verified-official-portals-co.json using their verified companyName,
+ *       re-lists live, and promotes non-conflicting CO boards when --execute is passed.
  *
- * The employer name (approve) and the reason (approve, revert) come from the
+ * The employer name (approve) and the reason (approve, revert, approve-curated) come from the
  * REVIEW_NAME and REVIEW_NOTE environment variables, so a workflow input is
  * never interpolated into a shell command. Local database only unless
  * --allow-remote-db.
@@ -24,16 +28,24 @@ import { readFile } from "node:fs/promises";
 import { assertDirectDatabaseAllowed } from "../src/direct/db-guard.js";
 import { boundedGet } from "../src/direct/http.js";
 import { parseAgencyKeys } from "../src/direct/discovery/candidates.js";
+import { companyKey } from "../src/direct/discovery/company-key.js";
+import { canonicalStoredRef, inventoryKey } from "../src/direct/discovery/inventory.js";
 import { conflictOf, readBoard, reviewVerdict } from "../src/direct/discovery/inventory-probe.js";
 import { DIRECT_ATS_TYPES } from "../src/direct/types.js";
 
 dotenv.config();
 
-const VALUE_FLAGS = ["--status", "--limit"];
+const VALUE_FLAGS = ["--status", "--limit", "--max-enable", "--deadline-min", "--ats"];
+const CURATED_CONCURRENCY = 3;
 
 function argValue(name: string): string | undefined {
   const index = process.argv.indexOf(name);
   return index >= 0 ? process.argv[index + 1] : undefined;
+}
+
+function boundedInt(name: string, fallback: number, min: number, max: number): number {
+  const value = Number(argValue(name) ?? fallback);
+  return Number.isInteger(value) ? Math.min(Math.max(value, min), max) : fallback;
 }
 
 function parseBoard(value: string | undefined): { atsType: string; atsRef: string } {
@@ -101,7 +113,143 @@ async function main() {
       return;
     }
 
-    throw new Error("Uso: list [--status s1,s2] | approve <ats:ref> | revert <ats:ref|all>  (REVIEW_NAME / REVIEW_NOTE por entorno)");
+    if (command === "approve-curated") {
+      const execute = process.argv.includes("--execute") && !dryRun;
+      const limit = boundedInt("--limit", 300, 1, 1000);
+      const maxEnable = boundedInt("--max-enable", 100, 0, 500);
+      const deadlineAt = Date.now() + boundedInt("--deadline-min", 12, 1, 18) * 60_000;
+      const atsRaw = argValue("--ats");
+      const atsFilter = atsRaw
+        ? new Set(
+            atsRaw
+              .split(",")
+              .map((item) => item.trim().toLowerCase())
+              .filter(Boolean)
+          )
+        : null;
+      if (atsFilter) {
+        const valid = new Set<string>(DIRECT_ATS_TYPES);
+        for (const item of atsFilter) {
+          if (!valid.has(item)) throw new Error(`ATS inválido en --ats: ${item}`);
+        }
+      }
+      const reasonNote = note();
+      const [portalsRaw, agenciesRaw] = await Promise.all([
+        readFile(new URL("../data/verified-official-portals-co.json", import.meta.url), "utf8"),
+        readFile(new URL("../data/direct-discovery-agencies.json", import.meta.url), "utf8")
+      ]);
+      const agencyKeys = parseAgencyKeys(JSON.parse(agenciesRaw));
+      const parsedPortals = JSON.parse(portalsRaw) as {
+        portals: Array<{ companyName: string; atsType: string | null; atsRef: string | null; mode: string }>;
+      };
+      const curatedMap = new Map<string, { atsType: string; atsRef: string; companyName: string }>();
+      for (const entry of parsedPortals.portals) {
+        if (entry.mode !== "connector" || !entry.atsType || !entry.atsRef) continue;
+        const key = companyKey(entry.companyName);
+        if (!key || agencyKeys.has(key)) continue;
+        const canonical = canonicalStoredRef(entry.atsType, entry.atsRef);
+        if (!canonical || !canonical.supported) continue;
+        if (atsFilter && !atsFilter.has(canonical.atsType)) continue;
+        const mapKey = inventoryKey(canonical.atsType, canonical.atsRef);
+        if (!curatedMap.has(mapKey)) {
+          curatedMap.set(mapKey, { atsType: canonical.atsType, atsRef: canonical.atsRef, companyName: entry.companyName.trim() });
+        }
+      }
+      const candidates = await repo.listCuratedInventoryRows(
+        [...curatedMap.values()].map((item) => ({ atsType: item.atsType, atsRef: item.atsRef })),
+        ["ambiguous", "error", "pending"],
+        limit
+      );
+      const owned = await repo.ownedBoardKeys();
+      console.log(
+        `[approve-curated] ${candidates.length} candidatos curados en revisión (tope ${limit}; habilitaciones máx. ${maxEnable}).` +
+          (execute ? "" : " Dry-run: no se escribe nada (enabled* = se habilitaría).")
+      );
+
+      let probed = 0;
+      let enabled = 0;
+      let deferred = 0;
+      let ownedCount = 0;
+      let refused = 0;
+      let conflicts = 0;
+      let stoppedByDeadline = false;
+      const claimed = new Set<string>();
+      let queue: Promise<unknown> = Promise.resolve();
+      const exclusive = (task: () => Promise<void>): Promise<void> => {
+        const run = queue.then(task);
+        queue = run.catch(() => undefined);
+        return run;
+      };
+
+      let next = 0;
+      await Promise.all(
+        Array.from({ length: Math.max(1, Math.min(CURATED_CONCURRENCY, candidates.length)) }, async () => {
+          while (next < candidates.length) {
+            if (Date.now() >= deadlineAt) {
+              stoppedByDeadline = true;
+              return;
+            }
+            const row = candidates[next++];
+            probed++;
+            const key = inventoryKey(row.atsType, row.atsRef);
+            if (owned.has(key)) {
+              ownedCount++;
+              console.log(`  ${`${row.atsType}:${row.atsRef}`.padEnd(49)}owned       ya pertenece a employer_sources`);
+              continue;
+            }
+            const curatedName = curatedMap.get(key)?.companyName;
+            if (!curatedName) {
+              refused++;
+              continue;
+            }
+            const boardRead = await readBoard(row, boundedGet, new Date());
+            const verdict = reviewVerdict(curatedName, boardRead, agencyKeys);
+            if (verdict.status === "refused") {
+              refused++;
+              console.log(`  ${`${row.atsType}:${row.atsRef}`.padEnd(49)}refused     ${curatedName.slice(0, 28).padEnd(29)}${verdict.reason}`);
+              continue;
+            }
+            await exclusive(async () => {
+              const claim = `${verdict.companyKey}:${row.atsType}`;
+              const context = await repo.readOnly((query) => repo.enablementContext(query, row, verdict));
+              const conflict = conflictOf(context, verdict.companyKey, claimed.has(claim));
+              if (conflict) {
+                conflicts++;
+                console.log(`  ${`${row.atsType}:${row.atsRef}`.padEnd(49)}conflict    ${curatedName.slice(0, 28).padEnd(29)}${conflict.reason}`);
+                return;
+              }
+              if (enabled >= maxEnable) {
+                deferred++;
+                console.log(`  ${`${row.atsType}:${row.atsRef}`.padEnd(49)}deferred    ${curatedName.slice(0, 28).padEnd(29)}tope --max-enable alcanzado`);
+                return;
+              }
+              if (execute) {
+                const reason = `${verdict.reason} (${reasonNote})`;
+                const outcome = await repo.promoteInventoryBoard(row, { ...verdict, reason }, ["ambiguous", "error", "pending"]);
+                if (outcome.kind === "conflict") {
+                  conflicts++;
+                  console.log(`  ${`${row.atsType}:${row.atsRef}`.padEnd(49)}conflict    ${curatedName.slice(0, 28).padEnd(29)}${outcome.reason}`);
+                  return;
+                }
+              }
+              claimed.add(claim);
+              enabled++;
+              console.log(
+                `  ${`${row.atsType}:${row.atsRef}`.padEnd(49)}${(execute ? "enabled" : "enabled*").padEnd(12)}${verdict.colombiaCount}/${verdict.totalCount} CO   ${verdict.declaredName}`
+              );
+            });
+          }
+        })
+      );
+      console.log(
+        `\n[approve-curated] probed=${probed} ${execute ? "enabled" : "wouldEnable"}=${enabled} deferred=${deferred} ` +
+          `refused=${refused} conflicts=${conflicts} owned=${ownedCount}` +
+          (stoppedByDeadline ? ` (detenido por plazo; restantes=${candidates.length - next})` : "")
+      );
+      return;
+    }
+
+    throw new Error("Uso: list [--status s1,s2] | approve <ats:ref> | revert <ats:ref|all> | approve-curated  (REVIEW_NAME / REVIEW_NOTE por entorno)");
   } finally {
     await pool.end();
   }

@@ -138,20 +138,23 @@ export async function insertInventory(rows: InventoryRow[], ownedKeys: ReadonlyS
 
 // ---------- phase I2: probe and automatic enablement ----------
 
-/** Boards a probe should read now: pending first, then due retries; boards linked from evidence, then ATSs that declare a name, then the oldest probe. */
-export async function pickDueInventory(limit: number): Promise<InventoryBoard[]> {
+/** Boards a probe should read now: pending first, then due retries (or forced error ATS re-checks); curated/evidenced boards and name-declaring ATSs go first. */
+export async function pickDueInventory(limit: number, forceAtsTypes: readonly DirectAtsType[] = []): Promise<InventoryBoard[]> {
   return readOnly(async (query) => {
     const result = await query<{ id: string; ats_type: string; ats_ref: string; probe_attempts: number }>(
       `SELECT id, ats_type, ats_ref, probe_attempts
          FROM ats_board_inventory
-        WHERE status = ANY($1::text[]) AND ats_type = ANY($2::text[])
-          AND (status = 'pending' OR next_probe_at IS NULL OR next_probe_at <= NOW())
+        WHERE ats_type = ANY($2::text[])
+          AND (
+            (status = ANY($1::text[]) AND (status = 'pending' OR next_probe_at IS NULL OR next_probe_at <= NOW()))
+            OR (array_length($5::text[], 1) IS NOT NULL AND status = 'error' AND ats_type = ANY($5::text[]))
+          )
         ORDER BY (status = 'pending') DESC,
-                 (sources && ARRAY['job_link', 'site_probe']) DESC,
+                 (sources && ARRAY['job_link', 'site_probe', 'curated_research']) DESC,
                  (ats_type = ANY($4::text[])) DESC,
                  last_probed_at NULLS FIRST, ats_type, ref_key
         LIMIT $3`,
-      [[...DUE_STATUSES], [...DIRECT_ATS_TYPES], limit, [...NAME_DECLARING_ATS]]
+      [[...DUE_STATUSES], [...DIRECT_ATS_TYPES], limit, [...NAME_DECLARING_ATS], [...forceAtsTypes]]
     );
     return result.rows.map((row) => ({ id: row.id, atsType: row.ats_type as DirectAtsType, atsRef: row.ats_ref, probeAttempts: row.probe_attempts }));
   });
@@ -341,6 +344,28 @@ export async function listInventoryForReview(statuses: string[], limit: number):
         ORDER BY colombia_count DESC NULLS LAST, ats_type, ref_key
         LIMIT $2`,
       [statuses, limit]
+    );
+    return result.rows.map(reviewRow);
+  });
+}
+
+/** Inventory rows matching a curated (ats_type, ats_ref) list in reviewable statuses. Read-only. */
+export async function listCuratedInventoryRows(
+  keys: { atsType: string; atsRef: string }[],
+  statuses: readonly string[],
+  limit: number
+): Promise<InventoryReviewRow[]> {
+  if (keys.length === 0) return [];
+  return readOnly(async (query) => {
+    const result = await query(
+      `SELECT ${REVIEW_COLUMNS}
+         FROM ats_board_inventory i
+         JOIN unnest($1::text[], $2::text[]) AS c(target_type, target_ref)
+           ON i.ats_type = c.target_type AND i.ref_key = lower(c.target_ref)
+        WHERE i.status = ANY($3::text[])
+        ORDER BY (i.status = 'ambiguous') DESC, i.colombia_count DESC NULLS LAST, i.ats_type, i.ref_key
+        LIMIT $4`,
+      [keys.map((entry) => entry.atsType), keys.map((entry) => entry.atsRef), [...statuses], limit]
     );
     return result.rows.map(reviewRow);
   });

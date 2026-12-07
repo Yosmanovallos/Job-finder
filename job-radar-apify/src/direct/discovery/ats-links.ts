@@ -63,6 +63,10 @@ export function atsLinkFromUrl(raw: string): AtsLink | null {
     if (widget) return found("workable", widget[1].toLowerCase());
     return found("workable", firstSegment(url)?.toLowerCase() ?? null);
   }
+  if (host === "jobs.workable.com") {
+    const companyHash = /^\/company\/([A-Za-z0-9]{10,40})(?:\/|$)/.exec(url.pathname);
+    return found("workable", companyHash ? `company/${companyHash[1]}` : null);
+  }
   if (host === "jobs.smartrecruiters.com" || host === "careers.smartrecruiters.com") {
     const id = firstSegment(url);
     return found("smartrecruiters", id && !SMARTRECRUITERS_NOT_A_COMPANY.has(id) ? id : null);

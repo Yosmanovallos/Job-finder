@@ -212,13 +212,13 @@ function upsertDirectJobsSql(partial: boolean): string {
            valid_through timestamptz, content_hash text)
          ON CONFLICT (employer_source_id, external_id) DO UPDATE SET
            title = EXCLUDED.title,
-           location_raw = EXCLUDED.location_raw,
-           city = EXCLUDED.city,
-           workplace = EXCLUDED.workplace,
+           location_raw = ${partial ? `CASE WHEN EXCLUDED.location_raw = 'Colombia' AND COALESCE(direct_jobs.location_raw, '') <> '' THEN direct_jobs.location_raw ELSE EXCLUDED.location_raw END` : "EXCLUDED.location_raw"},
+           city = ${keep("city")},
+           workplace = ${keep("workplace")},
            apply_url = EXCLUDED.apply_url,
            description_text = ${keep("description_text")},
-           department = EXCLUDED.department,
-           employment_type = EXCLUDED.employment_type,
+           department = ${keep("department")},
+           employment_type = ${keep("employment_type")},
            published_at = COALESCE(direct_jobs.published_at, EXCLUDED.published_at),
            valid_through = ${keep("valid_through")},
            content_hash = EXCLUDED.content_hash,

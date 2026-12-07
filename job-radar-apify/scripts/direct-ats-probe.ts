@@ -25,6 +25,7 @@ import { boundedGet } from "../src/direct/http.js";
 import { parseAgencyKeys } from "../src/direct/discovery/candidates.js";
 import { inventoryKey } from "../src/direct/discovery/inventory.js";
 import { runInventoryProbe } from "../src/direct/discovery/inventory-probe.js";
+import { DIRECT_ATS_TYPES, type DirectAtsType } from "../src/direct/types.js";
 
 dotenv.config();
 
@@ -40,6 +41,19 @@ function boundedInt(name: string, fallback: number, min: number, max: number): n
   return Number.isInteger(value) ? Math.min(Math.max(value, min), max) : fallback;
 }
 
+function parseAtsFilter(raw: string | undefined): DirectAtsType[] {
+  if (!raw) return [];
+  const valid = new Set<string>(DIRECT_ATS_TYPES);
+  const parsed = raw
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+  for (const item of parsed) {
+    if (!valid.has(item)) throw new Error(`ATS inválido en --reprobe-ats: ${item}`);
+  }
+  return [...new Set(parsed)] as DirectAtsType[];
+}
+
 function printCounts(title: string, counts: Record<string, number>): void {
   console.log(title);
   for (const [key, value] of Object.entries(counts).sort((a, b) => b[1] - a[1])) console.log(`  ${key.padEnd(16)} ${value}`);
@@ -50,6 +64,7 @@ async function main() {
   const limit = boundedInt("--limit", 500, 1, 5_000);
   const maxEnable = boundedInt("--max-enable", 25, 0, 100);
   const deadlineAt = Date.now() + boundedInt("--deadline-min", 6, 1, 17) * 60_000;
+  const forceAtsTypes = parseAtsFilter(argValue("--reprobe-ats"));
   assertDirectDatabaseAllowed(process.env.DATABASE_URL, process.argv);
   const agencyKeys = parseAgencyKeys(JSON.parse(await readFile(new URL("../data/direct-discovery-agencies.json", import.meta.url), "utf8")));
   const repo = await import("../src/db/direct-inventory-repository.js");
@@ -61,7 +76,7 @@ async function main() {
       return;
     }
     const before = await repo.inventoryStatusCounts();
-    const due = await repo.pickDueInventory(limit);
+    const due = await repo.pickDueInventory(limit, forceAtsTypes);
     const owned = await repo.ownedBoardKeys();
     const pending = before.pending ?? 0;
     console.log(
