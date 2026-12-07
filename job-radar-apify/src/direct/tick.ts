@@ -108,11 +108,13 @@ export function interleaveSourcesByHost(sources: EmployerSourceRow[]): EmployerS
 export async function runSource(source: EmployerSourceRow, deps: TickDeps, now = new Date()): Promise<SourceReport> {
   const board = `${source.atsType}:${source.atsRef}`;
   const knownIds = deps.knownIds ? await deps.knownIds(source.id) : new Set<string>();
+  // Skip conditional 304 while any open row lacks a description so detail enrichment backfills automatically.
+  const bypassConditional = source.hasMissingDescriptions === true;
   const listing = await listBoard(source, deps.http, {
     knownIds,
     detailBudget: DETAIL_BUDGET,
-    ifNoneMatch: source.lastEtag ?? null,
-    ifModifiedSince: source.lastModified ?? null
+    ifNoneMatch: bypassConditional ? null : (source.lastEtag ?? null),
+    ifModifiedSince: bypassConditional ? null : (source.lastModified ?? null)
   });
   if (listing.kind === "not_modified") {
     if (deps.recordNotModified) {

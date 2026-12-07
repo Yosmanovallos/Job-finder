@@ -328,7 +328,13 @@ async function run(): Promise<void> {
     `Lectura completa no aplicada: ${JSON.stringify(full.rows[0])}`
   );
   const known = await knownExternalIds(pinSource.id);
-  check(known.has("p") && known.has("c"), "knownExternalIds devuelve los ids guardados del tablero.", `ids: ${[...known].join(",")}`);
+  check(known.has("p") && !known.has("c"), "knownExternalIds incluye filas con descripción y omite filas sin description_text para backfill.", `ids: ${[...known].join(",")}`);
+  await pool.query(`UPDATE direct_jobs SET description_text = NULL WHERE employer_source_id = $1 AND external_id = 'p'`, [pinSource.id]);
+  const dueBackfill = await pickDueSources({ limit: 10, minIntervalHours: 0, employerSlug: "acme-test" });
+  check(dueBackfill[0]?.hasMissingDescriptions === true, "pickDueSources marca hasMissingDescriptions cuando falta descripción.", `flag=${dueBackfill[0]?.hasMissingDescriptions}`);
+  await saveListing(pinSource, [posting({ descriptionText: "Backfill listo", city: "Medellín", contentHash: "h4" })], false);
+  const cityUpgraded = await pool.query(`SELECT city FROM direct_jobs WHERE employer_source_id = $1 AND external_id = 'p'`, [pinSource.id]);
+  check(cityUpgraded.rows[0]?.city === "Medellín", "Una mejora de ciudad sí actualiza direct_jobs.", `city=${cityUpgraded.rows[0]?.city}`);
 
   // 9) ETag / Last-Modified persistence & 304 recordNotModified + 2-shard partitioning.
   await recordSourceOutcome(pinSource.id, {

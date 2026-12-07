@@ -341,10 +341,34 @@ test("Teamtailor: real feed — country by name, multi-country posting per segme
   assert.equal(first.workplace, "onsite");
   assert.equal(first.companyName, "Knauf South America");
   assert.ok(first.descriptionText && !first.descriptionText.includes("<h4>"));
-  const { postings, stats } = selectColombianPostings(listing.postings, NOW);
+  const { stats } = selectColombianPostings(listing.postings, NOW);
   assert.equal(stats.colombia, 3);
-  assert.ok(postings.every((posting) => posting.city === null), "tt:city is the office, not the posting's city");
-  assert.ok(postings.every((posting) => posting.locationRaw.includes("Colombia")));
+  const bogotaRole = listing.postings.find((p) => p.title.includes("Asesor Comercial"));
+  const cartagenaRole = listing.postings.find((p) => p.title.includes("Jefe de Mantenimiento"));
+  const multiCountryRole = listing.postings.find((p) => p.title.includes("Banco de Talento"));
+  assert.equal(bogotaRole?.structuredCity, "Bogotá", "title city wins over configured Cartagena office");
+  assert.equal(cartagenaRole?.structuredCity, "Cartagena", "title corroborates Cartagena");
+  assert.equal(multiCountryRole?.structuredCity, null, "multi-country posting keeps city null");
+  const recent = selectColombianPostings(listing.postings, new Date("2026-09-20T00:00:00Z"));
+  assert.equal(recent.postings[0]?.city, "Bogotá");
+  assert.ok(recent.postings.every((posting) => posting.locationRaw.includes("Colombia")));
+});
+
+test("Teamtailor: tt:city stays null unless corroborated by title or description", async () => {
+  const xml = `<?xml version='1.0'?><rss version="2.0"><channel><title>Acme</title>
+    <item><title>Analista Senior</title><pubDate>Mon, 19 Oct 2026 10:00:00 -0500</pubDate><link>https://acme.teamtailor.com/jobs/1-analista</link><description>&lt;p&gt;Buscamos talento en nuestro equipo comercial.&lt;/p&gt;</description><remoteStatus>onsite</remoteStatus><tt:locations><tt:location><tt:city>Bogotá</tt:city><tt:country>Colombia</tt:country></tt:location></tt:locations></item>
+    <item><title>Desarrollador Backend</title><pubDate>Mon, 19 Oct 2026 10:00:00 -0500</pubDate><link>https://acme.teamtailor.com/jobs/2-dev</link><description>&lt;p&gt;Rol presencial en Medellín con equipo local.&lt;/p&gt;</description><remoteStatus>onsite</remoteStatus><tt:locations><tt:location><tt:city>Medellín</tt:city><tt:country>Colombia</tt:country></tt:location></tt:locations></item>
+  </channel></rss>`;
+  const listing = await listBoard(
+    { atsType: TT, atsRef: "acme" },
+    fakeHttp({ [ttUrl("acme", 0)]: { status: 200, body: xml } }),
+    {}
+  );
+  assert.equal(listing.kind, "complete");
+  if (listing.kind !== "complete") return;
+  const { postings } = selectColombianPostings(listing.postings, NOW);
+  assert.equal(postings.find((p) => p.externalId === "1")?.city, null);
+  assert.equal(postings.find((p) => p.externalId === "2")?.city, "Medellín");
 });
 
 test("Teamtailor: regional ref and the 30-day window by pubDate", async () => {

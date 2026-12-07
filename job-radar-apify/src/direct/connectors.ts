@@ -245,6 +245,44 @@ const SmartRecruitersPage = z.object({
   )
 });
 
+const SmartRecruitersSection = z.object({ text: z.string().nullable().optional() }).partial();
+
+const SmartRecruitersDetail = z
+  .object({
+    jobAd: z
+      .object({
+        sections: z
+          .object({
+            companyDescription: SmartRecruitersSection.nullable().optional(),
+            jobDescription: SmartRecruitersSection.nullable().optional(),
+            qualifications: SmartRecruitersSection.nullable().optional(),
+            additionalInformation: SmartRecruitersSection.nullable().optional()
+          })
+          .partial()
+          .nullable()
+          .optional()
+      })
+      .partial()
+      .nullable()
+      .optional()
+  })
+  .passthrough();
+
+function smartRecruitersDetailText(body: unknown): string | null {
+  const parsed = SmartRecruitersDetail.safeParse(body);
+  if (!parsed.success) return null;
+  const sections = parsed.data.jobAd?.sections;
+  if (!sections) return null;
+  const ordered = [
+    sections.companyDescription?.text,
+    sections.jobDescription?.text,
+    sections.qualifications?.text,
+    sections.additionalInformation?.text
+  ];
+  const parts = ordered.map((html) => (html ? htmlToText(html) : "")).filter(Boolean);
+  return parts.length > 0 ? parts.join("\n\n") : null;
+}
+
 function smartRecruitersPosting(
   identifier: string,
   posting: z.infer<typeof SmartRecruitersPage>["content"][number]
@@ -567,6 +605,29 @@ async function listSmartRecruiters(identifier: string, http: HttpGet, options: L
     if (parsed.data.content.length < pageSize || postings.length >= parsed.data.totalFound) {
       // totalFound is the Colombia count (country=co), so the board total
       // used for the mass-drop guard is the same subset.
+      const known = options.knownIds ?? new Set<string>();
+      let budget = options.detailBudget ?? 0;
+      for (const posting of postings) {
+        if (budget > 0 && !known.has(posting.externalId)) {
+          budget--;
+          try {
+            const detailResp = await http(
+              `https://api.smartrecruiters.com/v1/companies/${identifier}/postings/${posting.externalId}`
+            );
+            if (detailResp.status === 200) {
+              const detailText = smartRecruitersDetailText(safeJson(detailResp.body));
+              if (detailText) {
+                posting.descriptionText = detailText;
+                posting.partial = false;
+                continue;
+              }
+            }
+          } catch {
+            // Detail enrichment is best-effort; preserve partial=true so existing text stays intact.
+          }
+        }
+        if (posting.descriptionText === null) posting.partial = true;
+      }
       return { kind: "complete", boardTotal: parsed.data.totalFound, postings, etag: firstEtag, lastModified: firstLastModified };
     }
   }

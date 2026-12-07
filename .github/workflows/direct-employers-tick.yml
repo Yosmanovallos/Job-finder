@@ -138,6 +138,11 @@ on:
         description: "seed-one / dry-run-one / tick-one: slug exacto del seed"
         required: false
         type: string
+      force:
+        description: "Ignorar intervalo mínimo de 3h en tick / tick-sharded para backfill inmediato"
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: direct-employers-tick
@@ -182,7 +187,7 @@ jobs:
           cd job-radar-apify
           set -o pipefail
           case "$MODE" in
-            tick)            cmd="npx tsx scripts/run-direct-tick.ts --allow-remote-db --limit 1000 --deadline-min 14 --adaptive-cadence" ;;
+            tick)            cmd="npx tsx scripts/run-direct-tick.ts --allow-remote-db --limit 1000 --deadline-min 14 --adaptive-cadence ${{ github.event_name != 'schedule' && inputs.force && '--force' || '' }}" ;;
             projection-only) cmd="npx tsx scripts/run-direct-tick.ts --allow-remote-db --projection-only" ;;
             dry-run)         cmd="npx tsx scripts/run-direct-tick.ts --dry-run" ;;
             dry-run-one|tick-one)
@@ -297,7 +302,7 @@ jobs:
           set -o pipefail
           echo "## Direct employers — shard ${{ matrix.shard }}" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-          npx tsx scripts/run-direct-tick.ts --allow-remote-db --limit 1000 --deadline-min 14 --adaptive-cadence --skip-projection --shard ${{ matrix.shard }} 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          npx tsx scripts/run-direct-tick.ts --allow-remote-db --limit 1000 --deadline-min 14 --adaptive-cadence --skip-projection --shard ${{ matrix.shard }} ${{ github.event_name != 'schedule' && inputs.force && '--force' || '' }} 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
   direct-employers-projection:

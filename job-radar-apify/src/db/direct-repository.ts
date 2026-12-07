@@ -20,6 +20,7 @@ export interface EmployerSourceRow {
   consecutiveSuspect: number;
   lastEtag?: string | null;
   lastModified?: string | null;
+  hasMissingDescriptions?: boolean;
 }
 
 // ---------- employers ----------
@@ -136,7 +137,11 @@ export async function pickDueSources(options: PickDueSourcesOptions): Promise<Em
   const perfSelect = perfCols ? ", s.last_etag, s.last_modified" : "";
   const result = await pool.query(
     `SELECT s.id, s.employer_id, e.slug, s.ats_type, s.ats_ref, s.last_board_total,
-            s.last_colombia_total, s.consecutive_suspect${perfSelect}
+            s.last_colombia_total, s.consecutive_suspect${perfSelect},
+            EXISTS (
+              SELECT 1 FROM direct_jobs d
+              WHERE d.employer_source_id = s.id AND d.closed_at IS NULL AND d.description_text IS NULL
+            ) AS has_missing_descriptions
      FROM employer_sources s JOIN employers e ON e.id = s.employer_id
      WHERE s.enabled
        -- A board of an ATS this build has no connector for waits for it.
@@ -167,7 +172,8 @@ export async function pickDueSources(options: PickDueSourcesOptions): Promise<Em
     lastColombiaTotal: row.last_colombia_total,
     consecutiveSuspect: row.consecutive_suspect,
     lastEtag: row.last_etag ?? null,
-    lastModified: row.last_modified ?? null
+    lastModified: row.last_modified ?? null,
+    hasMissingDescriptions: Boolean(row.has_missing_descriptions)
   }));
 }
 
@@ -220,14 +226,19 @@ function upsertDirectJobsSql(partial: boolean): string {
            missing_count = 0,
            closed_at = NULL
          WHERE direct_jobs.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+            OR direct_jobs.city IS DISTINCT FROM EXCLUDED.city
+            OR direct_jobs.workplace IS DISTINCT FROM EXCLUDED.workplace
             OR direct_jobs.closed_at IS NOT NULL
             OR direct_jobs.missing_count > 0
          RETURNING (xmax = 0) AS inserted`;
 }
 
-/** External ids stored for one board, open or not yet purged. */
+/** External ids with complete stored descriptions; undescribed rows re-enter detail fetch on the next tick. */
 export async function knownExternalIds(sourceId: string): Promise<Set<string>> {
-  const result = await pool.query<{ external_id: string }>(`SELECT external_id FROM direct_jobs WHERE employer_source_id = $1`, [sourceId]);
+  const result = await pool.query<{ external_id: string }>(
+    `SELECT external_id FROM direct_jobs WHERE employer_source_id = $1 AND description_text IS NOT NULL`,
+    [sourceId]
+  );
   return new Set(result.rows.map((row) => row.external_id));
 }
 
