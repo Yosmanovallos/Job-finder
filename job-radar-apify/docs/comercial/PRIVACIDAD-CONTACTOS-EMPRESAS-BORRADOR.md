@@ -18,7 +18,7 @@ formulario.
 > solicitud y hacerle seguimiento; no los usamos para publicidad ni los
 > compartimos con terceros. Guardamos también la fecha y la versión de la
 > autorización que se aceptó. Puedes pedir que los corrijamos o borremos
-> escribiendo a buscotrabajocolombia123@gmail.com.
+> escribiendo a contacto@buscotrabajo.co.
 
 ## 2. Frase nueva en «Publicidad y medición»
 

@@ -3,6 +3,7 @@ import { usePageMeta } from "../lib/use-page-meta.js";
 import { ROUTE_META } from "../lib/page-meta.js";
 import { TINTS } from "../lib/brand-tints.js";
 import { ContentSection, InkPanel, PageHero } from "../components/ContentPage.js";
+import { CONTACT_EMAIL } from "../lib/contact.js";
 import { LEGAL_CONTENT, type LegalPageType } from "../lib/legal-content.js";
 
 export type { LegalPageType };
@@ -25,7 +26,7 @@ export default function Legal({ type }: { type: LegalPageType }) {
   return (
     <div className="bg-white">
       <PageHero eyebrow="Legal" heading={page.title}>
-        <p>Última actualización: {page.updated}. Preguntas: buscotrabajocolombia123@gmail.com</p>
+        <p>Última actualización: {page.updated}. Preguntas: {CONTACT_EMAIL}</p>
       </PageHero>
       <ContentSection>
         <div className="flex flex-col md:flex-row gap-6 md:gap-10 items-start">

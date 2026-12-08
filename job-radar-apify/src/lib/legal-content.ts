@@ -2,6 +2,8 @@
 // only). Lives outside the component so server.ts can put the same text in
 // the raw HTML (adsense-readiness TX-1) and the two never drift.
 
+import { CONTACT_EMAIL } from "./contact.js";
+
 export type LegalPageType = "terminos" | "privacidad" | "uso-aceptable" | "cookies";
 
 export interface LegalSection {
@@ -46,7 +48,7 @@ export const LEGAL_CONTENT: Record<LegalPageType, { title: string; updated: stri
         paragraphs: [
           "Tu correo electrónico y credenciales de sesión, gestionadas por Supabase Auth (incluye inicio de sesión con Google o con correo/contraseña).",
           "Vacantes que marques como guardadas o aplicadas — se guardan asociadas a tu sesión, no se comparten con nadie.",
-          "Si una empresa nos escribe desde /para-empresas, guardamos el nombre de la empresa, el nombre, cargo, correo y teléfono (opcional) de la persona de contacto, el tema y el mensaje. Los usamos solo para responder esa solicitud y hacerle seguimiento; no los usamos para publicidad ni los compartimos con terceros. Guardamos también la fecha y la versión de la autorización que se aceptó. Los conservamos hasta 24 meses desde el último intercambio y luego los borramos. Puedes pedir que los corrijamos o borremos escribiendo a buscotrabajocolombia123@gmail.com.",
+          `Si una empresa nos escribe desde /para-empresas, guardamos el nombre de la empresa, el nombre, cargo, correo y teléfono (opcional) de la persona de contacto, el tema y el mensaje. Los usamos solo para responder esa solicitud y hacerle seguimiento; no los usamos para publicidad ni los compartimos con terceros. Guardamos también la fecha y la versión de la autorización que se aceptó. Los conservamos hasta 24 meses desde el último intercambio y luego los borramos. Puedes pedir que los corrijamos o borremos escribiendo a ${CONTACT_EMAIL}.`,
         ],
       },
       {
@@ -69,7 +71,7 @@ export const LEGAL_CONTENT: Record<LegalPageType, { title: string; updated: stri
       {
         title: "Tus derechos",
         paragraphs: [
-          "Puedes solicitar acceso, corrección o eliminación de tus datos escribiendo a buscotrabajocolombia123@gmail.com.",
+          `Puedes solicitar acceso, corrección o eliminación de tus datos escribiendo a ${CONTACT_EMAIL}.`,
         ],
       },
     ],
@@ -166,7 +168,7 @@ export function legalServerContent(type: LegalPageType): {
 } {
   const page = LEGAL_CONTENT[type];
   return {
-    introduction: `Última actualización: ${page.updated}. Preguntas: buscotrabajocolombia123@gmail.com`,
+    introduction: `Última actualización: ${page.updated}. Preguntas: ${CONTACT_EMAIL}`,
     sections: page.sections.map((section) => ({ heading: section.title, paragraphs: section.paragraphs }))
   };
 }

@@ -3,7 +3,8 @@ import { GUIDES_ENABLED } from "../config.js";
 import { getHomeCityDiscovery } from "./home-city-discovery.js";
 
 export const SITE_ORIGIN = "https://buscotrabajo.co";
-export const CONTACT_EMAIL = "buscotrabajocolombia123@gmail.com";
+export { CONTACT_EMAIL } from "./contact.js";
+import { CONTACT_EMAIL } from "./contact.js";
 
 export interface PublicContent {
   pathname: string;
@@ -126,7 +127,8 @@ export const PUBLIC_PAGES: Record<string, PublicContent> = {
         heading: "Quién está detrás de BuscoTrabajo",
         paragraphs: [
           "BuscoTrabajo lo fundó y lo desarrolla Yosman Andres Ovallos Melo, desde Medellín, Colombia. Es ingeniero de calidad de software (QA) con certificación ISTQB, especializado en automatización de pruebas, y también es ingeniero civil.",
-          "Esa experiencia en pruebas de software es la base del servicio: las reglas que se explican en la metodología (vigencia, duplicados, prioridad del portal oficial y retiro de vacantes) las aplica el sistema de forma automática y están cubiertas por pruebas del propio proyecto."
+          "Esa experiencia en pruebas de software es la base del servicio: las reglas que se explican en la metodología (vigencia, duplicados, prioridad del portal oficial y retiro de vacantes) las aplica el sistema de forma automática y están cubiertas por pruebas del propio proyecto.",
+          `Para escribirle al equipo de BuscoTrabajo, el correo es ${CONTACT_EMAIL}.`
         ],
         links: [
           { label: "Perfil de Yosman Ovallos en LinkedIn", href: "https://www.linkedin.com/in/yosmanovallos/" },
