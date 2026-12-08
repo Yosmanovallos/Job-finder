@@ -109,6 +109,16 @@ export const LABOR_SOURCES = {
     label: "Ley 797 de 2003, arts. 5, 7 y 8 (base, reparto y fondo de solidaridad pensional), Gestor Normativo de Función Pública",
     url: "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=7223",
     consulted: CONSULTED
+  },
+  holidaysEmiliani: {
+    label: "Ley 51 de 1983 (Ley Emiliani, días festivos y traslado al lunes), Gestor Normativo de Función Pública",
+    url: "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=4954",
+    consulted: "2026-12-07"
+  },
+  holidaysChiquinquira: {
+    label: "Ley 2578 de 2026, art. 6 (Día de Nuestra Señora del Rosario de Chiquinquirá, 9 de julio), Secretaría del Senado",
+    url: "http://www.secretariasenado.gov.co/senado/basedoc/ley_2578_2026.html",
+    consulted: "2026-12-07"
   }
 } satisfies Record<string, OfficialSource>;
 
@@ -120,3 +130,41 @@ export function formatPesos(value: number): string {
   const sign = rounded < 0 ? "-" : "";
   return `${sign}$${Math.abs(rounded).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 }
+
+export type HolidayRule = "Fija" | "Semana Santa" | "Ley Emiliani" | "Ley 2578 de 2026 + Ley Emiliani";
+
+export interface ColombiaHoliday {
+  isoDate: string;
+  displayDate: string;
+  weekday: "Lunes" | "Martes" | "Miércoles" | "Jueves" | "Viernes" | "Sábado" | "Domingo";
+  month: number;
+  name: string;
+  rule: HolidayRule;
+  isMondayBridge: boolean;
+}
+
+/**
+ * All 19 statutory national holidays in Colombia for 2027:
+ * Ley 51 de 1983 (18 holidays) + Ley 2578 de 2026 art. 6 (9 de julio -> lunes 12 de julio).
+ */
+export const COLOMBIA_HOLIDAYS_2027: readonly ColombiaHoliday[] = [
+  { isoDate: "2027-01-01", displayDate: "1 de enero", weekday: "Viernes", month: 1, name: "Año Nuevo", rule: "Fija", isMondayBridge: false },
+  { isoDate: "2027-01-11", displayDate: "11 de enero", weekday: "Lunes", month: 1, name: "Día de los Reyes Magos (6 de enero)", rule: "Ley Emiliani", isMondayBridge: true },
+  { isoDate: "2027-03-22", displayDate: "22 de marzo", weekday: "Lunes", month: 3, name: "Día de San José (19 de marzo)", rule: "Ley Emiliani", isMondayBridge: true },
+  { isoDate: "2027-03-25", displayDate: "25 de marzo", weekday: "Jueves", month: 3, name: "Jueves Santo", rule: "Semana Santa", isMondayBridge: false },
+  { isoDate: "2027-03-26", displayDate: "26 de marzo", weekday: "Viernes", month: 3, name: "Viernes Santo", rule: "Semana Santa", isMondayBridge: false },
+  { isoDate: "2027-05-01", displayDate: "1 de mayo", weekday: "Sábado", month: 5, name: "Día del Trabajo", rule: "Fija", isMondayBridge: false },
+  { isoDate: "2027-05-10", displayDate: "10 de mayo", weekday: "Lunes", month: 5, name: "Ascensión del Señor", rule: "Ley Emiliani", isMondayBridge: true },
+  { isoDate: "2027-05-31", displayDate: "31 de mayo", weekday: "Lunes", month: 5, name: "Corpus Christi", rule: "Ley Emiliani", isMondayBridge: true },
+  { isoDate: "2027-06-07", displayDate: "7 de junio", weekday: "Lunes", month: 6, name: "Sagrado Corazón de Jesús", rule: "Ley Emiliani", isMondayBridge: true },
+  { isoDate: "2027-07-05", displayDate: "5 de julio", weekday: "Lunes", month: 7, name: "San Pedro y San Pablo (29 de junio)", rule: "Ley Emiliani", isMondayBridge: true },
+  { isoDate: "2027-07-12", displayDate: "12 de julio", weekday: "Lunes", month: 7, name: "Virgen de Chiquinquirá (9 de julio)", rule: "Ley 2578 de 2026 + Ley Emiliani", isMondayBridge: true },
+  { isoDate: "2027-07-20", displayDate: "20 de julio", weekday: "Martes", month: 7, name: "Día de la Independencia de Colombia", rule: "Fija", isMondayBridge: false },
+  { isoDate: "2027-08-07", displayDate: "7 de agosto", weekday: "Sábado", month: 8, name: "Batalla de Boyacá", rule: "Fija", isMondayBridge: false },
+  { isoDate: "2027-08-16", displayDate: "16 de agosto", weekday: "Lunes", month: 8, name: "Asunción de la Virgen (15 de agosto)", rule: "Ley Emiliani", isMondayBridge: true },
+  { isoDate: "2027-10-18", displayDate: "18 de octubre", weekday: "Lunes", month: 10, name: "Día de la Diversidad Étnica y Cultural (12 de octubre)", rule: "Ley Emiliani", isMondayBridge: true },
+  { isoDate: "2027-11-01", displayDate: "1 de noviembre", weekday: "Lunes", month: 11, name: "Todos los Santos", rule: "Ley Emiliani", isMondayBridge: true },
+  { isoDate: "2027-11-15", displayDate: "15 de noviembre", weekday: "Lunes", month: 11, name: "Independencia de Cartagena (11 de noviembre)", rule: "Ley Emiliani", isMondayBridge: true },
+  { isoDate: "2027-12-08", displayDate: "8 de diciembre", weekday: "Miércoles", month: 12, name: "Inmaculada Concepción", rule: "Fija", isMondayBridge: false },
+  { isoDate: "2027-12-25", displayDate: "25 de diciembre", weekday: "Sábado", month: 12, name: "Navidad", rule: "Fija", isMondayBridge: false }
+];

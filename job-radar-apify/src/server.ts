@@ -32,6 +32,7 @@ import {
   peekRecentSeoReadyJobs
 } from "./db/job-repository.js";
 import { buildNewTodayBlock, type RecentReadyJob } from "./lib/recent-jobs.js";
+import { buildFaqPageJsonLd } from "./lib/faq-content.js";
 import {
   buildHubIntentLinks,
   buildIntentAnswer,
@@ -2129,7 +2130,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       // from the exact same `meta`/`page` this branch already renders into
       // the visible <nav> above — no separate query, nothing that could
       // drift from what a visitor/crawler actually sees on the page.
-      const categoryBreadcrumb = buildCategoryBreadcrumbList(meta);
+      const categoryBreadcrumb = buildCategoryBreadcrumbList(meta, category);
       const categoryItemList = buildCategoryItemList(meta, page);
       indexHtml = indexHtml.replace(
         "</head>",
@@ -3413,7 +3414,11 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         injectRouteMeta(
           indexHtml,
           pathname,
-          pathname === "/opiniones" ? { ...routeMeta, sections: await opinionsPageSections() } : withServerText(pathname, routeMeta)
+          pathname === "/opiniones"
+            ? { ...routeMeta, sections: await opinionsPageSections() }
+            : pathname === "/preguntas"
+              ? { ...withServerText(pathname, routeMeta), extraJsonLd: [buildFaqPageJsonLd("CO")] }
+              : withServerText(pathname, routeMeta)
         )
       );
     } catch {

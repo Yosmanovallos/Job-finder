@@ -11,7 +11,7 @@
 //   the rounded cesantías shown on screen, so every line can be redone by
 //   hand from what the page displays.
 
-import { LABOR_VALUES, LABOR_VALUES_YEAR, formatPesos, type LaborSourceKey } from "./labor-values.js";
+import { COLOMBIA_HOLIDAYS_2027, LABOR_VALUES, LABOR_VALUES_YEAR, formatPesos, type ColombiaHoliday, type LaborSourceKey } from "./labor-values.js";
 
 export interface PlainDate {
   y: number;
@@ -293,4 +293,63 @@ export function computeNetSalary(input: NetSalaryInput): NetSalaryResult | CalcE
     transport,
     net: salary - health - pension - solidarity + transport
   };
+}
+
+export interface PrimaInput {
+  salary: number;
+  salaryType: SalaryType;
+  transportAllowance: boolean;
+  /** Days worked in the semester (1 to 180, 30-day months per CST art. 306). */
+  daysWorked: number;
+}
+
+export interface PrimaResult {
+  base: number;
+  transport: number;
+  daysWorked: number;
+  amount: number;
+  formula: string;
+}
+
+/**
+ * Prima de servicios (CST art. 306): half a month's base per semester,
+ * proportional to every day worked in the semester. Integral salary does not
+ * receive a separate prima because its 30% factor prestacional covers it (CST art. 132).
+ */
+export function computePrimaServicios(input: PrimaInput): PrimaResult | CalcError {
+  if (input.salaryType === "integral") {
+    return {
+      error: `Con salario integral no se paga prima de servicios aparte: el factor prestacional de al menos 30 % ya la incluye mes a mes (CST art. 132).`
+    };
+  }
+  const salaryError = validateSalary(input.salary, input.salaryType);
+  if (salaryError) return { error: salaryError };
+  const days = Math.round(input.daysWorked);
+  if (!Number.isFinite(input.daysWorked) || days < 1 || days > 180) {
+    return { error: "Escribe los días trabajados en el semestre, entre 1 y 180." };
+  }
+  const salary = Math.round(input.salary);
+  const transport = transportApplies(salary, input.salaryType, input.transportAllowance) ? LABOR_VALUES.transportAllowance : 0;
+  const base = salary + transport;
+  const amount = Math.round((base * days) / LABOR_VALUES.daysPerYear);
+  return {
+    base,
+    transport,
+    daysWorked: days,
+    amount,
+    formula: `${money(base)} × ${days} ÷ ${LABOR_VALUES.daysPerYear}`
+  };
+}
+
+/** Next upcoming statutory holiday in 2027 relative to an ISO date ("YYYY-MM-DD"). */
+export function nextColombiaHoliday(asOfIso: string): { holiday: ColombiaHoliday; daysRemaining: number } | null {
+  const match = parseIsoDate(asOfIso);
+  if (!match) return null;
+  const next = COLOMBIA_HOLIDAYS_2027.find((item) => item.isoDate >= asOfIso);
+  if (!next) return null;
+  const target = parseIsoDate(next.isoDate)!;
+  const startUtc = Date.UTC(match.y, match.m - 1, match.d);
+  const endUtc = Date.UTC(target.y, target.m - 1, target.d);
+  const daysRemaining = Math.round((endUtc - startUtc) / 86_400_000);
+  return { holiday: next, daysRemaining };
 }

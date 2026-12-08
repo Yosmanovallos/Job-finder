@@ -419,11 +419,11 @@ async function wave2Checks(base: string, sitemap: string, loc: (path: string) =>
     "SIW-001 Medellín × sin experiencia: canonical propio, solo Medellín y el clasificador, sin hreflang.",
     `SIW-001 falló (status ${med.status}, canonical ${canonicalOf(med.html)}, jobs ${(med.payload?.jobs ?? []).length}).`
   );
-  const medOther = await get(base, "/empleos/medellin/fines-de-semana");
+  const caliOther = await get(base, "/empleos/cali/fines-de-semana");
   check(
-    canonicalOf(medOther.html) === `${SITE_URL}/empleos/medellin`,
-    "SIW-002 /empleos/medellin/fines-de-semana sigue siendo el hub.",
-    `SIW-002 canonical ${canonicalOf(medOther.html)}.`
+    canonicalOf(caliOther.html) === `${SITE_URL}/empleos/cali`,
+    "SIW-002 /empleos/cali/fines-de-semana sigue siendo el hub.",
+    `SIW-002 canonical ${canonicalOf(caliOther.html)}.`
   );
 
   const fds = await get(base, "/empleos/fines-de-semana");

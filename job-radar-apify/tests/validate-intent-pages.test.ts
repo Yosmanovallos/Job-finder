@@ -96,9 +96,9 @@ test("SIP-002 Bogotá × sin experiencia is its own city-intent page", () => {
 test("SIP-003 any other second segment keeps the city hub", () => {
   assert.deepEqual(resolveCategoryPath(["bogota", "abc"], "CO"), resolveCategorySlug("bogota", "CO"));
   assert.equal(resolveCategoryPath(["bogota", "abc"], "CO")!.kind, "ciudad");
-  // Not whitelisted (Medellín and Cali joined in seo-intent-wave2, SIW-001).
-  assert.equal(resolveCategoryPath(["barranquilla", "sin-experiencia"], "CO")!.kind, "ciudad");
-  assert.equal(resolveCategoryPath(["bogota", "remoto"], "CO")!.kind, "ciudad");
+  // Not whitelisted (Barranquilla sin-experiencia & Bogotá remoto joined in Wave 3).
+  assert.equal(resolveCategoryPath(["ibague", "sin-experiencia"], "CO")!.kind, "ciudad");
+  assert.equal(resolveCategoryPath(["pereira", "remoto"], "CO")!.kind, "ciudad");
   // A role never takes a second segment.
   assert.equal(resolveCategoryPath(["asesor-comercial", "sin-experiencia"], "CO")!.kind, "rol");
   assert.equal(resolveCategoryPath(["no-existe"], "CO"), null);

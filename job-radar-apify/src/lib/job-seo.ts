@@ -635,7 +635,28 @@ export const INTENT_COUNTRIES: Record<IntentId, readonly string[]> = {
 export const CITY_INTENTS: ReadonlyArray<{ city: string; country: string; intent: IntentId }> = [
   { city: "Bogotá", country: "CO", intent: "sin-experiencia" },
   { city: "Medellín", country: "CO", intent: "sin-experiencia" },
-  { city: "Cali", country: "CO", intent: "sin-experiencia" }
+  { city: "Cali", country: "CO", intent: "sin-experiencia" },
+  // Wave 3 expansion: high-demand cities × intents (Ubersuggest 2026-12-07).
+  // Every entry stays strictly guarded by >= 10 active Google-ready jobs.
+  { city: "Barranquilla", country: "CO", intent: "sin-experiencia" },
+  { city: "Bucaramanga", country: "CO", intent: "sin-experiencia" },
+  { city: "Cartagena", country: "CO", intent: "sin-experiencia" },
+  { city: "Pereira", country: "CO", intent: "sin-experiencia" },
+  { city: "Cúcuta", country: "CO", intent: "sin-experiencia" },
+  { city: "Manizales", country: "CO", intent: "sin-experiencia" },
+  { city: "Caracas", country: "VE", intent: "sin-experiencia" },
+  { city: "Bogotá", country: "CO", intent: "remoto" },
+  { city: "Medellín", country: "CO", intent: "remoto" },
+  { city: "Cali", country: "CO", intent: "remoto" },
+  { city: "Barranquilla", country: "CO", intent: "remoto" },
+  { city: "Bucaramanga", country: "CO", intent: "remoto" },
+  { city: "Bogotá", country: "CO", intent: "medio-tiempo" },
+  { city: "Medellín", country: "CO", intent: "medio-tiempo" },
+  { city: "Cali", country: "CO", intent: "medio-tiempo" },
+  { city: "Bogotá", country: "CO", intent: "fines-de-semana" },
+  { city: "Medellín", country: "CO", intent: "fines-de-semana" },
+  { city: "Bogotá", country: "CO", intent: "temporada" },
+  { city: "Medellín", country: "CO", intent: "temporada" }
 ];
 
 function isIntentId(value: string): value is IntentId {
@@ -684,7 +705,17 @@ export const GUARDED_CITY_HUBS: ReadonlyArray<{ label: string; country: "CO" | "
   { label: "Chía", country: "CO" },
   { label: "Sincelejo", country: "CO" },
   { label: "Anzoátegui", country: "VE" },
-  { label: "San Cristóbal", country: "VE" }
+  { label: "San Cristóbal", country: "VE" },
+  // Wave 3 metro/industrial hubs with active inventory, guarded by >= 10 jobs.
+  { label: "Itagüí", country: "CO" },
+  { label: "Envigado", country: "CO" },
+  { label: "Bello", country: "CO" },
+  { label: "Sabaneta", country: "CO" },
+  { label: "Cajicá", country: "CO" },
+  { label: "Floridablanca", country: "CO" },
+  { label: "Mosquera", country: "CO" },
+  { label: "Funza", country: "CO" },
+  { label: "Dosquebradas", country: "CO" }
 ];
 
 export function isGuardedCityHub(category: Pick<ResolvedCategory, "kind" | "label" | "country">): boolean {
@@ -1486,20 +1517,52 @@ export function buildCategorySectionHeadings(category: ResolvedCategory): {
   };
 }
 
-// BreadcrumbList for a category page (SEO Fase 6 — seo-technical/§1.7 flagged
-// category pages as carrying no listing schema of their own, only the
-// generic Organization+WebSite from the static shell). Only two real levels
-// exist to link — there is no bare `/empleos` hub page, so inventing a
-// middle breadcrumb node pointing at a URL that doesn't resolve would be
-// exactly the kind of fabricated navigation AGENTS.md #5 rules out.
-export function buildCategoryBreadcrumbList(meta: CategoryMeta): object {
+// BreadcrumbList for a category page:
+//   Inicio -> Empleos en <País> (/empleos or /ve/empleos) -> [City hub] -> Page.
+// Passing `category` enables the full 3-4 level hub-and-spoke hierarchy that
+// channels internal link equity up to /empleos and /ve/empleos; omitting
+// `category` keeps the legacy 2-level shape for backward compatibility.
+export function buildCategoryBreadcrumbList(meta: CategoryMeta, category?: ResolvedCategory): object {
+  if (!category) {
+    return {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Inicio", item: SITE_URL },
+        { "@type": "ListItem", position: 2, name: meta.heading, item: meta.canonicalUrl }
+      ]
+    };
+  }
+  const isVe = category.country === "VE";
+  const countryName = getCountryConfig(category.country).name;
+  const items: Array<{ "@type": "ListItem"; position: number; name: string; item: string }> = [
+    { "@type": "ListItem", position: 1, name: "Inicio", item: isVe ? `${SITE_URL}/ve` : SITE_URL },
+    {
+      "@type": "ListItem",
+      position: 2,
+      name: `Empleos en ${countryName}`,
+      item: isVe ? `${SITE_URL}/ve/empleos` : `${SITE_URL}/empleos`
+    }
+  ];
+  if (category.kind === "intencion" && category.city) {
+    const cityCategory: ResolvedCategory = { kind: "ciudad", label: category.city, country: category.country };
+    items.push({
+      "@type": "ListItem",
+      position: items.length + 1,
+      name: `Empleos en ${category.city}`,
+      item: buildCategoryUrl(cityCategory)
+    });
+  }
+  items.push({
+    "@type": "ListItem",
+    position: items.length + 1,
+    name: meta.heading,
+    item: meta.canonicalUrl
+  });
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Inicio", item: SITE_URL },
-      { "@type": "ListItem", position: 2, name: meta.heading, item: meta.canonicalUrl }
-    ]
+    itemListElement: items
   };
 }
 

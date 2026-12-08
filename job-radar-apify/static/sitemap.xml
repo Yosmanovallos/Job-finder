@@ -86,6 +86,16 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://buscotrabajo.co/herramientas/calculadora-prima-de-servicios</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://buscotrabajo.co/herramientas/festivos-colombia-2027</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://buscotrabajo.co/metodologia</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>

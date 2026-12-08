@@ -57,6 +57,8 @@ const GuidePage = lazy(() => import("./sections/Guides.js").then((module) => ({ 
 const ToolsIndex = lazy(() => import("./sections/Tools.js").then((module) => ({ default: module.ToolsIndex })));
 const LiquidationToolPage = lazy(() => import("./sections/Tools.js").then((module) => ({ default: module.LiquidationToolPage })));
 const NetSalaryToolPage = lazy(() => import("./sections/Tools.js").then((module) => ({ default: module.NetSalaryToolPage })));
+const PrimaToolPage = lazy(() => import("./sections/Tools.js").then((module) => ({ default: module.PrimaToolPage })));
+const Festivos2027ToolPage = lazy(() => import("./sections/Tools.js").then((module) => ({ default: module.Festivos2027ToolPage })));
 
 function Landing() {
   // "/" (Colombia, default) vs "/ve" (Venezuela) — same pattern as
@@ -169,6 +171,8 @@ function AppRoutes() {
       <Route path="/herramientas" element={<ToolsIndex />} />
       <Route path="/herramientas/calculadora-de-liquidacion" element={<LiquidationToolPage />} />
       <Route path="/herramientas/calculadora-salario-neto" element={<NetSalaryToolPage />} />
+      <Route path="/herramientas/calculadora-prima-de-servicios" element={<PrimaToolPage />} />
+      <Route path="/herramientas/festivos-colombia-2027" element={<Festivos2027ToolPage />} />
       <Route
         path="/cuenta"
         element={
