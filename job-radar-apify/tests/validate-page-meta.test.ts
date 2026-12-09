@@ -95,11 +95,11 @@ test("Organization schema lists every official social profile", () => {
     "https://www.instagram.com/buscotrabajocolombia.co/",
     "https://www.youtube.com/@buscotrabajo-d5n",
     "https://www.linkedin.com/company/buscotrabajo-co/",
-    "https://github.com/Yosmanovallos/buscotrabajo-mercado-laboral-co",
     "https://www.crunchbase.com/organization/buscotrabajo"
   ]) {
     assert.ok(indexHtml.includes(`"${profile}"`), profile);
   }
+  assert.ok(!indexHtml.includes("github.com/Yosmanovallos"));
   assert.ok(indexHtml.includes('<meta property="og:site_name" content="BuscoTrabajo" />'));
 });
 
