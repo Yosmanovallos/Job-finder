@@ -106,6 +106,8 @@ export interface GuideFrontmatter {
   /** Optional "see the vacancies" box: a hub path such as /empleos/auxiliar-administrativo. */
   cta_vacantes: string;
   cta_texto: string;
+  /** Country the guide is for: CO (default) or VE. Related-guide links never cross countries. */
+  pais: GuideCountry;
   raw: Record<string, string>;
 }
 
@@ -173,6 +175,7 @@ export function parseGuide(file: string, source: string): Guide {
     fecha_revision: raw.fecha_revision ?? "",
     cta_vacantes: raw.cta_vacantes ?? "",
     cta_texto: raw.cta_texto ?? "",
+    pais: raw.pais === "VE" ? "VE" : "CO",
     raw
   };
   const body = match[2]!;
@@ -433,7 +436,8 @@ export function validateGuide(guide: Guide): string[] {
   if (meta.actualizada && !DATE_RE.test(meta.actualizada)) errors.push("'actualizada' debe ser AAAA-MM-DD");
   if (meta.publicada && meta.actualizada && meta.actualizada < meta.publicada) errors.push("'actualizada' es anterior a 'publicada'");
 
-  if (meta.cta_vacantes && !/^\/empleos\/[a-z0-9-]+$/.test(meta.cta_vacantes)) errors.push("'cta_vacantes' debe ser una ruta /empleos/<hub>");
+  if (meta.raw.pais !== undefined && !GUIDE_COUNTRIES.includes(meta.raw.pais as GuideCountry)) errors.push("'pais' debe ser CO o VE");
+  if (meta.cta_vacantes && !/^(?:\/ve)?\/empleos\/[a-z0-9-]+$/.test(meta.cta_vacantes)) errors.push("'cta_vacantes' debe ser una ruta /empleos/<hub> o /ve/empleos/<hub>");
   if (meta.cta_vacantes && (meta.cta_texto.length < 10 || meta.cta_texto.length > 90)) errors.push("'cta_texto' debe tener entre 10 y 90 caracteres cuando hay 'cta_vacantes'");
   if (!meta.cta_vacantes && meta.cta_texto) errors.push("'cta_texto' sin 'cta_vacantes'");
 
@@ -713,7 +717,7 @@ export function guideArticleJsonLd(guide: Guide, origin: string): Record<string,
     "@type": "Article",
     headline: guide.meta.titulo,
     description: guide.meta.descripcion,
-    inLanguage: "es-CO",
+    inLanguage: guide.meta.pais === "VE" ? "es-VE" : "es-CO",
     url,
     mainEntityOfPage: { "@type": "WebPage", "@id": url },
     datePublished: guide.meta.publicada,
@@ -782,12 +786,13 @@ export const GUIDES_INDEX_HEADING = "Guías para buscar empleo en Colombia";
 export const GUIDES_INDEX_DESCRIPTION = "Guías prácticas para buscar trabajo en Colombia, con fuentes oficiales enlazadas y datos propios de las vacantes que reúne BuscoTrabajo.";
 export const GUIDES_INDEX_INTRO = "Cada guía cita la norma o la entidad oficial de la que sale cada dato, incluye una cifra calculada con las vacantes que reúne BuscoTrabajo con su fecha de corte, y la revisa una persona antes de publicarse.";
 
-/** Up to three published guides sharing a tag, in the order of the tags asked for. */
-export function relatedGuides(guides: Guide[], tags: string[], exclude?: string): GuideSummary[] {
+/** Up to three published guides of one country sharing a tag, in the order of the tags asked for. */
+export function relatedGuides(guides: Guide[], tags: string[], exclude?: string, country: GuideCountry = "CO"): GuideSummary[] {
   const picked: GuideSummary[] = [];
   for (const tag of tags) {
     for (const guide of guides) {
       if (picked.length >= MAX_RELATED_GUIDES) return picked;
+      if (guide.meta.pais !== country) continue;
       if (guide.meta.slug === exclude || picked.some((item) => item.slug === guide.meta.slug)) continue;
       if (guide.meta.etiquetas.includes(tag)) picked.push(guideSummary(guide));
     }
@@ -813,8 +818,17 @@ export const GUIDE_TAGS = {
   benefits: "prestaciones",
   firstJob: "sin-experiencia",
   remote: "remoto",
-  publicService: "servicio-publico-de-empleo"
+  publicService: "servicio-publico-de-empleo",
+  venezuela: "venezuela"
 } as const;
+
+export const GUIDE_COUNTRIES = ["CO", "VE"] as const;
+export type GuideCountry = (typeof GUIDE_COUNTRIES)[number];
+
+/** The guide country a hub or job page belongs to: VE only when it says so. */
+export function guideCountryOf(country?: string | null): GuideCountry {
+  return country === "VE" ? "VE" : "CO";
+}
 
 const INTENT_GUIDE_TAGS: Record<string, string[]> = {
   "sin-experiencia": [GUIDE_TAGS.firstJob, GUIDE_TAGS.resume, GUIDE_TAGS.publicService],
@@ -825,14 +839,15 @@ const INTENT_GUIDE_TAGS: Record<string, string[]> = {
 };
 
 export function guideTagsForHub(hub: { kind: string; intent?: string; country?: string | null }): string[] {
-  if (hub.country === "VE") return [];
+  // Venezuelan pages ask only for Venezuelan guides (also filtered by country).
+  if (hub.country === "VE") return [GUIDE_TAGS.venezuela];
   if (hub.intent && INTENT_GUIDE_TAGS[hub.intent]) return INTENT_GUIDE_TAGS[hub.intent]!;
   if (hub.kind === "rol") return [GUIDE_TAGS.resume, GUIDE_TAGS.interview, GUIDE_TAGS.contracts];
   return [GUIDE_TAGS.search, GUIDE_TAGS.publicService, GUIDE_TAGS.resume];
 }
 
 export function guideTagsForJob(job: { modality?: string | null; remote?: boolean | null; country?: string | null }): string[] {
-  if (job.country === "VE") return [];
+  if (job.country === "VE") return [GUIDE_TAGS.venezuela];
   const remote = job.remote === true || /remot/i.test(job.modality ?? "");
   return remote
     ? [GUIDE_TAGS.remote, GUIDE_TAGS.scams, GUIDE_TAGS.interview]
