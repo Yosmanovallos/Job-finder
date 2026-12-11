@@ -22,6 +22,7 @@ import {
 } from "../src/lib/guides.js";
 import { SEO_TITLE_MAX, guideSeoTitle, guideUrlsChangedSince } from "../src/lib/guides.js";
 import { guideOutline, guidePayload, readingMinutes, renderGuideBodyHtml } from "../src/lib/guides.js";
+import { guideArticleJsonLd, guideCountryOf, validateGuide } from "../src/lib/guides.js";
 import { isMarkedAdEligible } from "../src/lib/ad-eligibility.js";
 import {
   buildGuidesSitemapXml,
@@ -408,14 +409,30 @@ test("ADS-040 IndexNow gets the guides that went live or changed in the window, 
   assert.match(script, /getPublishedGuides\(\)/, "the script reads the live guides (empty while the switch is off)");
 });
 
-test("ADS-040 guides stay scoped to Colombia and never attach to VE hubs or VE jobs", () => {
-  assert.deepEqual(guideTagsForHub({ kind: "ciudad", country: "VE" }), []);
-  assert.deepEqual(guideTagsForHub({ kind: "intencion", intent: "remoto", country: "VE" }), []);
-  assert.deepEqual(guideTagsForHub({ kind: "rol", country: "VE" }), []);
+test("ADS-040 related guides never cross countries: CO pages get CO guides, VE pages only VE guides", () => {
+  assert.deepEqual(guideTagsForHub({ kind: "ciudad", country: "VE" }), ["venezuela"]);
+  assert.deepEqual(guideTagsForHub({ kind: "intencion", intent: "remoto", country: "VE" }), ["venezuela"]);
+  assert.deepEqual(guideTagsForJob({ modality: "remoto", country: "VE" }), ["venezuela"]);
   assert.ok(guideTagsForHub({ kind: "ciudad", country: "CO" }).length > 0);
-  assert.deepEqual(guideTagsForJob({ modality: "remoto", country: "VE" }), []);
-  assert.deepEqual(guideTagsForJob({ modality: "presencial", country: "VE" }), []);
   assert.ok(guideTagsForJob({ modality: "remoto", country: "CO" }).length > 0);
+  assert.equal(guideCountryOf("VE"), "VE");
+  assert.equal(guideCountryOf("CO"), "CO");
+  assert.equal(guideCountryOf(null), "CO");
+
+  const co = parseGuide("guia-co.md", fixtureSource({ slug: "guia-co" }).replace(/^etiquetas:.*$/m, "etiquetas: venezuela, contratos"));
+  const ve = parseGuide("guia-ve.md", fixtureSource({ slug: "guia-ve" }).replace(/^etiquetas:.*$/m, "etiquetas: venezuela, contratos").replace(/^slug:.*$/m, "slug: guia-ve\npais: VE"));
+  assert.equal(co.meta.pais, "CO");
+  assert.equal(ve.meta.pais, "VE");
+  assert.deepEqual(relatedGuides([co, ve], ["venezuela"], undefined, "VE").map((item) => item.slug), ["guia-ve"]);
+  assert.deepEqual(relatedGuides([co, ve], ["contratos"]).map((item) => item.slug), ["guia-co"]);
+  assert.match(JSON.stringify(guideArticleJsonLd(ve, "https://buscotrabajo.co")), /"inLanguage":"es-VE"/);
+});
+
+test("F7 'pais' accepts CO or VE, and a VE guide may point its vacancies box at a /ve hub", () => {
+  const bad = parseGuide("guia-de-prueba.md", fixtureSource().replace(/^slug:.*$/m, "slug: guia-de-prueba\npais: MX"));
+  assert.ok(validateGuide(bad).some((error) => error.includes("'pais'")));
+  const ve = parseGuide("guia-de-prueba.md", fixtureSource().replace(/^slug:.*$/m, "slug: guia-de-prueba\npais: VE\ncta_vacantes: /ve/empleos/remoto\ncta_texto: Vacantes remotas en Venezuela"));
+  assert.ok(!validateGuide(ve).some((error) => error.includes("'pais'") || error.includes("cta_vacantes")));
 });
 
 // ---- F7 design (openspec/changes/adsense-readiness, f7-investigacion) ----

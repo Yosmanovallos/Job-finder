@@ -211,7 +211,7 @@ import { renderJobPageHtml } from "./lib/job-page-render.js";
 import { isExcludedFromGoogleIndex, thirdPartyExcerptEnabled } from "./lib/third-party-excerpt.js";
 import { getPublishedGuides } from "./server/guides-store.js";
 import { guidesSitemapEntries, handleGuidesRoute, isGuidesRoute, relatedGuidesSnippet } from "./server/routes/guides.js";
-import { guideTagsForHub, guideTagsForJob } from "./lib/guides.js";
+import { guideCountryOf, guideTagsForHub, guideTagsForJob } from "./lib/guides.js";
 import { handleToolsRoute, isToolsRoute } from "./server/routes/tools.js";
 import { classifyModality } from "./lib/job-modality.js";
 import { withServerText } from "./lib/route-server-text.js";
@@ -2086,7 +2086,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         : "";
       const hubIntentLinksHtml = renderHubIntentLinksHtml(hubIntentLinks);
       // adsense-readiness F3: 2–3 related guides (static tag mapping, no query).
-      const hubGuides = relatedGuidesSnippet(getPublishedGuides(), guideTagsForHub(category), pathname);
+      const hubGuides = relatedGuidesSnippet(getPublishedGuides(), guideTagsForHub(category), pathname, guideCountryOf(category.country));
       const ssrSnippet = `<h1>${escapeHtml(meta.heading)}</h1>\n${intentAnswerHtml}${emptyNotice}${overviewHtml}${newTodayHtml}${statsHtml}${hubComparisonHtml}${jobsHeading}<nav aria-label="Vacantes"><ul>\n${items}\n</ul></nav>${relatedCitiesHtml}${hubIntentLinksHtml}${hubGuides.html}`;
       indexHtml = indexHtml.replace('<div id="app"></div>', () => `<div id="app">${ssrSnippet}</div>`);
       if (hubGuides.head) indexHtml = indexHtml.replace("</head>", () => `${hubGuides.head}</head>`);
@@ -2353,7 +2353,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const guides = relatedGuidesSnippet(
       getPublishedGuides(),
       guideTagsForJob({ modality: classifyModality(visible), country: visible.country }),
-      pathname
+      pathname,
+      guideCountryOf(visible.country)
     );
     indexHtml = renderJobPageHtml(indexHtml, { job: visible, publicJob, related, companyJobs, guides });
 

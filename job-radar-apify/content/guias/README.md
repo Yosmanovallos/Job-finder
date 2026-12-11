@@ -61,6 +61,12 @@ Diseño F7 (2026-12):
 - **Recuadro de vacantes** (opcional): `cta_vacantes: /empleos/<hub>` y
   `cta_texto:` (10–90 caracteres) en los metadatos.
 
+- **País** (opcional): `pais: VE` para una guía de Venezuela (por omisión
+  `CO`). Las guías relacionadas nunca cruzan países: las páginas de
+  vacantes de Venezuela muestran solo guías `VE` con la etiqueta
+  `venezuela`, y las de Colombia solo guías `CO`. Una guía `VE` puede usar
+  `cta_vacantes: /ve/empleos/<hub>` o la ruta de una ciudad venezolana.
+
 Fuentes oficiales de Venezuela: solo los dominios de
 `VENEZUELA_OFFICIAL_HOSTS` en `src/lib/guides.ts`, por `https`.
 

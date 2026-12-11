@@ -31,6 +31,7 @@ import {
   renderGuideMarkdown,
   renderRelatedGuidesHtml,
   relatedGuides,
+  type GuideCountry,
   type Guide,
   type SsrGuideLinks
 } from "../../lib/guides.js";
@@ -179,8 +180,8 @@ export async function handleGuidesRoute(req: http.IncomingMessage, res: http.Ser
  * payload React reads (window.__SSR_GUIDE_LINKS__), both empty when no
  * published guide matches — and always while /guias is switched off.
  */
-export function relatedGuidesSnippet(guides: Guide[], tags: string[], pathname: string): { html: string; head: string } {
-  const links = relatedGuides(guides, tags);
+export function relatedGuidesSnippet(guides: Guide[], tags: string[], pathname: string, country: GuideCountry = "CO"): { html: string; head: string } {
+  const links = relatedGuides(guides, tags, undefined, country);
   if (links.length === 0) return { html: "", head: "" };
   const payload: SsrGuideLinks = { path: pathname, links };
   return {
