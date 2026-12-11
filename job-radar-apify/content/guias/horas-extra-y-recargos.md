@@ -5,12 +5,12 @@ titulo_seo: Horas extra y recargos 2026: nocturno, dominical y festivo
 descripcion: Horas extra y recargos en Colombia: porcentajes vigentes, jornada de 42 horas, recargo nocturno desde las 7 p. m. y dominical al 90 %, con ejemplos.
 autor: Equipo de BuscoTrabajo
 autor_tipo: Organization
-publicada:
-actualizada:
+publicada: 2026-12-15
+actualizada: 2026-12-15
 etiquetas: contratos, prestaciones
-revision_propietario: pendiente
-revisado_por:
-fecha_revision:
+revision_propietario: aprobada
+revisado_por: Equipo de BuscoTrabajo
+fecha_revision: 2026-12-11
 cta_vacantes: /empleos/fines-de-semana
 cta_texto: Vacantes con turnos de fin de semana en Colombia
 ---

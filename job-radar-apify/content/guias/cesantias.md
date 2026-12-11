@@ -5,12 +5,12 @@ titulo_seo: Cesantías 2027: fechas, intereses y cómo retirarlas
 descripcion: Cesantías 2027: cuándo deben consignarlas y pagar los intereses, qué hacer si no llegan y cómo retirarlas para vivienda, estudio o desempleo.
 autor: Equipo de BuscoTrabajo
 autor_tipo: Organization
-publicada:
-actualizada:
+publicada: 2026-12-15
+actualizada: 2026-12-15
 etiquetas: prestaciones, contratos
-revision_propietario: pendiente
-revisado_por:
-fecha_revision:
+revision_propietario: aprobada
+revisado_por: Equipo de BuscoTrabajo
+fecha_revision: 2026-12-11
 ---
 Esta guía es para ti si tienes contrato de trabajo y quieres saber cuándo te deben consignar las cesantías del año que termina, cuánto te corresponde, cómo comprobar que llegaron al fondo y cómo sacarlas. La explicación general está en la guía de [prestaciones sociales](/guias/prestaciones-sociales); aquí vamos al proceso práctico. Es información general, no asesoría legal ni financiera para tu caso.
 

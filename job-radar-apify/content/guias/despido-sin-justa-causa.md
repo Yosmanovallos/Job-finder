@@ -5,12 +5,12 @@ titulo_seo: Despido sin justa causa: indemnización y cálculo
 descripcion: Cuánto te deben si te despiden sin justa causa en Colombia: cálculo por tipo de contrato y salario, estabilidad reforzada y dónde reclamar en 2026.
 autor: Equipo de BuscoTrabajo
 autor_tipo: Organization
-publicada:
-actualizada:
+publicada: 2026-12-15
+actualizada: 2026-12-15
 etiquetas: contratos, prestaciones
-revision_propietario: pendiente
-revisado_por:
-fecha_revision:
+revision_propietario: aprobada
+revisado_por: Equipo de BuscoTrabajo
+fecha_revision: 2026-12-11
 ---
 Si te despidieron o temes que pase, esta guía responde tres preguntas: si hubo justa causa, cuánto te deben de indemnización y cómo reclamarla. Es para personas con contrato laboral en Colombia. Es información general, no asesoría legal para tu caso: si tienes dudas, consulta a un inspector del Ministerio del Trabajo o a un abogado laboral.
 

@@ -5,12 +5,12 @@ titulo_seo: Auxiliar administrativo: funciones, salario y requisitos
 descripcion: Qué hace un auxiliar administrativo en Colombia, qué estudiar, cuánto pagan las ofertas publicadas y en qué ciudades hay más vacantes, con datos propios.
 autor: Equipo de BuscoTrabajo
 autor_tipo: Organization
-publicada:
-actualizada:
+publicada: 2026-12-15
+actualizada: 2026-12-15
 etiquetas: buscar-empleo, hoja-de-vida, sin-experiencia
-revision_propietario: pendiente
-revisado_por:
-fecha_revision:
+revision_propietario: aprobada
+revisado_por: Equipo de BuscoTrabajo
+fecha_revision: 2026-12-11
 cta_vacantes: /empleos/auxiliar-administrativo
 cta_texto: Revisa las vacantes activas de auxiliar administrativo
 ---
