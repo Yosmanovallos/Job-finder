@@ -34,7 +34,7 @@ import {
 import { GUIDES_CONTENT_DIR, getPublishedGuides, loadGuidesFrom } from "../src/server/guides-store.js";
 import { GUIDES_ENABLED } from "../src/config.js";
 import { buildLlmsTxt } from "../src/lib/agent-readiness.js";
-import { FIRST_DAY_COUNT, PER_WEEK, RELEASE_ORDER, releaseDates } from "../scripts/schedule-guides.js";
+import { F7_PER_WEEK, F7_RELEASE_ORDER, FIRST_DAY_COUNT, PER_WEEK, RELEASE_ORDER, releaseDates, weeklyDates } from "../scripts/schedule-guides.js";
 
 // openspec/changes/adsense-readiness — F3, requirement ADS-040 (CX-1, CX-3,
 // AV-4, SP-11). Offline: fixtures are built here, never in content/guias.
@@ -493,4 +493,14 @@ test("F7 official Venezuelan sources are an explicit list of state hosts over ht
   assert.equal(isOfficialSourceUrl("https://www.tsj.gob.ve/x"), false, "not on the verified list");
   assert.equal(isOfficialSourceUrl("https://pandectasdigital.blogspot.com/x"), false);
   assert.equal(isOfficialSourceUrl("https://bcv.org.ve.example.com/x"), false);
+});
+
+test("F7 second wave: twelve new guides, four a week, none repeating the first wave", () => {
+  assert.equal(F7_RELEASE_ORDER.length, 12);
+  assert.equal(new Set(F7_RELEASE_ORDER).size, 12);
+  assert.ok(F7_RELEASE_ORDER.every((slug) => !RELEASE_ORDER.includes(slug)));
+  assert.equal(F7_PER_WEEK, 4);
+  const dates = weeklyDates("2026-12-15", F7_RELEASE_ORDER.length, F7_PER_WEEK);
+  assert.deepEqual([...new Set(dates)], ["2026-12-15", "2026-12-22", "2026-12-29"]);
+  assert.ok([...new Set(dates)].every((day) => dates.filter((date) => date === day).length === F7_PER_WEEK));
 });
