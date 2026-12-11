@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { colombiaFacet, postedOver30Days, workdayExternalId } from "../src/direct/ats/workday.js";
+import { colombiaFacet, parseWorkdayWorkplace, postedOver30Days, workdayExternalId } from "../src/direct/ats/workday.js";
 import { smartRecruitersIdFromUrl, workdayRefFromUrl } from "../src/direct/discovery/cc-refs.js";
 import { isValidRef, listBoard, portalUrl } from "../src/direct/connectors.js";
 import { selectColombianPostings } from "../src/direct/ingest.js";
@@ -215,4 +215,38 @@ test("Workday: a board of 201-300 goes straight to the Colombia facet, without p
   assert.equal(listing.kind, "complete");
   const unfiltered = http.calls.filter((c) => c.startsWith("POST") && c.includes('"appliedFacets":{}'));
   assert.equal(unfiltered.length, 1, "one unfiltered page, then the facet");
+});
+
+test("Workday: parses explicit jobPostingInfo.remoteType into workplace without guessing", async () => {
+  assert.equal(parseWorkdayWorkplace("Remote"), "remote");
+  assert.equal(parseWorkdayWorkplace("Fully Remote"), "remote");
+  assert.equal(parseWorkdayWorkplace("Hybrid"), "hybrid");
+  assert.equal(parseWorkdayWorkplace("Híbrido"), "hybrid");
+  assert.equal(parseWorkdayWorkplace("On-site"), "onsite");
+  assert.equal(parseWorkdayWorkplace("On Site"), "onsite");
+  assert.equal(parseWorkdayWorkplace("Flexible"), null);
+  assert.equal(parseWorkdayWorkplace(null), null);
+
+  const unfiltered = wdJson("galderma-list-page0-unfiltered.json");
+  const filtered = wdJson("galderma-list-colombia-filtered.json");
+  const detail = wdJson("galderma-detail-colombia.json");
+  detail.jobPostingInfo.location = "Colombia";
+  detail.jobPostingInfo.remoteType = "Remote";
+
+  const http = fakeHttp({
+    [`${GAL}/robots.txt`]: { status: 200, body: GAL_ROBOTS },
+    [`${GAL_CXS}/jobs`]: (init) => {
+      const json = init?.json as { appliedFacets: Record<string, string[]>; offset: number };
+      if (json.offset !== 0) return { status: 200, body: JSON.stringify({ total: 0, jobPostings: [] }) };
+      return { status: 200, body: JSON.stringify(Object.keys(json.appliedFacets).length ? filtered : unfiltered) };
+    },
+    [`${GAL_CXS}/job/Bogot/${GERENTE}`]: { status: 200, body: JSON.stringify(detail) }
+  });
+
+  const listing = await listBoard({ atsType: WD, atsRef: "galderma/wd3/External" }, http, { detailBudget: 25 });
+  assert.equal(listing.kind, "complete");
+  if (listing.kind !== "complete") return;
+  assert.equal(listing.postings[0].workplace, "remote");
+  const { postings } = selectColombianPostings(listing.postings, NOW);
+  assert.equal(postings[0].workplace, "remote");
 });

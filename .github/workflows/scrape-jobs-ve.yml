@@ -85,3 +85,19 @@ jobs:
         run: |
           cd job-radar-apify
           npx tsx scripts/run-scrape-tick.ts
+
+      # Mirror of scrape-jobs.yml: give VE detail enrichment its own bounded
+      # step instead of leaving VE rows stuck without descriptions.
+      - name: Drain Job Details (Venezuela)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
+          TICK_COUNTRY: VE
+          DETAIL_DRAIN_BUDGET_MS: "240000"
+        run: |
+          cd job-radar-apify
+          npx tsx scripts/run-detail-drain.ts

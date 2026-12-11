@@ -66,11 +66,35 @@ export interface ReadinessResult {
 }
 
 const REMOTE_TEXT = /\b(remot[oa]s?|remote|teletrabajo|home ?office|anywhere|worldwide|trabajo desde casa)\b/i;
+const REMOTE_TEXT_ALL = /\b(remot[oa]s?|remote|teletrabajo|home ?office|anywhere|worldwide|trabajo desde casa)\b/gi;
 const HYBRID_TEXT = /\bh[ií]brid[oa]\b|\bhybrid\b/i;
+const HYBRID_TEXT_ALL = /\bh[ií]brid[oa]\b|\bhybrid\b/gi;
 const MODALITY_PREFIX = /^\s*(h[ií]brid[oa]|hybrid|remot[oa]|remote|presencial)\s*[-–—:,|/]\s*/i;
 const PLACEHOLDER_TITLES = /^(oportunidad torre|vacante|empleo|job|oferta)$/i;
 const NON_CITY_REGION_TEXT =
   /(?:^|[\s,-])(district|distrito|department|departamento|regi[oó]n|valle de|[aá]rea metropolitana|metropolitan area|d\.?\s*c\.?)(?:$|[\s,-])/i;
+
+/**
+ * Extracts explicit country codes from a remote job's source-stated location
+ * string (e.g. "Remoto, Colombia", "Remote - Colombia / Venezuela",
+ * "Remote (Costa Rica)"). Non-country labels ("Worldwide", "LATAM", cities)
+ * are dropped by toCountryCodes(); never infers eligibility from jobs.country.
+ */
+export function extractExplicitCountriesFromLocation(raw: string | null | undefined): string[] {
+  if (!raw || !raw.trim()) return [];
+  const segments = raw
+    .split(/[,;/|()–—-]+/)
+    .map((part) =>
+      part
+        .replace(MODALITY_PREFIX, "")
+        .replace(REMOTE_TEXT_ALL, " ")
+        .replace(HYBRID_TEXT_ALL, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+    )
+    .filter(Boolean);
+  return toCountryCodes(segments);
+}
 
 function parseDate(value: string | Date | null | undefined): Date | null {
   if (!value) return null;
@@ -102,7 +126,8 @@ export function resolveGoogleLocation(
 ): { location: GoogleLocation | null; reason: ReadinessReason | null } {
   const raw = (input.location || "").trim();
   if (input.remoteType === "fully_remote") {
-    const countries = toCountryCodes(input.applicantCountries ?? []);
+    const fromArray = toCountryCodes(input.applicantCountries ?? []);
+    const countries = fromArray.length > 0 ? fromArray : extractExplicitCountriesFromLocation(raw);
     return countries.length > 0
       ? { location: { kind: "remote", countries }, reason: null }
       : { location: null, reason: "INVALID_REMOTE_LOCATION" };

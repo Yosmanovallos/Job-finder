@@ -66,6 +66,7 @@ const Detail = z.object({
     startDate: z.string().nullable().optional(),
     endDate: z.string().nullable().optional(),
     timeType: z.string().nullable().optional(),
+    remoteType: z.string().nullable().optional(),
     externalUrl: z.string().nullable().optional(),
     jobRequisitionLocation: z
       .object({
@@ -148,6 +149,16 @@ export function colombianLocationFacet(facets: unknown[] | undefined): { name: s
     }
     stack.push(...(values.filter((value) => value && typeof value === "object" && "facetParameter" in (value as object)) as Facet[]));
   }
+  return null;
+}
+
+/** Maps Workday's explicit `jobPostingInfo.remoteType` label when present; null otherwise. */
+export function parseWorkdayWorkplace(value: string | null | undefined): RawAtsPosting["workplace"] {
+  const normalized = (value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  if (!normalized) return null;
+  if (/^(fully\s+)?remote$|^remoto$|^teletrabajo$/i.test(normalized)) return "remote";
+  if (/^hybrid$|^hibrido$/i.test(normalized)) return "hybrid";
+  if (/^on[- ]?site$|^presencial$/i.test(normalized)) return "onsite";
   return null;
 }
 
@@ -338,7 +349,7 @@ export async function listWorkday(
       locationTexts: location ? [location] : [],
       countryCodes: alpha2 ? [alpha2] : [],
       structuredCity: null,
-      workplace: null,
+      workplace: parseWorkdayWorkplace(info.remoteType),
       descriptionText: info.jobDescription ? htmlToText(info.jobDescription) || null : null,
       department: null,
       employmentType: text(info.timeType),
