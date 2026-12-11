@@ -30,7 +30,7 @@ declare global {
 // every text run escaped — never from user or scraped input.
 
 const proseClass =
-  "max-w-[760px] text-[16px] md:text-[18px] leading-relaxed text-[#2b2f2c] " +
+  "text-[16px] md:text-[18px] leading-relaxed text-[#2b2f2c] " +
   "[&_h2]:mt-10 [&_h2]:mb-3 [&_h2]:font-heading [&_h2]:font-bold [&_h2]:text-[24px] md:[&_h2]:text-[30px] [&_h2]:leading-tight [&_h2]:tracking-[-0.02em] [&_h2]:text-foreground " +
   "[&_h3]:mt-7 [&_h3]:mb-2 [&_h3]:font-heading [&_h3]:font-bold [&_h3]:text-[19px] md:[&_h3]:text-[22px] [&_h3]:text-foreground " +
   "[&_p]:my-4 [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1.5 " +
@@ -133,6 +133,7 @@ export function GuidePage() {
         <p className="text-[14px] md:text-[15px] font-mono">
           Por {data.author} · Publicada el <time dateTime={data.datePublished}>{formatSpanishDate(data.datePublished)}</time> · Actualizada el{" "}
           <time dateTime={data.dateModified}>{formatSpanishDate(data.dateModified)}</time> · Revisada por {data.reviewedBy} el {formatSpanishDate(data.reviewDate)}
+          {data.readingMinutes ? <> · {data.readingMinutes} min de lectura</> : null}
         </p>
       </PageHero>
       <ContentSection>
@@ -141,7 +142,15 @@ export function GuidePage() {
             ← Todas las guías
           </Link>
         </nav>
-        <article className={proseClass} dangerouslySetInnerHTML={{ __html: data.html }} />
+        <article className={`guide-article ${proseClass}`} dangerouslySetInnerHTML={{ __html: data.html }} />
+        {data.cta ? (
+          <aside data-guide-cta className="guide-cta ink-card-sm mt-10 max-w-[760px] rounded-2xl bg-[#dff3e6] p-5 md:p-7">
+            <p className="font-heading font-bold text-[20px] md:text-[24px] leading-tight text-foreground">{data.cta.text}</p>
+            <Link to={data.cta.path} className="ink-card-sm mt-4 inline-block rounded-full bg-foreground px-5 py-2.5 font-semibold text-white no-underline">
+              Ver vacantes
+            </Link>
+          </aside>
+        ) : null}
         {toolLinksForGuide(data.slug).length ? (
           <nav aria-label="Herramientas relacionadas" data-guide-tools className="ink-card-sm mt-12 max-w-[760px] rounded-2xl bg-[#fdf1d3] p-5 md:p-7">
             <h2 className="font-heading font-bold text-[22px] md:text-[26px] leading-tight text-foreground">Haz la cuenta con tus datos</h2>

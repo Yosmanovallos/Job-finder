@@ -18,7 +18,27 @@ import { GUIDES_BASE_PATH, MAX_RELATED_GUIDES, SLUG_RE, guidePath, type GuideSum
 export { GUIDES_BASE_PATH, MAX_RELATED_GUIDES, guidePath, isGuideSummaryList, readSsrGuideLinks } from "./guide-links.js";
 export type { GuideSummary, SsrGuideLinks } from "./guide-links.js";
 
-/** Official sources a figure or norm may rest on (Colombian state + SENA). */
+/**
+ * Venezuelan state hosts a Venezuela guide may cite (F7, checked over https on
+ * 2026-12-08: openspec/changes/adsense-readiness/f7-investigacion/
+ * _dominios-oficiales-venezuela.md). An explicit list, not a *.gob.ve
+ * wildcard: the IVSS lives on .gov.ve and the central bank on .org.ve.
+ */
+export const VENEZUELA_OFFICIAL_HOSTS = [
+  "asambleanacional.gob.ve",
+  "mppef.gob.ve",
+  "presidencia.gob.ve",
+  "saime.gob.ve",
+  "ivss.gov.ve",
+  "inpsasel.gob.ve",
+  "banavih.gob.ve",
+  "bcv.org.ve",
+  "mppre.gob.ve",
+  "ine.gob.ve",
+  "seniat.gob.ve"
+] as const;
+
+/** Official sources a figure or norm may rest on (Colombian state, SENA, listed Venezuelan state hosts). */
 export function isOfficialSourceUrl(url: string): boolean {
   let host: string;
   try {
@@ -28,7 +48,8 @@ export function isOfficialSourceUrl(url: string): boolean {
   } catch {
     return false;
   }
-  return host.endsWith(".gov.co") || host === "sena.edu.co" || host.endsWith(".sena.edu.co");
+  if (host.endsWith(".gov.co") || host === "sena.edu.co" || host.endsWith(".sena.edu.co")) return true;
+  return VENEZUELA_OFFICIAL_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`));
 }
 
 export function isCorpusSourceUrl(url: string): boolean {
@@ -52,10 +73,21 @@ export interface GuideSource {
   cutoff: string | null;
 }
 
+/**
+ * Boxes a guide may open with `:::resumen`, `:::ejemplo` or `:::ojo` and
+ * close with `:::` (F7 design). Their paragraphs and lists are ordinary
+ * blocks, so word count, citations and duplicates treat them like any other.
+ */
+export const GUIDE_CALLOUTS = { resumen: "En resumen", ejemplo: "Ejemplo", ojo: "Ojo" } as const;
+export type GuideCalloutKind = keyof typeof GUIDE_CALLOUTS;
+
 export type GuideBlock =
   | { type: "h2" | "h3"; text: string }
   | { type: "p"; text: string }
-  | { type: "ul" | "ol"; items: string[] };
+  | { type: "ul" | "ol"; items: string[] }
+  | { type: "table"; header: string[]; rows: string[][] }
+  | { type: "callout-open"; kind: GuideCalloutKind }
+  | { type: "callout-close" };
 
 export interface GuideFrontmatter {
   slug: string;
@@ -71,6 +103,9 @@ export interface GuideFrontmatter {
   revision_propietario: string;
   revisado_por: string;
   fecha_revision: string;
+  /** Optional "see the vacancies" box: a hub path such as /empleos/auxiliar-administrativo. */
+  cta_vacantes: string;
+  cta_texto: string;
   raw: Record<string, string>;
 }
 
@@ -136,6 +171,8 @@ export function parseGuide(file: string, source: string): Guide {
     revision_propietario: raw.revision_propietario ?? "",
     revisado_por: raw.revisado_por ?? "",
     fecha_revision: raw.fecha_revision ?? "",
+    cta_vacantes: raw.cta_vacantes ?? "",
+    cta_texto: raw.cta_texto ?? "",
     raw
   };
   const body = match[2]!;
@@ -148,11 +185,15 @@ function parseBody(file: string, body: string): { blocks: GuideBlock[]; sources:
   const sources: GuideSource[] = [];
   let paragraph: string[] = [];
   let list: { type: "ul" | "ol"; items: string[] } | null = null;
+  let table: string[] = [];
+  let callout: GuideCalloutKind | null = null;
   const flush = () => {
     if (paragraph.length) blocks.push({ type: "p", text: paragraph.join(" ") });
     paragraph = [];
     if (list) blocks.push(list);
     list = null;
+    if (table.length) blocks.push(parseTable(file, table));
+    table = [];
   };
   for (const rawLine of body.split("\n")) {
     const line = rawLine.trimEnd();
@@ -182,7 +223,28 @@ function parseBody(file: string, body: string): { blocks: GuideBlock[]; sources:
     if (/^####/.test(line)) throw new GuideParseError(`${file}: solo se admiten '##' y '###'`);
     if (/<[a-z!/]/i.test(line)) throw new GuideParseError(`${file}: HTML no admitido: ${line}`);
     if (/!\[/.test(line)) throw new GuideParseError(`${file}: imágenes no admitidas: ${line}`);
-    if (/^\s*\|/.test(line)) throw new GuideParseError(`${file}: tablas no admitidas: ${line}`);
+    const fence = /^:::\s*([a-z]*)\s*$/.exec(line.trim());
+    if (fence) {
+      flush();
+      const kind = fence[1]!;
+      if (!kind) {
+        if (!callout) throw new GuideParseError(`${file}: ':::' cierra un recuadro que no se abrió`);
+        blocks.push({ type: "callout-close" });
+        callout = null;
+      } else {
+        if (!(kind in GUIDE_CALLOUTS)) throw new GuideParseError(`${file}: recuadro desconocido ':::${kind}' (usa ${Object.keys(GUIDE_CALLOUTS).join(", ")})`);
+        if (callout) throw new GuideParseError(`${file}: un recuadro no puede ir dentro de otro`);
+        callout = kind as GuideCalloutKind;
+        blocks.push({ type: "callout-open", kind: callout });
+      }
+      continue;
+    }
+    if (/^\s*\|/.test(line)) {
+      if (paragraph.length || list) flush();
+      table.push(line.trim());
+      continue;
+    }
+    if (table.length) flush();
     const heading = /^(##|###)\s+(.+)$/.exec(line);
     if (heading) {
       flush();
@@ -216,7 +278,28 @@ function parseBody(file: string, body: string): { blocks: GuideBlock[]; sources:
     paragraph.push(line.trim());
   }
   flush();
+  if (callout) throw new GuideParseError(`${file}: el recuadro ':::${callout}' no se cerró con ':::'`);
   return { blocks, sources };
+}
+
+function tableCells(line: string): string[] {
+  return line.replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+}
+
+/** A pipe table: header row, `---` separator row, then at least one data row of the same width. */
+function parseTable(file: string, lines: string[]): GuideBlock {
+  const header = tableCells(lines[0]!);
+  const separator = lines[1] ? tableCells(lines[1]) : [];
+  if (separator.length !== header.length || !separator.every((cell) => /^:?-{3,}:?$/.test(cell))) {
+    throw new GuideParseError(`${file}: tabla sin fila separadora '| --- |' bajo el encabezado: ${lines[0]}`);
+  }
+  const rows = lines.slice(2).map(tableCells);
+  if (rows.length === 0) throw new GuideParseError(`${file}: tabla sin filas: ${lines[0]}`);
+  for (const row of rows) {
+    if (row.length !== header.length) throw new GuideParseError(`${file}: fila de tabla con ${row.length} celdas; el encabezado tiene ${header.length}`);
+  }
+  if (header.some((cell) => !cell)) throw new GuideParseError(`${file}: celda vacía en el encabezado de la tabla`);
+  return { type: "table", header, rows };
 }
 
 /** Plain text of an inline string: links become their label, refs vanish. */
@@ -239,8 +322,19 @@ export function usefulWordCount(guide: Guide): number {
   for (const block of guide.blocks) {
     if (block.type === "p") total += countWords(inlineToText(block.text));
     else if (block.type === "ul" || block.type === "ol") total += block.items.reduce((sum, item) => sum + countWords(inlineToText(item)), 0);
+    else if (block.type === "table") total += block.rows.reduce((sum, row) => sum + countWords(inlineToText(row.join(" "))), 0);
   }
   return total;
+}
+
+/** Minutes to read the guide at 200 words a minute, at least one. */
+export function readingMinutes(guide: Guide): number {
+  return Math.max(1, Math.round(usefulWordCount(guide) / 200));
+}
+
+/** A table row as one text unit: its cells joined. */
+function rowText(row: string[]): string {
+  return row.join(" · ");
 }
 
 /** Text units a figure/norm check and the duplicate check look at. */
@@ -249,6 +343,7 @@ function textUnits(guide: Guide): string[] {
   for (const block of guide.blocks) {
     if (block.type === "p") units.push(block.text);
     else if (block.type === "ul" || block.type === "ol") units.push(...block.items);
+    else if (block.type === "table") units.push(...block.rows.map(rowText));
   }
   return units;
 }
@@ -267,6 +362,11 @@ function citationUnits(guide: Guide): Array<{ text: string; inherited: string[] 
       lead = /:\s*(\[\^[a-z0-9-]+\]\s*)*$/i.test(block.text.trim()) ? refsIn(block.text) : [];
     } else if (block.type === "ul" || block.type === "ol") {
       units.push(...block.items.map((text) => ({ text, inherited: lead })));
+      lead = [];
+    } else if (block.type === "table") {
+      // Like a list: each row cites on its own or inherits the sentence that
+      // introduces the table with ":".
+      units.push(...block.rows.map((row) => ({ text: rowText(row), inherited: lead })));
       lead = [];
     } else {
       lead = [];
@@ -332,6 +432,10 @@ export function validateGuide(guide: Guide): string[] {
   if (meta.publicada && !DATE_RE.test(meta.publicada)) errors.push("'publicada' debe ser AAAA-MM-DD");
   if (meta.actualizada && !DATE_RE.test(meta.actualizada)) errors.push("'actualizada' debe ser AAAA-MM-DD");
   if (meta.publicada && meta.actualizada && meta.actualizada < meta.publicada) errors.push("'actualizada' es anterior a 'publicada'");
+
+  if (meta.cta_vacantes && !/^\/empleos\/[a-z0-9-]+$/.test(meta.cta_vacantes)) errors.push("'cta_vacantes' debe ser una ruta /empleos/<hub>");
+  if (meta.cta_vacantes && (meta.cta_texto.length < 10 || meta.cta_texto.length > 90)) errors.push("'cta_texto' debe tener entre 10 y 90 caracteres cuando hay 'cta_vacantes'");
+  if (!meta.cta_vacantes && meta.cta_texto) errors.push("'cta_texto' sin 'cta_vacantes'");
 
   const words = usefulWordCount(guide);
   if (words < MIN_USEFUL_WORDS) errors.push(`tiene ${words} palabras útiles; el mínimo es ${MIN_USEFUL_WORDS}`);
@@ -482,18 +586,74 @@ export function formatSpanishDate(date: string): string {
   return `${d} de ${months[m - 1]} de ${y}`;
 }
 
+/** Anchor id of a heading: lowercase ASCII words joined by "-". */
+function headingId(text: string): string {
+  const id = inlineToText(text).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
+  return id || "seccion";
+}
+
+/** The guide's `##` sections with unique anchor ids, in order (the table of contents). */
+export function guideOutline(guide: Guide): Array<{ id: string; text: string }> {
+  const used = new Set<string>(["guia-fuentes", "guia-indice"]);
+  const outline: Array<{ id: string; text: string }> = [];
+  for (const block of guide.blocks) {
+    if (block.type !== "h2") continue;
+    const base = headingId(block.text);
+    let id = base;
+    for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
+    used.add(id);
+    outline.push({ id, text: inlineToText(block.text) });
+  }
+  return outline;
+}
+
+/** A table of contents shows once a guide has this many sections. */
+export const MIN_OUTLINE_SECTIONS = 3;
+
 /** Inner HTML of the guide body, the byline and the numbered source list. */
 export function renderGuideBodyHtml(guide: Guide): string {
   const numbers = sourceNumbers(guide);
+  const outline = guideOutline(guide);
+  let section = 0;
   const body = guide.blocks.map((block) => {
-    if (!("items" in block)) return `<${block.type}>${renderInline(block.text, numbers)}</${block.type}>`;
-    return `<${block.type}>${block.items.map((item) => `<li>${renderInline(item, numbers)}</li>`).join("")}</${block.type}>`;
+    switch (block.type) {
+      case "h2":
+        return `<h2 id="${outline[section++]!.id}">${renderInline(block.text, numbers)}</h2>`;
+      case "h3":
+      case "p":
+        return `<${block.type}>${renderInline(block.text, numbers)}</${block.type}>`;
+      case "ul":
+      case "ol":
+        return `<${block.type}>${block.items.map((item) => `<li>${renderInline(item, numbers)}</li>`).join("")}</${block.type}>`;
+      case "table": {
+        const head = block.header.map((cell) => `<th scope="col">${renderInline(cell, numbers)}</th>`).join("");
+        const rows = block.rows.map((row) => `<tr>${row.map((cell) => `<td>${renderInline(cell, numbers)}</td>`).join("")}</tr>`).join("");
+        return `<div class="guide-table" role="region" aria-label="${escapeHtml(inlineToText(block.header.join(", ")))}" tabindex="0"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+      }
+      case "callout-open":
+        return `<aside class="guide-callout" data-callout="${block.kind}"><p class="guide-callout-title">${GUIDE_CALLOUTS[block.kind]}</p>`;
+      case "callout-close":
+        return "</aside>";
+    }
   }).join("\n");
   const sources = orderedSources(guide).map((source, index) => {
     const note = source.note ? ` — ${escapeHtml(source.note)}` : "";
     return `<li id="fuente-${index + 1}"><a href="${escapeHtml(source.url)}" rel="noopener" target="_blank">${escapeHtml(source.label)}</a>${note}</li>`;
   }).join("");
-  return `${body}\n<section aria-labelledby="guia-fuentes"><h2 id="guia-fuentes">Fuentes</h2><ol>${sources}</ol></section>`;
+  const toc = outline.length >= MIN_OUTLINE_SECTIONS
+    // Collapsed by default so a phone reaches the text first; the page opens
+    // it on wide screens, where it sits in the side column.
+    ? `<details class="guide-toc"><summary id="guia-indice">En esta guía</summary><nav aria-labelledby="guia-indice"><ol>` +
+      outline.map((item) => `<li><a href="#${item.id}">${escapeHtml(item.text)}</a></li>`).join("") + `</ol></nav></details>\n`
+    : "";
+  return `${toc}<div class="guide-body">\n${body}\n<section aria-labelledby="guia-fuentes"><h2 id="guia-fuentes">Fuentes</h2><ol>${sources}</ol></section></div>`;
+}
+
+/** The "see the vacancies" box, when the guide names a hub. */
+export function renderGuideCtaHtml(meta: Pick<GuideFrontmatter, "cta_vacantes" | "cta_texto">): string {
+  if (!meta.cta_vacantes) return "";
+  return `<aside class="guide-cta" data-guide-cta><p>${escapeHtml(meta.cta_texto)}</p><a href="${escapeHtml(meta.cta_vacantes)}">Ver vacantes</a></aside>`;
 }
 
 
@@ -507,6 +667,8 @@ export interface GuidePayload extends GuideSummary {
   reviewDate: string;
   /** Rendered, escaped HTML from renderGuideBodyHtml. */
   html: string;
+  readingMinutes?: number;
+  cta?: { path: string; text: string } | null;
   sources: Array<{ label: string; url: string }>;
 }
 
@@ -530,6 +692,8 @@ export function guidePayload(guide: Guide): GuidePayload {
     reviewedBy: guide.meta.revisado_por,
     reviewDate: guide.meta.fecha_revision,
     html: renderGuideBodyHtml(guide),
+    readingMinutes: readingMinutes(guide),
+    cta: guide.meta.cta_vacantes ? { path: guide.meta.cta_vacantes, text: guide.meta.cta_texto } : null,
     sources: guide.sources.map((source) => ({ label: source.label, url: source.url }))
   };
 }
