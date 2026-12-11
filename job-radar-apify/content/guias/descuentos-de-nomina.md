@@ -5,12 +5,12 @@ titulo_seo: Descuentos de nómina en Colombia: qué te quitan del sueldo
 descripcion: Qué te descuentan del sueldo en Colombia: salud 4 %, pensión 4 %, fondo de solidaridad y retención en la fuente, con un ejemplo numérico paso a paso.
 autor: Equipo de BuscoTrabajo
 autor_tipo: Organization
-publicada:
-actualizada:
+publicada: 2026-12-22
+actualizada: 2026-12-22
 etiquetas: contratos, prestaciones
-revision_propietario: pendiente
-revisado_por:
-fecha_revision:
+revision_propietario: aprobada
+revisado_por: Equipo de BuscoTrabajo
+fecha_revision: 2026-12-11
 ---
 ¿Abriste tu desprendible y el pago es menor que el salario de tu contrato? Casi siempre la diferencia tiene explicación: hay aportes que la ley obliga a restar y, en sueldos altos, un anticipo del impuesto de renta. Aquí verás cuáles son, cómo se calcula cada uno y qué descuentos no te pueden hacer sin tu firma.[^l100][^et][^cst] Todo aplica a quien tiene contrato laboral; si trabajas por prestación de servicios, el régimen es otro y lo explicamos en la guía de [tipos de contrato](/guias/tipos-de-contrato-de-trabajo).
 

@@ -5,12 +5,12 @@ titulo_seo: Auxiliar de enfermería: requisitos, ReTHUS y salario
 descripcion: Auxiliar de enfermería en Colombia: formación de 1.600 a 1.800 horas, inscripción en ReTHUS, funciones, salarios publicados y vacantes por ciudad.
 autor: Equipo de BuscoTrabajo
 autor_tipo: Organization
-publicada:
-actualizada:
+publicada: 2026-12-22
+actualizada: 2026-12-22
 etiquetas: buscar-empleo, sin-experiencia, hoja-de-vida
-revision_propietario: pendiente
-revisado_por:
-fecha_revision:
+revision_propietario: aprobada
+revisado_por: Equipo de BuscoTrabajo
+fecha_revision: 2026-12-11
 cta_vacantes: /empleos/auxiliar-de-enfermeria
 cta_texto: Mira las vacantes activas de auxiliar de enfermería
 ---

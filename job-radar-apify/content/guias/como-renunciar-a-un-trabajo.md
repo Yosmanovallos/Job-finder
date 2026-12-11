@@ -5,12 +5,12 @@ titulo_seo: Cómo renunciar a un trabajo en Colombia: paso a paso
 descripcion: Cómo renunciar a un trabajo en Colombia sin perder dinero: preaviso de 30 días, modelo de carta, liquidación, cesantías y seguro de desempleo.
 autor: Equipo de BuscoTrabajo
 autor_tipo: Organization
-publicada:
-actualizada:
+publicada: 2026-12-22
+actualizada: 2026-12-22
 etiquetas: contratos, prestaciones
-revision_propietario: pendiente
-revisado_por:
-fecha_revision:
+revision_propietario: aprobada
+revisado_por: Equipo de BuscoTrabajo
+fecha_revision: 2026-12-11
 cta_vacantes: /empleos/remoto
 cta_texto: Mira vacantes de trabajo remoto antes de entregar tu carta
 ---

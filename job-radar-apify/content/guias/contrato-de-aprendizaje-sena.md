@@ -5,12 +5,12 @@ titulo_seo: Contrato de aprendizaje SENA 2026: pago y derechos
 descripcion: Cuánto se paga al aprendiz SENA en 2026 (75 % y 100 % del mínimo), qué cambió con la Ley 2466, cómo conseguir patrocinio y prácticas.
 autor: Equipo de BuscoTrabajo
 autor_tipo: Organization
-publicada:
-actualizada:
+publicada: 2026-12-22
+actualizada: 2026-12-22
 etiquetas: contratos, sin-experiencia
-revision_propietario: pendiente
-revisado_por:
-fecha_revision:
+revision_propietario: aprobada
+revisado_por: Equipo de BuscoTrabajo
+fecha_revision: 2026-12-11
 cta_vacantes: /empleos/sin-experiencia
 cta_texto: Ver vacantes sin experiencia y de aprendiz publicadas hoy
 ---
