@@ -21,6 +21,7 @@ import {
   type Guide
 } from "../src/lib/guides.js";
 import { SEO_TITLE_MAX, guideSeoTitle, guideUrlsChangedSince } from "../src/lib/guides.js";
+import { guideOutline, guidePayload, readingMinutes, renderGuideBodyHtml } from "../src/lib/guides.js";
 import { isMarkedAdEligible } from "../src/lib/ad-eligibility.js";
 import {
   buildGuidesSitemapXml,
@@ -415,4 +416,81 @@ test("ADS-040 guides stay scoped to Colombia and never attach to VE hubs or VE j
   assert.deepEqual(guideTagsForJob({ modality: "remoto", country: "VE" }), []);
   assert.deepEqual(guideTagsForJob({ modality: "presencial", country: "VE" }), []);
   assert.ok(guideTagsForJob({ modality: "remoto", country: "CO" }).length > 0);
+});
+
+// ---- F7 design (openspec/changes/adsense-readiness, f7-investigacion) ----
+
+test("F7 a pipe table renders escaped, counts its words and cites like a list", () => {
+  const table = "Los recargos son estos:[^cst]\n\n| Concepto | Recargo |\n| --- | ---: |\n| Hora extra diurna | 25 % |\n| Hora extra nocturna | 75 % |";
+  const withTable = guide({ extraBody: table });
+  assert.deepEqual(errorsOf(withTable), [[]]);
+  const block = withTable.blocks.find((item) => item.type === "table");
+  assert.ok(block && block.type === "table" && block.rows.length === 2);
+  const html = renderGuideBodyHtml(withTable);
+  assert.match(html, /<div class="guide-table" role="region"[^>]*><table><thead><tr><th scope="col">Concepto<\/th>/);
+  assert.match(html, /<td>Hora extra nocturna<\/td><td>75 %<\/td>/);
+  assert.ok(usefulWordCount(withTable) > usefulWordCount(guide()), "table rows count as useful words");
+  const [uncited] = errorsOf(guide({ extraBody: "Los recargos son estos.\n\n| Concepto | Recargo |\n| --- | --- |\n| Hora extra | 25 % |" }));
+  assert.ok(uncited!.some((error) => error.startsWith("cifra sin fuente oficial")), uncited!.join("; "));
+});
+
+test("F7 malformed tables and boxes are rejected", () => {
+  for (const extra of [
+    "| A | B |\n| A | B |",
+    "| A | B |\n| --- | --- |",
+    "| A | B |\n| --- | --- |\n| solo una |",
+    ":::resumen\nTexto sin cierre.",
+    ":::\nCierre suelto.",
+    ":::nota\nTexto.\n:::",
+    ":::resumen\n:::ojo\nTexto.\n:::\n:::"
+  ]) {
+    assert.throws(() => guide({ extraBody: extra }), GuideParseError, extra);
+  }
+});
+
+test("F7 boxes wrap ordinary blocks that keep every source rule", () => {
+  const box = ":::resumen\nLa prueba dura poco y se pacta por escrito.\n\n- Va por escrito.\n- No se repite.\n:::";
+  const boxed = guide({ extraBody: box });
+  assert.deepEqual(errorsOf(boxed), [[]]);
+  const html = renderGuideBodyHtml(boxed);
+  assert.match(html, /<aside class="guide-callout" data-callout="resumen"><p class="guide-callout-title">En resumen<\/p>\n<p>La prueba dura poco/);
+  assert.match(html, /<li>No se repite\.<\/li><\/ul>\n<\/aside>/);
+  const [uncited] = errorsOf(guide({ extraBody: ":::ejemplo\nCon un salario de dos millones la cuenta cambia.\n\nSon 5 días.\n:::" }));
+  assert.ok(uncited!.some((error) => error.startsWith("cifra sin fuente oficial")), uncited!.join("; "));
+});
+
+test("F7 sections get unique anchors and a table of contents from three on", () => {
+  const extra = "## Cuánto dura\n\nTexto.\n\n## Cuánto dura\n\nOtro texto.\n\n## Fuentes y más\n\nMás.";
+  const outlined = guide({ extraBody: extra });
+  assert.deepEqual(guideOutline(outlined).map((item) => item.id), ["que-dice-la-norma", "cuanto-dura", "cuanto-dura-2", "fuentes-y-mas"]);
+  const html = renderGuideBodyHtml(outlined);
+  assert.match(html, /^<nav class="guide-toc" aria-labelledby="guia-indice"><p id="guia-indice">En esta guía<\/p><ol><li><a href="#que-dice-la-norma">/);
+  assert.match(html, /<h2 id="cuanto-dura-2">Cuánto dura<\/h2>/);
+  assert.doesNotMatch(renderGuideBodyHtml(guide()), /guide-toc/, "one section: no table of contents");
+});
+
+test("F7 reading time and the optional vacancies box", () => {
+  const plain = guide();
+  assert.equal(readingMinutes(plain), Math.max(1, Math.round(usefulWordCount(plain) / 200)));
+  assert.equal(guidePayload(plain).cta, null);
+  const withCta = fixtureSource().replace("fecha_revision: 2026-11-19", "fecha_revision: 2026-11-19\ncta_vacantes: /empleos/auxiliar-administrativo\ncta_texto: Vacantes de auxiliar administrativo hoy");
+  const parsed = parseGuide("guia-de-prueba.md", withCta);
+  assert.deepEqual(errorsOf(parsed), [[]]);
+  assert.deepEqual(guidePayload(parsed).cta, { path: "/empleos/auxiliar-administrativo", text: "Vacantes de auxiliar administrativo hoy" });
+  const page = appHtml(renderGuidePageHtml(indexHtml, parsed));
+  assert.match(page, /<aside class="guide-cta" data-guide-cta><p>Vacantes de auxiliar administrativo hoy<\/p><a href="\/empleos\/auxiliar-administrativo">Ver vacantes<\/a><\/aside>/);
+  assert.match(page, /min de lectura<\/p>/);
+  const bad = parseGuide("guia-de-prueba.md", withCta.replace("/empleos/auxiliar-administrativo", "https://example.com"));
+  assert.ok(errorsOf(bad)[0]!.some((error) => error.includes("'cta_vacantes'")));
+});
+
+test("F7 official Venezuelan sources are an explicit list of state hosts over https", () => {
+  assert.ok(isOfficialSourceUrl("https://www.asambleanacional.gob.ve/leyes/x"));
+  assert.ok(isOfficialSourceUrl("https://www.ivss.gov.ve/x"));
+  assert.ok(isOfficialSourceUrl("https://www.bcv.org.ve/x"));
+  assert.ok(isOfficialSourceUrl("https://siic.saime.gob.ve/x"));
+  assert.equal(isOfficialSourceUrl("http://www.asambleanacional.gob.ve/x"), false, "https only");
+  assert.equal(isOfficialSourceUrl("https://www.tsj.gob.ve/x"), false, "not on the verified list");
+  assert.equal(isOfficialSourceUrl("https://pandectasdigital.blogspot.com/x"), false);
+  assert.equal(isOfficialSourceUrl("https://bcv.org.ve.example.com/x"), false);
 });

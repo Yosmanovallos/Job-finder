@@ -24,7 +24,9 @@ import {
   guidesItemListJsonLd,
   guidePayload,
   guideSummary,
+  readingMinutes,
   renderGuideBodyHtml,
+  renderGuideCtaHtml,
   renderGuideIndexMarkdown,
   renderGuideMarkdown,
   renderRelatedGuidesHtml,
@@ -73,7 +75,8 @@ export function renderGuidePageHtml(indexHtml: string, guide: Guide): string {
   const modified = meta.actualizada || meta.publicada;
   const byline = `<p data-guide-byline>Por ${escapeHtml(meta.autor)} · Publicada el <time datetime="${meta.publicada}">${formatSpanishDate(meta.publicada)}</time>` +
     ` · Actualizada el <time datetime="${modified}">${formatSpanishDate(modified)}</time>` +
-    ` · Revisada por ${escapeHtml(meta.revisado_por)} el ${formatSpanishDate(meta.fecha_revision)}</p>`;
+    ` · Revisada por ${escapeHtml(meta.revisado_por)} el ${formatSpanishDate(meta.fecha_revision)}` +
+    ` · ${readingMinutes(guide)} min de lectura</p>`;
   const toolLinks = toolLinksForGuide(meta.slug);
   // adsense-readiness F5: «Haz la cuenta» block, added by render code so the signed prose stays untouched.
   const toolsHtml = toolLinks.length
@@ -82,7 +85,7 @@ export function renderGuidePageHtml(indexHtml: string, guide: Guide): string {
       `</ul></nav>`
     : "";
   const appHtml = `<article data-guide="${escapeHtml(meta.slug)}"><nav aria-label="Ruta"><a href="${GUIDES_BASE_PATH}">Guías</a></nav>` +
-    `<h1>${escapeHtml(meta.titulo)}</h1>\n${byline}\n${renderGuideBodyHtml(guide)}${toolsHtml}</article>`;
+    `<h1>${escapeHtml(meta.titulo)}</h1>\n${byline}\n${renderGuideBodyHtml(guide)}${renderGuideCtaHtml(meta)}${toolsHtml}</article>`;
   let html = withApp(indexHtml, content, appHtml);
   html = html.replace(/<meta[^>]*property=["']og:type["'][^>]*>/, () => `<meta property="og:type" content="article" />`);
   html = appendToHead(html,

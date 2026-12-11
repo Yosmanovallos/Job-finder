@@ -44,7 +44,25 @@ Etiquetas que usan los hubs y las vacantes para enlazar guías
 
 Markdown restringido: `##` y `###`, párrafos, listas `-` o `1.`,
 `**negrita**`, enlaces `[texto](https://…)` o `[texto](/ruta)`. No se
-admite HTML, imágenes, tablas ni `#` (el título sale de `titulo`).
+admite HTML, imágenes ni `#` (el título sale de `titulo`).
+
+Diseño F7 (2026-12):
+
+- **Tablas** con barras: fila de encabezado, fila `| --- | --- |` y al
+  menos una fila de datos del mismo ancho. Cada fila cuenta como una
+  viñeta: cita su fuente o la hereda de la frase que presenta la tabla
+  terminada en «:».
+- **Recuadros**: se abren con `:::resumen`, `:::ejemplo` u `:::ojo` y se
+  cierran con `:::`. Dentro van párrafos y listas normales, con las mismas
+  reglas de fuentes. No se anidan.
+- **Índice**: con tres o más `##` la página muestra «En esta guía», que en
+  pantallas anchas queda fijo a la derecha.
+- **Tiempo de lectura**: se calcula solo (200 palabras por minuto).
+- **Recuadro de vacantes** (opcional): `cta_vacantes: /empleos/<hub>` y
+  `cta_texto:` (10–90 caracteres) en los metadatos.
+
+Fuentes oficiales de Venezuela: solo los dominios de
+`VENEZUELA_OFFICIAL_HOSTS` en `src/lib/guides.ts`, por `https`.
 
 ## Fuentes
 

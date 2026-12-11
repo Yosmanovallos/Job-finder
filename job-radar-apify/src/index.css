@@ -457,3 +457,130 @@
     }
   }
 }
+
+/* ---- Guide pages (adsense-readiness F7 design): summary/example/warning
+   boxes, tables, a table of contents that becomes a sticky side column on
+   wide screens, and the "see the vacancies" box. The article HTML comes
+   from src/lib/guides.ts, so the styles hang off its own classes. ---- */
+@layer components {
+  .guide-article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guide-article .guide-body {
+    max-width: 760px;
+    min-width: 0;
+  }
+  .guide-toc {
+    margin: 0 0 2rem;
+    padding: 1rem 1.25rem;
+    border: 2px solid hsl(var(--foreground));
+    border-radius: 1rem;
+    background: #f6f7f2;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .guide-toc > p {
+    margin: 0 0 0.5rem !important;
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 17px;
+  }
+  .guide-toc ol {
+    margin: 0 !important;
+    padding-left: 1.25rem !important;
+  }
+  .guide-toc li {
+    margin: 0.35rem 0 !important;
+  }
+  .guide-toc a {
+    font-weight: 500 !important;
+    text-decoration: none !important;
+  }
+  .guide-toc a:hover {
+    text-decoration: underline !important;
+  }
+  @media (min-width: 1100px) {
+    .guide-article {
+      grid-template-columns: minmax(0, 760px) 260px;
+      column-gap: 3.5rem;
+      align-items: start;
+    }
+    .guide-article .guide-toc {
+      grid-column: 2;
+      grid-row: 1;
+      position: sticky;
+      top: 6rem;
+      max-height: calc(100vh - 8rem);
+      overflow-y: auto;
+    }
+    .guide-article .guide-body {
+      grid-column: 1;
+      grid-row: 1;
+    }
+  }
+  .guide-callout {
+    margin: 1.75rem 0;
+    padding: 1.1rem 1.35rem;
+    border: 2px solid hsl(var(--foreground));
+    border-radius: 1rem;
+    box-shadow: 3px 3px 0 hsl(var(--foreground));
+    background: #eef6ff;
+  }
+  .guide-callout[data-callout="resumen"] {
+    background: #dff3e6;
+  }
+  .guide-callout[data-callout="ejemplo"] {
+    background: #fdf1d3;
+  }
+  .guide-callout[data-callout="ojo"] {
+    background: #fde4dc;
+  }
+  .guide-callout > :first-child {
+    margin-top: 0 !important;
+  }
+  .guide-callout > :last-child {
+    margin-bottom: 0 !important;
+  }
+  .guide-callout .guide-callout-title {
+    margin-bottom: 0.35rem !important;
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .guide-table {
+    margin: 1.5rem 0;
+    overflow-x: auto;
+    border: 2px solid hsl(var(--foreground));
+    border-radius: 0.875rem;
+  }
+  .guide-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .guide-table th {
+    background: hsl(var(--foreground));
+    color: #fff;
+    font-weight: 700;
+    text-align: left;
+  }
+  .guide-table th,
+  .guide-table td {
+    padding: 0.65rem 0.85rem;
+    vertical-align: top;
+  }
+  .guide-table tbody tr:nth-child(even) {
+    background: #f6f7f2;
+  }
+  .guide-table tbody tr + tr td {
+    border-top: 1px solid hsl(var(--foreground) / 0.15);
+  }
+  .guide-table th a,
+  .guide-table th sup a {
+    color: #fff !important;
+  }
+}
