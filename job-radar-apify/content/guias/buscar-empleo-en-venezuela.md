@@ -5,12 +5,12 @@ titulo_seo: Empleos en Venezuela: dónde y cómo buscar trabajo
 descripcion: Dónde buscar empleo en Venezuela: ciudades con más vacantes, cargos más publicados, trabajo remoto, documentos y señales de estafa, con datos propios.
 autor: Equipo de BuscoTrabajo
 autor_tipo: Organization
-publicada:
-actualizada:
+publicada: 2026-12-29
+actualizada: 2026-12-29
 etiquetas: venezuela, buscar-empleo, remoto, ofertas-falsas
-revision_propietario: pendiente
-revisado_por:
-fecha_revision:
+revision_propietario: aprobada
+revisado_por: Equipo de BuscoTrabajo
+fecha_revision: 2026-12-11
 cta_vacantes: /empleos/caracas
 cta_texto: Revisa las ofertas activas en Caracas, la ciudad con más vacantes
 pais: VE

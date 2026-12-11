@@ -5,12 +5,12 @@ titulo_seo: Trabajar en Colombia siendo venezolano: PPT y visas
 descripcion: Guía 2026 para venezolanos: qué documentos te permiten trabajar en Colombia (PPT, PEP-Tutor, visas), tus derechos laborales y cómo evitar estafas.
 autor: Equipo de BuscoTrabajo
 autor_tipo: Organization
-publicada:
-actualizada:
+publicada: 2026-12-29
+actualizada: 2026-12-29
 etiquetas: buscar-empleo, contratos, ofertas-falsas
-revision_propietario: pendiente
-revisado_por:
-fecha_revision:
+revision_propietario: aprobada
+revisado_por: Equipo de BuscoTrabajo
+fecha_revision: 2026-12-11
 cta_vacantes: /empleos/bogota
 cta_texto: Mira las vacantes activas en Bogotá
 ---

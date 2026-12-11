@@ -5,12 +5,12 @@ titulo_seo: Derechos laborales en Venezuela: guía LOTTT
 descripcion: Jornada, vacaciones, bono vacacional, utilidades, prestaciones sociales (art. 142), estabilidad y dónde reclamar en Venezuela, con el artículo exacto de la LOTTT.
 autor: Equipo de BuscoTrabajo
 autor_tipo: Organization
-publicada:
-actualizada:
+publicada: 2026-12-29
+actualizada: 2026-12-29
 etiquetas: venezuela, contratos, prestaciones
-revision_propietario: pendiente
-revisado_por:
-fecha_revision:
+revision_propietario: aprobada
+revisado_por: Equipo de BuscoTrabajo
+fecha_revision: 2026-12-11
 cta_vacantes: /empleos/caracas
 cta_texto: Mira las vacantes activas en Caracas y compara sus condiciones
 pais: VE
