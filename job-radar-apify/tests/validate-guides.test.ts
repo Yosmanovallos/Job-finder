@@ -464,7 +464,7 @@ test("F7 sections get unique anchors and a table of contents from three on", () 
   const outlined = guide({ extraBody: extra });
   assert.deepEqual(guideOutline(outlined).map((item) => item.id), ["que-dice-la-norma", "cuanto-dura", "cuanto-dura-2", "fuentes-y-mas"]);
   const html = renderGuideBodyHtml(outlined);
-  assert.match(html, /^<nav class="guide-toc" aria-labelledby="guia-indice"><p id="guia-indice">En esta guía<\/p><ol><li><a href="#que-dice-la-norma">/);
+  assert.match(html, /^<details class="guide-toc"><summary id="guia-indice">En esta guía<\/summary><nav aria-labelledby="guia-indice"><ol><li><a href="#que-dice-la-norma">/);
   assert.match(html, /<h2 id="cuanto-dura-2">Cuánto dura<\/h2>/);
   assert.doesNotMatch(renderGuideBodyHtml(guide()), /guide-toc/, "one section: no table of contents");
 });

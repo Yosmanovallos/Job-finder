@@ -642,8 +642,10 @@ export function renderGuideBodyHtml(guide: Guide): string {
     return `<li id="fuente-${index + 1}"><a href="${escapeHtml(source.url)}" rel="noopener" target="_blank">${escapeHtml(source.label)}</a>${note}</li>`;
   }).join("");
   const toc = outline.length >= MIN_OUTLINE_SECTIONS
-    ? `<nav class="guide-toc" aria-labelledby="guia-indice"><p id="guia-indice">En esta guía</p><ol>` +
-      outline.map((item) => `<li><a href="#${item.id}">${escapeHtml(item.text)}</a></li>`).join("") + `</ol></nav>\n`
+    // Collapsed by default so a phone reaches the text first; the page opens
+    // it on wide screens, where it sits in the side column.
+    ? `<details class="guide-toc"><summary id="guia-indice">En esta guía</summary><nav aria-labelledby="guia-indice"><ol>` +
+      outline.map((item) => `<li><a href="#${item.id}">${escapeHtml(item.text)}</a></li>`).join("") + `</ol></nav></details>\n`
     : "";
   return `${toc}<div class="guide-body">\n${body}\n<section aria-labelledby="guia-fuentes"><h2 id="guia-fuentes">Fuentes</h2><ol>${sources}</ol></section></div>`;
 }

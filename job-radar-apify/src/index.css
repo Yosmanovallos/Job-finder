@@ -480,14 +480,14 @@
     font-size: 15px;
     line-height: 1.45;
   }
-  .guide-toc > p {
-    margin: 0 0 0.5rem !important;
+  .guide-toc > summary {
+    cursor: pointer;
     font-family: var(--font-heading);
     font-weight: 700;
     font-size: 17px;
   }
   .guide-toc ol {
-    margin: 0 !important;
+    margin: 0.5rem 0 0 !important;
     padding-left: 1.25rem !important;
   }
   .guide-toc li {
@@ -513,6 +513,19 @@
       top: 6rem;
       max-height: calc(100vh - 8rem);
       overflow-y: auto;
+    }
+    /* The table of contents ships as a closed <details> so phones reach the
+       text first; in the side column it is always shown. */
+    .guide-article .guide-toc::details-content {
+      content-visibility: visible;
+      height: auto;
+    }
+    .guide-article .guide-toc > summary {
+      pointer-events: none;
+      list-style: none;
+    }
+    .guide-article .guide-toc > summary::-webkit-details-marker {
+      display: none;
     }
     .guide-article .guide-body {
       grid-column: 1;
