@@ -4,6 +4,7 @@ import { gotScraping } from "got-scraping";
 import { fileURLToPath } from "url";
 import { htmlEntities, extractStructuredFromHtml, mapEmploymentTypeTag } from "./utils.js";
 import { toCountryCodes } from "./lib/country-codes.js";
+import { extractExplicitCountriesFromLocation } from "./lib/google-job-readiness.js";
 import { saveRunToCache } from "./cache-manager.js";
 import type { CreatePageParameters } from "@notionhq/client";
 import { FetchBlockedError } from "./engine/resilient-fetch.js";
@@ -999,11 +1000,14 @@ export async function scrapeRemoteOK(): Promise<Job[]> {
       const { description, requirements } = extractStructuredFromHtml(item.description || "");
       const tags: string[] = Array.isArray(item.tags) ? item.tags.filter((t: unknown) => typeof t === "string") : [];
 
+      const rawLocation = htmlEntities(item.location || "Remote");
+      const applicantCountries = extractExplicitCountriesFromLocation(rawLocation);
+
       jobs.push({
         jobId: String(item.id),
         title: htmlEntities(item.position),
         company: htmlEntities(item.company || "Confidencial"),
-        location: htmlEntities(item.location || "Remote"),
+        location: rawLocation,
         url: item.url,
         dateText: "Reciente",
         source: "RemoteOK",
@@ -1029,7 +1033,9 @@ export async function scrapeRemoteOK(): Promise<Job[]> {
         // salary, or every unspecified listing would show a fabricated
         // "$0 – $0" badge.
         salaryMin: typeof item.salary_min === "number" && item.salary_min > 0 ? item.salary_min : undefined,
-        salaryMax: typeof item.salary_max === "number" && item.salary_max > 0 ? item.salary_max : undefined
+        salaryMax: typeof item.salary_max === "number" && item.salary_max > 0 ? item.salary_max : undefined,
+        remoteType: "fully_remote",
+        applicantCountries: applicantCountries.length > 0 ? applicantCountries : undefined
       });
     }
   } catch (error) {
@@ -1097,11 +1103,14 @@ export async function scrapeRemotive(): Promise<Job[]> {
       const { description, requirements } = extractStructuredFromHtml(item.description || "");
       const tags: string[] = Array.isArray(item.tags) ? item.tags.filter((t: unknown) => typeof t === "string") : [];
 
+      const rawLocation = htmlEntities(item.candidate_required_location || "Remote");
+      const applicantCountries = extractExplicitCountriesFromLocation(rawLocation);
+
       jobs.push({
         jobId: String(item.id),
         title: htmlEntities(item.title),
         company: htmlEntities(item.company_name || "Confidencial"),
-        location: htmlEntities(item.candidate_required_location || "Remote"),
+        location: rawLocation,
         url: item.url,
         dateText: "Reciente",
         source: "Remotive",
@@ -1123,7 +1132,9 @@ export async function scrapeRemotive(): Promise<Job[]> {
         // `salary` here is Remotive's own free-text field (e.g. "OTE $25k -
         // $35k") — no structured min/max is offered, so it's stored as-is
         // rather than parsed into numbers we'd have to guess at.
-        salaryRaw: typeof item.salary === "string" && item.salary.trim() ? item.salary.trim() : undefined
+        salaryRaw: typeof item.salary === "string" && item.salary.trim() ? item.salary.trim() : undefined,
+        remoteType: "fully_remote",
+        applicantCountries: applicantCountries.length > 0 ? applicantCountries : undefined
       });
     }
   } catch (error) {

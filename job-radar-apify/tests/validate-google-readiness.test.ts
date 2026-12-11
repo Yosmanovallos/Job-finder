@@ -6,7 +6,13 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { evaluateGoogleJobReadiness, isGoogleReadyNow, type ReadinessInput } from "../src/lib/google-job-readiness.js";
+import {
+  evaluateGoogleJobReadiness,
+  extractExplicitCountriesFromLocation,
+  isGoogleReadyNow,
+  resolveGoogleLocation,
+  type ReadinessInput
+} from "../src/lib/google-job-readiness.js";
 import { assessDescription } from "../src/lib/job-description-quality.js";
 import {
   buildJobPageBody,
@@ -424,4 +430,55 @@ test("JSON-LD parser: TELECOMMUTE next to a place of work is not evidence of rem
     assert.deepEqual(detail.applicantCountries, ["CO"]);
   }
   assert.equal(extractFullJobPosting(posting({}))?.location, "Remoto");
+});
+
+test("remote readiness: extracts explicit source-stated countries from location when applicantCountries is absent", () => {
+  assert.deepEqual(extractExplicitCountriesFromLocation("Remoto, Colombia"), ["CO"]);
+  assert.deepEqual(extractExplicitCountriesFromLocation("Remote - Colombia / Venezuela"), ["CO", "VE"]);
+  assert.deepEqual(extractExplicitCountriesFromLocation("Remote (Costa Rica)"), ["CR"]);
+  assert.deepEqual(extractExplicitCountriesFromLocation("Worldwide"), []);
+  assert.deepEqual(extractExplicitCountriesFromLocation("LATAM"), []);
+
+  // Explicitly stated country in remote location passes and emits TELECOMMUTE.
+  const coRemote = asStoredPage(base({ location: "Remoto, Colombia", country: "CO", remoteType: "fully_remote", applicantCountries: [] }));
+  assert.equal(isGoogleEligiblePage(coRemote), true);
+  const coPosting = buildJobPosting(coRemote) as PostingShape;
+  assert.equal(coPosting.jobLocationType, "TELECOMMUTE");
+  assert.deepEqual(
+    coPosting.applicantLocationRequirements?.map((c) => c.name),
+    ["Colombia"]
+  );
+
+  // Multi-country remote location passes with all valid ISO-2 countries.
+  const multi = resolveGoogleLocation({
+    location: "Remote - Colombia / Venezuela",
+    country: "CO",
+    remoteType: "fully_remote",
+    applicantCountries: []
+  });
+  assert.deepEqual(multi, { location: { kind: "remote", countries: ["CO", "VE"] }, reason: null });
+
+  // Explicit applicantCountries array takes precedence over location text.
+  const explicitArray = resolveGoogleLocation({
+    location: "Remoto, Colombia",
+    country: "CO",
+    remoteType: "fully_remote",
+    applicantCountries: ["MX"]
+  });
+  assert.deepEqual(explicitArray, { location: { kind: "remote", countries: ["MX"] }, reason: null });
+
+  // Invariant: jobs.country alone is NEVER guessed as applicant eligibility when location lacks a country.
+  const unstatedRemote = evaluateGoogleJobReadiness(
+    base({ location: "Remoto", country: "CO", remoteType: "fully_remote", applicantCountries: [] }),
+    NOW
+  );
+  assert.equal(unstatedRemote.ready, false);
+  assert.ok(unstatedRemote.reasons.includes("INVALID_REMOTE_LOCATION"));
+
+  const worldwide = evaluateGoogleJobReadiness(
+    base({ location: "Worldwide", country: "CO", remoteType: "fully_remote", applicantCountries: [] }),
+    NOW
+  );
+  assert.equal(worldwide.ready, false);
+  assert.ok(worldwide.reasons.includes("INVALID_REMOTE_LOCATION"));
 });
