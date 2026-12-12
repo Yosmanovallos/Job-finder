@@ -32,6 +32,7 @@ function getExploreLinks(isVenezuela: boolean): FooterLink[] {
     { label: "Empleos", href: isVenezuela ? "/ve/empleos" : "/empleos", icon: <svg {...iconProps} stroke="#9c7518"><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2" /></svg> },
     { label: "Empresas", href: isVenezuela ? "/ve/empresas" : "/empresas", icon: <svg {...iconProps} stroke="#9c7518"><path d="M3 21h18M5 21V7l7-4 7 4v14" /></svg> },
     { label: "Informes", href: "/informes", icon: <svg {...iconProps} stroke="#9c7518"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg> },
+    { label: "Para empresas", href: "/para-empresas", icon: <svg {...iconProps} stroke="#9c7518"><rect x="4" y="7" width="16" height="13" rx="2" /><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M4 13h16" /></svg> },
     // /guias only while GUIDES_ENABLED is on (adsense-readiness F3): never a link to a 404.
     // Guides cover Colombia only; keep them off Venezuela routes.
     ...(!isVenezuela && GUIDES_ENABLED
@@ -44,6 +45,8 @@ function getExploreLinks(isVenezuela: boolean): FooterLink[] {
   ];
 }
 
+// At most 7 links per column: a column of 8 or more bare links reads as a
+// keyword list to the AdSense audit (SP-6), so /para-empresas sits in Explorar.
 function getAboutLinks(): FooterLink[] {
   return [
     { label: "Cómo funciona", href: "/como-funciona", icon: <svg {...iconProps} stroke="#9c7518"><circle cx="12" cy="12" r="9" /><path d="M10 8l6 4-6 4z" /></svg> },
@@ -51,7 +54,6 @@ function getAboutLinks(): FooterLink[] {
     { label: "Metodología", href: "/metodologia", icon: <svg {...iconProps} stroke="#9c7518"><path d="M4 6h16M4 12h10M4 18h6" /><path d="M17 15l2 2 3-4" /></svg> },
     { label: "Acerca de", href: "/about", icon: <svg {...iconProps} stroke="#9c7518"><circle cx="12" cy="12" r="9" /><path d="M12 8h.01M11 12h1v4h1" /></svg> },
     { label: "API y agentes", href: "/docs", icon: <svg {...iconProps} stroke="#9c7518"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3" /></svg> },
-    { label: "Para empresas", href: "/para-empresas", icon: <svg {...iconProps} stroke="#9c7518"><rect x="4" y="7" width="16" height="13" rx="2" /><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M4 13h16" /></svg> },
     { label: "Opiniones y ayuda", href: "/opiniones", icon: <svg {...iconProps} stroke="#9c7518"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z" /></svg> },
     { label: "Contacto", href: "/contact", icon: <svg {...iconProps} stroke="#9c7518"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg> }
   ];
