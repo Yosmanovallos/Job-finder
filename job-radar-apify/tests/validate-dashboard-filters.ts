@@ -4,7 +4,7 @@ import type { FilterState } from '../src/components/FilterBar.js';
 import { applyJobFilters } from '../src/lib/job-filters.js';
 
 const defaultFilters: FilterState = {
-  search: '', sources: [], modality: 'all', freshness: 'all', savedOnly: false,
+  search: '', sources: [], modality: 'all', freshness: 'all', experience: 'all', savedOnly: false,
   appliedOnly: false, selectedRoles: [], cities: [], company: ''
 };
 

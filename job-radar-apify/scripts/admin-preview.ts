@@ -157,6 +157,12 @@ async function seed(client: pg.Client): Promise<void> {
      ('problem', 'busqueda', 'Mensaje de prueba: la búsqueda no encontró resultados para mi ciudad.', '/dashboard', 'pending', NOW() - INTERVAL '5 hours'),
      ('problem', 'vacante', 'Mensaje de prueba: el enlace de una vacante estaba caído.', '/empleos/demo', 'resolved', NOW() - INTERVAL '4 days')`
   );
+  // A report sent from a signed-in account: the panel offers «Responder».
+  await client.query(
+    `INSERT INTO site_feedback (kind, category, message, status, created_at, user_id)
+     SELECT 'problem', 'otro', 'Mensaje de prueba: ¿pueden agregar un filtro de experiencia?', 'pending', NOW() - INTERVAL '2 hours', id
+       FROM users ORDER BY created_at DESC LIMIT 1`
+  );
   await client.query(
     `INSERT INTO scrape_runs (workflow, trigger, status, reason, started_at, country) VALUES
      ('scrape-tick', 'test-preview', 'success', NULL, NOW() - INTERVAL '1 hour', 'CO'),

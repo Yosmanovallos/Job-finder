@@ -11,12 +11,14 @@ import {
   readSignups,
   type Country
 } from "../../db/admin-panel-repository.js";
+import { setFeedbackReply, TEAM_REPLY_MAX } from "../../db/site-feedback-repository.js";
 
 // Owner admin panel: GET /admin[/...] (the SPA shell) and GET /api/panel/*.
 // See src/lib/admin-access.ts for who gets in. Off = real 404 for all of it.
 // Never cached, never indexed, never in the sitemap, OpenAPI, llms.txt or
-// any agent surface. Read-only: every endpoint is a GET over
-// src/db/admin-panel-repository.ts.
+// any agent surface. Read-only except one write: POST
+// /api/panel/feedback-reply, the owner's reply to a problem report
+// (site_feedback.team_reply), which the sender reads in /cuenta.
 
 export interface AdminPanelContext {
   pathname: string;
@@ -36,6 +38,42 @@ const ALLOWED_DAYS = new Set([7, 30, 90]);
 /** Same id as index.html's gtag config. */
 export const GA_MEASUREMENT_ID = "G-QV1E0K4KZF";
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REPLY_PATH = "/api/panel/feedback-reply";
+const REPLY_BODY_MAX_BYTES = 8 * 1024;
+
+function readBody(req: IncomingMessage, maxBytes: number): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        resolve(null);
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+/** { id, reply } of POST /api/panel/feedback-reply, or an error message. */
+export function parseReplyBody(text: string): { id: string; reply: string } | { error: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text || "{}");
+  } catch {
+    return { error: "JSON inválido" };
+  }
+  const { id, reply } = (parsed ?? {}) as { id?: unknown; reply?: unknown };
+  if (typeof id !== "string" || !UUID.test(id)) return { error: "Mensaje inválido" };
+  if (typeof reply !== "string") return { error: "Respuesta inválida" };
+  if (reply.trim().length > TEAM_REPLY_MAX) return { error: `Máximo ${TEAM_REPLY_MAX} caracteres` };
+  return { id, reply };
+}
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", ...PRIVATE_HEADERS });
@@ -71,7 +109,8 @@ async function isOwner(req: IncomingMessage, ctx: AdminPanelContext): Promise<bo
 export async function handleAdminPanelRoute(req: IncomingMessage, res: ServerResponse, ctx: AdminPanelContext): Promise<boolean> {
   const { pathname, method, parsedUrl } = ctx;
   if (!isAdminPanelPath(pathname) || !adminPanelEnabled()) return false;
-  if (method !== "GET" && method !== "HEAD") {
+  const isReply = pathname === REPLY_PATH && method === "POST";
+  if (method !== "GET" && method !== "HEAD" && !isReply) {
     notFound(res);
     return true;
   }
@@ -91,6 +130,31 @@ export async function handleAdminPanelRoute(req: IncomingMessage, res: ServerRes
 
   if (!(await isOwner(req, ctx))) {
     notFound(res);
+    return true;
+  }
+
+  if (isReply) {
+    if (!String(req.headers["content-type"] || "").toLowerCase().startsWith("application/json")) {
+      sendJson(res, 415, { error: "Formato no soportado" });
+      return true;
+    }
+    try {
+      const text = await readBody(req, REPLY_BODY_MAX_BYTES);
+      if (text === null) {
+        sendJson(res, 413, { error: "Respuesta demasiado larga" });
+        return true;
+      }
+      const body = parseReplyBody(text);
+      if ("error" in body) {
+        sendJson(res, 400, { error: body.error });
+        return true;
+      }
+      const result = await setFeedbackReply(body.id, body.reply);
+      sendJson(res, result === "saved" ? 200 : 404, result === "saved" ? { ok: true } : { error: "No encontrado" });
+    } catch (error) {
+      console.error(`[admin-panel] respuesta fallida: ${(error as Error)?.message || String(error)}`);
+      sendJson(res, 503, { error: "No se pudo guardar la respuesta" });
+    }
     return true;
   }
 

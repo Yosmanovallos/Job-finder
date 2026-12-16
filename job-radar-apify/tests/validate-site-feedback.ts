@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
 import { pool } from "../src/db/client.js";
-import { insertFeedback, listPublishedOpinions } from "../src/db/site-feedback-repository.js";
+import { insertFeedback, listOwnFeedback, listPublishedOpinions, setFeedbackReply } from "../src/db/site-feedback-repository.js";
 
 // "Opiniones y ayuda" (schema.sql's site-feedback block,
 // scripts/migrate-site-feedback.ts). The code ships before the table
@@ -197,6 +197,40 @@ async function main() {
     assert.deepEqual(opinions.map((o) => [o.displayName, o.teamReply, o.rating]), [["Ana P.", "Gracias.", 5], ["Luis P.", null, 2]]);
     assert.deepEqual(summary, { count: 2, average: 3.5, distribution: [1, 0, 0, 1, 0] });
     console.log("✅ [PASSED] /opiniones: solo opiniones con cuenta, promedio 3,5, texto escapado, reportes privados, /ve 404.");
+
+    // 7b. «Mis mensajes» and the owner's reply (2026-12-16): an account sees
+    // only its own rows; a reply resolves the report, an empty one reopens
+    // it; opinions are never answered from here; the API needs a session.
+    const ownReport = (message: string) => ({
+      kind: "problem" as const,
+      category: "otro",
+      message,
+      rating: 4,
+      displayName: null,
+      city: null,
+      pagePath: null,
+      search: null
+    });
+    await insertFeedback(ownReport(`${MARK}: quiero un filtro de experiencia`), null, USER_A);
+    await insertFeedback(ownReport(`${MARK}: reporte de otra cuenta`), null, USER_B);
+    await insertFeedback(ownReport(`${MARK}: reporte anónimo`), null, null);
+    const reportId = (await pool.query<{ id: string }>(`SELECT id::text AS id FROM site_feedback WHERE message = $1`, [`${MARK}: quiero un filtro de experiencia`])).rows[0].id;
+    assert.equal(await setFeedbackReply(reportId, "  Ya está el filtro «Para empezar».  "), "saved");
+    const mine = await listOwnFeedback(USER_A);
+    assert.deepEqual(mine.map((m) => [m.kind, m.message]).sort(), [["opinion", `${MARK}: <b>me ahorra tiempo</b>`], ["problem", `${MARK}: quiero un filtro de experiencia`]]);
+    const answered = mine.find((m) => m.id === reportId)!;
+    assert.deepEqual([answered.status, answered.teamReply], ["resolved", "Ya está el filtro «Para empezar»."]);
+    assert.ok(!(await listOwnFeedback(USER_B)).some((m) => m.id === reportId), "otra cuenta no ve el mensaje");
+    assert.equal(await setFeedbackReply(reportId, "   "), "saved");
+    const reopened = await pool.query(`SELECT status, team_reply FROM site_feedback WHERE id = $1`, [reportId]);
+    assert.deepEqual(reopened.rows[0], { status: "pending", team_reply: null }, "respuesta vacía la reabre");
+    const opinionId = (await pool.query<{ id: string }>(`SELECT id::text AS id FROM site_feedback WHERE user_id = $1 AND kind = 'opinion'`, [USER_A])).rows[0].id;
+    assert.equal(await setFeedbackReply(opinionId, "x"), "not-found", "las opiniones no se responden desde el panel");
+    assert.equal(await setFeedbackReply("00000000-0000-4000-8000-000000000000", "x"), "not-found");
+    const anonymousApi = await fetch(`${BASE_URL}/api/me/feedback`);
+    assert.equal(anonymousApi.status, 401);
+    assert.equal(anonymousApi.headers.get("cache-control"), "private, no-store");
+    console.log("✅ [PASSED] Mis mensajes: solo los propios; responder resuelve, vacío reabre; opiniones intactas; API exige sesión.");
 
     // 8. Deleting an account deletes its opinion (Ley 1581).
     await pool.query(`DELETE FROM users WHERE id = $1`, [USER_B]);

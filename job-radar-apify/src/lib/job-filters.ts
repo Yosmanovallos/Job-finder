@@ -11,6 +11,7 @@ import {
 } from "./job-search-intent.js";
 import { classifyModality, isFreelanceProject, modalityForFilter } from "./job-modality.js";
 import type { ScheduleIntent } from "./job-schedule.js";
+import { isParaEmpezar, type ExperienceFilter } from "./job-entry-level.js";
 
 // Shared between the server (GET /api/jobs, so a 10k+ job corpus is filtered
 // before it's ever serialized to the browser) and, previously, the client —
@@ -205,6 +206,9 @@ export interface JobFilterParams {
   // explicit title phrases of job-schedule.ts.
   schedule?: ScheduleIntent;
   googleReady?: boolean;
+  // Dashboard "Experiencia" filter (job-entry-level.ts), from the
+  // whitelisted ?experience= parameter of GET /api/jobs.
+  experienceLevel?: ExperienceFilter;
 }
 
 const normalizeText = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -362,6 +366,10 @@ export function applyJobFilters(jobs: Job[], filters: JobFilterParams): Job[] {
   if (filters.country) {
     const wanted = filters.country.toUpperCase();
     result = result.filter((j) => j.country == null || j.country === wanted);
+  }
+
+  if (filters.experienceLevel === "para-empezar") {
+    result = result.filter((j) => isParaEmpezar({ title: j.title, description: j.description }));
   }
 
   return result;

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+import { parseReplyBody } from "../src/server/routes/admin-panel.js";
 import {
   adminPanelEnabled,
   adminPreviewToken,
@@ -69,12 +70,16 @@ test("panel paths are /admin and /api/panel/* only", () => {
   for (const p of ["/administrador", "/api/admin/runs", "/api/panelx", "/empresas/admin", "/"]) assert.equal(isAdminPanelPath(p), false, p);
 });
 
-test("the panel is read-only and stays out of public surfaces", () => {
+test("the panel reads only, except the owner's reply to a report, and stays out of public surfaces", () => {
   const repo = read("src/db/admin-panel-repository.ts");
   assert.match(repo, /BEGIN READ ONLY/);
   assert.doesNotMatch(repo, /\b(INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP)\b/, "no write statement in the panel's queries");
   const route = read("src/server/routes/admin-panel.ts");
-  assert.doesNotMatch(route, /method === "POST"|method === "PUT"|method === "DELETE"/);
+  // The one write (owner decision 2026-12-16): POST /api/panel/feedback-reply.
+  assert.equal((route.match(/method === "POST"/g) || []).length, 1, "a single POST");
+  assert.match(route, /pathname === REPLY_PATH && method === "POST"/);
+  assert.match(route, /const REPLY_PATH = "\/api\/panel\/feedback-reply";/);
+  assert.doesNotMatch(route, /method === "PUT"|method === "DELETE"|method === "PATCH"/);
   for (const file of ["src/lib/agent-readiness.ts", "src/server/routes/agent-readiness.ts"]) {
     if (fs.existsSync(path.join(ROOT, file))) assert.doesNotMatch(read(file), /\/api\/panel|"\/admin"/, file);
   }
@@ -240,4 +245,15 @@ test("measurement sync stays out of the web server and writes only on --execute"
   assert.match(block, /ENABLE ROW LEVEL SECURITY[\s\S]*REVOKE ALL ON measurement_snapshots FROM anon, authenticated/);
   assert.match(block, /REVOKE ALL ON measurement_sources FROM anon, authenticated/);
   assert.ok(!/ALTER TABLE (?!measurement_)|DROP |DELETE |UPDATE /i.test(block), "solo aditivo");
+});
+
+// POST /api/panel/feedback-reply body (the panel's only write).
+
+test("feedback reply body: uuid id and a bounded string only", () => {
+  const id = "b93d436f-124b-4cc9-841a-67a48d39f6cc";
+  assert.deepEqual(parseReplyBody(JSON.stringify({ id, reply: "Gracias" })), { id, reply: "Gracias" });
+  assert.deepEqual(parseReplyBody(JSON.stringify({ id, reply: "" })), { id, reply: "" });
+  for (const bad of ["{", JSON.stringify({ id: "1 OR 1=1", reply: "x" }), JSON.stringify({ id }), JSON.stringify({ id, reply: 5 }), JSON.stringify({ id, reply: "x".repeat(1001) })]) {
+    assert.ok("error" in parseReplyBody(bad), bad);
+  }
 });

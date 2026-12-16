@@ -10,6 +10,8 @@ export interface FilterState {
   sources: string[];
   modality: string;
   freshness: string;
+  // "all" or "para-empezar" (job-entry-level.ts).
+  experience: string;
   savedOnly: boolean;
   appliedOnly: boolean;
   selectedRoles: string[];
@@ -25,6 +27,7 @@ export const EMPTY_FILTERS: FilterState = {
   sources: [],
   modality: "all",
   freshness: "all",
+  experience: "all",
   savedOnly: false,
   appliedOnly: false,
   selectedRoles: [],
@@ -159,6 +162,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     filters.cities.length > 0 ||
     filters.modality !== "all" ||
     filters.freshness !== "all" ||
+    filters.experience !== "all" ||
     filters.selectedRoles.length > 0 ||
     filters.savedOnly ||
     filters.appliedOnly ||
@@ -202,6 +206,16 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             <RadioRow id="freshness-48h" value="48h" label="Últimas 48 horas" />
             <RadioRow id="freshness-7d" value="7d" label="Última semana" />
           </RadioGroup>
+        </FilterSection>
+
+        <FilterSection title="Experiencia">
+          <RadioGroup value={filters.experience} onValueChange={(v) => update({ experience: v })}>
+            <RadioRow id="experience-all" value="all" label="Cualquiera" />
+            <RadioRow id="experience-para-empezar" value="para-empezar" label="Para empezar" />
+          </RadioGroup>
+          <p className="mt-2 text-[11px] leading-snug text-ink-faint">
+            Sin experiencia, junior, práctica o aprendiz, según el título o la descripción de la vacante.
+          </p>
         </FilterSection>
 
         <FilterSection title="Modalidad">

@@ -14,6 +14,8 @@ import { renderIntentAnswerHtml } from "../src/lib/intent-pages.js";
 import { SITE_URL } from "../src/lib/job-seo.js";
 import { sqlSchedule, type ScheduleIntent } from "../src/lib/job-schedule.js";
 import { EXPERIENCE_CASES } from "./fixtures/experience-cases.js";
+import { ENTRY_LEVEL_CASES } from "./fixtures/entry-level-cases.js";
+import { sqlParaEmpezar } from "../src/lib/job-entry-level.js";
 import { SCHEDULE_CASES } from "./fixtures/schedule-cases.js";
 
 dotenv.config();
@@ -45,6 +47,18 @@ async function sqlParity(): Promise<void> {
     }
   }
   check(mismatches === 0, `SQL y memoria coinciden en los ${EXPERIENCE_CASES.length} casos del fixture compartido.`, `${mismatches} casos difieren.`);
+
+  console.log("\n--- Para empezar: clasificador SQL = memoria ---\n");
+  const entryPredicate = sqlParaEmpezar("$1::text", "$2::text");
+  let entryMismatches = 0;
+  for (const c of ENTRY_LEVEL_CASES) {
+    const { rows } = await pool.query<{ hit: boolean }>(`SELECT ${entryPredicate} AS hit`, [c.title, c.description]);
+    if (rows[0].hit !== c.paraEmpezar) {
+      entryMismatches++;
+      console.error(`   SQL ≠ esperado en «${c.note}»: ${c.title} | ${c.description}`);
+    }
+  }
+  check(entryMismatches === 0, `SQL y memoria coinciden en los ${ENTRY_LEVEL_CASES.length} casos de «Para empezar».`, `${entryMismatches} casos difieren.`);
 
   console.log("\n--- SIW-011: clasificador de jornada SQL = memoria ---\n");
   let scheduleMismatches = 0;

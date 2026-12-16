@@ -23,6 +23,7 @@ import { initialDetailStatus, refreshGoogleReadinessInTransaction } from "./job-
 import { sourceSupportsDetail } from "../sources/detail-capability.js";
 import { seoReadySql } from "../lib/google-job-readiness.js";
 import { experienceForFilter, sqlSinExperiencia } from "../lib/job-experience.js";
+import { sqlTitleIsEntryLevel } from "../lib/job-entry-level.js";
 import { scheduleForFilter, sqlSchedule } from "../lib/job-schedule.js";
 import { INTENT_PAGE_CACHE_ENTRIES } from "../lib/intent-pages.js";
 import { liveJobSql } from "../lib/job-freshness.js";
@@ -959,8 +960,22 @@ function buildJobWhere(filters: JobFilterParams, sql: SqlParts): string[] {
     ];
     where.push(`EXISTS (SELECT 1 FROM jobs intent_row WHERE intent_row.id = canonical.id AND ${checks.join(" AND ")})`);
   }
+
+  // Dashboard "Para empezar" (job-entry-level.ts): the title test runs on
+  // the canonical row; only rows whose title doesn't settle it pay one
+  // primary-key probe for the description, like the intent filter above.
+  // It names canonical.id, so the search_hits prefilter of queryJobsPage
+  // (plain jobs rows) leaves it out: CANONICAL_ONLY marks it.
+  if (filters.experienceLevel === "para-empezar") {
+    where.push(
+      `${CANONICAL_ONLY}(${sqlTitleIsEntryLevel("title")} OR EXISTS (SELECT 1 FROM jobs entry_row WHERE entry_row.id = canonical.id AND ${sqlSinExperiencia("entry_row.title", "entry_row.description")}))`
+    );
+  }
   return where;
 }
+
+/** Marks a predicate that only makes sense on the canonical CTE. */
+const CANONICAL_ONLY = "/* canonical-only */ ";
 
 /**
  * Filters, counts and paginates in Postgres. Only the requested page enters
@@ -1117,7 +1132,10 @@ async function queryJobsPage(options: JobsPageOptions, narrowSearch = true): Pro
   // Searches only: the dashboard, warmup, category and company pages keep
   // their exact previous SQL.
   const live = `is_active = TRUE AND ${liveJobSql()}`;
-  const narrowToMatches = narrowSearch && Boolean(filters.search?.trim()) && where.length > 0;
+  // search_hits reads plain jobs rows: canonical-only predicates stay out of
+  // it (it only narrows; the full WHERE still runs on the canonical rows).
+  const rowWhere = where.filter((predicate) => !predicate.startsWith(CANONICAL_ONLY));
+  const narrowToMatches = narrowSearch && Boolean(filters.search?.trim()) && rowWhere.length > 0;
   const groupKey = vacancyGroupKeySql();
   const sourceWhere = narrowToMatches
     ? `${live} AND ((SELECT COUNT(*) FROM search_hits) > ${SEARCH_NARROW_MAX_HITS} ` +
@@ -1126,7 +1144,7 @@ async function queryJobsPage(options: JobsPageOptions, narrowSearch = true): Pro
 
   const result = await pool.query(
     `WITH ${narrowToMatches ? `search_hits (identity_title, identity_company, identity_instance) AS MATERIALIZED (
-       SELECT ${groupKey} FROM jobs WHERE ${live} AND ${where.join(" AND ")}
+       SELECT ${groupKey} FROM jobs WHERE ${live} AND ${rowWhere.join(" AND ")}
        LIMIT ${SEARCH_NARROW_MAX_HITS + 1}
      ), ` : ""}canonical AS MATERIALIZED (
        SELECT DISTINCT ON (${VACANCY_IDENTITY_KEYS})
