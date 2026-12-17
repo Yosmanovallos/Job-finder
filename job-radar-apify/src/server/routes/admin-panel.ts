@@ -60,19 +60,20 @@ function readBody(req: IncomingMessage, maxBytes: number): Promise<string | null
   });
 }
 
-/** { id, reply } of POST /api/panel/feedback-reply, or an error message. */
-export function parseReplyBody(text: string): { id: string; reply: string } | { error: string } {
+/** { id, reply, public } of POST /api/panel/feedback-reply, or an error message. */
+export function parseReplyBody(text: string): { id: string; reply: string; public: boolean } | { error: string } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text || "{}");
   } catch {
     return { error: "JSON inválido" };
   }
-  const { id, reply } = (parsed ?? {}) as { id?: unknown; reply?: unknown };
+  const { id, reply, public: isPublic } = (parsed ?? {}) as { id?: unknown; reply?: unknown; public?: unknown };
   if (typeof id !== "string" || !UUID.test(id)) return { error: "Mensaje inválido" };
   if (typeof reply !== "string") return { error: "Respuesta inválida" };
   if (reply.trim().length > TEAM_REPLY_MAX) return { error: `Máximo ${TEAM_REPLY_MAX} caracteres` };
-  return { id, reply };
+  if (isPublic !== undefined && typeof isPublic !== "boolean") return { error: "Valor inválido" };
+  return { id, reply, public: isPublic === true };
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -149,7 +150,7 @@ export async function handleAdminPanelRoute(req: IncomingMessage, res: ServerRes
         sendJson(res, 400, { error: body.error });
         return true;
       }
-      const result = await setFeedbackReply(body.id, body.reply);
+      const result = await setFeedbackReply(body.id, body.reply, body.public);
       sendJson(res, result === "saved" ? 200 : 404, result === "saved" ? { ok: true } : { error: "No encontrado" });
     } catch (error) {
       console.error(`[admin-panel] respuesta fallida: ${(error as Error)?.message || String(error)}`);

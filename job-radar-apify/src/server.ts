@@ -86,9 +86,9 @@ import {
 } from "./lib/employer-stats.js";
 import { EmployerLeadsUnavailableError, insertEmployerLead } from "./db/employer-leads-repository.js";
 import { employerLeadsEnabled, LEAD_BODY_MAX_BYTES, LEAD_RATE_LIMIT, LEAD_RATE_WINDOW_MS, validateLead } from "./lib/employers-page.js";
-import { getOpinionsSummary, insertFeedback, listOwnFeedback, listPublishedOpinions, SiteFeedbackUnavailableError } from "./db/site-feedback-repository.js";
+import { getOpinionsSummary, insertFeedback, listAnsweredQuestions, listOwnFeedback, listPublishedOpinions, SiteFeedbackUnavailableError } from "./db/site-feedback-repository.js";
 import { FEEDBACK_BODY_MAX_BYTES, FEEDBACK_LIMITS, formatRating, opinionCategoryLabel, publicDisplayName, validateFeedback } from "./lib/site-feedback.js";
-import type { OpinionsSummary, PublishedOpinion } from "./lib/site-feedback.js";
+import type { AnsweredQuestion, OpinionsSummary, PublishedOpinion } from "./lib/site-feedback.js";
 import { SITE_CHANGELOG, formatChangelogDate } from "./lib/site-changelog.js";
 import { wasJobPurged } from "./db/indexing-repository.js";
 import { wasJobArchived } from "./db/job-archive-repository.js";
@@ -287,8 +287,8 @@ const SPA_ROUTES = new Set([
 const FEEDBACK_RATE_LIMIT = 5;
 const FEEDBACK_RATE_WINDOW_MS = 10 * 60 * 1000;
 const OPINIONS_CACHE_TTL_MS = 5 * 60 * 1000;
-type OpinionsPayload = { opinions: PublishedOpinion[]; summary: OpinionsSummary };
-const EMPTY_OPINIONS: OpinionsPayload = { opinions: [], summary: { count: 0, average: null, distribution: [0, 0, 0, 0, 0] } };
+type OpinionsPayload = { opinions: PublishedOpinion[]; summary: OpinionsSummary; questions: AnsweredQuestion[] };
+const EMPTY_OPINIONS: OpinionsPayload = { opinions: [], summary: { count: 0, average: null, distribution: [0, 0, 0, 0, 0] }, questions: [] };
 let opinionsCache: { at: number; value: OpinionsPayload } | null = null;
 
 // Published opinions change only when someone publishes one by hand, so a
@@ -297,8 +297,8 @@ let opinionsCache: { at: number; value: OpinionsPayload } | null = null;
 async function getPublishedOpinionsCached(): Promise<OpinionsPayload> {
   if (opinionsCache && Date.now() - opinionsCache.at < OPINIONS_CACHE_TTL_MS) return opinionsCache.value;
   try {
-    const [opinions, summary] = await Promise.all([listPublishedOpinions(), getOpinionsSummary()]);
-    const value = { opinions, summary };
+    const [opinions, summary, questions] = await Promise.all([listPublishedOpinions(), getOpinionsSummary(), listAnsweredQuestions()]);
+    const value = { opinions, summary, questions };
     opinionsCache = { at: Date.now(), value };
     return value;
   } catch (error) {
@@ -322,7 +322,7 @@ async function opinionsPageSections(): Promise<Array<{ heading: string; paragrap
   } catch {
     payload = EMPTY_OPINIONS;
   }
-  const { opinions, summary } = payload;
+  const { opinions, summary, questions } = payload;
   return [
     {
       heading: "Opiniones publicadas",
@@ -339,6 +339,16 @@ async function opinionsPageSections(): Promise<Array<{ heading: string; paragrap
           ]
         : ["Todavía no hay opiniones publicadas. Puedes escribir la primera desde esta página."]
     },
+    // Answered questions the owner chose to publish, anonymous (no name,
+    // city or stars): only when there is at least one.
+    ...(questions.length
+      ? [
+          {
+            heading: "Preguntas y respuestas",
+            paragraphs: questions.map((q) => `Una persona nos escribió: «${q.message}» Respuesta del equipo: ${q.teamReply}`)
+          }
+        ]
+      : []),
     {
       heading: "Lo que mejoramos",
       paragraphs: SITE_CHANGELOG.slice(0, 6).map((entry) => `${formatChangelogDate(entry.date)}: ${entry.text}`)
