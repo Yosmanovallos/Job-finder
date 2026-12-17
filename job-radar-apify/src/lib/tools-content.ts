@@ -4,6 +4,7 @@
 // same explanation. Amounts in the worked examples come from the
 // calculators themselves, never typed by hand.
 
+import type { DirectAnswer } from "./aeo-direct-answer.js";
 import type { PublicContent } from "./agent-readiness.js";
 import {
   computeLiquidation,
@@ -44,6 +45,8 @@ export interface ToolPage {
   introduction: string[];
   sections: PublicContent["sections"];
   faqs: ReadonlyArray<ToolFaq>;
+  /** Question H2 and 40–60 word answer shown above the calculator. */
+  directAnswer: DirectAnswer;
   sources: LaborSourceKey[];
   /** /guias tags for the «Guías relacionadas» block. */
   guideTags: string[];
@@ -213,6 +216,15 @@ export const LIQUIDATION_TOOL: ToolPage = {
     sourcesSection(["minimumWage", "minimumWageTransitory", "transportAllowance", "laborCode", "severanceInterest", "proportionalVacation", "laborReform", "transportInPrestaciones", "days360"])
   ],
   sources: ["minimumWage", "minimumWageTransitory", "transportAllowance", "laborCode", "severanceInterest", "proportionalVacation", "laborReform", "transportInPrestaciones", "days360"],
+  directAnswer: {
+    question: "¿Cómo calcular la liquidación en Colombia?",
+    answer: "La liquidación en Colombia reúne el salario pendiente, la prima proporcional, las cesantías del año, los intereses de esas cesantías y las vacaciones no disfrutadas. Si te despidieron sin justa causa, también entra la indemnización del artículo 64 del Código Sustantivo del Trabajo. Esta página muestra la fórmula y un ejemplo calculado con los valores oficiales del año.",
+    facts: [
+      { label: `Salario mínimo ${LABOR_VALUES_YEAR}`, value: P(SMMLV) },
+      { label: `Auxilio de transporte ${LABOR_VALUES_YEAR}`, value: P(AUX) },
+      { label: "Intereses sobre cesantías", value: "12 % anual" }
+    ]
+  },
   faqs: [
     {
       question: "¿Qué incluye la liquidación de un contrato de trabajo en Colombia?",
@@ -292,6 +304,16 @@ export const NET_SALARY_TOOL: ToolPage = {
     sourcesSection(["minimumWage", "minimumWageTransitory", "transportAllowance", "health", "healthBase", "pensionRate", "pension", "transportInPrestaciones"])
   ],
   sources: ["minimumWage", "minimumWageTransitory", "transportAllowance", "health", "healthBase", "pensionRate", "pension", "transportInPrestaciones"],
+  directAnswer: {
+    question: "¿Cómo calcular el salario neto en Colombia?",
+    answer: "El salario neto en Colombia es lo que queda después de restar los aportes del trabajador a salud y a pensión. Quien cotiza desde cuatro salarios mínimos también aporta al fondo de solidaridad pensional. Si el salario no supera dos mínimos y no hay teletrabajo, se suma el auxilio de transporte. Esta calculadora no resta la retención en la fuente.",
+    facts: [
+      { label: `Salario mínimo ${LABOR_VALUES_YEAR}`, value: P(SMMLV) },
+      { label: `Auxilio de transporte ${LABOR_VALUES_YEAR}`, value: P(AUX) },
+      { label: "Aporte del trabajador a salud", value: "4 %" },
+      { label: "Aporte del trabajador a pensión", value: "4 %" }
+    ]
+  },
   faqs: [
     {
       question: "¿Cuánto le descuentan al trabajador de salud y pensión en Colombia?",
@@ -356,6 +378,15 @@ export const PRIMA_TOOL: ToolPage = {
     },
     sourcesSection(["minimumWage", "minimumWageTransitory", "transportAllowance", "laborCode", "laborReform", "transportInPrestaciones", "days360"])
   ],
+  directAnswer: {
+    question: "¿Cómo calcular la prima de servicios en Colombia?",
+    answer: "La prima de servicios en Colombia equivale a treinta días de salario por año, pagados en dos mitades: una a más tardar el último día de junio y la otra en los primeros veinte días de diciembre. Si trabajaste una parte del semestre, se paga en proporción a los días. La fórmula está en el artículo 306.",
+    facts: [
+      { label: `Salario mínimo ${LABOR_VALUES_YEAR}`, value: P(SMMLV) },
+      { label: `Auxilio de transporte ${LABOR_VALUES_YEAR}`, value: P(AUX) },
+      { label: "Tope para sumar el auxilio", value: P(2 * SMMLV) }
+    ]
+  },
   faqs: [
     {
       question: "¿Cuál es la fecha límite para pagar la prima de junio y de diciembre en Colombia?",
@@ -419,6 +450,14 @@ export const HOLIDAYS_2027_TOOL: ToolPage = {
     },
     sourcesSection(["holidaysEmiliani", "holidaysChiquinquira", "laborCode", "laborReform"])
   ],
+  directAnswer: {
+    question: "¿Cuántos festivos tiene Colombia en 2027?",
+    answer: `Colombia tiene ${COLOMBIA_HOLIDAYS_2027.length} días festivos oficiales en 2027, contando el 9 de julio que creó la Ley 2578 de 2026 además de los de la Ley 51 de 1983. Si la fecha cae entre semana, la Ley Emiliani traslada varios al lunes. Quien trabaja un festivo tiene un recargo legal sobre la hora ordinaria.`,
+    facts: [
+      { label: "Festivos oficiales en 2027", value: String(COLOMBIA_HOLIDAYS_2027.length) },
+      { label: "De ellos, trasladados a lunes", value: String(COLOMBIA_HOLIDAYS_2027.filter((item) => item.isMondayBridge).length) }
+    ]
+  },
   faqs: [
     {
       question: "¿Cuántos días festivos tiene Colombia en 2027?",
@@ -501,12 +540,17 @@ export function toolJsonLd(tool: ToolPage, origin: string): Record<string, unkno
   };
 }
 
+/** Every question/answer that is visible: the direct answer, then the FAQ list. */
+export function toolVisibleFaqs(tool: ToolPage): ToolFaq[] {
+  return [{ question: tool.directAnswer.question, answer: tool.directAnswer.answer }, ...tool.faqs];
+}
+
 /** FAQPage JSON-LD built strictly from the visible FAQ items of each tool. */
 export function toolFaqJsonLd(tool: ToolPage): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: tool.faqs.map((item) => ({
+    mainEntity: toolVisibleFaqs(tool).map((item) => ({
       "@type": "Question",
       name: item.question,
       acceptedAnswer: {

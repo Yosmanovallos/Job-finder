@@ -2,6 +2,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { usePageMeta } from "../lib/use-page-meta.js";
 import { ContentCta, ContentSection, PageHero } from "../components/ContentPage.js";
+import { DirectAnswerBlock } from "../components/DirectAnswerBlock.js";
 import RelatedGuides from "../components/RelatedGuides.js";
 import {
   computeLiquidation,
@@ -562,6 +563,9 @@ function ToolPageFrame({ tool, children }: { tool: ToolPage; children: ReactNode
             ← Todas las herramientas
           </Link>
         </nav>
+        <div className="mb-8 max-w-[820px] text-[16px] leading-relaxed text-[#2b2f2c] [&_h2]:font-heading [&_h2]:text-[24px] [&_h2]:font-bold [&_h2]:text-foreground [&_p]:mt-3 [&_table]:mt-4 [&_table]:w-full [&_th]:py-1 [&_th]:pr-4 [&_th]:text-left [&_th]:font-semibold [&_td]:py-1">
+          <DirectAnswerBlock answer={tool.directAnswer} />
+        </div>
         {children}
       </section>
       <ContentSection>

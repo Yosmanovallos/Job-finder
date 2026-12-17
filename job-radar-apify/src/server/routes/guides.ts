@@ -9,6 +9,7 @@ import {
   type PublicContent
 } from "../../lib/agent-readiness.js";
 import { markAdEligible } from "../../lib/ad-eligibility.js";
+import { faqPageJsonLd } from "../../lib/aeo-direct-answer.js";
 import { escapeJsonForScriptTag } from "../../lib/job-seo.js";
 import {
   GUIDES_BASE_PATH,
@@ -36,6 +37,7 @@ import {
   type SsrGuideLinks
 } from "../../lib/guides.js";
 import type { SendBody } from "./agent-readiness.js";
+import { guideDirectAnswer, guideVisibleFaqs } from "../../lib/guide-direct-answers.js";
 import { toolLinksForGuide } from "../../lib/tools-content.js";
 
 // /guias, /guias/:slug, /api/guias[/:slug] and /sitemap-guides.xml
@@ -89,9 +91,11 @@ export function renderGuidePageHtml(indexHtml: string, guide: Guide): string {
     `<h1>${escapeHtml(meta.titulo)}</h1>\n${byline}\n${renderGuideBodyHtml(guide)}${renderGuideCtaHtml(meta)}${toolsHtml}</article>`;
   let html = withApp(indexHtml, content, appHtml);
   html = html.replace(/<meta[^>]*property=["']og:type["'][^>]*>/, () => `<meta property="og:type" content="article" />`);
+  const direct = guideDirectAnswer(meta.slug);
   html = appendToHead(html,
     `  <script type="application/ld+json">${escapeJsonForScriptTag(guideArticleJsonLd(guide, SITE_ORIGIN))}</script>\n` +
     `  <script type="application/ld+json">${escapeJsonForScriptTag(guideBreadcrumbJsonLd(guide, SITE_ORIGIN))}</script>\n` +
+    (direct ? `  <script type="application/ld+json">${escapeJsonForScriptTag(faqPageJsonLd(guideVisibleFaqs(direct)))}</script>\n` : "") +
     `  <script>window.__SSR_GUIDE__=${escapeJsonForScriptTag(guidePayload(guide))};</script>\n`);
   // Original, reviewed publisher content: the one place in /guias with ads.
   return markAdEligible(html);

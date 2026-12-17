@@ -3,6 +3,9 @@ import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { ReputationBadges, ReputationEntryProps } from "../components/ReputationBadges.js";
 import { CompanyAvatar } from "../components/CompanyAvatar.js";
 import { ContentCta } from "../components/ContentPage.js";
+import { HubEnrichmentBlock } from "../components/HubEnrichmentBlock.js";
+import { buildLiveFactRows, latestPublishedLabel, salaryRangeFromJobs } from "../lib/aeo-direct-answer.js";
+import { hubEnrichmentFor } from "../lib/hub-enrichment.js";
 import { CategoryJobRow } from "../components/CategoryJobRow.js";
 import { useAuth } from "../auth/auth-provider.js";
 import { usePageMeta } from "../lib/use-page-meta.js";
@@ -247,6 +250,14 @@ export default function CompanyLanding() {
 
       {state === "found" && companyName && (
         <>
+          {hubEnrichmentFor(location.pathname) && (
+            <div className="max-w-[1240px] w-full mx-auto px-4 md:px-6 pb-2 text-sm leading-relaxed text-[#3d413e] [&_h2]:font-heading [&_h2]:font-bold [&_h2]:text-xl [&_h2]:mb-3 [&_h2]:text-foreground [&_p]:max-w-[900px] [&_li]:mb-2 [&_dt]:font-bold [&_dd]:mb-3 [&_table]:mt-3 [&_table]:w-full [&_th]:pr-3 [&_th]:text-left [&_td]:py-1">
+              <HubEnrichmentBlock
+                hub={hubEnrichmentFor(location.pathname)!}
+                facts={buildLiveFactRows({ total, salaryRange: salaryRangeFromJobs(jobs), updatedLabel: latestPublishedLabel(jobs) })}
+              />
+            </div>
+          )}
           {reputation.length > 0 && (
             <section className="sr-host max-w-[1240px] w-full mx-auto px-4 md:px-6 pt-2 md:pt-4">
               <div className="sr ink-card-sm md:ink-card rounded-2xl md:rounded-3xl bg-[#e8f1fb] p-5 md:p-7">

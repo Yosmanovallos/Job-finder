@@ -91,7 +91,8 @@ const suites: Record<string, string[]> = {
     "validate-first-touch.test.ts",
     "validate-phase1-seo-hygiene.test.ts",
     "validate-phase2-seo-growth.test.ts",
-    "validate-seo-growth-wave3.test.ts"
+    "validate-seo-growth-wave3.test.ts",
+    "validate-aeo-direct-answers.test.ts"
   ],
   integration: [
     "validate-isolated-database.ts",

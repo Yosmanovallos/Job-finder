@@ -34,7 +34,8 @@ import {
   PRIMA_TOOL,
   TOOL_PAGES,
   toolFaqJsonLd,
-  toolPublicContent
+  toolPublicContent,
+  toolVisibleFaqs
 } from "../src/lib/tools-content.js";
 import { renderToolPageHtml } from "../src/server/routes/tools.js";
 
@@ -127,10 +128,13 @@ test("Wave 3 FAQPage JSON-LD matches visible Q&As on /preguntas and /herramienta
     const content = toolPublicContent(tool);
     const faqSection = content.sections.find((section) => section.heading === "Preguntas frecuentes");
     assert.ok(faqSection, `${tool.path} includes visible FAQ section`);
-    assert.equal(schema.mainEntity.length, tool.faqs.length);
-    for (const item of tool.faqs) {
-      assert.ok(html.includes(item.question), `${tool.path} renders question in HTML`);
-      assert.ok(html.includes(item.answer), `${tool.path} renders answer in HTML`);
+    const visible = toolVisibleFaqs(tool);
+    assert.equal(schema.mainEntity.length, visible.length);
+    for (let i = 0; i < visible.length; i += 1) {
+      assert.equal(schema.mainEntity[i].name, visible[i].question);
+      assert.equal(schema.mainEntity[i].acceptedAnswer.text, visible[i].answer);
+      assert.ok(html.includes(visible[i].question), `${tool.path} renders question in HTML`);
+      assert.ok(html.includes(visible[i].answer), `${tool.path} renders answer in HTML`);
     }
   }
 });
