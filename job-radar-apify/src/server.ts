@@ -86,7 +86,7 @@ import {
 } from "./lib/employer-stats.js";
 import { EmployerLeadsUnavailableError, insertEmployerLead } from "./db/employer-leads-repository.js";
 import { employerLeadsEnabled, LEAD_BODY_MAX_BYTES, LEAD_RATE_LIMIT, LEAD_RATE_WINDOW_MS, validateLead } from "./lib/employers-page.js";
-import { getOpinionsSummary, insertFeedback, listPublishedOpinions, SiteFeedbackUnavailableError } from "./db/site-feedback-repository.js";
+import { getOpinionsSummary, insertFeedback, listOwnFeedback, listPublishedOpinions, SiteFeedbackUnavailableError } from "./db/site-feedback-repository.js";
 import { FEEDBACK_BODY_MAX_BYTES, FEEDBACK_LIMITS, formatRating, opinionCategoryLabel, publicDisplayName, validateFeedback } from "./lib/site-feedback.js";
 import type { OpinionsSummary, PublishedOpinion } from "./lib/site-feedback.js";
 import { SITE_CHANGELOG, formatChangelogDate } from "./lib/site-changelog.js";
@@ -214,6 +214,7 @@ import { guidesSitemapEntries, handleGuidesRoute, isGuidesRoute, relatedGuidesSn
 import { guideCountryOf, guideTagsForHub, guideTagsForJob } from "./lib/guides.js";
 import { handleToolsRoute, isToolsRoute } from "./server/routes/tools.js";
 import { classifyModality } from "./lib/job-modality.js";
+import { experienceFilterFromParam } from "./lib/job-entry-level.js";
 import { withServerText } from "./lib/route-server-text.js";
 import {
   buildHomeMarketFigures,
@@ -1148,7 +1149,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       freshness: params.get("freshness") || undefined,
       roles: params.getAll("roles").length ? params.getAll("roles") : undefined,
       company: params.get("company") || undefined,
-      country: params.get("country") || undefined
+      country: params.get("country") || undefined,
+      experienceLevel: experienceFilterFromParam(params.get("experience"))
     };
     const limit = Math.min(Math.max(parseInt(params.get("limit") || "24", 10) || 24, 1), 100);
     const offset = Math.max(parseInt(params.get("offset") || "0", 10) || 0, 0);
@@ -1489,6 +1491,24 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       if (e instanceof SiteFeedbackUnavailableError) return json(503, { error: "Aún no podemos recibir mensajes aquí." });
       respondToUnexpectedError(res, e, pathname, "No se pudo enviar tu mensaje.");
       return;
+    }
+  }
+
+  // 4b-quater. GET /api/me/feedback — the signed-in account's own reports
+  // and opinions with the team's reply (/cuenta "Mis mensajes"). Only rows
+  // of the account verifySession resolved; never cached or shared.
+  if (pathname === "/api/me/feedback" && method === "GET") {
+    const session = await verifySession(req);
+    const json = (status: number, body: unknown) => {
+      res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "private, no-store" });
+      res.end(JSON.stringify(body));
+    };
+    if (!session) return json(401, { error: "No autenticado" });
+    try {
+      return json(200, { messages: await listOwnFeedback(session.id) });
+    } catch (e) {
+      if (e instanceof SiteFeedbackUnavailableError) return json(200, { messages: [] });
+      return respondToUnexpectedError(res, e, pathname, "No se pudieron cargar tus mensajes.");
     }
   }
 

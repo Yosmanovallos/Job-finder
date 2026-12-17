@@ -67,6 +67,7 @@ export default function Dashboard() {
     search: searchParams.get("search") || "",
     modality: searchParams.get("modality") || "all",
     freshness: searchParams.get("freshness") || "all",
+    experience: searchParams.get("experience") === "para-empezar" ? "para-empezar" : "all",
     cities: searchParams.get("cities") ? [searchParams.get("cities") as string] : [],
     company: searchParams.get("company") || ""
   }));
@@ -156,6 +157,7 @@ export default function Dashboard() {
       effectiveFilters.cities.forEach((c) => params.append("cities", c));
       if (effectiveFilters.modality !== "all") params.set("modality", effectiveFilters.modality);
       if (effectiveFilters.freshness !== "all") params.set("freshness", effectiveFilters.freshness);
+      if (effectiveFilters.experience !== "all") params.set("experience", effectiveFilters.experience);
       effectiveFilters.selectedRoles.forEach((r) => params.append("roles", r));
       if (effectiveFilters.company) params.set("company", effectiveFilters.company);
       params.set("country", country);
@@ -271,6 +273,7 @@ export default function Dashboard() {
             effectiveFilters.search.trim() && "search",
             effectiveFilters.modality !== "all" && "modality",
             effectiveFilters.freshness !== "all" && "freshness",
+            effectiveFilters.experience !== "all" && "experience",
             effectiveFilters.cities.length > 0 && "cities",
             effectiveFilters.sources.length > 0 && "sources",
             effectiveFilters.selectedRoles.length > 0 && "roles",
@@ -542,6 +545,7 @@ export default function Dashboard() {
     filters.selectedRoles.length +
     (filters.modality !== "all" ? 1 : 0) +
     (filters.freshness !== "all" ? 1 : 0) +
+    (filters.experience !== "all" ? 1 : 0) +
     (filters.savedOnly ? 1 : 0) +
     (filters.appliedOnly ? 1 : 0) +
     (filters.company ? 1 : 0);
@@ -709,6 +713,16 @@ export default function Dashboard() {
               <option value="24h">Últimas 24 horas</option>
               <option value="48h">Últimas 48 horas</option>
               <option value="7d">Última semana</option>
+            </select>
+            <select
+              value={filters.experience}
+              onChange={(e) => setFilters((f) => ({ ...f, experience: e.target.value }))}
+              className="hidden xl:block h-12 rounded-xl border-2 border-foreground bg-white px-4 text-sm font-semibold"
+              aria-label="Experiencia"
+              title="Sin experiencia, junior, práctica o aprendiz, según el título o la descripción"
+            >
+              <option value="all">Cualquier experiencia</option>
+              <option value="para-empezar">Para empezar</option>
             </select>
             <select
               value={filters.modality}

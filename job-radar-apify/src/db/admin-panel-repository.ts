@@ -332,7 +332,17 @@ export async function readLeads(limit: number): Promise<LeadRow[] | null> {
 // --------------------------------------------------------------- problems
 
 export interface ProblemsData {
-  feedback: { id: string; created_at: string; category: string; message: string; page_path: string | null; status: string }[] | null;
+  feedback: {
+    id: string;
+    created_at: string;
+    category: string;
+    message: string;
+    page_path: string | null;
+    status: string;
+    team_reply: string | null;
+    /** The sender was signed in, so they can read a reply in /cuenta. */
+    has_account: boolean;
+  }[] | null;
   runs: { status: string; runs: number }[] | null;
   recentFailures: { workflow: string; country: string | null; status: string; reason: string | null; started_at: string }[] | null;
   openCircuits: { source: string; failures: number; open_until: string }[] | null;
@@ -343,7 +353,7 @@ export async function readProblems(): Promise<ProblemsData> {
     const feedback = await optional(client, async () => {
       const { rows } = await client.query<NonNullable<ProblemsData["feedback"]>[number]>(
         `SELECT id::text AS id, to_char(created_at AT TIME ZONE 'America/Bogota', 'YYYY-MM-DD HH24:MI') AS created_at,
-                category, message, page_path, status
+                category, message, page_path, status, team_reply, (user_id IS NOT NULL) AS has_account
            FROM site_feedback
           WHERE kind = 'problem'
           ORDER BY (status = 'pending') DESC, created_at DESC

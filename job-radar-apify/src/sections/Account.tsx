@@ -1,6 +1,6 @@
 import { useState, useEffect, type ComponentType } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
-import { Bookmark, Check, CircleCheck, CreditCard, LogOut, Search, Trash2, UserRound } from "lucide-react";
+import { Bookmark, Check, CircleCheck, CreditCard, LogOut, MessageSquare, Search, Trash2, UserRound } from "lucide-react";
 import { useAuth } from "../auth/auth-provider.js";
 import { useSavedJobs, type SavedJobEntry } from "../lib/saved-jobs.js";
 import { buildJobPath } from "../lib/job-seo.js";
@@ -36,13 +36,14 @@ const dateLabel = (iso: string) =>
 
 // Each section of the back office is a hash, so the existing links
 // (/cuenta#guardadas from the bottom nav and the dashboard) keep working.
-type SectionId = "guardadas" | "postuladas" | "perfil" | "pagos";
+type SectionId = "guardadas" | "postuladas" | "mensajes" | "perfil" | "pagos";
 const SECTIONS: SectionId[] = PAYWALL_ENABLED
-  ? ["guardadas", "postuladas", "perfil", "pagos"]
-  : ["guardadas", "postuladas", "perfil"];
+  ? ["guardadas", "postuladas", "mensajes", "perfil", "pagos"]
+  : ["guardadas", "postuladas", "mensajes", "perfil"];
 const SECTION_META: Record<SectionId, { label: string; Icon: ComponentType<{ className?: string }> }> = {
   guardadas: { label: "Guardadas", Icon: Bookmark },
   postuladas: { label: "Postuladas", Icon: CircleCheck },
+  mensajes: { label: "Mensajes", Icon: MessageSquare },
   perfil: { label: "Perfil", Icon: UserRound },
   pagos: { label: "Pagos", Icon: CreditCard }
 };
@@ -297,6 +298,8 @@ export default function Account() {
             </section>
           )}
 
+          {section === "mensajes" && <MyMessages accessToken={accessToken} panelHeader={panelHeader} panelTitle={panelTitle} />}
+
           {section === "perfil" && (
             <section aria-labelledby="perfil-title" className="ink-card-sm rounded-2xl bg-white">
               <header className={panelHeader}>
@@ -483,5 +486,82 @@ function SavedJobRow({
         </button>
       </div>
     </li>
+  );
+}
+
+interface OwnMessage {
+  id: string;
+  kind: "problem" | "opinion";
+  category: string;
+  message: string;
+  status: string;
+  teamReply: string | null;
+  createdAt: string;
+}
+
+// "Mis mensajes": what this account sent from /opiniones and the team's
+// reply (GET /api/me/feedback, only this account's rows).
+function MyMessages({ accessToken, panelHeader, panelTitle }: { accessToken: string | null; panelHeader: string; panelTitle: string }) {
+  const [messages, setMessages] = useState<OwnMessage[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let cancelled = false;
+    fetch("/api/me/feedback", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+      .then((data) => {
+        if (!cancelled) setMessages(Array.isArray(data?.messages) ? data.messages : []);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken]);
+
+  return (
+    <section aria-labelledby="mensajes-title" className="ink-card-sm rounded-2xl bg-white">
+      <header className={panelHeader}>
+        <h1 id="mensajes-title" className={panelTitle}>Mensajes</h1>
+        <p className="text-sm text-[#3d413e]">Lo que nos escribiste desde «Opiniones y ayuda» y nuestras respuestas.</p>
+      </header>
+      <div className="p-4 md:p-5">
+        {failed ? (
+          <p className="text-sm text-[#3d413e]">No pudimos cargar tus mensajes. Intenta de nuevo en un momento.</p>
+        ) : messages === null ? (
+          <p className="text-sm text-[#3d413e]">Cargando…</p>
+        ) : messages.length === 0 ? (
+          <p className="text-sm text-[#3d413e]">
+            Aún no nos has escrito. Si algo falla o tienes una idea, cuéntanos en{" "}
+            <Link to="/opiniones" className="font-semibold text-primary underline">Opiniones y ayuda</Link>.
+          </p>
+        ) : (
+          <ul className="space-y-4">
+            {messages.map((m) => (
+              <li key={m.id} className="rounded-xl border-2 border-foreground/10 p-4">
+                <p className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+                  {m.kind === "opinion" ? "Tu opinión" : "Tu mensaje"} · {dateLabel(m.createdAt)}
+                </p>
+                {m.message ? (
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">{m.message}</p>
+                ) : (
+                  <p className="mt-1 text-sm italic text-muted-foreground">(sin texto)</p>
+                )}
+                {m.teamReply ? (
+                  <div className="mt-3 rounded-xl bg-green-soft px-4 py-3">
+                    <p className="text-xs font-bold text-foreground">Respuesta de BuscoTrabajo</p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">{m.teamReply}</p>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs text-muted-foreground">Lo recibimos. Aún no hay respuesta.</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }

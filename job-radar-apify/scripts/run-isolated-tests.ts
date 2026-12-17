@@ -39,6 +39,7 @@ const suites: Record<string, string[]> = {
     "validate-role-matching.ts",
     "validate-job-search-intent.test.ts",
     "validate-job-modality.test.ts",
+    "validate-entry-level.test.ts",
     "validate-search-suggestions.test.ts",
     "validate-run-telemetry.test.ts",
     "validate-tick-report.test.ts",

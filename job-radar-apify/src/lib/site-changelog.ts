@@ -10,6 +10,8 @@ export interface ChangelogEntry {
 }
 
 export const SITE_CHANGELOG: ChangelogEntry[] = [
+  { date: "2026-12-16", text: "Nuevo filtro «Para empezar»: vacantes sin experiencia, junior, de práctica o de aprendiz." },
+  { date: "2026-12-16", text: "En tu cuenta, «Mensajes» muestra lo que nos escribiste y nuestra respuesta." },
   { date: "2026-11-02", text: "Si una búsqueda no trae resultados, te sugerimos un término parecido." },
   { date: "2026-11-02", text: "Los proyectos freelance se distinguen de los empleos y aparecen después." },
   { date: "2026-10-31", text: "La búsqueda también encuentra las variantes más comunes del cargo que escribes." },

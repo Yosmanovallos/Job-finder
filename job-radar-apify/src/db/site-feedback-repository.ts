@@ -3,7 +3,9 @@ import type { FeedbackInput, OpinionsSummary, PublishedOpinion } from "../lib/si
 
 // "Opiniones y ayuda" (schema.sql's site-feedback block). Inserts come only
 // from POST /api/feedback after validateFeedback; reads expose published
-// opinions only. Publishing, replying and resolving are manual (SQL) for now.
+// opinions only. Publishing is manual (SQL); the owner replies to a report
+// from /admin (setFeedbackReply) and the sender reads it in /cuenta
+// (listOwnFeedback), only ever their own rows.
 
 export const PUBLISHED_OPINIONS_LIMIT = 30;
 
@@ -113,6 +115,79 @@ export async function getOpinionsSummary(): Promise<OpinionsSummary> {
       total += stars * row.n;
     }
     return { count, average: count ? Math.round((total / count) * 10) / 10 : null, distribution };
+  } catch (error) {
+    rethrow(error);
+  }
+}
+
+export const OWN_FEEDBACK_LIMIT = 20;
+export const TEAM_REPLY_MAX = 1000;
+
+export interface OwnFeedback {
+  id: string;
+  kind: "problem" | "opinion";
+  category: string;
+  message: string;
+  status: string;
+  teamReply: string | null;
+  createdAt: string;
+}
+
+/**
+ * The signed-in account's own messages, newest first. `userId` is always the
+ * one verifySession resolved from the JWT; nothing here is public.
+ */
+export async function listOwnFeedback(userId: string, limit = OWN_FEEDBACK_LIMIT): Promise<OwnFeedback[]> {
+  try {
+    const result = await pool.query<{
+      id: string;
+      kind: "problem" | "opinion";
+      category: string;
+      message: string;
+      status: string;
+      team_reply: string | null;
+      created_at: Date | string;
+    }>(
+      `SELECT id::text AS id, kind, category, message, status, team_reply, created_at
+         FROM site_feedback
+        WHERE user_id = $1
+        ORDER BY created_at DESC
+        LIMIT $2`,
+      [userId, Math.min(Math.max(1, limit), OWN_FEEDBACK_LIMIT)]
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      category: row.category,
+      message: row.message,
+      status: row.status,
+      teamReply: row.team_reply,
+      createdAt: (row.created_at instanceof Date ? row.created_at : new Date(row.created_at)).toISOString()
+    }));
+  } catch (error) {
+    rethrow(error);
+  }
+}
+
+export type ReplyResult = "saved" | "not-found";
+
+/**
+ * Owner-only (the /admin route checks it): stores the team's reply to one
+ * report and marks it resolved. An empty reply clears it and puts the
+ * report back to pending. Opinions are not touched here: their public
+ * reply goes with publishing, which stays manual.
+ */
+export async function setFeedbackReply(id: string, reply: string): Promise<ReplyResult> {
+  const text = reply.trim().slice(0, TEAM_REPLY_MAX);
+  try {
+    const result = await pool.query(
+      `UPDATE site_feedback
+          SET team_reply = $2::varchar(1000),
+              status = CASE WHEN $2::varchar(1000) IS NULL THEN 'pending' ELSE 'resolved' END
+        WHERE id = $1::uuid AND kind = 'problem'`,
+      [id, text || null]
+    );
+    return result.rowCount ? "saved" : "not-found";
   } catch (error) {
     rethrow(error);
   }
