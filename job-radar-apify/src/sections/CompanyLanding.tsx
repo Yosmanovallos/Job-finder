@@ -13,6 +13,8 @@ import { trackCompanyPageView } from "../lib/analytics.js";
 import { Job } from "../sources/types.js";
 import { FEATURED_LABEL, VERIFIED_LABEL, type CompanyProgramView } from "../lib/employer-programs-view.js";
 import { ArrowLeft, BadgeCheck, ExternalLink } from "lucide-react";
+import HiringBadgeEmbed from "../components/HiringBadgeEmbed.js";
+import { isEmbeddableOfficialCompany } from "../lib/hiring-badge.js";
 
 type LoadState = "loading" | "found" | "not-found";
 
@@ -316,6 +318,12 @@ export default function CompanyLanding() {
               </ul>
             )}
           </section>
+          {companyName && total >= 1 && isEmbeddableOfficialCompany({
+            officialCareersUrl,
+            jobSources: jobs.flatMap((job) => [job.source, ...(job.sources ?? [])])
+          }) ? (
+            <HiringBadgeEmbed companyName={companyName} country={country === "VE" ? "VE" : "CO"} activeJobs={total} />
+          ) : null}
           <ContentCta to={dashboardPath} />
         </>
       )}

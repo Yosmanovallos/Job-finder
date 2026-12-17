@@ -6,13 +6,33 @@ export const SITE_ORIGIN = "https://buscotrabajo.co";
 export { CONTACT_EMAIL } from "./contact.js";
 import { CONTACT_EMAIL } from "./contact.js";
 
+/** Semantic table rendered in the HTML, Markdown and React views of a public page. */
+export interface PublicTable {
+  caption: string;
+  headers: string[];
+  rows: string[][];
+}
+
 export interface PublicContent {
   pathname: string;
   title: string;
   description: string;
   heading: string;
   introduction: string[];
-  sections: Array<{ heading: string; paragraphs: string[]; links?: Array<{ label: string; href: string }> }>;
+  /** ISO instant the page was published. Omitted on pages that are not a dated edition. */
+  published?: string;
+  /** ISO instant the page was last updated. Frozen reports use the same instant as `published`. */
+  updated?: string;
+  /** Visible publication date. Must describe `published`, never a clock read at request time. */
+  publishedLabel?: string;
+  /** Visible update date. Must describe `updated`. */
+  updatedLabel?: string;
+  sections: Array<{
+    heading: string;
+    paragraphs: string[];
+    links?: Array<{ label: string; href: string }>;
+    table?: PublicTable;
+  }>;
 }
 
 const sharedHomeSections: PublicContent["sections"] = [
@@ -292,23 +312,49 @@ function escapeHtml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
+function renderPublicTable(table: PublicTable): string {
+  const head = table.headers.map((header) => `<th scope="col">${escapeHtml(header)}</th>`).join("");
+  const body = table.rows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("");
+  return `<table><caption>${escapeHtml(table.caption)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+function renderPublicTableMarkdown(table: PublicTable): string {
+  const cell = (value: string) => value.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+  const header = `| ${table.headers.map(cell).join(" | ")} |`;
+  const rule = `| ${table.headers.map(() => "---").join(" | ")} |`;
+  const rows = table.rows.map((row) => `| ${row.map((value) => cell(value)).join(" | ")} |`);
+  return `\n\n${table.caption}\n\n${header}\n${rule}\n${rows.join("\n")}`;
+}
+
+function citationHtml(content: PublicContent): string {
+  if (!content.published || !content.publishedLabel) return "";
+  const updated = content.updated ?? content.published;
+  const updatedLabel = content.updatedLabel ?? content.publishedLabel;
+  return `<p>Publicado: <time datetime="${escapeHtml(content.published)}">${escapeHtml(content.publishedLabel)}</time>. Actualizado: <time datetime="${escapeHtml(updated)}">${escapeHtml(updatedLabel)}</time>.</p>\n`;
+}
+
 export function renderContentHtml(content: PublicContent): string {
   const sections = content.sections.map((section) => {
     const paragraphs = section.paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("\n");
+    const table = section.table ? renderPublicTable(section.table) : "";
     const links = section.links?.length
       ? `<ul>${section.links.map((link) => `<li><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></li>`).join("")}</ul>`
       : "";
-    return `<section><h2>${escapeHtml(section.heading)}</h2>\n${paragraphs}${links}</section>`;
+    return `<section><h2>${escapeHtml(section.heading)}</h2>\n${paragraphs}${table}${links}</section>`;
   }).join("\n");
-  return `<article data-public-content="${escapeHtml(content.pathname)}"><h1>${escapeHtml(content.heading)}</h1>\n${content.introduction.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("\n")}\n${sections}</article>`;
+  return `<article data-public-content="${escapeHtml(content.pathname)}"><h1>${escapeHtml(content.heading)}</h1>\n${citationHtml(content)}${content.introduction.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("\n")}\n${sections}</article>`;
 }
 
 export function renderContentMarkdown(content: PublicContent): string {
+  const citation = content.publishedLabel
+    ? `Publicado: ${content.publishedLabel}. Actualizado: ${content.updatedLabel ?? content.publishedLabel}.\n\n`
+    : "";
   const sections = content.sections.map((section) => {
     const links = section.links?.map((link) => `- [${link.label}](${link.href})`).join("\n") || "";
-    return `## ${section.heading}\n\n${section.paragraphs.join("\n\n")}${links ? `\n\n${links}` : ""}`;
+    const table = section.table ? renderPublicTableMarkdown(section.table) : "";
+    return `## ${section.heading}\n\n${section.paragraphs.join("\n\n")}${table}${links ? `\n\n${links}` : ""}`;
   }).join("\n\n");
-  return `# ${content.heading}\n\n${content.introduction.join("\n\n")}\n\n${sections}\n`;
+  return `# ${content.heading}\n\n${citation}${content.introduction.join("\n\n")}\n\n${sections}\n`;
 }
 
 export function injectPublicContent(indexHtml: string, content: PublicContent): string {

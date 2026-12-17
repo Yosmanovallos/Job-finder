@@ -4,6 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  BUSCOTRABAJO_SAME_AS,
+  MARKET_DATA_SOURCE_LINE,
   MARKET_CITY_MIN_JOBS,
   MARKET_MIN_CELL,
   MARKET_MIN_SALARY_JOBS,
@@ -42,6 +44,7 @@ import { applyJobFilters, CITY_OPTIONS, jobMatchesRole } from "../src/lib/job-fi
 import { buildCategoriesSitemapXml, buildCategoryPath, type ResolvedCategory } from "../src/lib/job-seo.js";
 import { DEFAULT_ROLES_200 } from "../src/queue/scheduler.js";
 import { buildLlmsTxt, renderContentHtml, renderContentMarkdown } from "../src/lib/agent-readiness.js";
+import { openDataCsvCell, parseMarketOpenDataPath, renderMarketOpenData } from "../src/lib/market-open-data.js";
 import { MIN_LISTING_JOBS_FOR_ADS } from "../src/lib/ad-eligibility.js";
 import type { Job } from "../src/sources/types.js";
 
@@ -366,7 +369,10 @@ test("ADS-061 structured data: Article + Dataset + breadcrumbs from the snapshot
   assert.equal(dataset!.temporalCoverage, "2026-11-14");
   assert.equal(dataset!.license, "https://creativecommons.org/licenses/by/4.0/", "the CC BY 4.0 the owner chose");
   assert.ok(content.sections.some((s) => s.paragraphs.some((p) => p.includes("CC BY 4.0"))), "the license is also stated on the page");
-  assert.equal(dataset!.distribution, undefined, "no download that does not exist");
+  const downloads = dataset!.distribution as Array<{ contentUrl: string; encodingFormat: string }>;
+  assert.deepEqual(downloads.map((item) => item.contentUrl), [`${url}/datos.json`, `${url}/datos.csv`], "the downloads exist and match the visible links");
+  assert.ok(content.sections.some((section) => section.links?.some((link) => link.href === `${content.pathname}/datos.json`)));
+  assert.ok(content.sections.some((section) => section.links?.some((link) => link.href === `${content.pathname}/datos.csv`)));
   const crumbs = marketReportBreadcrumbJsonLd("2026-11", origin) as { itemListElement: Array<{ item: string }> };
   assert.deepEqual(crumbs.itemListElement.map((item) => item.item), [`${origin}/`, `${origin}/informes`, url]);
   const index = marketReportIndexJsonLd(["2026-12", "2026-11"], origin) as { mainEntity: { itemListElement: Array<{ url: string }> } };
@@ -515,3 +521,88 @@ test("ADS-067 report meta descriptions fit the result snippet (≤ 155 character
   }
 });
 
+
+test("ADS-068 reports are citable: dates, methodology, tables, Report JSON-LD and open data", async () => {
+  const origin = "https://buscotrabajo.co";
+  const snapshot = await snapshotOf(syntheticRows(900, 1, 120));
+  const content = buildMarketReportContent(snapshot, null);
+  assert.equal(content.published, snapshot.cutoff);
+  assert.equal(content.updated, snapshot.cutoff);
+  assert.match(content.publishedLabel ?? "", /14 de noviembre de 2026/);
+  const html = renderContentHtml(content);
+  assert.match(html, /<time datetime="[^"]+">14 de noviembre de 2026<\/time>/);
+  assert.match(html, /<table><caption>/);
+  assert.match(html, /<th scope="col">Ciudad<\/th>/);
+  assert.match(html, /<th scope="col">Cargo<\/th>/);
+  assert.match(html, /<th scope="col">Modalidad<\/th>/);
+  assert.match(html, /<td>Mediana<\/td>/);
+  assert.ok(html.includes(MARKET_DATA_SOURCE_LINE));
+  assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
+  const markdown = renderContentMarkdown(content);
+  assert.match(markdown, /\| Ciudad \| Vacantes \| Participación \|/);
+  assert.ok(markdown.includes(MARKET_DATA_SOURCE_LINE));
+
+  const blocks = marketReportJsonLd(snapshot, origin);
+  const report = blocks.find((block) => block["@type"] === "Report");
+  assert.ok(report, "a Report node sits beside Article and Dataset");
+  assert.equal(report!.datePublished, snapshot.cutoff);
+  assert.equal(report!.dateModified, snapshot.cutoff);
+  const publisher = report!.publisher as { name: string; sameAs: string[]; "@id": string };
+  assert.equal(publisher.name, "BuscoTrabajo");
+  assert.equal(publisher["@id"], `${origin}/#organization`);
+  assert.deepEqual(publisher.sameAs, [...BUSCOTRABAJO_SAME_AS]);
+  const sameAsBlock = /"sameAs":\s*\[([\s\S]*?)\]/.exec(read("index.html"))?.[1] ?? "";
+  const indexSameAs = [...sameAsBlock.matchAll(/"(https:[^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual([...BUSCOTRABAJO_SAME_AS], indexSameAs, "sameAs matches the Organization in index.html");
+
+  const dataset = blocks.find((block) => block["@type"] === "Dataset") as { distribution: Array<{ contentUrl: string }> };
+  for (const download of dataset.distribution) assert.ok(html.includes(download.contentUrl.replace(origin, "")), download.contentUrl);
+
+  assert.deepEqual(parseMarketOpenDataPath("/informes/empleo-colombia-2026-11/datos.json"), { kind: "edition", period: "2026-11", slug: null, format: "json" });
+  assert.deepEqual(parseMarketOpenDataPath("/informes/empleo-bogota-2026-12/datos.csv"), { kind: "city", period: "2026-12", slug: "bogota", format: "csv" });
+  assert.equal(parseMarketOpenDataPath("/informes/empleo-colombia-2026-13/datos.json"), null);
+  assert.equal(parseMarketOpenDataPath("/informes/empleo-colombia-2026-11"), null);
+
+  const rendered = renderMarketOpenData([snapshot], [], { kind: "edition", period: snapshot.period, slug: null, format: "json" }, origin);
+  assert.ok(rendered);
+  const document = JSON.parse(rendered!.body) as { methodology: string; datePublished: string; metrics: Array<{ dimension: string; label: string; value: number | string }> };
+  assert.equal(document.methodology, MARKET_DATA_SOURCE_LINE);
+  assert.equal(document.datePublished, snapshot.cutoff);
+  assert.equal(document.metrics.find((row) => row.dimension === "total")?.value, snapshot.total);
+  assert.equal(document.metrics.find((row) => row.dimension === "salary_median")?.value, snapshot.salary?.median);
+  for (const row of document.metrics) {
+    if (typeof row.value === "number") assert.ok(Number.isFinite(row.value) && row.value >= 0);
+  }
+  assert.doesNotMatch(rendered!.body, /<script/i);
+
+  const thin = await snapshotOf(syntheticRows(400, 1, 0));
+  const thinJson = renderMarketOpenData([thin], [], { kind: "edition", period: thin.period, slug: null, format: "json" }, origin);
+  const thinDoc = JSON.parse(thinJson!.body) as { metrics: Array<{ dimension: string }> };
+  assert.equal(thinDoc.metrics.some((row) => row.dimension.startsWith("salary_")), false);
+  assert.equal(thin.salary, null);
+
+  const csv = renderMarketOpenData([snapshot], [], { kind: "edition", period: snapshot.period, slug: null, format: "csv" }, origin);
+  assert.match(csv!.body, /^dimension,label,value,unit,share\n/);
+  assert.ok(csv!.body.includes(`,${snapshot.total},`));
+  assert.equal(openDataCsvCell('Acme, "SAS"'), "\"Acme, \"\"SAS\"\"\"");
+  assert.equal(openDataCsvCell("=1+1"), "'=1+1");
+
+  const file = await cityFileOf(syntheticRows(3000, 3, 3000));
+  const city = file.cities[0]!;
+  const cityHtml = renderContentHtml(buildMarketCityReportContent(file, city, null));
+  assert.ok(cityHtml.includes(MARKET_DATA_SOURCE_LINE));
+  assert.match(cityHtml, /<table>/);
+  assert.match(cityHtml, /Comparación con Colombia/);
+  const cityBlocks = marketCityReportJsonLd(file, city, origin);
+  assert.equal(cityBlocks.filter((block) => block["@type"] === "Report").length, 1);
+  const cityData = renderMarketOpenData([], [file], { kind: "city", period: file.period, slug: city.slug, format: "json" }, origin);
+  const cityDoc = JSON.parse(cityData!.body) as { metrics: Array<{ dimension: string; value: number | string }> };
+  assert.equal(cityDoc.metrics.find((row) => row.dimension === "total")?.value, city.total);
+  assert.equal(cityDoc.metrics.find((row) => row.dimension === "reference_total")?.value, file.national.total);
+  assert.equal(renderMarketOpenData([snapshot], [], { kind: "edition", period: "1999-01", slug: null, format: "json" }, origin), null);
+
+  const handler = reportHandler(read("src/server.ts"));
+  assert.match(handler, /parseMarketOpenDataPath/);
+  assert.match(handler, /renderMarketOpenData/);
+  assert.ok(marketReportSitemapEntries(true, [snapshot.period]).every((entry) => !entry.includes("/datos")), "open data stays out of the page sitemap");
+});

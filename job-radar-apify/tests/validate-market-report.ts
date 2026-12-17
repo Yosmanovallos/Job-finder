@@ -180,7 +180,17 @@ async function run(): Promise<void> {
     check(!html.includes(AD_ELIGIBLE_META), "El informe no lleva el marcador de anuncios.", "El informe lleva el marcador de anuncios.");
     check(!/<meta[^>]*name="robots"[^>]*noindex/.test(html), "El informe es indexable.", "El informe lleva noindex.");
     const ldTypes = [...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)].map((m) => JSON.parse(m[1]!)["@type"]);
-    check(["Article", "Dataset", "BreadcrumbList"].every((type) => ldTypes.includes(type)), "El informe trae JSON-LD Article, Dataset y BreadcrumbList.", `JSON-LD del informe: ${ldTypes.join(", ")}.`);
+    check(["Article", "Dataset", "BreadcrumbList", "Report"].every((type) => ldTypes.includes(type)), "El informe trae JSON-LD Article, Dataset, Report y BreadcrumbList.", `JSON-LD del informe: ${ldTypes.join(", ")}.`);
+    check(/<table>/.test(app) && /Metodología y fuente de datos: vacantes activas verificadas en BuscoTrabajo\.co/.test(app) && /<time datetime=/.test(app),
+      "El HTML inicial trae tablas, fecha de publicación y la metodología.", "Faltan la tabla, la fecha o la metodología.");
+    const openData = await fetch(`${BASE_URL}${editionPath}/datos.json`);
+    const openBody = await openData.json() as { methodology?: string; metrics?: Array<{ dimension: string; value: number }> };
+    check(openData.status === 200 && (openData.headers.get("content-type") || "").includes("application/json") && Boolean(openBody.methodology?.includes("vacantes activas verificadas")) && Boolean(openBody.metrics?.some((row) => row.dimension === "total" && row.value === snapshot.total)),
+      "datos.json publica los agregados reales de la edición.", `datos.json respondió ${openData.status}.`);
+    const openCsv = await fetch(`${BASE_URL}${editionPath}/datos.csv`);
+    const openCsvBody = await openCsv.text();
+    check(openCsv.status === 200 && (openCsv.headers.get("content-type") || "").includes("text/csv") && openCsvBody.includes(String(snapshot.total)),
+      "datos.csv publica el mismo total.", `datos.csv respondió ${openCsv.status}.`);
 
     const markdown = await fetch(`${BASE_URL}${editionPath}`, { headers: { Accept: "text/markdown" } });
     check((markdown.headers.get("content-type") || "").startsWith("text/markdown") && /Accept/.test(markdown.headers.get("vary") || ""),

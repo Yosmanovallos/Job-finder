@@ -26,6 +26,12 @@ export default function PublicInfoPage({ page: provided, eyebrow }: { page?: Pub
   return (
     <div className="bg-white">
       <PageHero eyebrow={eyebrow ?? EYEBROW[pathname] ?? "BuscoTrabajo"} heading={page.heading}>
+        {page.published && page.publishedLabel ? (
+          <p>
+            Publicado: <time dateTime={page.published}>{page.publishedLabel}</time>. Actualizado:{" "}
+            <time dateTime={page.updated ?? page.published}>{page.updatedLabel ?? page.publishedLabel}</time>.
+          </p>
+        ) : null}
         {page.introduction.map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
         ))}
@@ -34,7 +40,7 @@ export default function PublicInfoPage({ page: provided, eyebrow }: { page?: Pub
         <div className="sr-stagger grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
           {page.sections.map((section, index) => {
             const tint = TINTS[index % TINTS.length]!;
-            const wide = lastIsAlone && index === page.sections.length - 1;
+            const wide = Boolean(section.table) || (lastIsAlone && index === page.sections.length - 1);
             return (
               <InkPanel key={section.heading} tint={tint.bg} className={wide ? "md:col-span-2" : ""}>
                 <p className="font-mono text-xs font-bold" style={{ color: tint.sub }}>
@@ -50,6 +56,29 @@ export default function PublicInfoPage({ page: provided, eyebrow }: { page?: Pub
                     </p>
                   ))}
                 </div>
+                {section.table ? (
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-sm">
+                      <caption className="mb-2 text-left text-sm font-semibold text-[#3d413e]">{section.table.caption}</caption>
+                      <thead>
+                        <tr>
+                          {section.table.headers.map((header) => (
+                            <th key={header} scope="col" className="border-b-2 border-foreground/30 px-2 py-1.5">{header}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {section.table.rows.map((row, rowIndex) => (
+                          <tr key={`${section.heading}-${rowIndex}`}>
+                            {row.map((cell, cellIndex) => (
+                              <td key={cellIndex} className="border-b border-foreground/15 px-2 py-1.5">{cell}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
                 {section.links?.length ? (
                   <ul className="mt-5 flex flex-wrap gap-2.5">
                     {section.links.map((link) => (
