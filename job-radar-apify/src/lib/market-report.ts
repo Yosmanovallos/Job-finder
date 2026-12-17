@@ -14,7 +14,7 @@
 //
 // Pure module (no DB, no fs): shared by server, script and client.
 
-import type { PublicContent } from "./agent-readiness.js";
+import type { PublicContent, PublicTable } from "./agent-readiness.js";
 import { applyJobFilters, CITY_OPTIONS, roleTitleMatcher } from "./job-filters.js";
 import { classifyModality, type JobModality } from "./job-modality.js";
 import { companyKey, isPlaceholderEmployer } from "./company-key.js";
@@ -35,6 +35,33 @@ export const MARKET_MIN_CELL = 10;
 export const MARKET_REPORT_LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
 export const MARKET_REPORT_LICENSE_TEXT =
   "Licencia: puedes reutilizar estas cifras bajo Creative Commons Atribución 4.0 (CC BY 4.0), citando a BuscoTrabajo y enlazando este informe.";
+/** Visible source line on every report. The figures are the verified live corpus, never an estimate. */
+export const MARKET_DATA_SOURCE_LINE =
+  "Metodología y fuente de datos: vacantes activas verificadas en BuscoTrabajo.co.";
+/**
+ * Same profiles as Organization.sameAs in index.html. Report JSON-LD points at
+ * this entity. index.html itself is not edited.
+ */
+export const BUSCOTRABAJO_SAME_AS = [
+  "https://x.com/Buscotrabajoco",
+  "https://www.tiktok.com/@busco.trabajo09",
+  "https://www.instagram.com/buscotrabajocolombia.co/",
+  "https://www.youtube.com/@buscotrabajo-d5n",
+  "https://www.linkedin.com/company/buscotrabajo-co/",
+  "https://www.crunchbase.com/organization/buscotrabajo"
+] as const;
+
+/** The BuscoTrabajo organization already described in index.html, with a stable @id. */
+export function buscoTrabajoOrganization(origin: string): Record<string, unknown> {
+  const base = origin.replace(/\/$/, "");
+  return {
+    "@type": "Organization",
+    "@id": `${base}/#organization`,
+    name: "BuscoTrabajo",
+    url: `${base}/`,
+    sameAs: [...BUSCOTRABAJO_SAME_AS]
+  };
+}
 /** Minimum vacancies with a published salary (in one currency) before any salary figure is shown. */
 export const MARKET_MIN_SALARY_JOBS = 30;
 /** Same as the hub inventory guard (MIN_LISTING_JOBS_FOR_ADS / intentRobots). */
@@ -433,6 +460,114 @@ export function marketEditionPath(period: string): string {
   return `${MARKET_REPORT_PATH}-${period}`;
 }
 
+const MODALITY_LABELS: Record<JobModality, string> = {
+  presencial: "Presenciales",
+  hibrido: "Híbridas",
+  remoto: "Remotas",
+  freelance: "Proyectos freelance",
+  unknown: "Sin modalidad declarada"
+};
+
+function countTable(caption: string, firstHeader: string, rows: readonly MarketCount[], total: number): PublicTable {
+  return {
+    caption,
+    headers: [firstHeader, "Vacantes", "Participación"],
+    rows: rows.map((row) => [row.label, integer(row.count), pct(row.count, total)])
+  };
+}
+
+function modalityTable(caption: string, modalities: Record<JobModality, CellCount>, total: number): PublicTable {
+  return {
+    caption,
+    headers: ["Modalidad", "Vacantes", "Participación"],
+    rows: MODALITIES.map((modality) => {
+      const count = modalities[modality];
+      return [MODALITY_LABELS[modality], count === null ? SMALL : integer(count), count === null ? "sin dato publicado" : pct(count, total)];
+    })
+  };
+}
+
+function salaryTable(caption: string, salary: NonNullable<MarketSnapshot["salary"]>): PublicTable {
+  return {
+    caption,
+    headers: ["Indicador", "Valor", "Moneda"],
+    rows: [
+      ["Vacantes con salario publicado", integer(salary.jobs), salary.currency],
+      ["Percentil 25", integer(salary.p25), salary.currency],
+      ["Mediana", integer(salary.median), salary.currency],
+      ["Percentil 75", integer(salary.p75), salary.currency]
+    ]
+  };
+}
+
+function openDataLinks(pathname: string): Array<{ label: string; href: string }> {
+  return [
+    { label: "Descargar JSON", href: `${pathname}/datos.json` },
+    { label: "Descargar CSV", href: `${pathname}/datos.csv` }
+  ];
+}
+
+function editionDates(cutoff: string): Pick<PublicContent, "published" | "updated" | "publishedLabel" | "updatedLabel"> {
+  const label = formatMarketDate(cutoff);
+  return { published: cutoff, updated: cutoff, publishedLabel: label, updatedLabel: label };
+}
+
+function openDataSection(pathname: string): PublicContent["sections"][number] {
+  return {
+    heading: "Datos abiertos",
+    paragraphs: [
+      "Estas cifras se pueden descargar y citar. El archivo trae los mismos agregados de la página: vacantes por grupo, modalidad y salarios publicados. No incluye vacantes individuales ni datos de personas.",
+      "Un grupo con menos de diez vacantes no aparece en la descarga. La página lo indica como «menos de 10» en vez de publicar un número."
+    ],
+    links: openDataLinks(pathname)
+  };
+}
+
+function cityBenchmarkTable(city: MarketCityReport, national: MarketAggregate): PublicTable {
+  const salary = city.salary;
+  const countrySalary = salary && national.salary && national.salary.currency === salary.currency ? national.salary : null;
+  const cellValue = (count: CellCount) => (count === null ? SMALL : integer(count));
+  return {
+    caption: `Demanda y salario publicado en ${city.label} y en Colombia`,
+    headers: ["Indicador", city.label, "Colombia"],
+    rows: [
+      ["Vacantes activas", integer(city.total), integer(national.total)],
+      ["Remotas", cellValue(city.modalities.remoto), cellValue(national.modalities.remoto)],
+      ["Presenciales", cellValue(city.modalities.presencial), cellValue(national.modalities.presencial)],
+      ["Híbridas", cellValue(city.modalities.hibrido), cellValue(national.modalities.hibrido)],
+      ["Mediana del salario publicado", salary ? integer(salary.median) : "sin datos suficientes", countrySalary ? integer(countrySalary.median) : "sin datos suficientes"]
+    ]
+  };
+}
+
+function reportDistribution(url: string): Record<string, unknown>[] {
+  return [
+    { "@type": "DataDownload", encodingFormat: "application/json", contentUrl: `${url}/datos.json` },
+    { "@type": "DataDownload", encodingFormat: "text/csv", contentUrl: `${url}/datos.csv` }
+  ];
+}
+
+function reportJsonLdNode(url: string, content: PublicContent, cutoff: string, organization: Record<string, unknown>, reportNumber: string): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Report",
+    "@id": `${url}#report`,
+    name: content.heading,
+    headline: content.heading,
+    description: content.description,
+    url,
+    inLanguage: "es-CO",
+    datePublished: cutoff,
+    dateModified: cutoff,
+    reportNumber,
+    license: MARKET_REPORT_LICENSE_URL,
+    author: organization,
+    publisher: organization,
+    about: { "@id": `${url}#dataset` },
+    isBasedOn: { "@id": `${url}#dataset` }
+  };
+}
+
 // ---- report page ------------------------------------------------------
 
 /**
@@ -517,9 +652,12 @@ export function buildMarketReportContent(
     : ["Sin datos suficientes: la comparación necesita la edición de un mes anterior, y todavía no existe. Aparecerá aquí desde la siguiente edición."];
 
   const otherEditions = editions.filter((period) => period !== snapshot.period).slice(0, 6);
+  const cityTable = snapshot.cities.length ? countTable(`Vacantes activas por ciudad en ${countryName}, ${month}`, "Ciudad", snapshot.cities, total) : undefined;
+  const roleTable = topRoles.length ? countTable(`Vacantes activas por cargo en ${countryName}, ${month}`, "Cargo", topRoles, total) : undefined;
 
   return {
     pathname,
+    ...editionDates(snapshot.cutoff),
     // ~60 characters so the result title is not cut; ciudad/cargo live in the description and H2s.
     title: `Mercado laboral en ${countryName}, ${month} | BuscoTrabajo`,
     // ≤ 155 characters so the result snippet is not cut (test ADS-067).
@@ -533,6 +671,7 @@ export function buildMarketReportContent(
       {
         heading: "Vacantes por ciudad",
         paragraphs: cityParagraphs,
+        ...(cityTable ? { table: cityTable } : {}),
         links: snapshot.cities.slice(0, 12).map((city) => ({
           label: `${city.label}: ${vacancies(city.count)} (${pct(city.count, total)})`,
           href: buildCategoryPath({ kind: "ciudad", label: city.label, country: snapshot.country })
@@ -541,14 +680,16 @@ export function buildMarketReportContent(
       {
         heading: "Cargos con más vacantes",
         paragraphs: roleParagraphs,
+        ...(roleTable ? { table: roleTable } : {}),
         links: topRoles.map((role) => ({ label: `${role.label}: ${vacancies(role.count)}`, href: buildCategoryPath({ kind: "rol", label: role.label, country: snapshot.country }) }))
       },
-      { heading: "Modalidad de trabajo", paragraphs: modalityParagraphs },
+      { heading: "Modalidad de trabajo", paragraphs: modalityParagraphs, table: modalityTable(`Vacantes por modalidad en ${countryName}, ${month}`, snapshot.modalities, total) },
       { heading: "De dónde vienen las vacantes", paragraphs: sourceParagraphs },
       { heading: "Empresas que más publican", paragraphs: companyParagraphs },
-      { heading: "Salarios publicados", paragraphs: salaryParagraphs },
+      { heading: "Salarios publicados", paragraphs: salaryParagraphs, ...(snapshot.salary ? { table: salaryTable(`Distribución de salarios publicados en ${countryName}, ${month}`, snapshot.salary) } : {}) },
       { heading: "Variación respecto al mes anterior", paragraphs: variationParagraphs },
-      { heading: "Metodología", paragraphs: [...snapshot.methodology, MARKET_REPORT_LICENSE_TEXT], links: [{ label: "Metodología de BuscoTrabajo", href: "/metodologia" }] },
+      { heading: "Metodología", paragraphs: [MARKET_DATA_SOURCE_LINE, ...snapshot.methodology, MARKET_REPORT_LICENSE_TEXT], links: [{ label: "Metodología de BuscoTrabajo", href: "/metodologia" }] },
+      openDataSection(pathname),
       {
         heading: "Límites de estos datos",
         paragraphs: [
@@ -576,6 +717,7 @@ export function buildMarketReportIndexContent(
 ): PublicContent {
   return {
     pathname: MARKET_REPORT_INDEX_PATH,
+    ...(latest ? editionDates(latest.cutoff) : {}),
     title: "Informes del mercado laboral en Colombia | BuscoTrabajo",
     description: "Informes mensuales con datos propios de BuscoTrabajo: vacantes activas por ciudad, cargo, modalidad y fuente, con fecha de corte, metodología y límites.",
     heading: MARKET_INDEX_NAME,
@@ -593,6 +735,14 @@ export function buildMarketReportIndexContent(
         ],
         links: editions.map((period) => ({ label: `Informe de ${marketPeriodLabel(period)}`, href: marketEditionPath(period) }))
       },
+      ...(latest && latest.cities.length > 0
+        ? [{
+            heading: "Cifras de la edición más reciente",
+            paragraphs: [`Vacantes activas por ciudad en la edición de ${marketPeriodLabel(latest.period)}, con corte del ${formatMarketDate(latest.cutoff)}. El informe de ese mes trae el resto de las tablas, la metodología y la descarga.`],
+            table: countTable(`Vacantes activas por ciudad, ${marketPeriodLabel(latest.period)}`, "Ciudad", latest.cities, latest.total),
+            links: [{ label: `Informe de ${marketPeriodLabel(latest.period)}`, href: marketEditionPath(latest.period) }, ...openDataLinks(marketEditionPath(latest.period))]
+          }]
+        : []),
       ...(latestCities && latestCities.cities.length > 0
         ? [
             {
@@ -609,7 +759,7 @@ export function buildMarketReportIndexContent(
         : []),
       {
         heading: "Cómo se calculan",
-        paragraphs: ["Con las mismas reglas de deduplicación, vigencia y filtros que el buscador y las páginas de ciudad y cargo. Solo se publican agregados de al menos diez vacantes. El detalle está en la sección de metodología de cada informe y en la página de metodología del sitio."],
+        paragraphs: [MARKET_DATA_SOURCE_LINE, "Con las mismas reglas de deduplicación, vigencia y filtros que el buscador y las páginas de ciudad y cargo. Solo se publican agregados de al menos diez vacantes. El detalle está en la sección de metodología de cada informe y en la página de metodología del sitio."],
         links: [{ label: "Metodología de BuscoTrabajo", href: "/metodologia" }]
       }
     ]
@@ -637,14 +787,14 @@ export function marketReportBreadcrumbJsonLd(period: string | null, origin: stri
 /**
  * One edition as an Article (the page) about a Dataset (the frozen figures).
  * Dates are the edition's cutoff: the figures never change after it. Only
- * facts the snapshot holds: no download that does not exist; the license is
- * the owner's CC BY 4.0 choice, also stated on the page.
+ * facts the snapshot holds. Downloads are this edition's open-data files.
+ * The license is the owner's CC BY 4.0 choice, also stated on the page.
  */
 export function marketReportJsonLd(snapshot: MarketSnapshot, origin: string): Record<string, unknown>[] {
   const content = buildMarketReportContent(snapshot, null);
   const url = `${origin}${marketEditionPath(snapshot.period)}`;
   const countryName = getCountryConfig(snapshot.country).name;
-  const organization = { "@type": "Organization", name: "BuscoTrabajo", url: origin };
+  const organization = buscoTrabajoOrganization(origin);
   return [
     {
       "@context": "https://schema.org",
@@ -675,24 +825,28 @@ export function marketReportJsonLd(snapshot: MarketSnapshot, origin: string): Re
       license: MARKET_REPORT_LICENSE_URL,
       creator: organization,
       publisher: organization,
+      datePublished: snapshot.cutoff,
       dateModified: snapshot.cutoff,
+      distribution: reportDistribution(url),
       temporalCoverage: snapshot.cutoff.slice(0, 10),
       spatialCoverage: { "@type": "Place", name: countryName },
       measurementTechnique: "Inventario vivo y deduplicado de portales de empleo en la fecha de corte, con los mismos filtros que el buscador.",
       variableMeasured: ["Vacantes por ciudad", "Vacantes por cargo", "Modalidad de trabajo", "Fuente de la vacante", "Empresas que más publican", "Salarios publicados"]
-    }
+    },
+    reportJsonLdNode(url, content, snapshot.cutoff, organization, snapshot.period)
   ];
 }
 
 /** /informes as a CollectionPage listing the editions, newest first. */
-export function marketReportIndexJsonLd(editions: string[], origin: string): Record<string, unknown> {
+export function marketReportIndexJsonLd(editions: string[], origin: string, modified?: string): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     name: MARKET_INDEX_NAME,
     url: `${origin}${MARKET_REPORT_INDEX_PATH}`,
     inLanguage: "es-CO",
-    publisher: { "@type": "Organization", name: "BuscoTrabajo", url: origin },
+    ...(modified ? { dateModified: modified } : {}),
+    publisher: buscoTrabajoOrganization(origin),
     mainEntity: {
       "@type": "ItemList",
       numberOfItems: editions.length,
@@ -1073,9 +1227,11 @@ export function buildMarketCityReportContent(
 
   const otherCities = edition.cities.filter((entry) => entry.slug !== city.slug);
   const sameMonthNational = nationalPeriods.includes(edition.period);
+  const pathname = marketCityEditionPath(city.slug, edition.period);
 
   return {
-    pathname: marketCityEditionPath(city.slug, edition.period),
+    pathname,
+    ...editionDates(edition.cutoff),
     title: `Mercado laboral en ${name}, ${month} | BuscoTrabajo`,
     description: `${vacancies(total)} activas en ${name} al ${cutoffDate}: cargos, empresas, modalidad y salarios publicados, comparados con Colombia.`,
     heading: `Mercado laboral en ${name}: informe de ${month}`,
@@ -1087,14 +1243,21 @@ export function buildMarketCityReportContent(
       {
         heading: `Cargos con más vacantes en ${name}`,
         paragraphs: roleParagraphs,
+        ...(topRoles.length ? { table: countTable(`Vacantes activas por cargo en ${name}, ${month}`, "Cargo", topRoles, total) } : {}),
         links: topRoles.slice(0, 8).map((role) => ({ label: `${role.label}: ${vacancies(role.count)}`, href: buildCategoryPath({ kind: "rol", label: role.label, country: "CO" }) }))
       },
-      { heading: "Modalidad de trabajo", paragraphs: modalityParagraphs },
+      { heading: "Modalidad de trabajo", paragraphs: modalityParagraphs, table: modalityTable(`Vacantes por modalidad en ${name}, ${month}`, city.modalities, total) },
       { heading: "De dónde vienen las vacantes", paragraphs: sourceParagraphs },
       { heading: `Empresas que más publican en ${name}`, paragraphs: companyParagraphs },
-      { heading: "Salarios publicados", paragraphs: salaryParagraphs },
+      { heading: "Salarios publicados", paragraphs: salaryParagraphs, ...(salary ? { table: salaryTable(`Distribución de salarios publicados en ${name}, ${month}`, salary) } : {}) },
+      {
+        heading: "Comparación con Colombia",
+        paragraphs: [`Las cifras de Colombia son del mismo corte (${cutoffDate}). Donde un grupo no llega al mínimo, la celda dice «${SMALL}» en vez de un número.`],
+        table: cityBenchmarkTable(city, national)
+      },
       { heading: "Variación respecto al mes anterior", paragraphs: variationParagraphs },
-      { heading: "Metodología", paragraphs: [...edition.methodology, MARKET_REPORT_LICENSE_TEXT], links: [{ label: "Metodología de BuscoTrabajo", href: "/metodologia" }] },
+      { heading: "Metodología", paragraphs: [MARKET_DATA_SOURCE_LINE, ...edition.methodology, MARKET_REPORT_LICENSE_TEXT], links: [{ label: "Metodología de BuscoTrabajo", href: "/metodologia" }] },
+      openDataSection(pathname),
       {
         heading: "Límites de estos datos",
         paragraphs: [
@@ -1134,7 +1297,7 @@ export function marketCityBreadcrumbJsonLd(edition: MarketCityEditions, city: Ma
 export function marketCityReportJsonLd(edition: MarketCityEditions, city: MarketCityReport, origin: string): Record<string, unknown>[] {
   const content = buildMarketCityReportContent(edition, city, null);
   const url = `${origin}${marketCityEditionPath(city.slug, edition.period)}`;
-  const organization = { "@type": "Organization", name: "BuscoTrabajo", url: origin };
+  const organization = buscoTrabajoOrganization(origin);
   return [
     {
       "@context": "https://schema.org",
@@ -1164,12 +1327,15 @@ export function marketCityReportJsonLd(edition: MarketCityEditions, city: Market
       license: MARKET_REPORT_LICENSE_URL,
       creator: organization,
       publisher: organization,
+      datePublished: edition.cutoff,
       dateModified: edition.cutoff,
+      distribution: reportDistribution(url),
       temporalCoverage: edition.cutoff.slice(0, 10),
       spatialCoverage: { "@type": "Place", name: `${city.label}, Colombia` },
       measurementTechnique: "Inventario vivo y deduplicado de portales de empleo en la fecha de corte, con el mismo filtro de ubicación que la página de empleos de la ciudad.",
       variableMeasured: ["Vacantes por cargo", "Modalidad de trabajo", "Fuente de la vacante", "Empresas que más publican", "Salarios publicados"]
-    }
+    },
+    reportJsonLdNode(url, content, edition.cutoff, organization, `${city.slug}-${edition.period}`)
   ];
 }
 

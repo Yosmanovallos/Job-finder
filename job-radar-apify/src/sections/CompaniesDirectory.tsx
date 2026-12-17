@@ -224,6 +224,11 @@ export default function CompaniesDirectory({ onlyOfficial = false }: CompaniesDi
             : "Busca cualquier empresa por nombre."}{" "}
           Haz clic en una para ver su reputación y vacantes.
         </p>
+        {isOfficialView ? (
+          <p className="mt-3 text-sm text-[#3d413e]">
+            Cada empresa de este listado puede mostrar en su sitio la insignia «Contratando en BuscoTrabajo.co». En su página está la sección «Insignia para tu sitio web», con la vista previa y el código para copiar.
+          </p>
+        ) : null}
       </PageHero>
 
       <section className="max-w-[1240px] w-full mx-auto px-4 md:px-6 py-8 md:py-12">

@@ -240,6 +240,9 @@ import {
   staticHubRobots,
   MARKET_REPORT_INDEX_PATH
 } from "./lib/market-report.js";
+import { parseMarketOpenDataPath, renderMarketOpenData } from "./lib/market-open-data.js";
+import { handleHiringBadgeRoute, isHiringBadgeRoute } from "./server/routes/hiring-badge.js";
+import { isEmbeddableOfficialCompany, renderHiringBadgeSectionHtml } from "./lib/hiring-badge.js";
 import { companyProgramFor, companyProgramSlug, FEATURED_LABEL, VERIFIED_LABEL, withFeaturedFirst } from "./lib/employer-programs.js";
 import { getMarketCityFiles, getMarketEditions, latestMarketSnapshot } from "./server/market-reports.js";
 import { HOME_POPULAR_ROLES } from "./lib/home-stats.js";
@@ -571,6 +574,15 @@ const companyPageCache = new StaleWhileRevalidateCache<string, CompanyPageResult
 
 function loadCompanyPage(slug: string, country: string | undefined): Promise<CompanyPageResult> {
   return companyPageCache.get(`${country?.toUpperCase() ?? ""}|${slug}`, () => queryCompanyPage(slug, country));
+}
+
+async function loadOfficialBadgeCompany(slug: string, country: "CO" | "VE"): Promise<{ companyName: string; activeJobs: number } | null> {
+  if (isPlaceholderEmployer(slug.replace(/-/g, " "))) return null;
+  const page = await loadCompanyPage(slug, country);
+  if (page.kind !== "found" || page.total < 1) return null;
+  const jobSources = page.jobs.flatMap((job) => [job.source, ...(job.sources ?? [])]);
+  if (!isEmbeddableOfficialCompany({ officialCareersUrl: page.view.officialCareersUrl, jobSources })) return null;
+  return { companyName: page.view.displayName, activeJobs: page.total };
 }
 
 // Block B1 of a job page (openspec/changes/job-page-differentiation): the
@@ -978,6 +990,16 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   // Curated company/portal favicons, same-origin (see logo-proxy.ts).
   if (isLogoRoute(pathname)) {
     await handleLogoRoute(req, res, { pathname, method });
+    return;
+  }
+
+  if (isHiringBadgeRoute(pathname)) {
+    await handleHiringBadgeRoute(req, res, {
+      pathname,
+      method,
+      country: parsedUrl.searchParams.get("country"),
+      loadOfficialCompany: loadOfficialBadgeCompany
+    });
     return;
   }
 
@@ -2756,6 +2778,14 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         return `<li><a href="${href}">${escapeHtml(job.title)}</a> — ${escapeHtml(job.location || countryConfig.name)}${featured}</li>`;
       })
       .join("\n");
+    const badgeCountry = requestCountry === "VE" ? "VE" : "CO";
+    const showHiringBadge = matched.total >= 1 && isEmbeddableOfficialCompany({
+      officialCareersUrl: companyView.officialCareersUrl,
+      jobSources: page.flatMap((job) => [job.source, ...(job.sources ?? [])])
+    });
+    const badgeHtml = showHiringBadge
+      ? `\n${renderHiringBadgeSectionHtml({ companyName, country: badgeCountry, activeJobs: matched.total })}`
+      : "";
     const ssrSnippet =
       `<h1>${escapeHtml(companyName)}</h1>\n` +
       (program?.verified ? `<p>${escapeHtml(VERIFIED_LABEL)}</p>\n` : "") +
@@ -2763,7 +2793,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       (companyView.officialCareersUrl
         ? `<p><a href="${escapeHtml(companyView.officialCareersUrl)}" rel="nofollow noopener" target="_blank">Ver todas sus vacantes en su portal oficial</a></p>\n`
         : "") +
-      `<nav aria-label="Vacantes"><ul>\n${jobItems}\n</ul></nav>`;
+      `<nav aria-label="Vacantes"><ul>\n${jobItems}\n</ul></nav>${badgeHtml}`;
     indexHtml = indexHtml.replace('<div id="app"></div>', () => `<div id="app">${ssrSnippet}</div>`);
 
     const ssrCompanyPayload = escapeJsonForScriptTag({
@@ -3706,9 +3736,28 @@ async function handleMarketReportRoute(
   method: string
 ): Promise<boolean> {
   const isApi = pathname.startsWith("/api/informes");
-  const route = parseMarketReportPath(isApi ? pathname.slice("/api".length) : pathname);
-  if (!route) return false;
-  if (method !== "GET" && (isApi || method !== "HEAD")) return false;
+  const logicalPath = isApi ? pathname.slice("/api".length) : pathname;
+  const openData = parseMarketOpenDataPath(logicalPath);
+  const route = openData ? null : parseMarketReportPath(logicalPath);
+  if (!openData && !route) {
+    if (logicalPath.startsWith("/informes/") && /\/datos\.(json|csv)$/.test(logicalPath)) {
+      const headers = { "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff" };
+      if (isApi) {
+        res.writeHead(404, { ...headers, "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: "Informe no encontrado." }));
+      } else {
+        res.writeHead(404, { ...headers, "Content-Type": "text/plain; charset=utf-8" });
+        res.end("Informe no encontrado.");
+      }
+      return true;
+    }
+    return false;
+  }
+  if (openData) {
+    if (method !== "GET" && method !== "HEAD") return false;
+  } else if (method !== "GET" && (isApi || method !== "HEAD")) {
+    return false;
+  }
   const notFound = async () => {
     if (isApi) {
       res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
@@ -3721,6 +3770,28 @@ async function handleMarketReportRoute(
     await notFound();
     return true;
   }
+  if (openData) {
+    const rendered = renderMarketOpenData(getMarketEditions("CO"), getMarketCityFiles(), openData, SITE_ORIGIN);
+    if (!rendered) {
+      await notFound();
+      return true;
+    }
+    const headers = {
+      "Content-Type": rendered.contentType,
+      "Cache-Control": "public, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Disposition": `inline; filename="${rendered.filename}"`
+    };
+    if (method === "HEAD") {
+      res.writeHead(200, headers);
+      res.end();
+      return true;
+    }
+    await sendBody(req, res, 200, headers, rendered.body);
+    return true;
+  }
+  if (!route) return false;
   const editions = getMarketEditions("CO");
   const periods = editions.map((edition) => edition.period);
   let content: PublicContent | null = null;
@@ -3741,7 +3812,7 @@ async function handleMarketReportRoute(
     // noindex and out of the sitemap until the first edition exists.
     noindex = editions.length === 0;
     // Structured data only once the index is indexable (first edition exists).
-    if (!noindex) jsonLd = [marketReportIndexJsonLd(periods, SITE_ORIGIN), marketReportBreadcrumbJsonLd(null, SITE_ORIGIN)];
+    if (!noindex) jsonLd = [marketReportIndexJsonLd(periods, SITE_ORIGIN, editions[0]?.cutoff), marketReportBreadcrumbJsonLd(null, SITE_ORIGIN)];
   } else if (route.kind === "city") {
     const cityFiles = getMarketCityFiles();
     const file = cityFiles.find((entry) => entry.period === route.period);
