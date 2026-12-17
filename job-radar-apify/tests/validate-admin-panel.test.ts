@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { parseReplyBody } from "../src/server/routes/admin-panel.js";
+import { parseOpinionBody, parseReplyBody } from "../src/server/routes/admin-panel.js";
 import {
   adminPanelEnabled,
   adminPreviewToken,
@@ -75,10 +75,13 @@ test("the panel reads only, except the owner's reply to a report, and stays out 
   assert.match(repo, /BEGIN READ ONLY/);
   assert.doesNotMatch(repo, /\b(INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP)\b/, "no write statement in the panel's queries");
   const route = read("src/server/routes/admin-panel.ts");
-  // The one write (owner decision 2026-12-16): POST /api/panel/feedback-reply.
-  assert.equal((route.match(/method === "POST"/g) || []).length, 1, "a single POST");
-  assert.match(route, /pathname === REPLY_PATH && method === "POST"/);
+  // The only writes (owner decisions 2026-12-16/17), both on site_feedback:
+  // the reply to a report and publishing/rejecting an opinion.
+  assert.equal((route.match(/method === "POST"/g) || []).length, 1, "a single POST check");
+  assert.match(route, /const isWrite = method === "POST" && WRITE_PATHS\.has\(pathname\);/);
+  assert.match(route, /const WRITE_PATHS = new Set\(\[REPLY_PATH, OPINION_PATH\]\);/);
   assert.match(route, /const REPLY_PATH = "\/api\/panel\/feedback-reply";/);
+  assert.match(route, /const OPINION_PATH = "\/api\/panel\/opinion-decision";/);
   assert.doesNotMatch(route, /method === "PUT"|method === "DELETE"|method === "PATCH"/);
   for (const file of ["src/lib/agent-readiness.ts", "src/server/routes/agent-readiness.ts"]) {
     if (fs.existsSync(path.join(ROOT, file))) assert.doesNotMatch(read(file), /\/api\/panel|"\/admin"/, file);
@@ -257,5 +260,14 @@ test("feedback reply body: uuid id and a bounded string only", () => {
   assert.ok("error" in parseReplyBody(JSON.stringify({ id, reply: "x", public: "true" })), "public must be a boolean");
   for (const bad of ["{", JSON.stringify({ id: "1 OR 1=1", reply: "x" }), JSON.stringify({ id }), JSON.stringify({ id, reply: 5 }), JSON.stringify({ id, reply: "x".repeat(1001) })]) {
     assert.ok("error" in parseReplyBody(bad), bad);
+  }
+});
+
+test("opinion decision body: uuid, publish|reject and an optional bounded reply", () => {
+  const id = "b93d436f-124b-4cc9-841a-67a48d39f6cc";
+  assert.deepEqual(parseOpinionBody(JSON.stringify({ id, decision: "publish" })), { id, decision: "publish", reply: "" });
+  assert.deepEqual(parseOpinionBody(JSON.stringify({ id, decision: "reject", reply: "No" })), { id, decision: "reject", reply: "No" });
+  for (const bad of ["{", JSON.stringify({ id, decision: "delete" }), JSON.stringify({ id: "x", decision: "publish" }), JSON.stringify({ id, decision: "publish", reply: 3 }), JSON.stringify({ id, decision: "publish", reply: "x".repeat(1001) })]) {
+    assert.ok("error" in parseOpinionBody(bad), bad);
   }
 });

@@ -202,8 +202,8 @@ export const ANSWERED_QUESTIONS_LIMIT = 10;
 /** Answered reports the owner chose to show on /opiniones, anonymously. */
 export async function listAnsweredQuestions(limit = ANSWERED_QUESTIONS_LIMIT): Promise<AnsweredQuestion[]> {
   try {
-    const result = await pool.query<{ id: string; message: string; team_reply: string; published_at: Date | string }>(
-      `SELECT id::text AS id, message, team_reply, published_at
+    const result = await pool.query<{ id: string; message: string; team_reply: string; published_at: Date | string; rating: number | null }>(
+      `SELECT id::text AS id, message, team_reply, published_at, rating
          FROM site_feedback
         WHERE kind = 'problem' AND published_at IS NOT NULL
           AND team_reply IS NOT NULL AND message <> ''
@@ -215,8 +215,38 @@ export async function listAnsweredQuestions(limit = ANSWERED_QUESTIONS_LIMIT): P
       id: row.id,
       message: row.message,
       teamReply: row.team_reply,
-      publishedAt: (row.published_at instanceof Date ? row.published_at : new Date(row.published_at)).toISOString()
+      publishedAt: (row.published_at instanceof Date ? row.published_at : new Date(row.published_at)).toISOString(),
+      rating: row.rating === null ? null : Number(row.rating)
     }));
+  } catch (error) {
+    rethrow(error);
+  }
+}
+
+export type OpinionDecision = "publish" | "reject";
+
+/**
+ * Owner-only (the /admin route checks it): publishes an opinion of a
+ * registered account on /opiniones (with its name, stars and an optional
+ * team reply), or rejects it (never shown; it stays in the table). Only
+ * opinions with an account and stars can be published, the same rule the
+ * public listing applies.
+ */
+export async function setOpinionDecision(id: string, decision: OpinionDecision, reply: string): Promise<ReplyResult> {
+  const text = reply.trim().slice(0, TEAM_REPLY_MAX) || null;
+  try {
+    const result = await pool.query(
+      decision === "publish"
+        ? `UPDATE site_feedback
+              SET status = 'published', published_at = COALESCE(published_at, NOW()), team_reply = $2::varchar(1000)
+            WHERE id = $1::uuid AND kind = 'opinion' AND user_id IS NOT NULL
+              AND rating IS NOT NULL AND display_name IS NOT NULL`
+        : `UPDATE site_feedback
+              SET status = 'rejected', published_at = NULL, team_reply = $2::varchar(1000)
+            WHERE id = $1::uuid AND kind = 'opinion'`,
+      [id, text]
+    );
+    return result.rowCount ? "saved" : "not-found";
   } catch (error) {
     rethrow(error);
   }
