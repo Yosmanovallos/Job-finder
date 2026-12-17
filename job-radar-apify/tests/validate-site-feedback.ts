@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
 import { pool } from "../src/db/client.js";
-import { insertFeedback, listOwnFeedback, listPublishedOpinions, setFeedbackReply } from "../src/db/site-feedback-repository.js";
+import { insertFeedback, listAnsweredQuestions, listOwnFeedback, listPublishedOpinions, setFeedbackReply } from "../src/db/site-feedback-repository.js";
 
 // "Opiniones y ayuda" (schema.sql's site-feedback block,
 // scripts/migrate-site-feedback.ts). The code ships before the table
@@ -173,31 +173,6 @@ async function main() {
     );
     console.log("✅ [PASSED] Una opinión por cuenta; editar la vuelve a revisión; la tabla exige cuenta.");
 
-    // 7. Only published opinions WITH an account are public (the old
-    // anonymous one, though marked published, never shows), escaped.
-    const page = await fetch(`${BASE_URL}/opiniones`);
-    assert.equal(page.status, 200);
-    const html = await page.text();
-    assert.match(html, /<link rel="canonical" href="https:\/\/buscotrabajo\.co\/opiniones" \/>/);
-    assert.match(html, /<h1>Opiniones sobre BuscoTrabajo<\/h1>/);
-    assert.match(html, /Lo que mejoramos/);
-    assert.ok(html.includes("&lt;b&gt;me ahorra tiempo&lt;/b&gt;"), "el texto del usuario va escapado");
-    assert.ok(!/noindex|AggregateRating/.test(html));
-    assert.match(html, /Calificación promedio: 3,5 de 5, con 2 opiniones publicadas\./);
-    assert.match(html, /5 de 5 estrellas · Me sirvió — .* Ana P\., cuenta registrada\./);
-    assert.ok(!html.includes("Nombre inventado"), "las opiniones anónimas viejas nunca se publican");
-    assert.ok(!html.includes(`${MARK} no carga`), "los reportes nunca son públicos");
-    assert.equal((await fetch(`${BASE_URL}/ve/opiniones`)).status, 404);
-    const api = await fetch(`${BASE_URL}/api/opinions`);
-    assert.equal(api.headers.get("cache-control"), "public, max-age=300");
-    const { opinions, summary } = (await api.json()) as {
-      opinions: Array<{ displayName: string; teamReply: string | null; rating: number }>;
-      summary: { count: number; average: number; distribution: number[] };
-    };
-    assert.deepEqual(opinions.map((o) => [o.displayName, o.teamReply, o.rating]), [["Ana P.", "Gracias.", 5], ["Luis P.", null, 2]]);
-    assert.deepEqual(summary, { count: 2, average: 3.5, distribution: [1, 0, 0, 1, 0] });
-    console.log("✅ [PASSED] /opiniones: solo opiniones con cuenta, promedio 3,5, texto escapado, reportes privados, /ve 404.");
-
     // 7b. «Mis mensajes» and the owner's reply (2026-12-16): an account sees
     // only its own rows; a reply resolves the report, an empty one reopens
     // it; opinions are never answered from here; the API needs a session.
@@ -227,10 +202,55 @@ async function main() {
     const opinionId = (await pool.query<{ id: string }>(`SELECT id::text AS id FROM site_feedback WHERE user_id = $1 AND kind = 'opinion'`, [USER_A])).rows[0].id;
     assert.equal(await setFeedbackReply(opinionId, "x"), "not-found", "las opiniones no se responden desde el panel");
     assert.equal(await setFeedbackReply("00000000-0000-4000-8000-000000000000", "x"), "not-found");
+    // Published anonymously on /opiniones only when the owner asks and there
+    // is a reply; an empty reply also takes it down. Never the name.
+    assert.equal(await setFeedbackReply(reportId, "Respuesta privada", false), "saved");
+    assert.deepEqual(await listAnsweredQuestions(), [], "privada por defecto");
+    assert.equal(await setFeedbackReply(reportId, "Ya está el filtro.", true), "saved");
+    const firstPublished = (await listAnsweredQuestions())[0];
+    assert.deepEqual([firstPublished.message, firstPublished.teamReply], [`${MARK}: quiero un filtro de experiencia`, "Ya está el filtro."]);
+    assert.deepEqual(Object.keys(firstPublished).sort(), ["id", "message", "publishedAt", "teamReply"], "sin nombre ni datos de la persona");
+    assert.equal(await setFeedbackReply(reportId, "Ya está el filtro «Para empezar».", true), "saved");
+    assert.equal((await listAnsweredQuestions())[0].publishedAt, firstPublished.publishedAt, "editar conserva la fecha de publicación");
+    assert.equal(await setFeedbackReply(reportId, "", true), "saved");
+    assert.deepEqual(await listAnsweredQuestions(), [], "sin respuesta nunca es pública");
+    assert.equal(await setFeedbackReply(reportId, "Ya está el filtro «Para empezar».", true), "saved");
+    console.log("✅ [PASSED] Preguntas públicas: solo con respuesta y si el dueño lo pide; anónimas; vacío las retira.");
+
     const anonymousApi = await fetch(`${BASE_URL}/api/me/feedback`);
     assert.equal(anonymousApi.status, 401);
     assert.equal(anonymousApi.headers.get("cache-control"), "private, no-store");
     console.log("✅ [PASSED] Mis mensajes: solo los propios; responder resuelve, vacío reabre; opiniones intactas; API exige sesión.");
+
+    // 7. Only published opinions WITH an account are public (the old
+    // anonymous one, though marked published, never shows), escaped.
+    const page = await fetch(`${BASE_URL}/opiniones`);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, /<link rel="canonical" href="https:\/\/buscotrabajo\.co\/opiniones" \/>/);
+    assert.match(html, /<h1>Opiniones sobre BuscoTrabajo<\/h1>/);
+    assert.match(html, /Lo que mejoramos/);
+    assert.ok(html.includes("&lt;b&gt;me ahorra tiempo&lt;/b&gt;"), "el texto del usuario va escapado");
+    assert.ok(!/noindex|AggregateRating/.test(html));
+    assert.match(html, /Calificación promedio: 3,5 de 5, con 2 opiniones publicadas\./);
+    assert.match(html, /5 de 5 estrellas · Me sirvió — .* Ana P\., cuenta registrada\./);
+    assert.ok(!html.includes("Nombre inventado"), "las opiniones anónimas viejas nunca se publican");
+    assert.ok(!html.includes(`${MARK} no carga`), "los reportes nunca son públicos");
+    assert.equal((await fetch(`${BASE_URL}/ve/opiniones`)).status, 404);
+    const api = await fetch(`${BASE_URL}/api/opinions`);
+    assert.equal(api.headers.get("cache-control"), "public, max-age=300");
+    const { opinions, summary, questions } = (await api.json()) as {
+      opinions: Array<{ displayName: string; teamReply: string | null; rating: number }>;
+      summary: { count: number; average: number; distribution: number[] };
+      questions: Array<{ message: string }>;
+    };
+    assert.deepEqual(questions.map((q) => q.message), [`${MARK}: quiero un filtro de experiencia`]);
+    assert.deepEqual(opinions.map((o) => [o.displayName, o.teamReply, o.rating]), [["Ana P.", "Gracias.", 5], ["Luis P.", null, 2]]);
+    assert.deepEqual(summary, { count: 2, average: 3.5, distribution: [1, 0, 0, 1, 0] });
+    assert.match(html, /<h2>Preguntas y respuestas<\/h2>/);
+    assert.ok(html.includes(`Una persona nos escribió: «${MARK}: quiero un filtro de experiencia» Respuesta del equipo: Ya está el filtro «Para empezar».`));
+    assert.ok(!html.includes(`${MARK}: reporte de otra cuenta`), "solo las preguntas publicadas");
+    console.log("✅ [PASSED] /opiniones: solo opiniones con cuenta, promedio 3,5, texto escapado, reportes privados, /ve 404.");
 
     // 8. Deleting an account deletes its opinion (Ley 1581).
     await pool.query(`DELETE FROM users WHERE id = $1`, [USER_B]);

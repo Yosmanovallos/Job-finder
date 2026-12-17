@@ -14,6 +14,7 @@ import {
   type FeedbackKind,
   type FeedbackLinkState,
   type OpinionsSummary,
+  type AnsweredQuestion,
   type PublishedOpinion,
   formatRating,
   publicDisplayName
@@ -445,6 +446,22 @@ function OpinionCard({ opinion }: { opinion: PublishedOpinion }) {
   );
 }
 
+// An answered report the owner published: anonymous on purpose (no name,
+// city or stars), the question and the team's reply only.
+function QuestionCard({ question }: { question: AnsweredQuestion }) {
+  const date = new Date(question.publishedAt).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
+  return (
+    <article className="sr rounded-2xl border-2 border-foreground bg-white p-5 flex flex-col gap-3">
+      <p className="font-mono text-xs font-semibold tracking-wide text-muted-foreground">Una persona nos escribió · {date}</p>
+      <p className="text-[15px] md:text-base leading-relaxed">«{question.message}»</p>
+      <div className="border-t-2 border-foreground pt-3 text-sm leading-relaxed text-[#3d413e]">
+        <strong className="block text-primary mb-1">Respuesta del equipo</strong>
+        {question.teamReply}
+      </div>
+    </article>
+  );
+}
+
 // Average, count and the 5→1 distribution of every published opinion.
 // Visible only; no Review/AggregateRating markup (see server.ts).
 function RatingSummary({ summary }: { summary: OpinionsSummary }) {
@@ -483,6 +500,7 @@ export default function Opiniones() {
   const linkState = (location.state as FeedbackLinkState | null)?.feedback;
   const [opinions, setOpinions] = useState<PublishedOpinion[] | null>(null);
   const [summary, setSummary] = useState<OpinionsSummary | null>(null);
+  const [questions, setQuestions] = useState<AnsweredQuestion[]>([]);
   const [kind, setKind] = useState<FeedbackKind>(() =>
     takeRememberedTab() ?? (linkState?.kind === "opinion" ? "opinion" : "problem")
   );
@@ -491,9 +509,10 @@ export default function Opiniones() {
     let cancelled = false;
     fetch("/api/opinions")
       .then((res) => (res.ok ? res.json() : { opinions: [] }))
-      .then((body: { opinions?: PublishedOpinion[]; summary?: OpinionsSummary }) => {
+      .then((body: { opinions?: PublishedOpinion[]; summary?: OpinionsSummary; questions?: AnsweredQuestion[] }) => {
         if (cancelled) return;
         setOpinions(Array.isArray(body.opinions) ? body.opinions : []);
+        setQuestions(Array.isArray(body.questions) ? body.questions : []);
         setSummary(body.summary && body.summary.count > 0 ? body.summary : null);
       })
       .catch(() => {
@@ -552,6 +571,20 @@ export default function Opiniones() {
           </div>
         )}
       </ContentSection>
+
+      {questions.length ? (
+        <ContentSection className="pt-0 md:pt-0">
+          <SectionHeading>Preguntas y respuestas</SectionHeading>
+          <p className="-mt-2 md:-mt-5 mb-4 md:mb-6 text-sm text-muted-foreground max-w-[720px]">
+            Mensajes que nos escribieron y lo que respondimos. Los mostramos sin nombre.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 items-start">
+            {questions.map((q) => (
+              <QuestionCard key={q.id} question={q} />
+            ))}
+          </div>
+        </ContentSection>
+      ) : null}
 
       <ContentSection className="pt-0 md:pt-0">
         <SectionHeading>Lo que mejoramos</SectionHeading>

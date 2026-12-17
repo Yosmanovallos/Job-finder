@@ -154,6 +154,18 @@ export function opinionCategoryLabel(id: string): string {
 }
 
 // What a published opinion exposes to the page and the API.
+/**
+ * A report the owner answered and chose to show on /opiniones. Anonymous on
+ * purpose (owner decision 2026-12-17): the question and the reply only,
+ * never the sender's name, city, stars, page or search.
+ */
+export interface AnsweredQuestion {
+  id: string;
+  message: string;
+  teamReply: string;
+  publishedAt: string;
+}
+
 export interface PublishedOpinion {
   id: string;
   category: string;

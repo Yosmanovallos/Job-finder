@@ -251,8 +251,10 @@ test("measurement sync stays out of the web server and writes only on --execute"
 
 test("feedback reply body: uuid id and a bounded string only", () => {
   const id = "b93d436f-124b-4cc9-841a-67a48d39f6cc";
-  assert.deepEqual(parseReplyBody(JSON.stringify({ id, reply: "Gracias" })), { id, reply: "Gracias" });
-  assert.deepEqual(parseReplyBody(JSON.stringify({ id, reply: "" })), { id, reply: "" });
+  assert.deepEqual(parseReplyBody(JSON.stringify({ id, reply: "Gracias" })), { id, reply: "Gracias", public: false });
+  assert.deepEqual(parseReplyBody(JSON.stringify({ id, reply: "" })), { id, reply: "", public: false });
+  assert.deepEqual(parseReplyBody(JSON.stringify({ id, reply: "Sí", public: true })), { id, reply: "Sí", public: true });
+  assert.ok("error" in parseReplyBody(JSON.stringify({ id, reply: "x", public: "true" })), "public must be a boolean");
   for (const bad of ["{", JSON.stringify({ id: "1 OR 1=1", reply: "x" }), JSON.stringify({ id }), JSON.stringify({ id, reply: 5 }), JSON.stringify({ id, reply: "x".repeat(1001) })]) {
     assert.ok("error" in parseReplyBody(bad), bad);
   }

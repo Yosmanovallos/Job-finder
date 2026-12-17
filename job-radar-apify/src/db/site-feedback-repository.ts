@@ -1,5 +1,5 @@
 import { pool } from "./client.js";
-import type { FeedbackInput, OpinionsSummary, PublishedOpinion } from "../lib/site-feedback.js";
+import type { AnsweredQuestion, FeedbackInput, OpinionsSummary, PublishedOpinion } from "../lib/site-feedback.js";
 
 // "Opiniones y ayuda" (schema.sql's site-feedback block). Inserts come only
 // from POST /api/feedback after validateFeedback; reads expose published
@@ -174,20 +174,49 @@ export type ReplyResult = "saved" | "not-found";
 /**
  * Owner-only (the /admin route checks it): stores the team's reply to one
  * report and marks it resolved. An empty reply clears it and puts the
- * report back to pending. Opinions are not touched here: their public
+ * report back to pending. `publish` shows the question and the reply on
+ * /opiniones, anonymously (published_at set, first publication date kept);
+ * no reply = never public. Opinions are not touched here: their public
  * reply goes with publishing, which stays manual.
  */
-export async function setFeedbackReply(id: string, reply: string): Promise<ReplyResult> {
+export async function setFeedbackReply(id: string, reply: string, publish = false): Promise<ReplyResult> {
   const text = reply.trim().slice(0, TEAM_REPLY_MAX);
   try {
     const result = await pool.query(
       `UPDATE site_feedback
           SET team_reply = $2::varchar(1000),
-              status = CASE WHEN $2::varchar(1000) IS NULL THEN 'pending' ELSE 'resolved' END
+              status = CASE WHEN $2::varchar(1000) IS NULL THEN 'pending' ELSE 'resolved' END,
+              published_at = CASE WHEN $3::boolean AND $2::varchar(1000) IS NOT NULL AND message <> ''
+                                  THEN COALESCE(published_at, NOW()) ELSE NULL END
         WHERE id = $1::uuid AND kind = 'problem'`,
-      [id, text || null]
+      [id, text || null, publish]
     );
     return result.rowCount ? "saved" : "not-found";
+  } catch (error) {
+    rethrow(error);
+  }
+}
+
+export const ANSWERED_QUESTIONS_LIMIT = 10;
+
+/** Answered reports the owner chose to show on /opiniones, anonymously. */
+export async function listAnsweredQuestions(limit = ANSWERED_QUESTIONS_LIMIT): Promise<AnsweredQuestion[]> {
+  try {
+    const result = await pool.query<{ id: string; message: string; team_reply: string; published_at: Date | string }>(
+      `SELECT id::text AS id, message, team_reply, published_at
+         FROM site_feedback
+        WHERE kind = 'problem' AND published_at IS NOT NULL
+          AND team_reply IS NOT NULL AND message <> ''
+        ORDER BY published_at DESC
+        LIMIT $1`,
+      [Math.min(Math.max(1, limit), ANSWERED_QUESTIONS_LIMIT)]
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      message: row.message,
+      teamReply: row.team_reply,
+      publishedAt: (row.published_at instanceof Date ? row.published_at : new Date(row.published_at)).toISOString()
+    }));
   } catch (error) {
     rethrow(error);
   }
