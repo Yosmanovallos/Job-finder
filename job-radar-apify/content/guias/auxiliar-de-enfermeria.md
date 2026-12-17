@@ -167,6 +167,8 @@ El buscador de BuscoTrabajo agrupa la familia de cargos de enfermería: con la b
 
 De las 1.431 ofertas de la familia, 328 se publicaron en los últimos 7 días y solo 1 estaba marcada como remota.[^bt-7d][^bt-remoto] Es un trabajo presencial casi por definición. Si vives en Bogotá, el [informe de empleo de Bogotá](/informes/empleo-bogota-2026-12) te muestra el mercado completo de la ciudad.
 
+Si buscas trabajo presencial en Cali, las vacantes activas de la ciudad están en [empleos en Cali](/empleos/cali).
+
 ## Cómo conseguir tu primer empleo
 
 1. **Haz valer tus prácticas.** La relación docencia-servicio del sector salud es una de las formas de práctica laboral que la ley reconoce como experiencia.[^ley2043] Pide a la institución una constancia con fechas, servicio y horas.

@@ -6,7 +6,7 @@ descripcion: Qué hace un auxiliar administrativo en Colombia, qué estudiar, cu
 autor: Equipo de BuscoTrabajo
 autor_tipo: Organization
 publicada: 2026-12-15
-actualizada: 2026-12-15
+actualizada: 2026-12-17
 etiquetas: buscar-empleo, hoja-de-vida, sin-experiencia
 revision_propietario: aprobada
 revisado_por: Equipo de BuscoTrabajo
@@ -133,7 +133,7 @@ Para medir por ciudad usamos el buscador de BuscoTrabajo con la búsqueda «auxi
 
 En total, la búsqueda devolvía 2.239 ofertas en Colombia, 510 de ellas publicadas en los últimos 7 días.[^bt-familia][^bt-7d] Solo 105 estaban marcadas como remotas, así que la mayoría de estos trabajos sigue siendo presencial.[^bt-remoto]
 
-Si vives en una de las tres ciudades grandes, los informes mensuales de [Bogotá](/informes/empleo-bogota-2026-12), [Medellín](/informes/empleo-medellin-2026-12) y [Cali](/informes/empleo-cali-2026-12) te dan el contexto del mercado completo de tu ciudad.
+Si vives en una de las tres ciudades grandes, los informes mensuales de [Bogotá](/informes/empleo-bogota-2026-12), [Medellín](/informes/empleo-medellin-2026-12) y [Cali](/informes/empleo-cali-2026-12) te dan el contexto del mercado completo de tu ciudad. Las vacantes activas de esas ciudades, de todos los cargos, están en [Bogotá](/empleos/bogota), [Medellín](/empleos/medellin) y [Cali](/empleos/cali).
 
 ## Cómo se diferencia de otros cargos
 
