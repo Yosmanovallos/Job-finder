@@ -23,6 +23,9 @@ import { Job } from "../sources/types.js";
 import { ArrowLeft } from "lucide-react";
 import type { NewTodayBlock } from "../lib/recent-jobs.js";
 import { IntentAnswerBlock } from "../components/IntentAnswerBlock.js";
+import { HubEnrichmentBlock } from "../components/HubEnrichmentBlock.js";
+import { buildLiveFactRows } from "../lib/aeo-direct-answer.js";
+import { hubEnrichmentFor } from "../lib/hub-enrichment.js";
 import { MARKET_REPORT_INDEX_PATH } from "../lib/market-report.js";
 import { INTENT_LINKS_HEADING, isIntentAnswer, type IntentAnswer, type IntentLink } from "../lib/intent-pages.js";
 
@@ -308,8 +311,16 @@ export default function CategoryLanding() {
       {state === "found" && meta && (
         <>
           {answer && (
-            <div className="max-w-[1240px] w-full mx-auto px-4 md:px-6 pb-8 text-sm leading-relaxed [&_h2]:font-heading [&_h2]:font-bold [&_h2]:text-xl [&_h2]:mb-3 [&_dt]:font-bold [&_dd]:mb-2 [&_dd]:text-[#3d413e]">
+            <div className="max-w-[1240px] w-full mx-auto px-4 md:px-6 pb-8 text-sm leading-relaxed [&_h2]:font-heading [&_h2]:font-bold [&_h2]:text-xl [&_h2]:mb-3 [&_dt]:font-bold [&_dd]:mb-2 [&_dd]:text-[#3d413e] [&_table]:mt-3 [&_table]:w-full [&_th]:pr-3 [&_th]:text-left [&_td]:py-1">
               <IntentAnswerBlock answer={answer} />
+            </div>
+          )}
+          {hubEnrichmentFor(location.pathname) && (
+            <div className="max-w-[1240px] w-full mx-auto px-4 md:px-6 pb-8 text-sm leading-relaxed text-[#3d413e] [&_h2]:font-heading [&_h2]:font-bold [&_h2]:text-xl [&_h2]:mb-3 [&_h2]:text-foreground [&_p]:max-w-[900px] [&_li]:mb-2 [&_dt]:font-bold [&_dd]:mb-3 [&_table]:mt-3 [&_table]:w-full [&_th]:pr-3 [&_th]:text-left [&_td]:py-1">
+              <HubEnrichmentBlock
+                hub={hubEnrichmentFor(location.pathname)!}
+                facts={insights ? buildLiveFactRows({ total, companyCount: insights.companyCount, salaryRange: insights.salaryRange, updatedLabel: insights.latestPublishedLabel }) : []}
+              />
             </div>
           )}
           {total === 0 && (

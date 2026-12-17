@@ -32,7 +32,9 @@ import {
   peekRecentSeoReadyJobs
 } from "./db/job-repository.js";
 import { buildNewTodayBlock, type RecentReadyJob } from "./lib/recent-jobs.js";
+import { buildLiveFactRows, faqPageJsonLd, latestPublishedLabel, salaryRangeFromJobs } from "./lib/aeo-direct-answer.js";
 import { buildFaqPageJsonLd } from "./lib/faq-content.js";
+import { hubEnrichmentFor, hubVisibleFaqs, renderHubEnrichmentHtml } from "./lib/hub-enrichment.js";
 import {
   buildHubIntentLinks,
   buildIntentAnswer,
@@ -45,6 +47,7 @@ import {
   isIntentIndexable,
   listIntentCategories,
   collectIndexableIntents,
+  intentFaqItems,
   renderHubIntentLinksHtml,
   renderIntentAnswerHtml,
   siblingIntent,
@@ -2121,10 +2124,14 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       const intentAnswerHtml = intentAnswer
         ? `<section data-intent-answer aria-label="${escapeHtml(intentAnswer.heading)}">${renderIntentAnswerHtml(intentAnswer)}</section>\n`
         : "";
+      const hubEnrichment = hubEnrichmentFor(pathname);
+      const hubEnrichmentHtml = hubEnrichment
+        ? `${renderHubEnrichmentHtml(hubEnrichment, buildLiveFactRows({ total, companyCount: insights.companyCount, salaryRange: insights.salaryRange, updatedLabel: insights.latestPublishedLabel }))}\n`
+        : "";
       const hubIntentLinksHtml = renderHubIntentLinksHtml(hubIntentLinks);
       // adsense-readiness F3: 2–3 related guides (static tag mapping, no query).
       const hubGuides = relatedGuidesSnippet(getPublishedGuides(), guideTagsForHub(category), pathname, guideCountryOf(category.country));
-      const ssrSnippet = `<h1>${escapeHtml(meta.heading)}</h1>\n${intentAnswerHtml}${emptyNotice}${overviewHtml}${newTodayHtml}${statsHtml}${hubComparisonHtml}${jobsHeading}<nav aria-label="Vacantes"><ul>\n${items}\n</ul></nav>${relatedCitiesHtml}${hubIntentLinksHtml}${hubGuides.html}`;
+      const ssrSnippet = `<h1>${escapeHtml(meta.heading)}</h1>\n${intentAnswerHtml}${hubEnrichmentHtml}${emptyNotice}${overviewHtml}${newTodayHtml}${statsHtml}${hubComparisonHtml}${jobsHeading}<nav aria-label="Vacantes"><ul>\n${items}\n</ul></nav>${relatedCitiesHtml}${hubIntentLinksHtml}${hubGuides.html}`;
       indexHtml = indexHtml.replace('<div id="app"></div>', () => `<div id="app">${ssrSnippet}</div>`);
       if (hubGuides.head) indexHtml = indexHtml.replace("</head>", () => `${hubGuides.head}</head>`);
 
@@ -2169,11 +2176,14 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       // drift from what a visitor/crawler actually sees on the page.
       const categoryBreadcrumb = buildCategoryBreadcrumbList(meta, category);
       const categoryItemList = buildCategoryItemList(meta, page);
+      const categoryFaqItems = [...(intentAnswer ? intentFaqItems(intentAnswer) : []), ...(hubEnrichment ? hubVisibleFaqs(hubEnrichment) : [])];
       indexHtml = indexHtml.replace(
         "</head>",
         () =>
           `  <script type="application/ld+json">${escapeJsonForScriptTag(categoryBreadcrumb)}</script>\n` +
-          `  <script type="application/ld+json">${escapeJsonForScriptTag(categoryItemList)}</script>\n</head>`
+          `  <script type="application/ld+json">${escapeJsonForScriptTag(categoryItemList)}</script>\n` +
+          (categoryFaqItems.length > 0 ? `  <script type="application/ld+json">${escapeJsonForScriptTag(faqPageJsonLd(categoryFaqItems))}</script>\n` : "") +
+          `</head>`
       );
 
       indexHtml = indexHtml
@@ -2756,8 +2766,13 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         return `<li><a href="${href}">${escapeHtml(job.title)}</a> — ${escapeHtml(job.location || countryConfig.name)}${featured}</li>`;
       })
       .join("\n");
+    const companyEnrichment = hubEnrichmentFor(pathname);
+    const companyEnrichmentHtml = companyEnrichment
+      ? `${renderHubEnrichmentHtml(companyEnrichment, buildLiveFactRows({ total: matched.total, salaryRange: salaryRangeFromJobs(page), updatedLabel: latestPublishedLabel(page) }))}\n`
+      : "";
     const ssrSnippet =
       `<h1>${escapeHtml(companyName)}</h1>\n` +
+      companyEnrichmentHtml +
       (program?.verified ? `<p>${escapeHtml(VERIFIED_LABEL)}</p>\n` : "") +
       (reputationItems ? `<ul aria-label="Reputación">\n${reputationItems}\n</ul>` : "") +
       (companyView.officialCareersUrl
@@ -2787,7 +2802,9 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     indexHtml = indexHtml.replace(
       "</head>",
       () =>
-        `  <script type="application/ld+json">${escapeJsonForScriptTag(organizationSchema)}</script>\n</head>`
+        `  <script type="application/ld+json">${escapeJsonForScriptTag(organizationSchema)}</script>\n` +
+        (companyEnrichment ? `  <script type="application/ld+json">${escapeJsonForScriptTag(faqPageJsonLd(hubVisibleFaqs(companyEnrichment)))}</script>\n` : "") +
+        `</head>`
     );
 
     indexHtml = indexHtml

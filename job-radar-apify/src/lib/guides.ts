@@ -13,6 +13,8 @@
 
 export const MIN_USEFUL_WORDS = 800;
 export const MAX_SHARED_PARAGRAPH_WORDS = 40;
+import { renderDirectAnswerHtml, renderFaqListHtml, renderTipListHtml } from "./aeo-direct-answer.js";
+import { guideDirectAnswer } from "./guide-direct-answers.js";
 import { GUIDES_BASE_PATH, MAX_RELATED_GUIDES, SLUG_RE, guidePath, type GuideSummary } from "./guide-links.js";
 
 export { GUIDES_BASE_PATH, MAX_RELATED_GUIDES, guidePath, isGuideSummaryList, readSsrGuideLinks } from "./guide-links.js";
@@ -651,7 +653,16 @@ export function renderGuideBodyHtml(guide: Guide): string {
     ? `<details class="guide-toc"><summary id="guia-indice">En esta guía</summary><nav aria-labelledby="guia-indice"><ol>` +
       outline.map((item) => `<li><a href="#${item.id}">${escapeHtml(item.text)}</a></li>`).join("") + `</ol></nav></details>\n`
     : "";
-  return `${toc}<div class="guide-body">\n${body}\n<section aria-labelledby="guia-fuentes"><h2 id="guia-fuentes">Fuentes</h2><ol>${sources}</ol></section></div>`;
+  return `${renderGuideAeoHtml(guide.meta.slug)}${toc}<div class="guide-body">\n${body}\n<section aria-labelledby="guia-fuentes"><h2 id="guia-fuentes">Fuentes</h2><ol>${sources}</ol></section></div>`;
+}
+
+/** Question block added at render time. The signed markdown is not edited. */
+function renderGuideAeoHtml(slug: string): string {
+  const block = guideDirectAnswer(slug);
+  if (!block) return "";
+  const tips = block.tipsHeading && block.tips?.length ? renderTipListHtml(block.tipsHeading, block.tips) : "";
+  const faqs = block.faqs?.length ? renderFaqListHtml(block.faqs) : "";
+  return `<section data-guide-aeo>${renderDirectAnswerHtml(block)}${tips}${faqs}</section>\n`;
 }
 
 /** The "see the vacancies" box, when the guide names a hub. */
