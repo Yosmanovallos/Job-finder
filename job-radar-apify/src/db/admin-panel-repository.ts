@@ -345,6 +345,17 @@ export interface ProblemsData {
     /** Shown anonymously on /opiniones. */
     is_public: boolean;
   }[] | null;
+  /** Opinions (kind 'opinion', from an account), pending first: the owner publishes them here. */
+  opinions: {
+    id: string;
+    created_at: string;
+    category: string;
+    message: string;
+    rating: number;
+    display_name: string | null;
+    status: string;
+    team_reply: string | null;
+  }[] | null;
   runs: { status: string; runs: number }[] | null;
   recentFailures: { workflow: string; country: string | null; status: string; reason: string | null; started_at: string }[] | null;
   openCircuits: { source: string; failures: number; open_until: string }[] | null;
@@ -359,6 +370,17 @@ export async function readProblems(): Promise<ProblemsData> {
                 (published_at IS NOT NULL) AS is_public
            FROM site_feedback
           WHERE kind = 'problem'
+          ORDER BY (status = 'pending') DESC, created_at DESC
+          LIMIT 50`
+      );
+      return rows;
+    });
+    const opinions = await optional(client, async () => {
+      const { rows } = await client.query<NonNullable<ProblemsData["opinions"]>[number]>(
+        `SELECT id::text AS id, to_char(created_at AT TIME ZONE 'America/Bogota', 'YYYY-MM-DD HH24:MI') AS created_at,
+                category, message, rating, display_name, status, team_reply
+           FROM site_feedback
+          WHERE kind = 'opinion' AND user_id IS NOT NULL
           ORDER BY (status = 'pending') DESC, created_at DESC
           LIMIT 50`
       );
@@ -395,7 +417,7 @@ export async function readProblems(): Promise<ProblemsData> {
       );
       return rows;
     });
-    return { feedback, runs, recentFailures, openCircuits };
+    return { feedback, opinions, runs, recentFailures, openCircuits };
   });
 }
 

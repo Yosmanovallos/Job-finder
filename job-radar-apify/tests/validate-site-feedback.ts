@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
 import { pool } from "../src/db/client.js";
-import { insertFeedback, listAnsweredQuestions, listOwnFeedback, listPublishedOpinions, setFeedbackReply } from "../src/db/site-feedback-repository.js";
+import { insertFeedback, listAnsweredQuestions, listOwnFeedback, listPublishedOpinions, setFeedbackReply, setOpinionDecision } from "../src/db/site-feedback-repository.js";
 
 // "Opiniones y ayuda" (schema.sql's site-feedback block,
 // scripts/migrate-site-feedback.ts). The code ships before the table
@@ -202,6 +202,16 @@ async function main() {
     const opinionId = (await pool.query<{ id: string }>(`SELECT id::text AS id FROM site_feedback WHERE user_id = $1 AND kind = 'opinion'`, [USER_A])).rows[0].id;
     assert.equal(await setFeedbackReply(opinionId, "x"), "not-found", "las opiniones no se responden desde el panel");
     assert.equal(await setFeedbackReply("00000000-0000-4000-8000-000000000000", "x"), "not-found");
+    // Publishing from /admin: «No publicar» hides it, «Publicar» shows it
+    // with its reply; reports can't be published as opinions.
+    assert.equal(await setOpinionDecision(opinionId, "reject", ""), "saved");
+    assert.ok(!(await listPublishedOpinions()).some((o) => o.id === opinionId), "rechazada no se muestra");
+    assert.equal((await pool.query(`SELECT status FROM site_feedback WHERE id = $1`, [opinionId])).rows[0].status, "rejected");
+    assert.equal(await setOpinionDecision(opinionId, "publish", "  Gracias.  "), "saved");
+    const republished = (await listPublishedOpinions()).find((o) => o.id === opinionId);
+    assert.deepEqual([republished?.displayName, republished?.teamReply], ["Ana P.", "Gracias."]);
+    assert.equal(await setOpinionDecision(reportId, "publish", ""), "not-found", "un reporte no se publica como opinión");
+    console.log("✅ [PASSED] Opiniones desde /admin: publicar y no publicar; los reportes nunca son opiniones.");
     // Published anonymously on /opiniones only when the owner asks and there
     // is a reply; an empty reply also takes it down. Never the name.
     assert.equal(await setFeedbackReply(reportId, "Respuesta privada", false), "saved");
@@ -209,7 +219,8 @@ async function main() {
     assert.equal(await setFeedbackReply(reportId, "Ya está el filtro.", true), "saved");
     const firstPublished = (await listAnsweredQuestions())[0];
     assert.deepEqual([firstPublished.message, firstPublished.teamReply], [`${MARK}: quiero un filtro de experiencia`, "Ya está el filtro."]);
-    assert.deepEqual(Object.keys(firstPublished).sort(), ["id", "message", "publishedAt", "teamReply"], "sin nombre ni datos de la persona");
+    assert.deepEqual(Object.keys(firstPublished).sort(), ["id", "message", "publishedAt", "rating", "teamReply"], "sin nombre ni datos de la persona");
+    assert.equal(firstPublished.rating, 4, "las estrellas del reporte van en la tarjeta");
     assert.equal(await setFeedbackReply(reportId, "Ya está el filtro «Para empezar».", true), "saved");
     assert.equal((await listAnsweredQuestions())[0].publishedAt, firstPublished.publishedAt, "editar conserva la fecha de publicación");
     assert.equal(await setFeedbackReply(reportId, "", true), "saved");
@@ -248,7 +259,7 @@ async function main() {
     assert.deepEqual(opinions.map((o) => [o.displayName, o.teamReply, o.rating]), [["Ana P.", "Gracias.", 5], ["Luis P.", null, 2]]);
     assert.deepEqual(summary, { count: 2, average: 3.5, distribution: [1, 0, 0, 1, 0] });
     assert.match(html, /<h2>Preguntas y respuestas<\/h2>/);
-    assert.ok(html.includes(`Una persona nos escribió: «${MARK}: quiero un filtro de experiencia» Respuesta del equipo: Ya está el filtro «Para empezar».`));
+    assert.ok(html.includes(`Una persona nos escribió (4 de 5 estrellas): «${MARK}: quiero un filtro de experiencia» Respuesta del equipo: Ya está el filtro «Para empezar».`));
     assert.ok(!html.includes(`${MARK}: reporte de otra cuenta`), "solo las preguntas publicadas");
     console.log("✅ [PASSED] /opiniones: solo opiniones con cuenta, promedio 3,5, texto escapado, reportes privados, /ve 404.");
 

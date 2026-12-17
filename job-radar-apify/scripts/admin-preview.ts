@@ -157,6 +157,12 @@ async function seed(client: pg.Client): Promise<void> {
      ('problem', 'busqueda', 'Mensaje de prueba: la búsqueda no encontró resultados para mi ciudad.', '/dashboard', 'pending', NOW() - INTERVAL '5 hours'),
      ('problem', 'vacante', 'Mensaje de prueba: el enlace de una vacante estaba caído.', '/empleos/demo', 'resolved', NOW() - INTERVAL '4 days')`
   );
+  // A pending opinion from an account: the panel offers «Publicar».
+  await client.query(
+    `INSERT INTO site_feedback (kind, category, message, rating, display_name, status, created_at, user_id)
+     SELECT 'opinion', 'me-sirvio', 'Opinión de prueba: encontré entrevistas en una semana.', 5, 'Demo P.', 'pending', NOW() - INTERVAL '3 hours', id
+       FROM users ORDER BY created_at ASC LIMIT 1`
+  );
   // A report sent from a signed-in account: the panel offers «Responder».
   await client.query(
     `INSERT INTO site_feedback (kind, category, message, status, created_at, user_id)

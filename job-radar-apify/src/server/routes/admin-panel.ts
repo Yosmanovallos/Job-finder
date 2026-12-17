@@ -11,14 +11,15 @@ import {
   readSignups,
   type Country
 } from "../../db/admin-panel-repository.js";
-import { setFeedbackReply, TEAM_REPLY_MAX } from "../../db/site-feedback-repository.js";
+import { setFeedbackReply, setOpinionDecision, TEAM_REPLY_MAX, type OpinionDecision } from "../../db/site-feedback-repository.js";
 
 // Owner admin panel: GET /admin[/...] (the SPA shell) and GET /api/panel/*.
 // See src/lib/admin-access.ts for who gets in. Off = real 404 for all of it.
 // Never cached, never indexed, never in the sitemap, OpenAPI, llms.txt or
-// any agent surface. Read-only except one write: POST
-// /api/panel/feedback-reply, the owner's reply to a problem report
-// (site_feedback.team_reply), which the sender reads in /cuenta.
+// any agent surface. Read-only except two owner writes on site_feedback:
+// POST /api/panel/feedback-reply (reply to a report, optionally shown on
+// /opiniones) and POST /api/panel/opinion-decision (publish or reject an
+// opinion).
 
 export interface AdminPanelContext {
   pathname: string;
@@ -40,6 +41,8 @@ export const GA_MEASUREMENT_ID = "G-QV1E0K4KZF";
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REPLY_PATH = "/api/panel/feedback-reply";
+const OPINION_PATH = "/api/panel/opinion-decision";
+const WRITE_PATHS = new Set([REPLY_PATH, OPINION_PATH]);
 const REPLY_BODY_MAX_BYTES = 8 * 1024;
 
 function readBody(req: IncomingMessage, maxBytes: number): Promise<string | null> {
@@ -76,6 +79,23 @@ export function parseReplyBody(text: string): { id: string; reply: string; publi
   return { id, reply, public: isPublic === true };
 }
 
+/** { id, decision, reply } of POST /api/panel/opinion-decision, or an error message. */
+export function parseOpinionBody(text: string): { id: string; decision: OpinionDecision; reply: string } | { error: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text || "{}");
+  } catch {
+    return { error: "JSON inválido" };
+  }
+  const { id, decision, reply } = (parsed ?? {}) as { id?: unknown; decision?: unknown; reply?: unknown };
+  if (typeof id !== "string" || !UUID.test(id)) return { error: "Opinión inválida" };
+  if (decision !== "publish" && decision !== "reject") return { error: "Decisión inválida" };
+  const replyText = reply === undefined ? "" : reply;
+  if (typeof replyText !== "string") return { error: "Respuesta inválida" };
+  if (replyText.trim().length > TEAM_REPLY_MAX) return { error: `Máximo ${TEAM_REPLY_MAX} caracteres` };
+  return { id, decision, reply: replyText };
+}
+
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", ...PRIVATE_HEADERS });
   res.end(JSON.stringify(body));
@@ -110,8 +130,8 @@ async function isOwner(req: IncomingMessage, ctx: AdminPanelContext): Promise<bo
 export async function handleAdminPanelRoute(req: IncomingMessage, res: ServerResponse, ctx: AdminPanelContext): Promise<boolean> {
   const { pathname, method, parsedUrl } = ctx;
   if (!isAdminPanelPath(pathname) || !adminPanelEnabled()) return false;
-  const isReply = pathname === REPLY_PATH && method === "POST";
-  if (method !== "GET" && method !== "HEAD" && !isReply) {
+  const isWrite = method === "POST" && WRITE_PATHS.has(pathname);
+  if (method !== "GET" && method !== "HEAD" && !isWrite) {
     notFound(res);
     return true;
   }
@@ -134,7 +154,7 @@ export async function handleAdminPanelRoute(req: IncomingMessage, res: ServerRes
     return true;
   }
 
-  if (isReply) {
+  if (isWrite) {
     if (!String(req.headers["content-type"] || "").toLowerCase().startsWith("application/json")) {
       sendJson(res, 415, { error: "Formato no soportado" });
       return true;
@@ -145,12 +165,22 @@ export async function handleAdminPanelRoute(req: IncomingMessage, res: ServerRes
         sendJson(res, 413, { error: "Respuesta demasiado larga" });
         return true;
       }
-      const body = parseReplyBody(text);
-      if ("error" in body) {
-        sendJson(res, 400, { error: body.error });
-        return true;
+      let result: "saved" | "not-found";
+      if (pathname === REPLY_PATH) {
+        const body = parseReplyBody(text);
+        if ("error" in body) {
+          sendJson(res, 400, { error: body.error });
+          return true;
+        }
+        result = await setFeedbackReply(body.id, body.reply, body.public);
+      } else {
+        const body = parseOpinionBody(text);
+        if ("error" in body) {
+          sendJson(res, 400, { error: body.error });
+          return true;
+        }
+        result = await setOpinionDecision(body.id, body.decision, body.reply);
       }
-      const result = await setFeedbackReply(body.id, body.reply, body.public);
       sendJson(res, result === "saved" ? 200 : 404, result === "saved" ? { ok: true } : { error: "No encontrado" });
     } catch (error) {
       console.error(`[admin-panel] respuesta fallida: ${(error as Error)?.message || String(error)}`);

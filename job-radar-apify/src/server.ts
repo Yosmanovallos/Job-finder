@@ -337,7 +337,11 @@ async function opinionsPageSections(): Promise<Array<{ heading: string; paragrap
                 (o.teamReply ? ` Respuesta del equipo: ${o.teamReply}` : "")
             )
           ]
-        : ["Todavía no hay opiniones publicadas. Puedes escribir la primera desde esta página."]
+        : [
+            questions.length
+              ? "Aún no hay opiniones con calificación publicadas. Más abajo están las preguntas que nos hicieron y lo que respondimos."
+              : "Todavía no hay opiniones publicadas. Puedes escribir la primera desde esta página."
+          ]
     },
     // Answered questions the owner chose to publish, anonymous (no name,
     // city or stars): only when there is at least one.
@@ -345,7 +349,10 @@ async function opinionsPageSections(): Promise<Array<{ heading: string; paragrap
       ? [
           {
             heading: "Preguntas y respuestas",
-            paragraphs: questions.map((q) => `Una persona nos escribió: «${q.message}» Respuesta del equipo: ${q.teamReply}`)
+            paragraphs: questions.map(
+              (q) =>
+                `Una persona nos escribió${q.rating ? ` (${q.rating} de 5 estrellas)` : ""}: «${q.message}» Respuesta del equipo: ${q.teamReply}`
+            )
           }
         ]
       : []),

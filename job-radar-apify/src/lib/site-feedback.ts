@@ -156,14 +156,17 @@ export function opinionCategoryLabel(id: string): string {
 // What a published opinion exposes to the page and the API.
 /**
  * A report the owner answered and chose to show on /opiniones. Anonymous on
- * purpose (owner decision 2026-12-17): the question and the reply only,
- * never the sender's name, city, stars, page or search.
+ * purpose (owner decision 2026-12-17): the question, the reply and the
+ * stars (owner decision, same day), never the sender's name, city, page or
+ * search.
  */
 export interface AnsweredQuestion {
   id: string;
   message: string;
   teamReply: string;
   publishedAt: string;
+  /** Stars the sender gave with the report, if any. Shown on the card only, never in the opinions average. */
+  rating: number | null;
 }
 
 export interface PublishedOpinion {

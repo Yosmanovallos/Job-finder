@@ -843,8 +843,20 @@ interface FeedbackRow {
   is_public: boolean;
 }
 
+interface OpinionRow {
+  id: string;
+  created_at: string;
+  category: string;
+  message: string;
+  rating: number;
+  display_name: string | null;
+  status: string;
+  team_reply: string | null;
+}
+
 interface ProblemsPayload {
   feedback: FeedbackRow[] | null;
+  opinions?: OpinionRow[] | null;
   runs: { status: string; runs: number }[] | null;
   recentFailures: { workflow: string; country: string | null; status: string; reason: string | null; started_at: string }[] | null;
   openCircuits: { source: string; failures: number; open_until: string }[] | null;
@@ -887,6 +899,15 @@ function ProblemsSection({ token }: { token: string }) {
           </ul>
         </Card>
       )}
+      <Card title="Opiniones por revisar" note="De cuentas registradas. «Publicar» la muestra en /opiniones con su nombre y estrellas; «No publicar» la deja guardada sin mostrar. Se ve en unos 5 minutos.">
+        {!p.opinions ? <Unavailable what="Opiniones" /> : p.opinions.length === 0 ? <p className="text-sm text-muted-foreground">Nadie ha dejado una opinión todavía.</p> : (
+          <ul className="divide-y divide-border">
+            {p.opinions.map((o) => (
+              <OpinionReview key={o.id} token={token} row={o} />
+            ))}
+          </ul>
+        )}
+      </Card>
       <Card title="Problemas reportados por usuarios" note="Desde «Opiniones y ayuda». Primero los pendientes.">
         {!p.feedback ? <Unavailable what="Reportes" /> : p.feedback.length === 0 ? <p className="text-sm text-muted-foreground">Nadie ha reportado problemas.</p> : (
           <ul className="divide-y divide-border">
@@ -908,6 +929,59 @@ function ProblemsSection({ token }: { token: string }) {
 }
 
 const REPLY_MAX = 1000;
+
+const OPINION_STATUS: Record<string, string> = { pending: "Por revisar", published: "Publicada", rejected: "No publicada" };
+
+// One opinion with «Publicar» / «No publicar» and an optional public reply
+// (POST /api/panel/opinion-decision).
+function OpinionReview({ token, row }: { token: string; row: OpinionRow }) {
+  const [status, setStatus] = useState(row.status);
+  const [reply, setReply] = useState(row.team_reply || "");
+  const [state, setState] = useState<"idle" | "saving" | "error">("idle");
+  const decide = async (decision: "publish" | "reject") => {
+    setState("saving");
+    try {
+      const res = await fetch("/api/panel/opinion-decision", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ id: row.id, decision, reply })
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      setStatus(decision === "publish" ? "published" : "rejected");
+      setState("idle");
+    } catch {
+      setState("error");
+    }
+  };
+  return (
+    <li className="py-3 text-sm">
+      <div className="flex justify-between gap-3 text-xs text-muted-foreground">
+        <span>{"★".repeat(row.rating)}{"☆".repeat(Math.max(0, 5 - row.rating))} · {row.category} · {row.display_name || "(sin nombre)"}</span>
+        <span>{OPINION_STATUS[status] || status} · {row.created_at}</span>
+      </div>
+      <p className="mt-0.5 whitespace-pre-wrap text-foreground">{row.message || "(sin texto, solo estrellas)"}</p>
+      <textarea
+        value={reply}
+        maxLength={REPLY_MAX}
+        onChange={(e) => setReply(e.target.value)}
+        rows={2}
+        className="mt-2 w-full rounded-lg border border-border bg-white p-2 text-sm"
+        aria-label="Respuesta pública del equipo (opcional)"
+        placeholder="Respuesta pública del equipo (opcional). Se muestra debajo de la opinión."
+      />
+      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs">
+        <button type="button" disabled={state === "saving"} onClick={() => decide("publish")} className="rounded-md bg-foreground px-3 py-1 font-semibold text-white disabled:opacity-50">
+          {status === "published" ? "Guardar y mantener publicada" : "Publicar"}
+        </button>
+        <button type="button" disabled={state === "saving"} onClick={() => decide("reject")} className="font-semibold text-muted-foreground hover:underline disabled:opacity-50">
+          {status === "published" ? "Quitar de /opiniones" : "No publicar"}
+        </button>
+        {state === "saving" && <span className="text-muted-foreground">Guardando…</span>}
+        {state === "error" && <span className="text-red-700">No se pudo guardar. Intenta de nuevo.</span>}
+      </div>
+    </li>
+  );
+}
 
 // The owner's reply to one report (POST /api/panel/feedback-reply). Only a
 // report sent from a signed-in account can be read back (/cuenta «Mis

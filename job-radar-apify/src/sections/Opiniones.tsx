@@ -446,13 +446,17 @@ function OpinionCard({ opinion }: { opinion: PublishedOpinion }) {
   );
 }
 
-// An answered report the owner published: anonymous on purpose (no name,
-// city or stars), the question and the team's reply only.
+// An answered report the owner published: anonymous on purpose (no name or
+// city), the question, its stars and the team's reply. Its stars never
+// enter the opinions average (RatingSummary).
 function QuestionCard({ question }: { question: AnsweredQuestion }) {
   const date = new Date(question.publishedAt).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
   return (
     <article className="sr rounded-2xl border-2 border-foreground bg-white p-5 flex flex-col gap-3">
-      <p className="font-mono text-xs font-semibold tracking-wide text-muted-foreground">Una persona nos escribió · {date}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-mono text-xs font-semibold tracking-wide text-muted-foreground">Una persona nos escribió · {date}</p>
+        {question.rating ? <Stars value={question.rating} /> : null}
+      </div>
       <p className="text-[15px] md:text-base leading-relaxed">«{question.message}»</p>
       <div className="border-t-2 border-foreground pt-3 text-sm leading-relaxed text-[#3d413e]">
         <strong className="block text-primary mb-1">Respuesta del equipo</strong>
@@ -561,9 +565,13 @@ export default function Opiniones() {
           </>
         ) : (
           <div className="sr ink-card-sm rounded-2xl p-5 md:p-7 max-w-[880px]" style={{ backgroundColor: TINTS[0]!.bg, color: TINTS[0]!.fg }}>
-            <p className="font-heading font-bold text-xl md:text-2xl">Todavía no hay opiniones publicadas</p>
+            <p className="font-heading font-bold text-xl md:text-2xl">
+              {questions.length ? "Aún no hay opiniones con calificación" : "Todavía no hay opiniones publicadas"}
+            </p>
             <p className="mt-2 text-[15px] leading-relaxed">
-              ¿BuscoTrabajo te sirvió o encontraste trabajo? Cuéntalo y sé la primera persona en aparecer aquí. Publicamos también las críticas.
+              {questions.length
+                ? "Más abajo están las preguntas que nos hicieron y lo que respondimos. ¿BuscoTrabajo te sirvió? Deja tu opinión con estrellas y aparecerá aquí. Publicamos también las críticas."
+                : "¿BuscoTrabajo te sirvió o encontraste trabajo? Cuéntalo y sé la primera persona en aparecer aquí. Publicamos también las críticas."}
             </p>
             <a href="#escribir" onClick={() => setKind("opinion")} className="mt-4 inline-flex min-h-[44px] items-center rounded-xl border-2 border-foreground bg-white px-5 font-bold text-foreground no-underline">
               Dejar mi opinión
