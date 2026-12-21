@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useState, useEffect, useRef, type MouseEvent as ReactMouseEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 // Per-icon modules, not the package root: Header is part of the server-
 // rendered homepage (src/server/home-ssr.tsx), and in Node the root resolves
 // to lucide's CommonJS bundle with every icon (~1 MB of code resident in the
@@ -173,9 +173,20 @@ export default function Header() {
   // Skip return_to when already on an auth-flow page — logging in from
   // /login itself, or from the post-OAuth callback, shouldn't loop back there.
   const skipReturnTo = ["/login", "/auth/callback", "/reset-password"].includes(location.pathname);
-  const loginHref = skipReturnTo
+  // The crawlable href is always plain "/login": rendering
+  // /login?return_to=<page> on every page gave Googlebot one blocked URL per
+  // page (Search Console: ~2,200 «Bloqueada por robots.txt» and «Se ha
+  // indexado aunque un archivo robots.txt la tenía bloqueada»). The return
+  // path is added only on click, in JS, with the same query Login.tsx reads.
+  const navigate = useNavigate();
+  const loginTarget = skipReturnTo
     ? "/login"
     : `/login?return_to=${encodeURIComponent(location.pathname + location.search)}`;
+  const handleLoginClick = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigate(loginTarget);
+  };
 
   // Lock page scroll on <html>, NOT <body>. index.css gives <html>
   // `overflow-x: hidden`, so a non-visible overflow on <body> no longer
@@ -280,7 +291,7 @@ export default function Header() {
             </Link>
           ) : (
             <>
-              <Link to={loginHref} className={ghostButton}>
+              <Link to="/login" onClick={handleLoginClick} className={ghostButton}>
                 Iniciar sesión
               </Link>
               <Link to={dashboardHref} className={ctaButton}>
@@ -347,7 +358,14 @@ export default function Header() {
                 <Link to={dashboardHref} onClick={handleNavClick} className={`${ctaButton} h-12 text-base`}>
                   Ver vacantes
                 </Link>
-                <Link to={loginHref} onClick={handleNavClick} className={`${ghostButton} h-12 text-base`}>
+                <Link
+                  to="/login"
+                  onClick={(event) => {
+                    handleNavClick();
+                    handleLoginClick(event);
+                  }}
+                  className={`${ghostButton} h-12 text-base`}
+                >
                   Iniciar sesión
                 </Link>
               </>

@@ -7,6 +7,8 @@ import dotenv from "dotenv";
 import {
   getJobsPage,
   getCategoryHubPage,
+  knownCategoryHubTotal,
+  refreshCategoryHubTotal,
   peekCategoryHubPage,
   getIntentPage,
   knownIntentTotal,
@@ -107,6 +109,8 @@ import { handleLogoRoute, isLogoRoute } from "./server/routes/logo-proxy.js";
 import type { HomeSsrSeed } from "./lib/home-ssr-seed.js";
 import { getOfficialCareersUrl } from "./data/official-careers-links.js";
 import { getCountryConfig } from "./countries/index.js";
+import { CITY_OPTIONS } from "./lib/job-filters.js";
+import { DEFAULT_ROLES_200 } from "./queue/scheduler.js";
 import { PAYWALL_ENABLED } from "./config.js";
 import { getHomeCities, isHomeCountry, type HomeData } from "./lib/home-stats.js";
 import {
@@ -1990,11 +1994,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         );
         return;
       }
-      const filterParams: JobFilterParams = isIntent
-        ? intentFilters(category)
-        : category.kind === "ciudad"
-          ? cityHubFilters(category)
-          : { roles: [category.label], country: category.country };
+      const filterParams: JobFilterParams = isIntent ? intentFilters(category) : staticHubPageOptions(category).filters;
       // isPubliclyDescribable filters out any locked job the same way
       // buildJobsSitemapXml/the job-detail branch already do — a category
       // page must never list a job it can't also link a working page for.
@@ -2003,12 +2003,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       // dashboard's 64-entry LRU.
       const matched = isIntent || isGuardedCity
         ? await getIntentPage(filterParams, CITY_HUB_PAGE_LIMIT)
-        : await getCategoryHubPage({
-            filters: filterParams,
-            limit: CITY_HUB_PAGE_LIMIT,
-            offset: 0,
-            includeDetails: false
-          });
+        : await getCategoryHubPage({ ...staticHubPageOptions(category), offset: 0 });
       // CX-9: a cached page never links a row already past the freshness rule.
       const page = liveListingJobs(maskLockedFields(matched.jobs, "free").filter(isPubliclyDescribable));
       const total = matched.total;
@@ -3668,6 +3663,46 @@ function startEmployerStatsFlusher(): void {
   setInterval(() => void employerStatsFlusher.flush(), interval).unref();
 }
 
+// Plain hubs of a country with no fresh market snapshot (today: VE) have no
+// count for the sitemap guard until someone opens them, and that in-memory
+// total is lost on every deploy. Without this keeper a small VE hub went
+// back into sitemap-categories.xml while serving noindex,follow. One count
+// at a time with a pause (the pool has 5 connections and dashboard latency
+// is protected), never through the hub cache, every 3 h (totals live ~6 h).
+const HUB_TOTALS_FIRST_RUN_MS = 5 * 60_000;
+const HUB_TOTALS_PAUSE_MS = 500;
+
+function staticHubsWithoutSnapshot(): ResolvedCategory[] {
+  const hubs: ResolvedCategory[] = [];
+  for (const country of ["CO", "VE"] as const) {
+    const snapshot = latestMarketSnapshot(country);
+    if (snapshot && Date.now() - Date.parse(snapshot.cutoff) <= MARKET_SITEMAP_MAX_AGE_MS) continue;
+    const cities = country === "CO" ? CITY_OPTIONS.filter((label) => label !== "Remoto") : getCountryConfig("VE").cities;
+    hubs.push(...cities.map((label) => ({ kind: "ciudad" as const, label, country })));
+    hubs.push(...DEFAULT_ROLES_200.map((label) => ({ kind: "rol" as const, label, country })));
+  }
+  return hubs;
+}
+
+async function refreshStaticHubTotals(): Promise<void> {
+  for (const hub of staticHubsWithoutSnapshot()) {
+    try {
+      await refreshCategoryHubTotal(staticHubPageOptions(hub));
+    } catch {
+      console.warn("[hub-totals] Refresh failed; the sitemap keeps the last known totals.");
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, HUB_TOTALS_PAUSE_MS).unref());
+  }
+}
+
+function startHubTotalsKeeper(): void {
+  setTimeout(() => {
+    void refreshStaticHubTotals();
+    setInterval(() => void refreshStaticHubTotals(), INTENT_TOTALS_INTERVAL_MS).unref();
+  }, HUB_TOTALS_FIRST_RUN_MS).unref();
+}
+
 function startIntentTotalsKeeper(): void {
   setTimeout(() => {
     void refreshIntentTotals();
@@ -3681,10 +3716,34 @@ function startIntentTotalsKeeper(): void {
 // keeps a hub that grew past the guard out of the sitemap for long.
 const MARKET_SITEMAP_MAX_AGE_MS = 45 * 24 * 60 * 60_000;
 
+/**
+ * The first-page options of a plain city/role hub. One definition for the
+ * hub route and the sitemap's known-total lookup: the cache key is built
+ * from these exact filters, so any drift would silently never match.
+ */
+function staticHubPageOptions(category: ResolvedCategory): { filters: JobFilterParams; limit: number; includeDetails: false } {
+  const filters: JobFilterParams =
+    category.kind === "ciudad" ? cityHubFilters(category) : { roles: [category.label], country: category.country };
+  return { filters, limit: CITY_HUB_PAGE_LIMIT, includeDetails: false };
+}
+
+/**
+ * Sitemap guard for plain hubs: the total the hub page itself last served
+ * or that startHubTotalsKeeper() counted (it is what decides the page's
+ * robots; never a query here). When neither is known, the fresh market
+ * snapshot's count; when that is missing too, the hub stays listed.
+ * Before this, a hub of a country with no snapshot (VE roles such as
+ * /ve/empleos/cuidadora-de-adultos-mayores) stayed in sitemap-categories.xml
+ * while its page said noindex,follow (Search Console: «Excluida por una
+ * etiqueta noindex» on a submitted URL).
+ */
 function knownHubTotalFromEditions(category: ResolvedCategory): number | undefined {
   const snapshot = latestMarketSnapshot(category.country);
-  if (!snapshot || Date.now() - Date.parse(snapshot.cutoff) > MARKET_SITEMAP_MAX_AGE_MS) return undefined;
-  return knownStaticHubTotal(snapshot, category);
+  const fromSnapshot =
+    snapshot && Date.now() - Date.parse(snapshot.cutoff) <= MARKET_SITEMAP_MAX_AGE_MS
+      ? knownStaticHubTotal(snapshot, category)
+      : undefined;
+  return knownCategoryHubTotal(staticHubPageOptions(category)) ?? fromSnapshot;
 }
 
 /** The newest city report of a Colombian city hub, when that city has one. */
@@ -3798,6 +3857,7 @@ async function handleMarketReportRoute(
 
 server.listen(PORT, () => {
   startIntentTotalsKeeper();
+  startHubTotalsKeeper();
   startEmployerStatsFlusher();
   console.log(`\n==================================================`);
   console.log(`🚀 JOB RADAR DASHBOARD RUNNING AT: http://localhost:${PORT}`);
