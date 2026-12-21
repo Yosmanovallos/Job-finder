@@ -294,6 +294,11 @@ test("GSC-2026-12 a hub with no snapshot leaves the sitemap once its own page se
   assert.match(server, /getCategoryHubPage\(\{ \.\.\.staticHubPageOptions\(category\), offset: 0 \}\)/);
   const repo = read("src/db/job-repository.ts");
   assert.match(repo, /if \(offset === 0\) categoryHubTotals\.set\(key/, "filled by the hub route, never by the sitemap");
+  // Totals survive deploys: a keeper counts hubs of countries with no fresh
+  // snapshot, outside the hub cache, one at a time.
+  assert.match(server, /startHubTotalsKeeper\(\);/);
+  assert.match(server, /await refreshCategoryHubTotal\(staticHubPageOptions\(hub\)\);/);
+  assert.match(repo, /queryJobsPage\(\{ \.\.\.options, limit: 1, offset: 0 \}\)/, "never through categoryHubCache");
 });
 
 test("ADS-057 the home's city and role blocks carry a figure and context", async () => {

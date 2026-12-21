@@ -1438,13 +1438,34 @@ async function runHttpTests() {
     const categoriesSitemapRes = await fetch(`${BASE_URL}/sitemap-categories.xml`);
     const categoriesSitemapXml = await categoriesSitemapRes.text();
     const categoryLocsHttp = [...categoriesSitemapXml.matchAll(/<loc>(.*?)<\/loc>/g)].filter((match) => !intentPaths.has(match[1]));
+    // GSC 2026-12: a plain hub whose own page already served < 10 jobs is
+    // noindex,follow and leaves the sitemap. Every static hub must either be
+    // listed or be one of those, never anything else.
+    const staticHubUrls = [
+      ...CITY_OPTIONS.filter((city) => city !== "Remoto").map((label) => ({ kind: "ciudad" as const, label, country: "CO" })),
+      ...COUNTRIES.VE.cities.map((label) => ({ kind: "ciudad" as const, label, country: "VE" })),
+      ...DEFAULT_ROLES_200.map((label) => ({ kind: "rol" as const, label, country: "CO" })),
+      ...DEFAULT_ROLES_200.map((label) => ({ kind: "rol" as const, label, country: "VE" }))
+    ].map((category) => `${SITE_URL}${buildCategoryPath(category)}`);
+    const listedHubs = new Set(categoryLocsHttp.map((match) => match[1]));
+    const missingHubs = staticHubUrls.filter((url) => !listedHubs.has(url));
+    let missingAreNoindex = true;
+    for (const url of missingHubs) {
+      const hubHtml = await (await fetch(`${BASE_URL}${new URL(url).pathname}`)).text();
+      if (!hubHtml.includes('<meta name="robots" content="noindex,follow">')) missingAreNoindex = false;
+    }
+    check(
+      missingAreNoindex && missingHubs.length < staticHubUrls.length,
+      `sitemap-categories.xml solo omite hubs que sirven noindex,follow (${missingHubs.length} omitidos).`,
+      `sitemap-categories.xml omitió hubs indexables: ${missingHubs.slice(0, 5).join(", ")}.`
+    );
     check(
       categoriesSitemapRes.status === 200 &&
-        categoryLocsHttp.length === expectedCategoryCount &&
+        categoryLocsHttp.length === expectedCategoryCount - missingHubs.length &&
         categoriesSitemapXml.includes(veCityPath) &&
         categoriesSitemapXml.includes(rolePathVE),
       `/sitemap-categories.xml responde 200 con ${categoryLocsHttp.length} URLs (incluye ciudades y roles de ambos países).`,
-      `/sitemap-categories.xml respondió ${categoriesSitemapRes.status} o listó un número de URLs inesperado (${categoryLocsHttp.length}, se esperaban ${expectedCategoryCount}).`
+      `/sitemap-categories.xml respondió ${categoriesSitemapRes.status} o listó un número de URLs inesperado (${categoryLocsHttp.length}, se esperaban ${expectedCategoryCount - missingHubs.length}).`
     );
 
     const indexResV2 = await fetch(`${BASE_URL}/sitemap.xml`);

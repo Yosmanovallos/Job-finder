@@ -1075,6 +1075,19 @@ export async function getCategoryHubPage(options: JobsPageOptions = {}): Promise
   return page;
 }
 
+/**
+ * Background keeper only (server.ts): refreshes a plain hub's known total
+ * without touching the 120-entry hub cache. The total is COUNT(*) OVER() of
+ * the same WHERE, independent of LIMIT, so one row is enough; it is stored
+ * under the hub page's own key so knownCategoryHubTotal() finds it.
+ */
+export async function refreshCategoryHubTotal(options: Omit<JobsPageOptions, "offset">): Promise<number> {
+  const limit = Math.min(Math.max(options.limit ?? 24, 1), 100);
+  const { total } = await queryJobsPage({ ...options, limit: 1, offset: 0 });
+  categoryHubTotals.set(jobsPageCacheKey({ ...options, limit, offset: 0 }), { total, at: Date.now() });
+  return total;
+}
+
 /** A plain hub's last known total (first page), or undefined; never queries. */
 export function knownCategoryHubTotal(options: Omit<JobsPageOptions, "offset">): number | undefined {
   const limit = Math.min(Math.max(options.limit ?? 24, 1), 100);
