@@ -1462,8 +1462,11 @@ async function runHttpTests() {
     check(
       categoriesSitemapRes.status === 200 &&
         categoryLocsHttp.length === expectedCategoryCount - missingHubs.length &&
-        categoriesSitemapXml.includes(veCityPath) &&
-        categoriesSitemapXml.includes(rolePathVE),
+        // Both countries are still covered: the VE hubs this suite opened are
+        // either listed or, with < 10 synthetic jobs, verified noindex above.
+        [veCityPath, rolePathVE].every(
+          (hubPath) => categoriesSitemapXml.includes(hubPath) || missingHubs.includes(`${SITE_URL}${hubPath}`)
+        ),
       `/sitemap-categories.xml responde 200 con ${categoryLocsHttp.length} URLs (incluye ciudades y roles de ambos países).`,
       `/sitemap-categories.xml respondió ${categoriesSitemapRes.status} o listó un número de URLs inesperado (${categoryLocsHttp.length}, se esperaban ${expectedCategoryCount - missingHubs.length}).`
     );
