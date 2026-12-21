@@ -7,6 +7,7 @@ import dotenv from "dotenv";
 import {
   getJobsPage,
   getCategoryHubPage,
+  knownCategoryHubTotal,
   peekCategoryHubPage,
   getIntentPage,
   knownIntentTotal,
@@ -1990,11 +1991,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         );
         return;
       }
-      const filterParams: JobFilterParams = isIntent
-        ? intentFilters(category)
-        : category.kind === "ciudad"
-          ? cityHubFilters(category)
-          : { roles: [category.label], country: category.country };
+      const filterParams: JobFilterParams = isIntent ? intentFilters(category) : staticHubPageOptions(category).filters;
       // isPubliclyDescribable filters out any locked job the same way
       // buildJobsSitemapXml/the job-detail branch already do — a category
       // page must never list a job it can't also link a working page for.
@@ -2003,12 +2000,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       // dashboard's 64-entry LRU.
       const matched = isIntent || isGuardedCity
         ? await getIntentPage(filterParams, CITY_HUB_PAGE_LIMIT)
-        : await getCategoryHubPage({
-            filters: filterParams,
-            limit: CITY_HUB_PAGE_LIMIT,
-            offset: 0,
-            includeDetails: false
-          });
+        : await getCategoryHubPage({ ...staticHubPageOptions(category), offset: 0 });
       // CX-9: a cached page never links a row already past the freshness rule.
       const page = liveListingJobs(maskLockedFields(matched.jobs, "free").filter(isPubliclyDescribable));
       const total = matched.total;
@@ -3681,10 +3673,32 @@ function startIntentTotalsKeeper(): void {
 // keeps a hub that grew past the guard out of the sitemap for long.
 const MARKET_SITEMAP_MAX_AGE_MS = 45 * 24 * 60 * 60_000;
 
+/**
+ * The first-page options of a plain city/role hub. One definition for the
+ * hub route and the sitemap's known-total lookup: the cache key is built
+ * from these exact filters, so any drift would silently never match.
+ */
+function staticHubPageOptions(category: ResolvedCategory): { filters: JobFilterParams; limit: number; includeDetails: false } {
+  const filters: JobFilterParams =
+    category.kind === "ciudad" ? cityHubFilters(category) : { roles: [category.label], country: category.country };
+  return { filters, limit: CITY_HUB_PAGE_LIMIT, includeDetails: false };
+}
+
+/**
+ * Sitemap guard for plain hubs: the total the hub page itself last served
+ * (it is what decides the page's robots; never a query here), otherwise the
+ * fresh market snapshot's count. Without the fallback a hub of a country with no snapshot (VE
+ * roles such as /ve/empleos/cuidadora-de-adultos-mayores) stayed in
+ * sitemap-categories.xml while its page said noindex,follow (Search
+ * Console: «Excluida por una etiqueta noindex» on a submitted URL).
+ */
 function knownHubTotalFromEditions(category: ResolvedCategory): number | undefined {
   const snapshot = latestMarketSnapshot(category.country);
-  if (!snapshot || Date.now() - Date.parse(snapshot.cutoff) > MARKET_SITEMAP_MAX_AGE_MS) return undefined;
-  return knownStaticHubTotal(snapshot, category);
+  const fromSnapshot =
+    snapshot && Date.now() - Date.parse(snapshot.cutoff) <= MARKET_SITEMAP_MAX_AGE_MS
+      ? knownStaticHubTotal(snapshot, category)
+      : undefined;
+  return knownCategoryHubTotal(staticHubPageOptions(category)) ?? fromSnapshot;
 }
 
 /** The newest city report of a Colombian city hub, when that city has one. */

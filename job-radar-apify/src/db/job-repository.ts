@@ -1057,11 +1057,30 @@ const categoryHubCache = new StaleWhileRevalidateCache<string, JobsPage>({
   }
 });
 
+// The last total each plain city/role hub served (first page only), so
+// sitemap-categories.xml can leave out a hub that its own page marks
+// noindex,follow without ever querying or peeking the hub cache (which would
+// load up to ~400 hubs into a 120-entry cache on one sitemap fetch). Same
+// pattern and expiry as intentTotals. A hub nobody has opened since the
+// process started stays unknown, and an unknown hub stays listed, as before.
+const categoryHubTotals = new Map<string, { total: number; at: number }>();
+
 export async function getCategoryHubPage(options: JobsPageOptions = {}): Promise<JobsPage> {
   const limit = Math.min(Math.max(options.limit ?? 24, 1), 100);
   const offset = Math.max(options.offset ?? 0, 0);
   const normalized: JobsPageOptions = { ...options, limit, offset };
-  return categoryHubCache.get(jobsPageCacheKey(normalized), () => queryJobsPage(normalized));
+  const key = jobsPageCacheKey(normalized);
+  const page = await categoryHubCache.get(key, () => queryJobsPage(normalized));
+  if (offset === 0) categoryHubTotals.set(key, { total: page.total, at: Date.now() });
+  return page;
+}
+
+/** A plain hub's last known total (first page), or undefined; never queries. */
+export function knownCategoryHubTotal(options: Omit<JobsPageOptions, "offset">): number | undefined {
+  const limit = Math.min(Math.max(options.limit ?? 24, 1), 100);
+  const known = categoryHubTotals.get(jobsPageCacheKey({ ...options, limit, offset: 0 }));
+  if (!known || Date.now() - known.at > JOBS_PAGE_CACHE_FRESH_MS + JOBS_PAGE_CACHE_STALE_MS) return undefined;
+  return known.total;
 }
 
 export function peekCategoryHubPage(options: Omit<JobsPageOptions, "offset">): JobsPage | undefined {
