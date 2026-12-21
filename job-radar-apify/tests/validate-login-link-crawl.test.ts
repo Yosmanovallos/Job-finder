@@ -16,7 +16,11 @@ test("GSC-2026-12 the header's crawlable login link is plain /login", () => {
   assert.equal((header.match(/to="\/login"/g) || []).length, 2, "desktop and mobile links");
   assert.match(header, /navigate\(loginTarget\)/, "return_to is added on click");
   assert.match(header, /return_to=\$\{encodeURIComponent\(location\.pathname \+ location\.search\)\}/);
-  // /login stays disallowed: allowing it would spend crawl budget on old
-  // return_to URLs while sitemap pages wait to be crawled.
-  assert.match(read("static/robots.txt"), /^Disallow: \/login$/m);
+  // /login is crawlable so Google can read its noindex and drop the old
+  // /login?return_to= URLs it already knows (robots.txt hid that noindex).
+  // No new ones are linked, so the extra crawl is a one-off.
+  const robots = read("static/robots.txt");
+  assert.doesNotMatch(robots, /^Disallow: \/login\b/m);
+  assert.match(robots, /^Disallow: \/cuenta$/m, "account pages stay disallowed");
+  assert.match(read("src/lib/page-meta.ts"), /"\/login": \{[^}]*noindex: true/s, "/login is noindex");
 });

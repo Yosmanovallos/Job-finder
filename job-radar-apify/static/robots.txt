@@ -1,7 +1,6 @@
 User-agent: *
 Allow: /
 Allow: /api/v1/
-Disallow: /login
 Disallow: /reset-password
 Disallow: /auth/callback
 Disallow: /cuenta
