@@ -48,6 +48,7 @@ export const LEGAL_CONTENT: Record<LegalPageType, { title: string; updated: stri
         paragraphs: [
           "Tu correo electrónico y credenciales de sesión, gestionadas por Supabase Auth (incluye inicio de sesión con Google o con correo/contraseña).",
           "Vacantes que marques como guardadas o aplicadas — se guardan asociadas a tu sesión, no se comparten con nadie.",
+          "Si usas la API desde tu cuenta, guardamos tu nombre y correo junto a tu acceso, el nombre de tus tokens (nunca el token completo) y cuántas consultas y vacantes usas. Sirve para aplicar los límites y responder tus mensajes.",
           `Si una empresa nos escribe desde /para-empresas, guardamos el nombre de la empresa, el nombre, cargo, correo y teléfono (opcional) de la persona de contacto, el tema y el mensaje. Los usamos solo para responder esa solicitud y hacerle seguimiento; no los usamos para publicidad ni los compartimos con terceros. Guardamos también la fecha y la versión de la autorización que se aceptó. Los conservamos hasta 24 meses desde el último intercambio y luego los borramos. Puedes pedir que los corrijamos o borremos escribiendo a ${CONTACT_EMAIL}.`,
         ],
       },
@@ -91,7 +92,7 @@ export const LEGAL_CONTENT: Record<LegalPageType, { title: string; updated: stri
         title: "Qué no está permitido",
         paragraphs: [
           "Extraer masivamente (scraping) el contenido de BuscoTrabajo para redistribuirlo o revenderlo.",
-          "Automatizar solicitudes al servicio fuera de la interfaz y de la API pública documentada, o superar sus límites de uso.",
+          "Automatizar solicitudes al servicio fuera de la interfaz, de la API pública documentada o de un acceso que te hayamos activado, o superar sus límites de uso.",
           "Usar el servicio para fines distintos a la búsqueda de empleo legítima.",
         ],
       },
