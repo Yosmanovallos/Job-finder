@@ -17,6 +17,7 @@ export interface OfficialSource {
 
 export const LABOR_VALUES_YEAR = 2026;
 const CONSULTED = "2026-11-18";
+const REFORM_CONSULTED = "2026-12-22";
 
 export const LABOR_VALUES = {
   /** Salario mínimo legal mensual vigente 2026, in pesos. */
@@ -119,6 +120,62 @@ export const LABOR_SOURCES = {
     label: "Ley 2578 de 2026, art. 6 (Día de Nuestra Señora del Rosario de Chiquinquirá, 9 de julio), Secretaría del Senado",
     url: "http://www.secretariasenado.gov.co/senado/basedoc/ley_2578_2026.html",
     consulted: "2026-12-07"
+  },
+  // --- /herramientas/reforma-tributaria-2027 (values in tax-reform-values.ts) ---
+  reformText: {
+    label: "Informe de conciliación de la Ley de Rescate Económico, Proyecto 477 de 2026 Cámara y 328 de 2026 Senado (arts. 25, 47, 48 y 166), Cámara de Representantes",
+    url: "https://www.camara.gov.co/wp-content/uploads/2026/12/proyectos-ley/publicaciones/proyecto-36548/FINAL-TEXTO-CONCILIADO_20_12_26_9-PM-1.pdf",
+    consulted: REFORM_CONSULTED
+  },
+  reformApproval: {
+    label: "Aprobación en el Congreso y Gaceta 2041 de 2026, Ministerio de Hacienda",
+    url: "https://www.minhacienda.gov.co/w/ley-rescate-economico-informe-conciliacion-texto-definitivo",
+    consulted: REFORM_CONSULTED
+  },
+  uvt2026: {
+    label: "Resolución DIAN 238 de 2025 (UVT 2026), normograma de la DIAN",
+    url: "https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0238_2025.htm",
+    consulted: REFORM_CONSULTED
+  },
+  uvt2027Draft: {
+    label: "Proyecto de resolución de la UVT 2027 (25 de noviembre de 2026), DIAN",
+    url: "https://www.dian.gov.co/normatividad/Proyectosnormas/Proyecto-Resolucion-000000-de-25-11-2026.pdf",
+    consulted: REFORM_CONSULTED
+  },
+  incomeTaxTable: {
+    label: "Ley 2010 de 2019, art. 34 (tabla de renta vigente, Estatuto Tributario art. 241), Gestor Normativo de Función Pública",
+    url: "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=159687",
+    consulted: REFORM_CONSULTED
+  },
+  taxCode: {
+    label: "Estatuto Tributario (arts. 206 y 336), normograma de la DIAN",
+    url: "https://normograma.dian.gov.co/dian/compilacion/docs/estatuto_tributario.htm",
+    consulted: REFORM_CONSULTED
+  },
+  independentBase: {
+    label: "Ley 2277 de 2022, art. 89 (base del 40 % para independientes), normograma de la DIAN",
+    url: "https://normograma.dian.gov.co/dian/compilacion/docs/ley_2277_2022.htm",
+    consulted: REFORM_CONSULTED
+  },
+  contributionCap: {
+    label: "Decreto 1833 de 2016, art. 2.2.3.1.7 (tope de 25 salarios mínimos), Gestor Normativo de Función Pública",
+    url: "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=85319",
+    consulted: REFORM_CONSULTED
+  },
+  pensionReform: {
+    label: "Ley 2381 de 2024, art. 20 (nueva tabla del fondo de solidaridad), Secretaría del Senado",
+    url: "http://www.secretariasenado.gov.co/senado/basedoc/ley_2381_2024.html",
+    consulted: REFORM_CONSULTED
+  },
+  pensionReformDate: {
+    label: "Sentencia C-264 de 2026 (vigencia desde el 1 de abril de 2027), Corte Constitucional",
+    url: "https://www.corteconstitucional.gov.co/relatoria/2026/C-264-26.htm",
+    consulted: REFORM_CONSULTED
+  },
+  constitution338: {
+    label: "Constitución Política, art. 338 (desde cuándo aplica un impuesto anual), Secretaría del Senado",
+    url: "http://www.secretariasenado.gov.co/senado/basedoc/constitucion_politica_1991_pr011.html",
+    consulted: REFORM_CONSULTED
   }
 } satisfies Record<string, OfficialSource>;
 

@@ -55,6 +55,7 @@ const GuidesIndex = lazy(() => import("./sections/Guides.js").then((module) => (
 const GuidePage = lazy(() => import("./sections/Guides.js").then((module) => ({ default: module.GuidePage })));
 // /herramientas calculators (adsense-readiness F5).
 const ToolsIndex = lazy(() => import("./sections/Tools.js").then((module) => ({ default: module.ToolsIndex })));
+const TaxReformToolPage = lazy(() => import("./sections/TaxReformTool.js"));
 const LiquidationToolPage = lazy(() => import("./sections/Tools.js").then((module) => ({ default: module.LiquidationToolPage })));
 const NetSalaryToolPage = lazy(() => import("./sections/Tools.js").then((module) => ({ default: module.NetSalaryToolPage })));
 const PrimaToolPage = lazy(() => import("./sections/Tools.js").then((module) => ({ default: module.PrimaToolPage })));
@@ -169,6 +170,7 @@ function AppRoutes() {
       {GUIDES_ENABLED ? <Route path="/guias/:slug" element={<GuidePage />} /> : null}
       <Route path="/admin/*" element={<AdminPanel />} />
       <Route path="/herramientas" element={<ToolsIndex />} />
+      <Route path="/herramientas/reforma-tributaria-2027" element={<TaxReformToolPage />} />
       <Route path="/herramientas/calculadora-de-liquidacion" element={<LiquidationToolPage />} />
       <Route path="/herramientas/calculadora-salario-neto" element={<NetSalaryToolPage />} />
       <Route path="/herramientas/calculadora-prima-de-servicios" element={<PrimaToolPage />} />

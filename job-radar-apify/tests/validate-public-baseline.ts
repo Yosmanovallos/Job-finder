@@ -71,13 +71,15 @@ async function main(): Promise<void> {
       "/herramientas",
       "/herramientas/calculadora-de-liquidacion",
       "/herramientas/calculadora-salario-neto",
+      "/herramientas/reforma-tributaria-2027",
       buildJobPath(data.jobs[0])
     ];
     // adsense-readiness F5: the calculator's default inputs, solved by hand
     // in tests/validate-labor-calculators.test.ts, once React has hydrated.
     const toolTotals = new Map([
       ["/herramientas/calculadora-de-liquidacion", "$2.497.726"],
-      ["/herramientas/calculadora-salario-neto", "$1.859.928"]
+      ["/herramientas/calculadora-salario-neto", "$1.859.928"],
+      ["/herramientas/reforma-tributaria-2027", "$5.420.059"]
     ]);
     const categoryRoutes = new Set(["/empleos/bogota", "/ve/empleos/project-manager", ...expandedCategories.keys()]);
     const snapshots: object[] = [];
