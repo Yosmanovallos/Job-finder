@@ -63,7 +63,8 @@ vacancy query is expensive, so partner traffic must not use either.
 
 `/partner/docs` is a public landing page: indexable, with its own title,
 canonical and JSON-LD (`docs-seo.ts`), listed in `sitemap-pages.xml` only
-while the API is on, and linked from the footer and `/para-empresas`. This
+while the API is on, and linked from the footer, `/para-empresas` and the
+homepage (section under the cities). This
 replaces "sitemaps are unchanged" and "no public page announces the section".
 Everything else under `/partner` stays `noindex`. No prices are shown, and
 the public agent surfaces (`/docs`, llms.txt, `/openapi.json`, MCP, A2A,

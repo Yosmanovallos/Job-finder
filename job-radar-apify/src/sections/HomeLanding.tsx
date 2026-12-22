@@ -11,6 +11,7 @@ import { getHomeCities, HOME_POPULAR_ROLES } from "../lib/home-stats.js";
 import { buildHomeCityContext, homeRolesContext, homeShareLabel, MARKET_REPORT_INDEX_PATH } from "../lib/market-report.js";
 import { getHomeCityDiscovery } from "../lib/home-city-discovery.js";
 import { CompanyAvatar } from "../components/CompanyAvatar.js";
+import { PARTNER_DOCS_PATH } from "../config.js";
 import { getSourceColor } from "../lib/source-colors.js";
 import { SourceLogo } from "../components/SourceLogo.js";
 import { YouTubeLite } from "../components/YouTubeLite.js";
@@ -440,6 +441,53 @@ function Video() {
   );
 }
 
+// The public documentation of the partner API. A short, real excerpt of what
+// its public test key answers (fictitious vacancy), so nothing is fetched here.
+const API_EXCERPT: ReadonlyArray<[field: string, value: string]> = [
+  ["title", '"Analista de Datos"'],
+  ["company.name", '"Empresa Ejemplo S.A.S."'],
+  ["location.city", '"Bogotá"'],
+  ["salary.min", "3500000"],
+  ["source.primary", '"Elempleo"']
+];
+
+function ApiBanner() {
+  return (
+    <div className="sr order-last md:order-none mt-6 md:mt-10 grid md:grid-cols-2 overflow-hidden rounded-[20px] md:rounded-3xl ink-card bg-green-deep text-white">
+      <div className="p-5 md:p-10 flex flex-col items-start justify-center">
+        <span className={`${T.small} font-mono text-[#a9d6bf]`}>Para empresas y desarrolladores</span>
+        <h2 className={`${T.h2} mt-3`}>API de empleos: lleva estas vacantes a tu plataforma</h2>
+        <p className={`${T.body} mt-3 text-[#cfe7da]`}>
+          Vacantes, empresas y salarios publicados de Colombia y Venezuela, listos para usar en tu sistema. Pruébala gratis con datos ficticios, sin registrarte.
+        </p>
+        {/* Served outside this app: a full page load, not a client-side route. */}
+        <a
+          href={PARTNER_DOCS_PATH}
+          className="mt-6 inline-flex h-[54px] items-center justify-center rounded-xl border-2 border-foreground bg-gold-2 px-6 font-heading font-bold text-base text-foreground no-underline"
+        >
+          Conocer la API →
+        </a>
+      </div>
+      <div className="px-5 pb-5 md:p-10 md:pl-0 flex items-center">
+        <figure className="w-full overflow-hidden rounded-2xl border-2 border-foreground bg-foreground">
+          <figcaption className={`${T.small} flex items-center gap-2 px-4 h-11 border-b border-white/15 font-mono text-[#b5c2ba]`}>
+            <span className="rounded-md bg-primary px-2 py-0.5 font-semibold text-white">GET</span>/jobs
+            <span className="ml-auto font-sans">Datos ficticios</span>
+          </figcaption>
+          <dl className={`${T.small} m-0 p-4 md:p-5 grid gap-2.5 font-mono`}>
+            {API_EXCERPT.map(([field, value]) => (
+              <div key={field} className="grid grid-cols-[116px_minmax(0,1fr)] gap-3">
+                <dt className="text-[#a9d6bf]">{field}</dt>
+                <dd className="m-0 text-gold-1">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </figure>
+      </div>
+    </div>
+  );
+}
+
 function Explore({ country, data }: { country: string; data: HomeData }) {
   const [tab, setTab] = useState<"ciudad" | "cargo">("ciudad");
   const countryConfig = getCountryConfig(country);
@@ -474,6 +522,8 @@ function Explore({ country, data }: { country: string; data: HomeData }) {
         ))}
       </div>
 
+      {/* Phone: the API banner goes after whichever list is open. */}
+      <div className="flex flex-col">
       <div className={tab === "ciudad" ? "" : "hidden md:block"}>
         <SectionHeader title="Ofertas de empleo por ciudad" link={{ to: empleosIndexPath, label: "Ver todas las categorías" }} className="hidden md:flex" />
         {cityContext ? <p className={`${T.small} md:text-base mb-4 md:mb-6 max-w-[760px] text-[#3d413e]`}>{cityContext}</p> : null}
@@ -521,6 +571,8 @@ function Explore({ country, data }: { country: string; data: HomeData }) {
         </div>
       </div>
 
+      <ApiBanner />
+
       <div className={tab === "cargo" ? "" : "hidden md:block"}>
         <SectionHeader title="Vacantes por cargo" className="hidden md:flex md:mt-16" />
         {rolesContext ? <p className={`${T.small} md:text-base mb-4 md:mb-6 max-w-[760px] text-[#3d413e]`}>{rolesContext}</p> : null}
@@ -541,6 +593,7 @@ function Explore({ country, data }: { country: string; data: HomeData }) {
             </Link>
           ))}
         </div>
+      </div>
       </div>
       {country === "CO" && data.market ? (
         <p className={`${T.small} md:text-base mt-6 md:mt-8 text-[#3d413e]`}>
