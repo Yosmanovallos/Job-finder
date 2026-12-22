@@ -17,6 +17,8 @@ import { createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { refreshPartnerData } from "../src/partner-api/refresh.js";
+import { startFakeSupabase } from "../tests/fake-supabase.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const IMAGE = "postgres:16-alpine";
@@ -41,10 +43,12 @@ const BLOCKS = [
   "direct-projection",
   "purged-lookup",
   "site-feedback",
+  "saved-jobs",
   "signup-attribution",
   "employer-stats",
   "employer-leads",
-  "measurement-snapshots"
+  "measurement-snapshots",
+  "partner-api"
 ];
 
 // Obviously invented names: nothing here may look like a real company's figures.
@@ -194,6 +198,8 @@ async function main(): Promise<void> {
     { ...process.env, POSTGRES_PASSWORD: password }
   );
   let server: ReturnType<typeof spawn> | null = null;
+  // Sign-in for /cuenta: any e-mail and password work, only on this computer.
+  const supabase = await startFakeSupabase();
   const stop = () => {
     try {
       server?.kill("SIGTERM");
@@ -242,6 +248,10 @@ async function main(): Promise<void> {
     if (circuit) await client.query(circuit);
     await client.query(`INSERT INTO source_circuit_state (source_name, failures, open_until) VALUES ('fuente-demo', 3, NOW() + INTERVAL '2 hours')`);
     await seed(client);
+    // /admin/api and /partner/v1, over the synthetic vacancies.
+    await refreshPartnerData(client as unknown as pg.PoolClient);
+    await client.query(`INSERT INTO partner_clients (name, plan, notes) VALUES ('Demo Consultores', 'pro', 'Cliente inventado')`);
+    await client.query(`INSERT INTO partner_usage_daily (client_id, day, requests, jobs, exports) SELECT 1, CURRENT_DATE - i, 40 + i * 3, 0, i % 2 FROM generate_series(0, 12) i`);
     await client.end();
 
     // Frontend with a fake Supabase: the preview never talks to the real one.
@@ -251,7 +261,7 @@ async function main(): Promise<void> {
       logLevel: "warn",
       build: { outDir: "public" },
       define: {
-        "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(`http://127.0.0.1:${PORT}`),
+        "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(supabase.url),
         "import.meta.env.VITE_SUPABASE_ANON_KEY": JSON.stringify("admin-preview-synthetic-key")
       }
     };
@@ -274,19 +284,20 @@ async function main(): Promise<void> {
         PORT: String(PORT),
         ENABLE_CRON: "false",
         DATABASE_URL: databaseUrl,
-        VITE_SUPABASE_URL: `http://127.0.0.1:${PORT}`,
+        VITE_SUPABASE_URL: supabase.url,
         VITE_SUPABASE_ANON_KEY: "admin-preview-synthetic-key",
         WOMPI_EVENTS_SECRET: "admin-preview-synthetic",
         WOMPI_INTEGRITY_SECRET: "admin-preview-synthetic",
         MARKET_REPORTS_DIR: path.join(root, "tmp-admin-preview-no-reports"),
-        ADMIN_PREVIEW_TOKEN: token
+        ADMIN_PREVIEW_TOKEN: token,
+        PARTNER_API_ENABLED: "true"
       }
     });
     server.on("exit", (code) => {
       console.log(`[admin-preview] el servidor terminó (${code}).`);
       stop();
     });
-    console.log(`\n[admin-preview] Vista previa con DATOS DE PRUEBA:\n  http://127.0.0.1:${PORT}/admin?preview=${token}\n`);
+    console.log(`\n[admin-preview] Vista previa con DATOS DE PRUEBA:\n  http://127.0.0.1:${PORT}/admin?preview=${token}\n  http://127.0.0.1:${PORT}/login  (cuenta de usuario: cualquier correo y contraseña)\n`);
   } catch (error) {
     console.error(error);
     stop();

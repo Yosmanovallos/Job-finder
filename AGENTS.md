@@ -160,6 +160,20 @@ pnpm apply:prepare --job <uuid> && pnpm apply:approve --application <uuid>
   `Accept-Encoding`. Experimental discovery standards must remain isolated,
   tested and removable without affecting the dashboard.
 
+## Partner API — paid, authenticated surface
+
+- Runbook: `job-radar-apify/docs/PARTNER-API.md`; ADR 0017. Separate from the
+  public agent surfaces above, which must not mention it.
+- Everything under `/partner` is `private, no-store` and runs before the
+  site's middleware. It reads only `partner_*` tables and `jobs.last_seen_at`,
+  through its own two-connection pool.
+- Routes, filters and limits are declared once in `src/partner-api/`
+  (`endpoints.ts`, `job-filters.ts`, `plans.ts`); OpenAPI and docs follow.
+- This repository is public: no prices, client names or keys in code, docs or
+  workflow logs. Keys are issued only from `/admin/api`, a local terminal
+  or, for the signed-in user's own trial, `/cuenta#api`. That section shows no
+  prices and no public page links to it.
+
 ## Package layout
 
 - `packages/config` — Zod env loader, actionable errors.

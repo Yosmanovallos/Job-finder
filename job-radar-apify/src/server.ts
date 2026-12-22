@@ -87,6 +87,7 @@ import {
   StatsBuffer
 } from "./lib/employer-stats.js";
 import { EmployerLeadsUnavailableError, insertEmployerLead } from "./db/employer-leads-repository.js";
+import { publicJobsMaxDepth } from "./lib/public-job-paging.js";
 import { employerLeadsEnabled, LEAD_BODY_MAX_BYTES, LEAD_RATE_LIMIT, LEAD_RATE_WINDOW_MS, validateLead } from "./lib/employers-page.js";
 import { getOpinionsSummary, insertFeedback, listAnsweredQuestions, listOwnFeedback, listPublishedOpinions, SiteFeedbackUnavailableError } from "./db/site-feedback-repository.js";
 import { FEEDBACK_BODY_MAX_BYTES, FEEDBACK_LIMITS, formatRating, opinionCategoryLabel, publicDisplayName, validateFeedback } from "./lib/site-feedback.js";
@@ -167,6 +168,8 @@ import { startPaymentCheckout } from "./payments/checkout.js";
 import { handleWompiWebhook } from "./payments/webhook.js";
 import { handleRunsRoute, isRunsRoute } from "./server/routes/runs.js";
 import { handleAdminPanelRoute, isAdminPanelPath } from "./server/routes/admin-panel.js";
+import { handleMyApiRoute, MY_API_PATH } from "./server/routes/my-api.js";
+import { handlePartnerRequest, isPartnerPath, startPartnerApi } from "./partner-api/router.js";
 import {
   handleAgentReadinessRoute,
   sendStructuredApiError
@@ -835,6 +838,11 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   const requestStartedAt = Date.now();
   const clientIp = getClientIp(req);
 
+  // Partner API (docs/adr/0017-partner-api.md): before the public cache
+  // headers, the request log that can block an IP, and the site's limits.
+  // Off (PARTNER_API_ENABLED unset) = falls through to the ordinary 404.
+  if (isPartnerPath(pathname) && (await handlePartnerRequest(req, res, parsedUrl, clientIp))) return;
+
   // Production is behind Render's edge. Hashed Vite assets are immutable,
   // while public HTML can be shared briefly without making vacancies stale.
   // Personalized APIs must never enter a shared cache.
@@ -1175,6 +1183,12 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     };
     const limit = Math.min(Math.max(parseInt(params.get("limit") || "24", 10) || 24, 1), 100);
     const offset = Math.max(parseInt(params.get("offset") || "0", 10) || 0, 0);
+    // Past the bound the list simply ends; no query runs.
+    const maxDepth = publicJobsMaxDepth();
+    if (offset >= maxDepth) {
+      await sendBody(req, res, 200, { "Content-Type": "application/json" }, JSON.stringify({ jobs: [], count: 0, hasMore: false }));
+      return;
+    }
     const result = await getJobsPage({
       filters,
       preferredRoles: session?.preferredRoles,
@@ -1196,7 +1210,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         jobs: page,
         count: page.length,
         total: result.total,
-        hasMore: offset + page.length < result.total,
+        hasMore: offset + page.length < Math.min(result.total, maxDepth),
         // "¿Quisiste decir…?" only for an empty first page: a closed
         // dictionary in memory, no query (search-suggestions.ts).
         ...(result.total === 0 && offset === 0 && filters.search
@@ -1532,6 +1546,9 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       return respondToUnexpectedError(res, e, pathname, "No se pudieron cargar tus mensajes.");
     }
   }
+
+  // The signed-in user's own access to the partner API (/cuenta#api).
+  if (pathname === MY_API_PATH) return handleMyApiRoute(req, res, { clientIp, verifySession, readSmallBody });
 
   // 4c. PATCH /api/me — lets a user edit their own display name. The id
   // updated is always the one verifySession resolved from the JWT, never
@@ -3859,6 +3876,7 @@ server.listen(PORT, () => {
   startIntentTotalsKeeper();
   startHubTotalsKeeper();
   startEmployerStatsFlusher();
+  startPartnerApi();
   console.log(`\n==================================================`);
   console.log(`🚀 JOB RADAR DASHBOARD RUNNING AT: http://localhost:${PORT}`);
   console.log(`==================================================\n`);

@@ -23,7 +23,7 @@ const URL_PREFIX = "https://www.example.com/job/admin-panel-";
 const OWNER = "11111111-2222-4333-8444-555555555555";
 const PREVIEW = "p".repeat(40);
 const PUBLIC_PATHS = ["/empresas/zzpanel-sas", "/api/companies/zzpanel-sas?country=CO", "/para-empresas", "/robots.txt", "/sitemap-pages.xml"];
-const PANEL_API = ["/api/panel/me", "/api/panel/overview", "/api/panel/companies", "/api/panel/company?slug=zzpanel-sas", "/api/panel/leads", "/api/panel/problems", "/api/panel/signups", "/api/panel/signups?month=2026-11", "/api/panel/history"];
+const PANEL_API = ["/api/panel/me", "/api/panel/overview", "/api/panel/companies", "/api/panel/company?slug=zzpanel-sas", "/api/panel/leads", "/api/panel/problems", "/api/panel/signups", "/api/panel/signups?month=2026-11", "/api/panel/history", "/api/panel/partner"];
 
 function job(id: string): Job {
   return {

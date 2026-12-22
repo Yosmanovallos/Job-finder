@@ -117,7 +117,7 @@ export default function Login() {
         : "Recupera tu contraseña";
   // Sent here by a star/check on a job (src/lib/saved-jobs.tsx) or by
   // "Guardadas": say why, the job is saved once they're in.
-  const savingIntent = searchParams.get("intent") === "save" || returnTo.startsWith("/cuenta");
+  const savingIntent = searchParams.get("intent") === "save" || (returnTo.startsWith("/cuenta") && !returnTo.endsWith("#api"));
   const subtitle =
     mode === "forgot"
       ? "Te enviamos un enlace para elegir una nueva contraseña."

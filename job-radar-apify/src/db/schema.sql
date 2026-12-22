@@ -1153,3 +1153,156 @@ CREATE TABLE IF NOT EXISTS measurement_sources (
 ALTER TABLE measurement_sources ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON measurement_sources FROM anon, authenticated;
 -- END measurement-snapshots
+
+-- BEGIN partner-api
+-- API de clientes (docs/adr/0017-partner-api.md). Tablas nuevas; no altera
+-- ninguna existente. Las aplica scripts/migrate-partner-api.ts. Las llena
+-- scripts/partner-api-refresh.ts (GitHub Actions), nunca el servidor web.
+CREATE TABLE IF NOT EXISTS partner_clients (
+    id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name       VARCHAR(120) NOT NULL UNIQUE,
+    plan       VARCHAR(20) NOT NULL,
+    status     VARCHAR(12) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
+    ends_at    TIMESTAMPTZ,
+    overrides  JSONB NOT NULL DEFAULT '{}'::jsonb,
+    notes      VARCHAR(500),
+    -- Quien lo creó desde /cuenta#api; NULL si lo creó el dueño. Una prueba por
+    -- usuario. Al borrar la cuenta se borran sus tokens y su consumo.
+    user_id    UUID UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+-- Solo el SHA-256 de la clave; la clave completa se muestra una vez.
+CREATE TABLE IF NOT EXISTS partner_api_keys (
+    id           INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    client_id    INTEGER NOT NULL REFERENCES partner_clients(id) ON DELETE CASCADE,
+    label        VARCHAR(80) NOT NULL,
+    key_hash     CHAR(64) NOT NULL UNIQUE,
+    key_hint     VARCHAR(24) NOT NULL,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at   TIMESTAMPTZ,
+    revoked_at   TIMESTAMPTZ,
+    last_used_on DATE
+);
+CREATE INDEX IF NOT EXISTS idx_partner_api_keys_client ON partner_api_keys (client_id);
+-- Una fila por actualización correcta (las fallidas se deshacen enteras).
+CREATE TABLE IF NOT EXISTS partner_refreshes (
+    id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    finished_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    is_daily      BOOLEAN NOT NULL,
+    max_seq       BIGINT NOT NULL,
+    pruned_seq    BIGINT NOT NULL DEFAULT 0,
+    catalog_total INTEGER NOT NULL,
+    stats         JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+-- payload va fuera de la fila (TOAST) y lo que se filtra queda dentro: así una
+-- búsqueda lee filas cortas y no abre un segundo dato por cada una.
+CREATE TABLE IF NOT EXISTS partner_jobs (
+    num             INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id              UUID NOT NULL UNIQUE,
+    vacancy_key     CHAR(32) NOT NULL,
+    content_hash    CHAR(32) NOT NULL,
+    active          BOOLEAN NOT NULL DEFAULT TRUE,
+    country         VARCHAR(2),
+    search_text     TEXT NOT NULL,
+    cities          TEXT[] NOT NULL DEFAULT '{}',
+    roles           TEXT[] NOT NULL DEFAULT '{}',
+    company_id      TEXT,
+    company_name    VARCHAR(255),
+    source          VARCHAR(100) NOT NULL,
+    sources         TEXT[] NOT NULL DEFAULT '{}',
+    workplace_type  VARCHAR(10),
+    employment_type VARCHAR(50),
+    salary_low      NUMERIC,
+    salary_top      NUMERIC,
+    salary_currency VARCHAR(10),
+    has_salary      BOOLEAN NOT NULL,
+    has_description BOOLEAN NOT NULL,
+    published_at    TIMESTAMPTZ NOT NULL,
+    added_seq       BIGINT NOT NULL,
+    change_seq      BIGINT NOT NULL,
+    closed_at       TIMESTAMPTZ,
+    close_reason    VARCHAR(20),
+    replaced_by     UUID,
+    payload         JSONB NOT NULL
+) WITH (toast_tuple_target = 128);
+ALTER TABLE partner_jobs
+    ALTER COLUMN search_text SET STORAGE MAIN,
+    ALTER COLUMN cities SET STORAGE MAIN,
+    ALTER COLUMN roles SET STORAGE MAIN,
+    ALTER COLUMN sources SET STORAGE MAIN,
+    ALTER COLUMN company_id SET STORAGE MAIN,
+    ALTER COLUMN company_name SET STORAGE MAIN;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_partner_jobs_change ON partner_jobs (change_seq);
+CREATE INDEX IF NOT EXISTS idx_partner_jobs_recent ON partner_jobs (published_at DESC, num DESC) WHERE active;
+CREATE INDEX IF NOT EXISTS idx_partner_jobs_company ON partner_jobs (company_id, published_at DESC, num DESC) WHERE active;
+CREATE INDEX IF NOT EXISTS idx_partner_jobs_vacancy ON partner_jobs (vacancy_key) WHERE active;
+CREATE TABLE IF NOT EXISTS partner_companies (
+    id           TEXT PRIMARY KEY,
+    search_text  TEXT NOT NULL,
+    open_jobs    INTEGER NOT NULL,
+    open_jobs_co INTEGER NOT NULL,
+    open_jobs_ve INTEGER NOT NULL,
+    has_careers  BOOLEAN NOT NULL,
+    has_reputation BOOLEAN NOT NULL,
+    content_hash CHAR(64) NOT NULL,
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    payload      JSONB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_partner_companies_order ON partner_companies (open_jobs DESC, id);
+CREATE TABLE IF NOT EXISTS partner_documents (
+    kind       VARCHAR(20) NOT NULL,
+    country    VARCHAR(2) NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    payload    JSONB NOT NULL,
+    PRIMARY KEY (kind, country)
+);
+CREATE TABLE IF NOT EXISTS partner_export_parts (
+    refresh_id INTEGER NOT NULL REFERENCES partner_refreshes(id),
+    country    VARCHAR(2) NOT NULL,
+    part_no    INTEGER NOT NULL,
+    jobs       INTEGER NOT NULL,
+    bytes      INTEGER NOT NULL,
+    body       BYTEA NOT NULL,
+    PRIMARY KEY (refresh_id, country, part_no)
+);
+CREATE TABLE IF NOT EXISTS partner_disabled_sources (
+    source      VARCHAR(100) PRIMARY KEY,
+    disabled_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS partner_usage_daily (
+    client_id INTEGER NOT NULL REFERENCES partner_clients(id) ON DELETE CASCADE,
+    day       DATE NOT NULL,
+    requests  INTEGER NOT NULL DEFAULT 0,
+    jobs      INTEGER NOT NULL DEFAULT 0,
+    exports   INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (client_id, day)
+);
+-- period: AAAAMM, o 0 para la prueba (un solo periodo).
+CREATE TABLE IF NOT EXISTS partner_usage_periods (
+    client_id INTEGER NOT NULL REFERENCES partner_clients(id) ON DELETE CASCADE,
+    period    INTEGER NOT NULL,
+    jobs      INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (client_id, period)
+);
+CREATE TABLE IF NOT EXISTS partner_deliveries (
+    client_id INTEGER NOT NULL,
+    period    INTEGER NOT NULL,
+    job_num   INTEGER NOT NULL,
+    PRIMARY KEY (client_id, period, job_num)
+);
+ALTER TABLE partner_clients ENABLE ROW LEVEL SECURITY;
+ALTER TABLE partner_api_keys ENABLE ROW LEVEL SECURITY;
+ALTER TABLE partner_refreshes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE partner_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE partner_companies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE partner_documents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE partner_export_parts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE partner_disabled_sources ENABLE ROW LEVEL SECURITY;
+ALTER TABLE partner_usage_daily ENABLE ROW LEVEL SECURITY;
+ALTER TABLE partner_usage_periods ENABLE ROW LEVEL SECURITY;
+ALTER TABLE partner_deliveries ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON partner_clients, partner_api_keys, partner_refreshes, partner_jobs, partner_companies,
+    partner_documents, partner_export_parts, partner_disabled_sources, partner_usage_daily,
+    partner_usage_periods, partner_deliveries FROM anon, authenticated;
+-- END partner-api

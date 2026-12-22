@@ -60,6 +60,69 @@ export async function insertFeedback(input: FeedbackInput, userAgent: string | n
   }
 }
 
+const API_REQUESTS_PER_DAY = 5;
+
+/**
+ * A message about the partner API from /cuenta#api. It is a private report
+ * with its own category, so it reaches the same inbox and the reply shows in
+ * «Mensajes». False when the account already sent today's maximum.
+ */
+export async function insertApiRequest(userId: string, message: string): Promise<boolean> {
+  try {
+    const result = await pool.query(
+      `INSERT INTO site_feedback (kind, category, message, user_id)
+       SELECT 'problem', 'api', $2::varchar(2000), $1::uuid
+       WHERE (SELECT count(*) FROM site_feedback WHERE user_id = $1::uuid AND category = 'api' AND created_at > NOW() - INTERVAL '1 day') < $3`,
+      [userId, message, API_REQUESTS_PER_DAY]
+    );
+    return result.rowCount === 1;
+  } catch (error) {
+    if (isUnavailable(error)) throw new SiteFeedbackUnavailableError();
+    throw error;
+  }
+}
+
+export interface ApiRequestRow {
+  id: string;
+  created_at: string;
+  category: string;
+  message: string;
+  status: string;
+  team_reply: string | null;
+  has_account: boolean;
+  is_public: boolean;
+  name: string | null;
+  email: string;
+  /** The sender's current plan, or null when they have no access yet. */
+  client_plan: string | null;
+}
+
+export async function findApiRequestUser(id: string): Promise<{ id: string; name: string | null; email: string } | null> {
+  const { rows } = await pool.query<{ id: string; name: string | null; email: string }>(
+    `SELECT u.id::text AS id, u.name, u.email FROM site_feedback f JOIN users u ON u.id = f.user_id WHERE f.id::text = $1 AND f.category = 'api'`,
+    [id]
+  );
+  return rows[0] ?? null;
+}
+
+/** The latest API messages with who sent them, for the owner's /admin/api. */
+export async function listApiRequests(): Promise<ApiRequestRow[]> {
+  try {
+    const { rows } = await pool.query<ApiRequestRow>(
+    `SELECT f.id::text AS id, to_char(f.created_at AT TIME ZONE 'America/Bogota', 'YYYY-MM-DD HH24:MI') AS created_at, f.category, f.message, f.status,
+            f.team_reply, TRUE AS has_account, FALSE AS is_public, u.name, u.email, c.plan AS client_plan
+     FROM site_feedback f JOIN users u ON u.id = f.user_id LEFT JOIN partner_clients c ON c.user_id = u.id
+     WHERE f.kind = 'problem' AND f.category = 'api'
+     ORDER BY (f.status = 'pending') DESC, f.created_at DESC LIMIT 30`
+  );
+    return rows;
+  } catch (error) {
+    // Without the inbox, the owner still sees clients and keys.
+    if (isUnavailable(error)) return [];
+    throw error;
+  }
+}
+
 interface OpinionRow {
   id: string;
   category: string;
@@ -186,7 +249,7 @@ export async function setFeedbackReply(id: string, reply: string, publish = fals
       `UPDATE site_feedback
           SET team_reply = $2::varchar(1000),
               status = CASE WHEN $2::varchar(1000) IS NULL THEN 'pending' ELSE 'resolved' END,
-              published_at = CASE WHEN $3::boolean AND $2::varchar(1000) IS NOT NULL AND message <> ''
+              published_at = CASE WHEN $3::boolean AND $2::varchar(1000) IS NOT NULL AND message <> '' AND category <> 'api'
                                   THEN COALESCE(published_at, NOW()) ELSE NULL END
         WHERE id = $1::uuid AND kind = 'problem'`,
       [id, text || null, publish]

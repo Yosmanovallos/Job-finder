@@ -123,6 +123,9 @@ dueño guarde `ADMIN_USER_ID` en Render.
   Solo muestra totales: registrados y nuevos por día. Las cuentas siguen en
   la base de datos como siempre.
 - **Contactos de empresas**: los formularios de `/para-empresas`.
+- **API** (`/admin/api`): clientes de la API, sus claves, consumo y límites, y
+  las fuentes que se entregan. También las solicitudes que llegan desde
+  `/cuenta#api`, con el nombre y correo de quien escribe. Operación: `docs/PARTNER-API.md`.
 - **Problemas**: los reportes de usuarios y el estado de las ejecuciones de
   búsqueda de vacantes de las últimas 24 h (fuentes pausadas y fallos).
 

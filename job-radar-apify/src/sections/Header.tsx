@@ -286,8 +286,8 @@ export default function Header() {
               <span className={ctaButton}>Ver vacantes</span>
             </div>
           ) : isAuthenticated ? (
-            <Link to="/cuenta" className={`${ghostButton} max-w-[220px] truncate font-mono text-xs`}>
-              {accountLabel}
+            <Link to="/cuenta" className={`${ghostButton} max-w-[220px] font-mono text-xs`}>
+              <span className="truncate">{accountLabel}</span>
             </Link>
           ) : (
             <>
