@@ -57,6 +57,7 @@ const suites: Record<string, string[]> = {
     "validate-adsense-audit.test.ts",
     "validate-labor-calculators.test.ts",
     "validate-tools-pages.test.ts",
+    "validate-tax-reform-calculator.test.ts",
     "validate-source-closure.test.ts",
     "validate-job-freshness.test.ts",
     "validate-company-identity.test.ts",

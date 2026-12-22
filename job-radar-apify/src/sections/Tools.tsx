@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { usePageMeta } from "../lib/use-page-meta.js";
 import { ContentCta, ContentSection, PageHero } from "../components/ContentPage.js";
@@ -34,17 +34,17 @@ const inputClass =
 const labelClass = "block text-[14px] md:text-[15px] font-semibold text-foreground";
 const hintClass = "mt-1 text-[13px] leading-snug text-[#5b605c]";
 
-function parsePesos(value: string): number {
+export function parsePesos(value: string): number {
   const digits = value.replace(/\D/g, "");
   return digits ? Number(digits) : Number.NaN;
 }
 
-function formatTyped(value: string): string {
+export function formatTyped(value: string): string {
   const digits = value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 12);
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string) => ReactNode }) {
+export function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string) => ReactNode }) {
   const id = useId();
   return (
     <div>
@@ -57,7 +57,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-function MoneyInput({ value, onChange, id }: { value: string; onChange: (value: string) => void; id: string }) {
+export function MoneyInput({ value, onChange, id }: { value: string; onChange: (value: string) => void; id: string }) {
   return (
     <div className="relative">
       <span aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 mt-[3px] -translate-y-1/2 font-semibold text-[#5b605c]">
@@ -76,7 +76,7 @@ function MoneyInput({ value, onChange, id }: { value: string; onChange: (value: 
   );
 }
 
-function Choice<T extends string>({ legend, value, options, onChange }: { legend: string; value: T; options: Array<{ value: T; label: string }>; onChange: (value: T) => void }) {
+export function Choice<T extends string>({ legend, value, options, onChange }: { legend: string; value: T; options: Array<{ value: T; label: string }>; onChange: (value: T) => void }) {
   const name = useId();
   return (
     <fieldset>
@@ -501,38 +501,76 @@ function FestivosColombia2027View() {
   );
 }
 
+type ToolSection = ToolPage["sections"][number];
+
+function SectionBody({ section }: { section: ToolSection }) {
+  return (
+    <>
+      <div className="mt-3 space-y-3.5 text-[16px] md:text-[18px] leading-relaxed text-[#2b2f2c]">
+        {section.paragraphs.map((paragraph) => (
+          <p key={paragraph}>{paragraph}</p>
+        ))}
+      </div>
+      {section.table ? (
+        <div className="ink-card-sm mt-5 overflow-x-auto rounded-2xl bg-white" role="region" aria-label={section.heading} tabIndex={0}>
+          <table className={`w-full border-collapse text-left md:text-[16px] tabular-nums ${section.table.headers.length > 3 ? "text-[12px] tracking-tight" : "text-[13px]"}`}>
+            <thead>
+              <tr className="border-b-2 border-foreground bg-[#eef7f2]">
+                {section.table.headers.map((header) => (
+                  <th key={header} scope="col" className="px-1.5 first:pl-3 py-3 md:px-5 md:first:pl-5 font-heading font-bold align-bottom">{header}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {section.table.rows.map((row) => (
+                <tr key={row[0]} className="border-b border-foreground/15 last:border-b-0">
+                  {row.map((cell, index) =>
+                    index === 0 ? (
+                      <th key={index} scope="row" className="pl-3 pr-1.5 py-3 md:px-5 font-semibold">{cell}</th>
+                    ) : (
+                      <td key={index} className={`px-1.5 py-3 md:px-5 ${/^([−+]?\$[\d.]+|Sin cambio)$/.test(cell) ? "whitespace-nowrap" : ""}`}>{cell}</td>
+                    )
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {section.links?.length ? (
+        <ul className="mt-4 space-y-2 text-[15px] leading-snug">
+          {section.links.map((link) => (
+            <li key={link.href}>
+              {link.href.startsWith("/") ? (
+                <Link to={link.href} className="font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 break-words">
+                  {link.label}
+                </Link>
+              ) : (
+                <a href={link.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 break-words">
+                  {link.label}
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
 function ToolExplanation({ tool }: { tool: ToolPage }) {
+  const folded = tool.collapsedSections ?? [];
+  const h2 = "font-heading font-bold text-[24px] md:text-[32px] leading-tight tracking-[-0.02em] text-foreground";
   return (
     <div className="max-w-[820px] space-y-10 md:space-y-12">
-      {tool.sections.map((section) => (
+      {tool.sections.filter((section) => !folded.includes(section.heading)).map((section) => (
         <section key={section.heading}>
-          <h2 className="font-heading font-bold text-[24px] md:text-[32px] leading-tight tracking-[-0.02em] text-foreground">{section.heading}</h2>
-          <div className="mt-3 space-y-3.5 text-[16px] md:text-[18px] leading-relaxed text-[#2b2f2c]">
-            {section.paragraphs.map((paragraph) => (
-              <p key={paragraph}>{paragraph}</p>
-            ))}
-          </div>
-          {section.links?.length ? (
-            <ul className="mt-4 space-y-2 text-[15px] leading-snug">
-              {section.links.map((link) => (
-                <li key={link.href}>
-                  {link.href.startsWith("/") ? (
-                    <Link to={link.href} className="font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 break-words">
-                      {link.label}
-                    </Link>
-                  ) : (
-                    <a href={link.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 break-words">
-                      {link.label}
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <h2 className={h2}>{section.heading}</h2>
+          <SectionBody section={section} />
         </section>
       ))}
       <section>
-        <h2 className="font-heading font-bold text-[24px] md:text-[32px] leading-tight tracking-[-0.02em] text-foreground">Preguntas frecuentes</h2>
+        <h2 className={h2}>Preguntas frecuentes</h2>
         <dl className="mt-4 space-y-5">
           {tool.faqs.map((item) => (
             <div key={item.question} className="border-b border-foreground/15 pb-4">
@@ -542,40 +580,56 @@ function ToolExplanation({ tool }: { tool: ToolPage }) {
           ))}
         </dl>
       </section>
+      {folded.length ? (
+        <div className="space-y-4">
+          {tool.sections.filter((section) => folded.includes(section.heading)).map((section) => (
+            <details key={section.heading} className="ink-card-sm rounded-2xl bg-white p-4 md:p-6">
+              <summary className="cursor-pointer">
+                <h2 className="inline font-heading font-bold text-[18px] md:text-[22px] text-foreground">{section.heading}</h2>
+              </summary>
+              <SectionBody section={section} />
+            </details>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function ToolPageFrame({ tool, children }: { tool: ToolPage; children: ReactNode }) {
+/** `status` replaces the disclaimer under the H1; the disclaimer then goes below the calculator. */
+export function ToolPageFrame({ tool, status, children }: { tool: ToolPage; status?: ReactNode; children: ReactNode }) {
   usePageMeta({ title: tool.title, description: tool.description });
   const [lead, , disclaimer] = tool.introduction;
-  const other = TOOL_PAGES.find((item) => item.slug !== tool.slug);
+  const others = TOOL_PAGES.filter((item) => item.slug !== tool.slug);
   return (
     <div className="bg-white">
       <PageHero eyebrow="Herramienta" heading={tool.heading}>
         <p>{lead}</p>
-        <p className="text-[14px] md:text-[15px]">{disclaimer}</p>
+        {status ?? <p className="text-[14px] md:text-[15px]">{disclaimer}</p>}
       </PageHero>
-      <section className="max-w-[1240px] w-full mx-auto px-4 md:px-6 pb-4 md:pb-8">
+      <section className={`max-w-[1240px] w-full mx-auto px-4 md:px-6 pb-4 md:pb-8 ${status ? "relative -mt-6 md:-mt-14" : ""}`}>
         <nav aria-label="Ruta" className="mb-5 text-sm">
           <Link to="/herramientas" className="font-semibold underline underline-offset-4">
             ← Todas las herramientas
           </Link>
         </nav>
         {children}
+        {status ? <p className="mt-6 max-w-[820px] text-[14px] leading-snug text-[#5b605c]">{disclaimer}</p> : null}
       </section>
       <ContentSection>
         <ToolExplanation tool={tool} />
         <RelatedGuides className="ink-card-sm mt-12 max-w-[820px] rounded-2xl bg-white p-5 md:p-7" />
-        {other ? (
-          <p className="mt-10 max-w-[820px] text-[16px] leading-relaxed">
-            También puedes usar la{" "}
-            <Link to={other.path} className="font-semibold underline underline-offset-4">
-              {other.name.toLowerCase()}
-            </Link>
-            .
-          </p>
-        ) : null}
+        <p className="mt-10 max-w-[820px] text-[16px] leading-relaxed">
+          Otras herramientas:{" "}
+          {others.map((item, index) => (
+            <Fragment key={item.slug}>
+              {index > 0 ? " · " : ""}
+              <Link to={item.path} className="font-semibold underline underline-offset-4">
+                {item.name}
+              </Link>
+            </Fragment>
+          ))}
+        </p>
       </ContentSection>
       <ContentCta />
     </div>

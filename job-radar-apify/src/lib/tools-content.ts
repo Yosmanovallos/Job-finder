@@ -14,11 +14,15 @@ import {
   type PrimaResult
 } from "./labor-calculators.js";
 import { COLOMBIA_HOLIDAYS_2027, LABOR_SOURCES, LABOR_VALUES, LABOR_VALUES_YEAR, formatPesos, type LaborSourceKey } from "./labor-values.js";
+import { TAX_REFORM_TOOL } from "./tax-reform-content.js";
+
+export { TAX_REFORM_TOOL };
 
 export const TOOLS_BASE_PATH = "/herramientas";
 export const SEO_TITLE_MAX = 60;
 
 export type ToolSlug =
+  | "reforma-tributaria-2027"
   | "calculadora-de-liquidacion"
   | "calculadora-salario-neto"
   | "calculadora-prima-de-servicios"
@@ -43,6 +47,8 @@ export interface ToolPage {
   applicationCategory?: string;
   introduction: string[];
   sections: PublicContent["sections"];
+  /** Headings the React page folds; the raw HTML always carries them open. */
+  collapsedSections?: string[];
   faqs: ReadonlyArray<ToolFaq>;
   sources: LaborSourceKey[];
   /** /guias tags for the «Guías relacionadas» block. */
@@ -287,7 +293,8 @@ export const NET_SALARY_TOOL: ToolPage = {
         "No incluye otros descuentos que puede traer tu desprendible, como préstamos de libranza, aportes voluntarios a pensión, cuotas sindicales o embargos, porque dependen de lo que tú hayas autorizado o de una orden judicial.",
         "No sirve para trabajadores independientes ni contratos de prestación de servicios, que cotizan con otras reglas.",
         `Usa las reglas vigentes de la Ley 100 de 1993 y la Ley 797 de 2003 para ${LABOR_VALUES_YEAR}. Si una reforma cambia los porcentajes, actualizaremos la calculadora después de leer la norma oficial.`
-      ]
+      ],
+      links: [{ label: "Compara tu salario neto de 2026 y 2027 con la reforma tributaria", href: TAX_REFORM_TOOL.path }]
     },
     sourcesSection(["minimumWage", "minimumWageTransitory", "transportAllowance", "health", "healthBase", "pensionRate", "pension", "transportInPrestaciones"])
   ],
@@ -437,15 +444,15 @@ export const HOLIDAYS_2027_TOOL: ToolPage = {
   guideTags: ["prestaciones", "contratos", "buscar-empleo"]
 };
 
-export const TOOL_PAGES: ToolPage[] = [LIQUIDATION_TOOL, NET_SALARY_TOOL, PRIMA_TOOL, HOLIDAYS_2027_TOOL];
+export const TOOL_PAGES: ToolPage[] = [TAX_REFORM_TOOL, LIQUIDATION_TOOL, NET_SALARY_TOOL, PRIMA_TOOL, HOLIDAYS_2027_TOOL];
 
 export const TOOLS_INDEX = {
   path: TOOLS_BASE_PATH,
   title: "Herramientas laborales gratis para Colombia | BuscoTrabajo",
-  description: `Calculadoras gratuitas de liquidación, salario neto, prima de servicios y calendario oficial de festivos Colombia 2027, con norma oficial citada.`,
+  description: "Calculadoras gratis de la reforma tributaria 2027, liquidación, salario neto y prima, más los festivos de Colombia 2027, con la norma citada.",
   heading: "Herramientas para tu vida laboral",
   introduction: [
-    `Calculadoras laborales y calendario oficial de festivos para revisar tu liquidación, salario neto, prima de servicios (${LABOR_VALUES_YEAR}) y festivos 2027. Cada herramienta explica la fórmula, cita la norma oficial y funciona sin registro.`,
+    `Calculadoras laborales y calendario oficial de festivos para revisar cómo cambia tu sueldo con la reforma tributaria 2027, tu liquidación, salario neto, prima de servicios (${LABOR_VALUES_YEAR}) y festivos 2027. Cada herramienta explica la fórmula, cita la norma oficial y funciona sin registro.`,
     TOOLS_PRIVACY_NOTE
   ]
 };
@@ -537,6 +544,8 @@ export function toolsItemListJsonLd(origin: string): Record<string, unknown> {
 
 /** Link to a calculator shown at the end of a guide (render code, not the signed prose). */
 export const GUIDE_TOOL_LINKS: Record<string, ToolSlug[]> = {
+  "descuentos-de-nomina": ["reforma-tributaria-2027", "calculadora-salario-neto"],
+  "tipos-de-contrato-de-trabajo": ["reforma-tributaria-2027", "calculadora-salario-neto"],
   "liquidacion-del-contrato": ["calculadora-de-liquidacion", "calculadora-salario-neto"],
   "prestaciones-sociales": ["calculadora-de-liquidacion", "calculadora-salario-neto", "calculadora-prima-de-servicios"],
   "trabajo-de-temporada": ["festivos-colombia-2027", "calculadora-prima-de-servicios"],
