@@ -11,7 +11,8 @@ import { legalServerContent, type LegalPageType } from "./legal-content.js";
 import { buildFaqItems } from "./faq-content.js";
 import { PROCESS_DETAILS, PROCESS_STEPS } from "./process-steps.js";
 import { CONTACT_EMAIL } from "./agent-readiness.js";
-import { EMPLOYERS_PATH, EMPLOYERS_SECTIONS, employersContactParagraph } from "./employers-page.js";
+import { PARTNER_DOCS_PATH } from "../config.js";
+import { EMPLOYERS_API_HEADING, EMPLOYERS_PATH, EMPLOYERS_SECTIONS, employersContactParagraph } from "./employers-page.js";
 
 type ServerRouteMeta = RouteMeta & { sections?: PublicContent["sections"] };
 
@@ -34,7 +35,10 @@ export function serverSectionsFor(pathname: string): { introduction?: string; se
   if (pathname === EMPLOYERS_PATH) {
     return {
       sections: [
-        ...EMPLOYERS_SECTIONS.map((section) => ({ heading: section.heading, paragraphs: [...section.paragraphs] })),
+        ...EMPLOYERS_SECTIONS.map((section) => ({ heading: section.heading,
+          paragraphs: [...section.paragraphs],
+          ...(section.heading === EMPLOYERS_API_HEADING ? { links: [{ label: "Ver la documentación de la API", href: PARTNER_DOCS_PATH }] } : {})
+        })),
         { heading: "Cómo contactarnos", paragraphs: [employersContactParagraph(CONTACT_EMAIL)] }
       ]
     };

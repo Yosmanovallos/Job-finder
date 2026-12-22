@@ -1,10 +1,13 @@
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { Duplex } from "node:stream";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { renderDocsPage } from "../src/partner-api/docs-page.js";
+import { DOCS_DESCRIPTION, DOCS_HEADING, DOCS_PATH, DOCS_TITLE } from "../src/partner-api/docs-seo.js";
+import { DOCS_CSP } from "../src/partner-api/docs-style.js";
 import { ENDPOINTS } from "../src/partner-api/endpoints.js";
 import { PartnerError } from "../src/partner-api/errors.js";
 import { JOB_FILTERS } from "../src/partner-api/job-filters.js";
@@ -17,6 +20,7 @@ import { buildSalaries } from "../src/partner-api/refresh.js";
 import { COMPONENT_SCHEMAS } from "../src/partner-api/schemas.js";
 import { SandboxStore } from "../src/partner-api/store-sandbox.js";
 import { stripContacts, transformJobs, type RawJob } from "../src/partner-api/transform.js";
+import { PARTNER_DOCS_PATH } from "../src/config.js";
 import { publicJobsMaxDepth } from "../src/lib/public-job-paging.js";
 import { schemaErrors } from "./partner-api-schema.js";
 
@@ -146,12 +150,17 @@ test("salary groups need 30 vacancies", () => {
   assert.deepEqual(buildSalaries(rows), [{ city: null, role: null, currency: "COP", sample: 30, p25: 1_007, median: 1_015, p75: 1_022 }]);
 });
 
-test("OpenAPI and the docs page come from the registry", () => {
+test("OpenAPI and the docs page come from the registry", async () => {
   const spec = buildOpenApi() as { paths: Record<string, { get: { parameters: { name: string }[] } }> };
   assert.deepEqual(Object.keys(spec.paths), ENDPOINTS.map((endpoint) => endpoint.path));
   assert.equal(new Set(ENDPOINTS.map((endpoint) => endpoint.operationId)).size, ENDPOINTS.length);
   for (const [, name] of JSON.stringify(spec).matchAll(/#\/components\/schemas\/(\w+)/g)) assert.ok(COMPONENT_SCHEMAS[name!], name);
-  const html = renderDocsPage();
+  const html = await renderDocsPage();
+  // The policy lets exactly this script run.
+  const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1]!;
+  assert.ok(DOCS_CSP.includes(createHash("sha256").update(script).digest("base64")), "hash del script");
+  assert.equal(html.replace(/<script type="application\/ld\+json">/g, "").split("<script").length, 2);
+  assert.ok(!/ on\w+="/.test(html), "sin eventos en línea");
   for (const endpoint of ENDPOINTS) assert.ok(html.includes(`id="${endpoint.operationId}"`), endpoint.path);
   for (const name of Object.keys(JOB_FILTERS)) {
     assert.ok(spec.paths["/jobs"]!.get.parameters.some((param) => param.name === name), name);
@@ -160,6 +169,20 @@ test("OpenAPI and the docs page come from the registry", () => {
   for (const [, anchor] of html.matchAll(/href="#([\w-]+)"/g)) assert.ok(html.includes(`id="${anchor}"`), `ancla ${anchor}`);
   assert.ok(!/undefined|\[object/.test(html));
   assert.ok(!/COP \d|\$\s?\d{2,}/.test(html), "sin precios");
+});
+
+test("the docs page is ready for search engines", async () => {
+  const html = await renderDocsPage();
+  assert.ok(DOCS_TITLE.length <= 60 && DOCS_DESCRIPTION.length <= 155, `${DOCS_TITLE.length} / ${DOCS_DESCRIPTION.length}`);
+  for (const tag of [`<title>${DOCS_TITLE}</title>`, `<link rel="canonical" href="https://buscotrabajo.co/partner/docs">`, `<h1>${DOCS_HEADING}</h1>`, `<meta name="description" content="${DOCS_DESCRIPTION}">`]) {
+    assert.equal(html.split(tag).length, 2, tag);
+  }
+  assert.equal(html.split("<h1").length, 2);
+  assert.ok(!/noindex/.test(html));
+  const [article, trail] = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(([, body]) => JSON.parse(body!));
+  assert.equal(article["@type"], "TechArticle");
+  assert.equal(trail.itemListElement.at(-1).item, "https://buscotrabajo.co/partner/docs");
+  assert.equal(PARTNER_DOCS_PATH, DOCS_PATH, "el enlace del sitio");
 });
 
 test("sandbox records have the live shape", async () => {

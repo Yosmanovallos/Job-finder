@@ -3,6 +3,7 @@ import { foldSearchText } from "../lib/company-identity.js";
 import { companyKey } from "../lib/company-key.js";
 import { jobMatches } from "./job-filters.js";
 import type { Params } from "./params.js";
+import { effectivePlan, type Plan } from "./plans.js";
 import { transformJobs, type RawJob } from "./transform.js";
 import type { CompanyPosition, ExportInfo, JobPosition, PartnerStore } from "./store.js";
 import type { CatalogState, CountRow, JobRecord, PartnerCatalog, PartnerCompany, SalaryRow, StoredJob } from "./types.js";
@@ -13,6 +14,9 @@ import type { CatalogState, CountRow, JobRecord, PartnerCatalog, PartnerCompany,
 
 const UPDATED = "2026-12-21T11:00:00.000Z";
 const DAY = 86_400_000;
+
+export const SANDBOX_PLAN: Plan = { ...effectivePlan("pro"), label: "Clave de prueba", requests_per_day: 1_000 };
+export const SANDBOX_USAGE = { client: "Clave de prueba", plan: SANDBOX_PLAN.label, access_ends_at: null, vacancies: 0, requests_today: 0, exports_today: 0, history: [] };
 
 type Sample = Pick<RawJob, "title" | "location" | "country" | "source"> & Partial<RawJob> & { days: number; closed?: boolean };
 

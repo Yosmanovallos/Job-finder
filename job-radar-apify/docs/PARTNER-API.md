@@ -101,6 +101,8 @@ prueba contra el servidor real.
 | Un filtro de vacantes | `src/partner-api/job-filters.ts` | Columna en `partner_jobs` si el dato es nuevo |
 | Un campo de la vacante | `transform.ts` y `schemas.ts` | Subir `TRANSFORM_VERSION`: el siguiente refresco revisa todo y las vacantes cuyo contenido cambie llegan como `modified`. **Gastan cupo**: si son muchas, sube antes el cupo de los clientes en `/admin/api` |
 | Una ruta | `endpoints.ts` y `schemas.ts` | Una prueba |
+| La página de documentación | Textos en `docs-page.ts`, aspecto en `docs-style.ts`, ejemplos en `docs-examples.ts` | Las respuestas de ejemplo salen de los datos ficticios, no se escriben a mano |
+| Título, descripción o datos para Google de la documentación | `docs-seo.ts` | Subir `UPDATED`. Si la API se apaga, quitar los enlaces de `Footer.tsx` y `/para-empresas` |
 | Un mensaje de error | `errors.ts` | No cambiar los códigos publicados |
 | Límites del servidor | `config.ts` | Repetir `npm run bench:partner-api` |
 
