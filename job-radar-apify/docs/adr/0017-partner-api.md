@@ -59,6 +59,17 @@ vacancy query is expensive, so partner traffic must not use either.
     they never reach the database. Trials wait in their own line. A request
     keeps its client's slot until the answer has left, with a deadline.
 
+## Amendment 1 (2026-12-22, requested by the owner): indexable documentation
+
+`/partner/docs` is a public landing page: indexable, with its own title,
+canonical and JSON-LD (`docs-seo.ts`), listed in `sitemap-pages.xml` only
+while the API is on, and linked from the footer and `/para-empresas`. This
+replaces "sitemaps are unchanged" and "no public page announces the section".
+Everything else under `/partner` stays `noindex`. No prices are shown, and
+the public agent surfaces (`/docs`, llms.txt, `/openapi.json`, MCP, A2A,
+WebMCP) still do not mention it. Turning the API off for good also means
+removing those two links.
+
 ## Data rules
 
 Every canonical vacancy is delivered. Absent facts are null and listed in

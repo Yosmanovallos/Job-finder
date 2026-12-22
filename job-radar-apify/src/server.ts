@@ -169,6 +169,7 @@ import { handleWompiWebhook } from "./payments/webhook.js";
 import { handleRunsRoute, isRunsRoute } from "./server/routes/runs.js";
 import { handleAdminPanelRoute, isAdminPanelPath } from "./server/routes/admin-panel.js";
 import { handleMyApiRoute, MY_API_PATH } from "./server/routes/my-api.js";
+import { partnerSitemapEntries } from "./partner-api/docs-seo.js";
 import { handlePartnerRequest, isPartnerPath, startPartnerApi } from "./partner-api/router.js";
 import {
   handleAgentReadinessRoute,
@@ -3059,15 +3060,18 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     }
     // F4: the market reports, only once an edition exists (an empty index
     // is thin) and never with REPORTS_ENABLED=false.
-    const reportEntries = marketReportSitemapEntries(
-      marketReportsEnabled(),
-      getMarketEditions("CO").map((edition) => edition.period),
-      getMarketCityFiles()
-    );
-    if (reportEntries.length > 0) {
+    const extraEntries = [
+      ...marketReportSitemapEntries(
+        marketReportsEnabled(),
+        getMarketEditions("CO").map((edition) => edition.period),
+        getMarketCityFiles()
+      ),
+      ...partnerSitemapEntries()
+    ];
+    if (extraEntries.length > 0) {
       staticSitemap = staticSitemap.replace(
         "</urlset>",
-        () => `${reportEntries.map((entry) => `  <url>\n    <loc>${SITE_URL}${entry}</loc>\n  </url>`).join("\n")}\n</urlset>`
+        () => `${extraEntries.map((entry) => `  <url>\n    <loc>${SITE_URL}${entry}</loc>\n  </url>`).join("\n")}\n</urlset>`
       );
     }
     await sendBody(

@@ -129,6 +129,7 @@ async function main() {
 
   await withServer({}, async () => {
     for (const route of ["/partner", "/partner/docs", "/partner/openapi.json", "/partner/v1/jobs"]) assert.equal((await fetch(ORIGIN + route)).status, 404, `apagada: ${route}`);
+    assert.ok(!(await (await fetch(`${ORIGIN}/sitemap-pages.xml`)).text()).includes("/partner"), "apagada: fuera del sitemap");
   });
   await withServer({ PARTNER_API_ENABLED: "true" }, async () => {
     const res = await call("/jobs", `bt_live_${"a".repeat(43)}`);
@@ -383,12 +384,16 @@ async function main() {
     const sample = await fetch(`${ORIGIN}/api/v1/jobs`);
     assert.equal(sample.status, 200);
     assert.equal(((await sample.json()) as Json).data?.length ?? 3, 3, "la muestra pública sigue igual");
-    for (const route of ["/openapi.json", "/llms.txt", "/robots.txt", "/sitemap-pages.xml"]) assert.ok(!(await (await fetch(ORIGIN + route)).text()).includes("/partner"), route);
+    for (const route of ["/openapi.json", "/llms.txt", "/robots.txt"]) assert.ok(!(await (await fetch(ORIGIN + route)).text()).includes("/partner"), route);
 
     // ---- docs ----
     const docs = await fetch(`${ORIGIN}/partner/docs`);
     assert.equal(docs.status, 200);
-    assert.equal(docs.headers.get("x-robots-tag"), "noindex");
+    assert.equal(docs.headers.get("x-robots-tag"), null, "la documentación se puede indexar");
+    for (const route of ["/partner/openapi.json", "/partner/v1/status"]) assert.equal((await fetch(ORIGIN + route)).headers.get("x-robots-tag"), "noindex", route);
+    const home = await fetch(`${ORIGIN}/partner`, { redirect: "manual" });
+    assert.deepEqual([home.status, home.headers.get("location")], [301, "/partner/docs"]);
+    assert.equal((await (await fetch(`${ORIGIN}/sitemap-pages.xml`)).text()).split("<loc>https://buscotrabajo.co/partner/docs</loc>").length, 2, "una vez en el sitemap");
     const spec = (await (await fetch(`${ORIGIN}/partner/openapi.json`)).json()) as { paths: Record<string, Json> };
     for (const [route, item] of Object.entries(spec.paths)) {
       const id = item.get.parameters.find((param: Json) => param.in === "path")?.example ?? "";

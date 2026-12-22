@@ -24,6 +24,8 @@ import {
 } from "./config.js";
 import { isMissingTable } from "./db.js";
 import { renderDocsPage } from "./docs-page.js";
+import { DOCS_PATH } from "./docs-seo.js";
+import { DOCS_CSP } from "./docs-style.js";
 import { ENDPOINTS, type Context, type Endpoint, type FileResult } from "./endpoints.js";
 import { PartnerError } from "./errors.js";
 import { isLiveKeyShape, SANDBOX_KEY } from "./keys.js";
@@ -31,10 +33,10 @@ import { ClientConcurrency, delivered, Gate, IpWindow, RateLimiter } from "./lim
 import { chargeExport, chargeVacancies, readUsage, RequestCounter } from "./metering.js";
 import { buildOpenApi } from "./openapi.js";
 import { parseParams } from "./params.js";
-import { dayResetsAt, effectivePlan, type Plan } from "./plans.js";
+import { dayResetsAt } from "./plans.js";
 import type { PartnerStore } from "./store.js";
 import { PgPartnerStore } from "./store-pg.js";
-import { SandboxStore } from "./store-sandbox.js";
+import { SANDBOX_PLAN, SANDBOX_USAGE, SandboxStore } from "./store-sandbox.js";
 
 // Entry point of the partner API. server.ts hands over every /partner path
 // before its own middleware, so nothing here is cached by the edge, counted
@@ -56,8 +58,6 @@ const exportsPerClient = new ClientConcurrency();
 const anonymous = new IpWindow(ANONYMOUS_REQUESTS_PER_MINUTE, 60_000);
 const exportGate = new Gate(EXPORT_CONCURRENCY, 4, GLOBAL_QUEUE_WAIT_MS);
 const sandboxIps = new IpWindow(SANDBOX_REQUESTS_PER_MINUTE, 60_000);
-
-const SANDBOX_PLAN: Plan = { ...effectivePlan("pro"), label: "Clave de prueba", requests_per_day: 1_000 };
 
 const ROUTES = ENDPOINTS.map((endpoint) => ({
   endpoint,
@@ -116,11 +116,11 @@ async function send(req: IncomingMessage, res: ServerResponse, reply: Reply): Pr
 /** The docs and OpenAPI never change while the process runs: built and compressed once. */
 class StaticBody {
   private body: Promise<{ plain: Buffer; gzip: Buffer }> | null = null;
-  constructor(private readonly build: () => string) {}
+  constructor(private readonly build: () => string | Promise<string>) {}
 
   async send(req: IncomingMessage, res: ServerResponse, headers: Record<string, string>): Promise<number> {
     this.body ??= (async () => {
-      const plain = Buffer.from(this.build());
+      const plain = Buffer.from(await this.build());
       return { plain, gzip: await gzipAsync(plain) };
     })();
     const { plain, gzip: compressed } = await this.body;
@@ -306,9 +306,7 @@ async function serve(req: IncomingMessage, res: ServerResponse, url: URL, ip: st
           return charged;
         },
         usage: async () => {
-          if (!identity) {
-            return { client: "Clave de prueba", plan: plan.label, access_ends_at: null, vacancies: 0, requests_today: 0, exports_today: 0, history: [] };
-          }
+          if (!identity) return SANDBOX_USAGE;
           const usage = await readUsage(identity.clientId, plan);
           return {
             client: identity.name,
@@ -373,12 +371,14 @@ export async function handlePartnerRequest(req: IncomingMessage, res: ServerResp
     if (isRead && !url.pathname.startsWith(`${PARTNER_API_PREFIX}/`)) anonymous.add(ip);
     if (isRead && url.pathname === PARTNER_BASE_PATH) {
       log.route = "home";
-      res.writeHead(302, { Location: `${PARTNER_BASE_PATH}/docs` });
+      res.writeHead(301, { Location: DOCS_PATH });
       res.end();
-    } else if (isRead && url.pathname === `${PARTNER_BASE_PATH}/docs`) {
+    } else if (isRead && url.pathname === DOCS_PATH) {
       log.route = "docs";
+      // The one page of this surface that search engines may index.
+      res.removeHeader("X-Robots-Tag");
       bytes = await docs.send(req, res, {
-        "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": DOCS_CSP
       });
     } else if (isRead && url.pathname === `${PARTNER_BASE_PATH}/openapi.json`) {
       log.route = "openapi";

@@ -2,8 +2,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ROUTE_META } from "../lib/page-meta.js";
 import { TINTS } from "../lib/brand-tints.js";
 import { CONTACT_EMAIL } from "../lib/agent-readiness.js";
+import { PARTNER_DOCS_PATH } from "../config.js";
 import { trackEvent } from "../lib/analytics.js";
 import {
+  EMPLOYERS_API_HEADING,
   EMPLOYERS_CONTACT_SUBJECT,
   EMPLOYERS_PATH,
   EMPLOYERS_SECTIONS,
@@ -168,6 +170,11 @@ export default function ParaEmpresas() {
                 {section.paragraphs.map((paragraph) => (
                   <p key={paragraph}>{paragraph}</p>
                 ))}
+                {section.heading === EMPLOYERS_API_HEADING ? (
+                  <a href={PARTNER_DOCS_PATH} className="inline-block font-semibold text-primary underline">
+                    Ver la documentación de la API
+                  </a>
+                ) : null}
               </div>
             </InkPanel>
           ))}
