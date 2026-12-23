@@ -24,6 +24,29 @@ export interface Schedulable {
   arrival: number;
 }
 
+/** What one tick really sent. `official` + `board` = the `new` lane. */
+export interface SendMix {
+  official: number;
+  board: number;
+  delete: number;
+  content: number;
+  reconcile: number;
+}
+
+export function emptySendMix(): SendMix {
+  return { official: 0, board: 0, delete: 0, content: 0, reconcile: 0 };
+}
+
+export function countSend(mix: SendMix, row: { lane: QueueLane; is_official: boolean }): void {
+  if (row.lane === "new") mix[row.is_official ? "official" : "board"]++;
+  else mix[row.lane]++;
+}
+
+/** Counts only, never URLs or ids: the Actions logs of this repo are public. */
+export function formatSendMix(mix: SendMix): string {
+  return `new official ${mix.official}, new boards ${mix.board}, deletes ${mix.delete}, content ${mix.content}, reconcile ${mix.reconcile}`;
+}
+
 export type LaneQueues<T extends Schedulable> = Record<QueueLane, T[]>;
 
 export type SchedulerConfig =
