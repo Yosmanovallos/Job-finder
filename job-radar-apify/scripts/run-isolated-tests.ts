@@ -91,6 +91,7 @@ const suites: Record<string, string[]> = {
     "validate-email-typo.test.ts",
     "validate-site-feedback.test.ts",
     "validate-first-touch.test.ts",
+    "validate-job-share.test.ts",
     "validate-phase1-seo-hygiene.test.ts",
     "validate-phase2-seo-growth.test.ts",
     "validate-seo-growth-wave3.test.ts",

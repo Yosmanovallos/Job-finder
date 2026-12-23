@@ -11,6 +11,7 @@ export type AnalyticsEventMap = {
   onboarding_complete: { role_count: number; skipped: boolean };
   apply_gate_open: JobAnalyticsParams;
   outbound_apply: JobAnalyticsParams;
+  share: JobAnalyticsParams & { method: "whatsapp" };
   search: { search_id: string; search_term: string };
   search_results: { search_id: string; search_term: string; results_count: number; filters_active: string; modality: string; has_suggestion: boolean };
   select_job: JobAnalyticsParams & { position: number };
