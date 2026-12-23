@@ -23,7 +23,7 @@ import {
   checkIndexingTarget
 } from "../src/db/indexing-repository.js";
 import { publishUrlNotification } from "../src/lib/google-indexing.js";
-import { DEFAULT_SCHEDULER, pacedSendAllowance, planIndexingSends } from "../src/lib/indexing-scheduler.js";
+import { DEFAULT_SCHEDULER, countSend, emptySendMix, formatSendMix, pacedSendAllowance, planIndexingSends } from "../src/lib/indexing-scheduler.js";
 
 dotenv.config();
 
@@ -57,6 +57,7 @@ async function main() {
   // used or the bounded scan window runs out.
   const MAX_SCANNED_PER_RUN = 5_000;
   let sent = 0;
+  const mix = emptySendMix();
   let failed = 0;
   let superseded = 0;
   let scanned = 0;
@@ -86,6 +87,7 @@ async function main() {
         await publishUrlNotification(row.url, row.notification_type);
         await markIndexingSent(row.id);
         sent++;
+        countSend(mix, row);
         consecutiveFailures = 0;
       } catch (err) {
         await markIndexingFailed(row.id, String((err as Error)?.message ?? err));
@@ -105,6 +107,7 @@ async function main() {
   }
 
   console.log(`   Superseded before sending (not sent, no quota used): ${superseded}. Scanned: ${scanned}.`);
+  console.log(`   Sent by type: ${formatSendMix(mix)}.`);
   console.log(`✅ [indexing-tick] Done. Sent: ${sent}, Failed: ${failed}.`);
   await pool.end();
 }
