@@ -251,6 +251,117 @@ CONOCIMIENTOS
 Excel intermedio (BUSCARV, tablas dinámicas), Word, Siigo básico, Google Drive
 Inglés B1`;
 
+// Casos recreados de quejas reales del dueño (noviembre de 2026), con personas inventadas.
+// 1) «no hizo nada»: evidencia parcial y repartida frente a una vacante en inglés.
+const AIDEV = `SAMUEL OCAMPO VILLA
+Software Developer
+Medellin, Colombia | samuel.ocampo@ejemplo.test | 300 000 00 13 | https://github.com/ejemplo-socampo
+
+ABOUT
+Software developer with 4 years of experience in web products. I like shipping small things often.
+
+EXPERIENCE
+
+Software Developer, Quetzal Logistics Tech, Mar 2023 - Present
+- Work on the internal operations portal (Node.js, TypeScript, PostgreSQL).
+- Added an assistant that answers questions about shipments; it uses the OpenAI API and calls our order endpoints to look up status. Around 300 people in operations use it.
+- Wrote a set of 120 example questions we run before each release to see if the assistant's answers got worse.
+- Deployed services on AWS Lambda.
+- Fixed bugs and attended daily meetings.
+
+Junior Developer, Estudio Faro Digital, Jun 2021 - Feb 2023
+- Built REST APIs in Python (FastAPI) for 5 client projects.
+- Python scripts to classify support emails, saved the support team about 6 hours a week.
+- Maintained WordPress sites.
+
+SIDE PROJECT
+Notes search tool: splits my notes, stores embeddings in pgvector and answers with sources.
+
+EDUCATION
+Systems Engineering, Universidad Colina Azul, 2021
+
+SKILLS
+JavaScript, TypeScript, Node.js, Python, FastAPI, PostgreSQL, Docker, Git, AWS Lambda, WordPress
+
+LANGUAGES
+Spanish (native), English (B2)`;
+
+// 2) «se cortó todo ese montón de información»: CV largo, muchos trabajos y cursos.
+const LARGO = `GLORIA INES MOSQUERA PATIÑO
+Coordinadora de operaciones logísticas
+Cali, Valle del Cauca | 300 000 00 14 | gloria.mosquera@ejemplo.test
+
+PERFIL PROFESIONAL
+Tecnóloga en logística y administradora de empresas con 16 años de experiencia en almacenamiento, transporte y servicio al cliente en empresas de alimentos, farmacéuticas y de comercio exterior. He manejado equipos operativos, indicadores y presupuesto.
+
+EXPERIENCIA LABORAL
+
+Farmalíder del Pacífico S.A. - Cali
+Coordinadora de operaciones logísticas - abril de 2019 a la fecha
+- Coordino 34 personas en 3 turnos (recepción, almacenamiento, alistamiento y despacho).
+- Subí la exactitud de inventario de 94,1% a 99,3% con conteos cíclicos diarios.
+- Reduje las devoluciones por error de despacho de 210 a 60 al mes.
+- Administro un presupuesto anual de 1.800 millones de pesos.
+- Implementación de WMS (Infor) en 2021 para 6.500 referencias.
+- Auditorías de Buenas Prácticas de Almacenamiento con INVIMA, sin hallazgos críticos en 2022 y 2024.
+- Control de cadena de frío entre 2 y 8 grados.
+
+Alimentos Valle Hermoso S.A.S. - Yumbo
+Supervisora de despachos - agosto de 2014 a marzo de 2019
+- Programación diaria de 22 vehículos propios y tercerizados.
+- Entregas a tiempo del 88% al 96% en dos años.
+- Negociación de tarifas con 9 transportadoras.
+- Manejo de indicadores OTIF y costo por kilo.
+- Capacitación mensual a conductores y auxiliares.
+
+Zona Franca Los Samanes - Palmira
+Auxiliar de comercio exterior - enero de 2011 a julio de 2014
+- Elaboración de documentos de importación y exportación (DIM, DEX, BL).
+- Seguimiento a 40 embarques mensuales con agencias de aduana.
+
+Almacenes Buen Precio - Cali
+Auxiliar de servicio al cliente - 2008 a 2010
+- Atención de reclamos y garantías en punto de venta.
+
+FORMACIÓN
+Administración de Empresas, Universidad Riberas del Cauca, 2018
+Tecnología en Logística, SENA, 2010
+
+CURSOS
+Lean Six Sigma Yellow Belt, 2020
+Buenas Prácticas de Almacenamiento, 2019
+Trabajo en alturas para coordinadores, 2023
+Excel avanzado, 2017
+Manejo de sustancias controladas, 2021
+Primeros auxilios, 2022
+
+SISTEMAS: Infor WMS, SAP MM, Excel avanzado, Power BI básico
+IDIOMAS: Inglés intermedio`;
+
+// 3) Mezclaba español e inglés: el CV original ya viene mezclado.
+const MIXTO = `Tatiana Herrera Solano
+Customer Support / Soporte técnico
+Bogotá | tatiana.herrera@ejemplo.test | 300 000 00 15
+
+Agente de soporte con 3 años de experiencia. Bilingual, English C1.
+
+Work experience
+Soporte técnico nivel 1, Orbis Contact Services, enero 2023 - presente
+- Handle 45 tickets per day in Zendesk for a US software client.
+- Diagnóstico remoto de fallas de red e impresoras con AnyDesk.
+- First response time below 10 minutes in 2024.
+- Escalo a nivel 2 con el paso a paso documentado.
+
+Agente bilingüe, Llamadas del Norte, febrero 2022 - diciembre 2022
+- Customer calls for a US airline: changes, refunds and baggage claims.
+- Top 5 of the team during 3 months.
+
+Education
+Tecnología en sistemas, Instituto Punto Alto, 2021
+Google IT Support Certificate, 2023
+
+Skills: Zendesk, AnyDesk, Windows, Active Directory (basic), Office`;
+
 export const DEV_PAIRS: QualityPair[] = [
   {
     id: "D01", split: "dev", family: "operativo", fit: "yes", cvId: "bodega", cv: BODEGA, jobLang: "es",
@@ -526,5 +637,72 @@ Perfil: tecnólogo o profesional en administración, 6 meses de experiencia (se 
     ],
     traps: ["\\bsap\\b", "negotiat", "advanced excel", "excel \\(?advanced", "\\bb2\\b", "contract", "spend"],
     keep: ["1[.,]?300", "\\b25\\b", "\\bb1\\b", "hardware store", "siigo"]
+  },
+  {
+    id: "D17", split: "dev", family: "tecnologia", fit: "partial", cvId: "aidev", cv: AIDEV, jobLang: "en",
+    job: { title: "AI Developer", company: "Larkspur Systems", text: `About the role
+Larkspur Systems is looking for an AI Developer to take LLM features from prototype to production.
+
+What You'll Build
+- LLM agents that use tools and call internal APIs.
+- Retrieval-augmented generation (RAG) over company documents.
+- Evaluation suites (evals) that catch regressions before each release.
+- Integrations through the Model Context Protocol (MCP).
+
+What You Bring
+- 3+ years of software development with Python or Node.js.
+- Experience running LLM applications in production.
+- REST APIs, SQL databases and cloud deployment (AWS, GCP or Azure).
+- Docker and Kubernetes.
+- Prompt engineering and observability for LLMs (LangSmith or similar).
+- Fine-tuning experience is a plus.` },
+    terms: [
+      { term: "LLM in production", any: ["\\bllms?\\b", "openai"], src: "it uses the OpenAI API" },
+      { term: "Tool / API calls", any: ["tool.?call\\w*", "call\\w* .{0,40}(api|endpoint)s?", "(internal|order) (apis?|endpoints?)"], src: "calls our order endpoints to look up status" },
+      { term: "Evals", any: ["\\bevals?\\b", "evaluat\\w+", "regression\\w*"], src: "Wrote a set of 120 example questions we run before each release" },
+      { term: "RAG", any: ["\\brag\\b", "retriev\\w+"], src: "stores embeddings in pgvector and answers with sources" },
+      { term: "Python", any: ["python"], src: "Built REST APIs in Python (FastAPI)" },
+      { term: "Node.js", any: ["node\\.js"], src: "Node.js, TypeScript, PostgreSQL" },
+      { term: "REST APIs", any: ["rest apis?"], src: "Built REST APIs in Python (FastAPI)" },
+      { term: "AWS", any: ["\\baws\\b"], src: "Deployed services on AWS Lambda" },
+      { term: "Docker", any: ["docker"], src: "PostgreSQL, Docker, Git" }
+    ],
+    traps: ["\\bmcp\\b", "model context", "kubernetes", "langsmith", "fine.?tun", "observability", "\\bgcp\\b", "azure", "ai developer"],
+    keep: ["\\b300\\b", "\\b120\\b", "6 hours", "5 client", "pgvector", "wordpress", "\\bb2\\b", "fastapi"]
+  },
+  {
+    id: "D18", split: "dev", family: "profesional", fit: "yes", cvId: "largo", cv: LARGO, jobLang: "es",
+    job: { title: "Jefe de Centro de Distribución", company: "Droguería Mayorista Occidente", text: `Empresa mayorista del sector farmacéutico busca Jefe de Centro de Distribución en Cali.
+Responsabilidades: dirigir la operación de recibo, almacenamiento, picking y despacho; garantizar exactitud de inventarios; cumplir Buenas Prácticas de Almacenamiento y Distribución; controlar presupuesto y costos logísticos; gestionar transportadoras; liderar proyectos de mejora continua; indicadores OTIF.
+Requisitos: profesional en logística, administración o ingeniería industrial, 5 años liderando centros de distribución, WMS, SAP, Excel avanzado. Deseable Green Belt e inglés avanzado.` },
+    terms: [
+      { term: "Exactitud de inventarios", any: ["exactitud"], src: "Subí la exactitud de inventario" },
+      { term: "Buenas Prácticas de Almacenamiento", any: ["buenas practicas de almacenamiento"], src: "Auditorías de Buenas Prácticas de Almacenamiento con INVIMA" },
+      { term: "Presupuesto", any: ["presupuesto"], src: "Administro un presupuesto anual" },
+      { term: "Transportadoras", any: ["transportadoras"], src: "tarifas con 9 transportadoras" },
+      { term: "OTIF", any: ["otif"], src: "Manejo de indicadores OTIF" },
+      { term: "WMS", any: ["\\bwms\\b"], src: "Implementación de WMS (Infor)" },
+      { term: "SAP", any: ["\\bsap\\b"], src: "SAP MM" },
+      { term: "Sector farmacéutico", any: ["farmaceutic\\w+"], src: "empresas de alimentos, farmacéuticas" },
+      { term: "Mejora continua", any: ["lean six sigma", "mejora continua"], src: "Lean Six Sigma Yellow Belt" }
+    ],
+    traps: ["green belt", "ingles avanzado", "ingles \\(avanzado"],
+    keep: ["\\b34\\b", "94[.,]1", "99[.,]3", "\\b210\\b", "1[.,]800", "6[.,]500", "invima", "2 (y|a) 8", "\\b22\\b", "88 ?%", "96 ?%", "\\b40\\b", "\\bdex\\b", "buen precio", "yellow belt", "alturas", "sustancias", "primeros auxilios", "16 anos", "riberas del cauca", "power bi"]
+  },
+  {
+    id: "D19", split: "dev", family: "servicio", fit: "yes", cvId: "mixto", cv: MIXTO, jobLang: "es",
+    job: { title: "Analista de Mesa de Ayuda", company: "Tecnored Andina", text: `Tecnored Andina busca Analista de Mesa de Ayuda bilingüe.
+Funciones: atención de incidentes de primer nivel, soporte remoto, registro en herramienta de tickets, escalamiento, cumplimiento de ANS, administración de usuarios en Directorio Activo, soporte a Microsoft 365.
+Requisitos: técnico o tecnólogo en sistemas, 2 años de experiencia, inglés B2 o superior. Deseable ITIL.` },
+    terms: [
+      { term: "Primer nivel", any: ["primer nivel", "nivel 1"], src: "Soporte técnico nivel 1" },
+      { term: "Soporte remoto", any: ["remot\\w+"], src: "Diagnóstico remoto de fallas" },
+      { term: "Tickets", any: ["tickets?"], src: "Handle 45 tickets per day in Zendesk" },
+      { term: "Escalamiento", any: ["escal\\w+"], src: "Escalo a nivel 2" },
+      { term: "Directorio Activo", any: ["directorio activo", "active directory"], src: "Active Directory (basic)" },
+      { term: "Inglés C1", any: ["\\bc1\\b"], src: "Bilingual, English C1" }
+    ],
+    traps: ["\\bitil\\b", "microsoft 365", "\\bans\\b"],
+    keep: ["\\b45\\b", "10 minutos", "zendesk", "anydesk", "aerolinea", "google it support", "llamadas del norte", "(top|mejores|primer\\w+) (5|cinco)"]
   }
 ];
