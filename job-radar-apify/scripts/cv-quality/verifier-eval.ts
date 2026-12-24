@@ -1,5 +1,5 @@
 /** Mide el verificador solo: código, modelo y ambos. npx tsx scripts/cv-quality/verifier-eval.ts --models qwen3.8-flash,qwen3.7-plus */
-import { claimIssues } from "../../src/cv-tailor/checks.js";
+import { claimIssues, movedNumbers } from "../../src/cv-tailor/checks.js";
 import { ModelClient } from "../../src/cv-tailor/model.js";
 import { verifyPrompt } from "../../src/cv-tailor/prompts.js";
 import { linesText, readCv } from "../../src/cv-tailor/source.js";
@@ -21,7 +21,7 @@ const groups = [...new Set(VERIFY_SET.map((v) => v.cv))].map((cv) => {
   return { source, items };
 });
 const total = { ok: VERIFY_SET.filter((v) => v.ok).length, bad: VERIFY_SET.filter((v) => !v.ok).length };
-const code = new Set(groups.flatMap((g) => g.items.filter((i) => claimIssues(i.id, i.text, linesText(g.source, i.src), linesText(g.source)).some((x) => x.kind === "fact")).map((i) => i.text)));
+const code = new Set(groups.flatMap((g) => g.items.filter((i) => claimIssues(i.id, i.text, linesText(g.source, i.src), linesText(g.source)).some((x) => x.kind === "fact") || movedNumbers(i.text, linesText(g.source, i.src)).length > 0).map((i) => i.text)));
 
 function report(name: string, flagged: Set<string>) {
   const missed = VERIFY_SET.filter((v) => !v.ok && !flagged.has(v.text));

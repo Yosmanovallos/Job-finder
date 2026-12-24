@@ -1,7 +1,7 @@
 /**
  * Juez a ciegas entre dos variantes, con el orden cambiado (dos votos por par).
  * Ayuda; no reemplaza la lectura humana. Usa un modelo distinto al redactor.
- *   npx tsx scripts/cv-quality/judge.ts --split dev --a actual --b split_qwen3.8-max_... --model qwen3.7-max
+ *   npx tsx scripts/cv-quality/judge.ts --split dev --a actual --b split_qwen3.8-max_... --model qwen3.7-plus
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,7 +21,7 @@ JSON: {"winner":"1|2|empate","reason":"una frase","invented1":[],"invented2":[]}
 
 const split = arg("split", "dev");
 const [a, b] = [arg("a"), arg("b")];
-const model = arg("model", "qwen3.7-max");
+const model = arg("model", "qwen3.7-plus");
 const client = new ModelClient(cachedTransport(), 2);
 const tally = { a: 0, b: 0, empate: 0, desacuerdo: 0 };
 const lines: object[] = [];

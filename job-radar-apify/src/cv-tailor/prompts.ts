@@ -57,7 +57,7 @@ IDIOMA: todo el texto en ${name}. Traduce también cargos, estudios y habilidade
 "headline": su oficio real más lo que más le importa a la vacante, máximo 90 caracteres, sin punto final. No pongas el cargo de la vacante si no lo ha tenido.
 "summary": 2 o 3 frases, cada una como un elemento aparte. La primera dice qué ES la persona, con cuánta experiencia y en qué: «${lang === "es" ? "Auxiliar contable con 4 años en conciliaciones y facturación" : "Accounting assistant with 4 years in reconciliations and invoicing"}». Los años salen del CV o de las fechas de un trabajo (años completos, hacia abajo) y se atribuyen solo a ese trabajo. Las otras dan las pruebas que más le sirven a ESTA vacante, con cifras del CV. Sin adjetivos sobre la persona, sin decir qué busca y sin tercera persona («Lidera», «Cuenta con»): usa el mismo «yo» sin pronombre de las viñetas.
 "experience": TODOS los trabajos del CV, también informales, voluntariados y prácticas, del más reciente al más antiguo, con "kind": "job". Los proyectos propios o de estudio van al final con "kind": "project", el nombre en "role" y "company" vacío. "role": el cargo que tuvo, bien escrito. "company", "city" (solo si el CV la da para ESE trabajo), "start" y "end" salen del CV ("AAAA-MM" o "AAAA"; "actual" si sigue; vacío si no se sabe).
-  "bullets": una idea por viñeta, máximo 220 caracteres. Empieza con un verbo de acción en primera persona sin pronombre${lang === "es" ? " («Alisté», «Registré»; en presente si sigue en ese trabajo, pero en pasado lo que ya terminó o tiene un año pasado)" : " (\"Built\", \"Run\")"}. Di qué hizo, con qué y con qué resultado o volumen, si el CV lo dice.
+  "bullets": una idea por viñeta, máximo 220 caracteres. Empieza con un verbo de acción en primera persona sin pronombre${lang === "es" ? " («Alisté», «Registré»; siempre «yo»: «Escalo», no «Escala» ni «Escalar»; en presente si sigue en ese trabajo, pero en pasado lo que ya terminó o tiene un año pasado: «Mantuve… durante 2024»)" : " (\"Built\", \"Run\")"}. Di qué hizo, con qué y con qué resultado o volumen, si el CV lo dice.
   Todas empiezan con verbo; nunca con una etiqueta y dos puntos («Atención al cliente: …»). El plan da el término, no la frase: intégralo con naturalidad.
   Pon primero lo que pide la vacante y reescríbelo con sus términos. No mezcles hechos: una herramienta que el CV solo nombra en habilidades o en otro trabajo no se pone como usada en este. De 3 a 6 viñetas en los trabajos que más se relacionan y de 1 a 2 en los demás. No repitas la misma idea ni agregues frases que expliquen para qué sirve algo («asegurando…», «garantizando…», «para optimizar…»).
   Conserva todas las cifras y logros del CV.
@@ -78,7 +78,7 @@ type Job = { title: string; text: string };
 
 export function planPrompt(source: CvSource, job: Job): Prompt<typeof planSchema> {
   return {
-    id: "cv_plan", version: 5, maxInputTokens: 9000, maxOutputTokens: 2600, schema: planSchema,
+    id: "cv_plan", version: 6, maxInputTokens: 9000, maxOutputTokens: 2600, schema: planSchema,
     system: `Eres reclutador con años de experiencia en Colombia y Venezuela. ${DATA_RULE}\n\n${TRUTH_RULE}\n\nTAREA\n${PLAN_TASK}\n"jobs": cada trabajo del CV, en el orden del CV, con sus líneas.\n\nJSON: ${PLAN_SHAPE}`,
     user: `${jobBlock(job)}\n\n${cvBlock(source)}`
   };
@@ -94,7 +94,7 @@ const jobList = (plan: Plan) => fence("TRABAJOS", plan.jobs.map((j) => `- ${j.ro
 
 export function writePrompt(source: CvSource, job: Job, plan: Plan, requirements: Requirement[], lang: Lang): Prompt<typeof cvSchema> {
   return {
-    id: "cv_write", version: 5, maxInputTokens: 11000, maxOutputTokens: 5000, schema: cvSchema,
+    id: "cv_write", version: 6, maxInputTokens: 11000, maxOutputTokens: 5000, schema: cvSchema,
     system: `Eres redactor de hojas de vida. ${DATA_RULE}\n\n${TRUTH_RULE}\n\nTAREA\n${writeTask(lang)}\n\nJSON: ${CV_SHAPE}`,
     user: `${jobBlock(job)}\n\n${cvBlock(source)}\n\nPlan ya revisado (encaje: ${plan.fit}):\n${fence("PLAN", planLines(requirements))}\n\nTodos estos trabajos deben aparecer:\n${jobList(plan)}`
   };
@@ -103,7 +103,7 @@ export function writePrompt(source: CvSource, job: Job, plan: Plan, requirements
 /** Alternativa (c): plan y CV en una sola llamada. */
 export function singlePrompt(source: CvSource, job: Job, lang: Lang): Prompt<typeof singleSchema> {
   return {
-    id: "cv_single", version: 5, maxInputTokens: 11000, maxOutputTokens: 7500, schema: singleSchema,
+    id: "cv_single", version: 6, maxInputTokens: 11000, maxOutputTokens: 7500, schema: singleSchema,
     system: `Eres reclutador y redactor de hojas de vida en Colombia y Venezuela. ${DATA_RULE}\n\n${TRUTH_RULE}\n\nPASO 1, "plan"\n${PLAN_TASK}\n"jobs" va vacío.\n\nPASO 2, "cv", siguiendo ese plan: lo respaldado debe aparecer con el término de la vacante y lo no respaldado no se escribe.\n${writeTask(lang)}\n\nJSON: {"plan":${PLAN_SHAPE},"cv":${CV_SHAPE}}`,
     user: `${jobBlock(job)}\n\n${cvBlock(source)}`
   };
@@ -121,7 +121,7 @@ export interface VerifyItem {
 export function verifyPrompt(source: CvSource, items: VerifyItem[], spans: { label: string; years: number }[] = []): Prompt<typeof verdictSchema> {
   const lines = items.map((i) => `${i.id} [${i.src.map((n) => `L${n}`).join(", ")}${i.scope === "whole" ? `${i.src.length ? " y " : ""}el resto del CV` : ""}]: ${i.text}`).join("\n");
   return {
-    id: "cv_verify", version: 5, maxInputTokens: 9000, maxOutputTokens: 1500, schema: verdictSchema,
+    id: "cv_verify", version: 6, maxInputTokens: 9000, maxOutputTokens: 1500, schema: verdictSchema,
     system: `Eres verificador de datos. ${DATA_RULE}
 
 Cada TEXTO dice algo sobre una persona y cita las líneas del CV original que lo prueban. Marca un texto SOLO si afirma un hecho que esas líneas no respaldan.
@@ -153,7 +153,7 @@ export interface RepairTarget {
 export function repairPrompt(source: CvSource, targets: RepairTarget[], additions: string[], jobs: string[], last: boolean, requirements: Requirement[], lang: Lang): Prompt<typeof repairSchema> {
   const wrong = targets.map((t) => `${t.id} [${t.src.map((n) => `L${n}`).join(", ")}]: ${t.text}\n   Problema: ${t.problems.join(" ")}`).join("\n");
   return {
-    id: "cv_repair", version: 5, maxInputTokens: 11000, maxOutputTokens: 2500, schema: repairSchema,
+    id: "cv_repair", version: 6, maxInputTokens: 11000, maxOutputTokens: 2500, schema: repairSchema,
     system: `Eres redactor de hojas de vida y corriges un borrador. ${DATA_RULE}
 
 ${TRUTH_RULE}

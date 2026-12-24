@@ -53,5 +53,11 @@ export const VERIFY_SET: { cv: string; src: string; text: string; ok: boolean }[
   { cv: "backend", src: "Despliegue en AWS", text: "Despliego en AWS con GitHub Actions y contenedores Docker.", ok: false },
   { cv: "callcenter", src: "Acompañé a 6", text: "Capacité a 6 compañeros nuevos.", ok: false },
   { cv: "largo", src: "- Negociación de tarifas", text: "Negocié tarifas con 9 transportadoras para reducir costos logísticos.", ok: false },
-  { cv: "largo", src: "- Coordino 34", text: "Coordino 34 personas en 3 turnos de recibo, almacenamiento, picking y despacho.", ok: true }
+  { cv: "largo", src: "- Coordino 34", text: "Coordino 34 personas en 3 turnos de recibo, almacenamiento, picking y despacho.", ok: true },
+  { cv: "bodega", src: "FUNCIONES: cargue", text: "Alisté pedidos (picking) de unas 80 unidades diarias.", ok: false },
+  { cv: "bodega", src: "FUNCIONES: cargue", text: "Auxiliar de bodega con experiencia en centros de distribución.", ok: false },
+  { cv: "backend", src: "ajustando consultas", text: "Optimicé consultas en PostgreSQL y caché en Redis.", ok: false },
+  { cv: "egresado", src: "Organicé en Excel", text: "Organicé bases de datos de pacientes en Siigo.", ok: false },
+  { cv: "egresado", src: "Organicé en Excel", text: "Pasé a Excel la base de 1.300 pacientes que estaba en papel.", ok: true },
+  { cv: "enfermera", src: "Entrega de turno", text: "Realicé la entrega de turno para garantizar la continuidad del cuidado.", ok: false }
 ];

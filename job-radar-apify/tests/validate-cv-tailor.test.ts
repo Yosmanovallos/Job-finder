@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { claimIssues, supportedDate } from "../src/cv-tailor/checks.js";
+import { claimIssues, movedNumbers, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
 import { tailorCv, type TailorOptions } from "../src/cv-tailor/pipeline.js";
@@ -20,8 +20,16 @@ test("un hecho real con el término de la vacante pasa; un hecho nuevo no", () =
   assert.deepEqual(facts("Manejé el WMS de la bodega", "manejo de la pistola lectora"), ["name"]);
   assert.deepEqual(facts("Lideré el inventario", "ayudé con el inventario"), ["level"]);
   assert.deepEqual(facts("Aumenté las ventas", "vendí en la tienda"), ["result"]);
-  assert.deepEqual(facts("Hice la entrega de turno para garantizar la continuidad del cuidado de los pacientes", "Entrega de turno en la clínica de la ciudad"), ["purpose"]);
+  assert.deepEqual(facts("Hice la entrega de turno para garantizar la continuidad del cuidado", "Entrega de turno", "Entrega de turno. Curaciones y cambio de posición en pacientes con movilidad reducida, según la orden de los médicos"), ["purpose"]);
   assert.deepEqual(facts("Mira https://malo.test", "texto"), ["unsafe"]);
+});
+
+test("una cifra cierta no puede cambiar de cosa", () => {
+  const cv = "dejarlos listos para el despacho (unos 80 pedidos diarios)";
+  assert.deepEqual(movedNumbers("Alisté 80 pedidos diarios", cv), []);
+  assert.equal(movedNumbers("Alisté 80 unidades diarias", cv).length, 1);
+  assert.deepEqual(movedNumbers("Reduje el cierre de 12 a 5 días hábiles", "Cierre contable en 5 días hábiles; antes tomaba 12."), []);
+  assert.deepEqual(movedNumbers("Bajé de 900 ms a 210 ms la respuesta", "de 900 ms a 210 ms ajustando consultas"), []);
 });
 
 test("cifras y fechas: mismo valor con otra escritura, y nada más", () => {

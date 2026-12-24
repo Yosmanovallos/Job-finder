@@ -1,4 +1,4 @@
-import { claimIssues, documentIssues, draftGaps, durations, itemsOf, mentions, settleRequirements, supportedDate, type Issue } from "./checks.js";
+import { blockLines, claimIssues, documentIssues, draftGaps, durations, itemsOf, mentions, settleRequirements, supportedDate, type Issue } from "./checks.js";
 import { ModelClient, type CallRecord } from "./model.js";
 import { planPrompt, repairPrompt, singlePrompt, verifyPrompt, writePrompt } from "./prompts.js";
 import type { CvDraft, Lang, Plan, Requirement, TailoredCv } from "./schema.js";
@@ -144,14 +144,6 @@ export function lockFacts(cv: CvDraft, source: CvSource): CvDraft {
     const d = dateText(value, ids);
     return /^\d{4}$/.test(d) && !norm(linesText(source, ids)).includes(d) ? "" : d;
   };
-  // Las líneas de un trabajo van desde la primera que cita hasta donde empieza la siguiente entrada.
-  const starts = [...cv.experience, ...cv.education, ...cv.credentials].flatMap((e) => (src(e.src).length ? [Math.min(...src(e.src))] : []));
-  const blockOf = (ids: number[]) => {
-    if (!ids.length) return ids;
-    const from = Math.min(...ids);
-    const to = Math.min(...starts.filter((s) => s > from), Infinity);
-    return [...new Set([...ids, ...source.lines.map((l) => l.id).filter((id) => id >= from && id < to)])];
-  };
   return {
     ...cv,
     headline: { ...cv.headline, src: src(cv.headline.src) },
@@ -170,7 +162,7 @@ export function lockFacts(cv: CvDraft, source: CvSource): CvDraft {
           end: supportedDate(e.end, evidence),
           // Una viñeta sin cita propia responde por las líneas de su trabajo.
           // Un título o un curso no es una viñeta de trabajo.
-          bullets: e.bullets.map((b) => ({ ...b, src: src(b.src).length ? src(b.src) : blockOf(ids) })).filter((b) => b.src.some((id) => ids.includes(id) || !studies.has(id)))
+          bullets: e.bullets.map((b) => ({ ...b, src: src(b.src).length ? src(b.src) : blockLines(cv, source, ids) })).filter((b) => !b.src.some((id) => studies.has(id) && !ids.includes(id)))
         };
       }),
     education: cv.education.map((e) => ({ ...e, src: src(e.src), place: inCv(e.place) ? e.place : "", date: year(e.date, src(e.src)) })),
@@ -220,8 +212,11 @@ function fallback(cv: CvDraft, source: CvSource, issues: Issue[], lang: Lang): {
   const facts = new Map<string, string>();
   for (const i of issues) if (i.kind === "fact" && !facts.has(i.id)) facts.set(i.id, i.message);
   const actions: TailorResult["fallbacks"] = [];
-  const sameLang = (detectLanguage(linesText(source)) ?? lang) === lang;
-  const own = (ids: number[]) => (ids.length === 1 && sameLang ? (source.lines.find((l) => l.id === ids[0])?.text ?? "").replace(/^[\s•·*-]+/, "") : "");
+  // Un CV puede mezclar idiomas: se mira la línea y, si no alcanza, el CV entero.
+  const own = (ids: number[]) => {
+    const line = ids.length === 1 ? (source.lines.find((l) => l.id === ids[0])?.text ?? "") : "";
+    return (detectLanguage(line, 1) ?? detectLanguage(linesText(source)) ?? lang) === lang ? line.replace(/^[\s•·*-]+/, "") : "";
+  };
   const settle = (id: string, ids: number[]): string => {
     const text = own(ids).replace(/^(funciones|responsabilidades|logros|functions|duties)\s*:\s*/i, "").replace(/^\p{Ll}/u, (c) => c.toUpperCase());
     actions.push({ id, action: text ? "original" : "removed", reason: facts.get(id)! });

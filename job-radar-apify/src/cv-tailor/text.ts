@@ -60,14 +60,14 @@ const ES = new Set("de del la las el los que y en por para con una uno su sus al
 const EN = new Set("the of and to in for with on as by an is are was were at from that this using through across within over".split(" "));
 
 /** «es», «en» o null si el texto es muy corto o mezclado. */
-export function detectLanguage(text: string): "es" | "en" | null {
+export function detectLanguage(text: string, least = 3): "es" | "en" | null {
   let es = 0;
   let en = 0;
   for (const w of norm(text).split(/[^a-z]+/)) {
     if (ES.has(w)) es++;
     else if (EN.has(w)) en++;
   }
-  if (es + en < 3) return null;
+  if (es + en < least) return null;
   if (es >= 2 * en) return "es";
   if (en >= 2 * es) return "en";
   return null;

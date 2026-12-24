@@ -79,7 +79,9 @@ const CHANGE = /\b(de|from) [\d.,%]+.{0,25}\b(a|to) [\d.,%]+|\bpaso de\b|\bantes
 const FLUFF =
   /\b(proactiv[oa]|dinamic[oa]|dynamic|apasionad[oa]|passionate|orientad[oa] a (resultados|logros)|results?[- ](driven|oriented)|proven track record|amplia (experiencia|trayectoria)|solida (experiencia|trayectoria|formacion)|solidos? conocimientos|extensive experience|excelentes? (habilidades|actitud|comunicacion)|excellent (communication|skills)|team player|trabajo bajo presion|altamente (motivad|calificad)\w*|highly (motivated|skilled)|busco (una )?oportunidad|seeking (an? )?opportunit\w*|ganas de (trabajar|aprender)|comprometid[oa] con|detail[- ]oriented)\b/;
 
-const PURPOSE = /(?:\b(?:para|to) (?:garantizar|asegurar|verificar|optimizar|mejorar|lograr|facilitar|apoyar|controlar|reducir|ensure|improve|support|verify|guarantee)|\b(?:asegurando|garantizando|optimizando|facilitando|ensuring|guaranteeing|improving|supporting)) ([^.;]+)/;
+const OTHER_HEADING = /^(perfil|resumen|experiencia|trayectoria|estudios?|formacion|educacion|cursos|certificaciones|idiomas?|logros|proyectos?|referencias|summary|about|experience|work|education|courses|certifications|languages?|projects?|side project)\b.{0,30}$/;
+const SKILL_LINE = /^(habilidades|conocimientos|sistemas|herramientas|stack|tecnologias|skills|tools|software|programas)\b/;
+const PURPOSE = /(?:\b(?:para|to) (?:garantizar|asegurar|verificar|optimizar|mejorar|lograr|facilitar|apoyar|controlar|reducir|mantener|obtener|ensure|improve|support|verify|guarantee)|\b(?:asegurando|garantizando|optimizando|facilitando|ensuring|guaranteeing|improving|supporting)) ([^.;]+)/;
 
 const UNSAFE = /https?:\/\/|www\.|\S+@\S+\.\w+|<\/?[a-z][^>]*>|\]\(\S+\)/i;
 
@@ -119,7 +121,7 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
   if (result && !RESULT.test(e) && !CHANGE.test(e)) add("fact", "result", `«${result[0]}» afirma un resultado que las líneas citadas no dicen. Di solo lo que hizo.`);
   // «…para garantizar la continuidad del cuidado»: un propósito que nadie escribió.
   const purpose = PURPOSE.exec(t);
-  if (purpose && detectLanguage(evidence) === detectLanguage(text)) {
+  if (purpose && detectLanguage(whole) === detectLanguage(text)) {
     const said = contentWords(evidence).map((x) => x.slice(0, 5));
     const words = contentWords(purpose[1]).map((x) => x.slice(0, 5));
     if (words.length && !words.some((x) => said.includes(x))) add("fact", "purpose", `«${purpose[0].trim()}» agrega un propósito que las líneas citadas no dicen. Quítalo.`);
@@ -127,6 +129,59 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
   const fluff = FLUFF.exec(t);
   if (fluff) add("quality", "fluff", `«${fluff[0]}» es relleno. Cámbialo por un hecho o quítalo.`);
   return issues;
+}
+
+/** «80 unidades» cuando el CV dice «80 pedidos»: la cifra es cierta y el dato no. */
+export function movedNumbers(text: string, evidence: string): string[] {
+  const tokens = (t: string) => norm(t).split(/\s+/);
+  const value = (t: string) => (/^[(~$]*\d/.test(t) && !/%/.test(t) ? numbersIn(t.replace(/^[(~$]+/, ""))[0] : undefined);
+  const languages = [detectLanguage(text), detectLanguage(evidence)];
+  if (languages[0] && languages[1] && languages[0] !== languages[1]) return [];
+  // Solo dentro de la misma frase: «antes tomaba 12. Migré…» no une 12 con «migré».
+  const phrase = (list: string[], from: number, span: number) => {
+    const next = list.slice(from, from + 1 + span);
+    const end = next.findIndex((w) => /[.;:]$/.test(w));
+    return end < 0 ? next.slice(1) : next.slice(1, end + 1);
+  };
+  const following = (list: string[], from: number, span: number) =>
+    phrase(list, from, span).map((w) => w.replace(/[^a-z0-9]/g, "")).filter((w) => w.length > 1 && !/^\d/.test(w) && (w.length === 2 ? !["de", "al", "en", "la", "el", "to", "of", "in", "by", "mi", "se", "un"].includes(w) : contentWords(w).length > 0)).map((w) => w.slice(0, 5));
+  const said = tokens(evidence);
+  const out: string[] = [];
+  tokens(text).forEach((token, i, all) => {
+    const n = value(token);
+    if (!n || /^(19|20)\d{2}$/.test(n)) return;
+    const [noun] = following(all, i, 4);
+    const places = said.flatMap((w, j) => (value(w) === n ? [following(said, j, 6)] : []));
+    if (noun && places.length && places.every((p) => p.length > 0 && !p.includes(noun))) out.push(`${token} ${all[i + 1] ?? ""}`.trim());
+  });
+  return out;
+}
+
+/** Herramientas que el CV solo nombra en una lista de habilidades («Docker», «manejo de datáfono»), no en los trabajos. */
+function skillLines(source: CvSource, entries: Set<number>): Set<number> {
+  const ids = new Set<number>();
+  let inside = false;
+  for (const l of source.lines) {
+    if (SKILL_LINE.test(norm(l.text))) inside = true;
+    else if (entries.has(l.id) || OTHER_HEADING.test(norm(l.text))) inside = false;
+    if (inside) ids.add(l.id);
+  }
+  return ids;
+}
+
+function listedOnly(source: CvSource, skills: Set<number>, block: string): string[] {
+  const list = source.lines.filter((l) => skills.has(l.id)).map((l) => norm(l.text).replace(/^[^:]{0,40}:/, "")).join(", ");
+  const said = norm(block);
+  return [...new Set(list.split(/[,;()|·•]+/).map((p) => p.trim().replace(/^(manejo|uso|dominio|conocimientos?) (de|en) /, "").replace(/ (basic[oa]?|intermedi[oa]|avanzad[oa]|intermediate|advanced)$/, "")))].filter((p) => /^[a-z][a-z0-9.+#-]{3,}$/.test(p) && !said.includes(p));
+}
+
+/** Líneas de una entrada: desde la primera que cita hasta donde empieza la siguiente. */
+export function blockLines(cv: CvDraft, source: CvSource, ids: number[]): number[] {
+  if (!ids.length) return ids;
+  const from = Math.min(...ids);
+  const starts = [...cv.experience, ...cv.education, ...cv.credentials].filter((e) => e.src.length).map((e) => Math.min(...e.src));
+  const to = Math.min(...starts.filter((s) => s > from), Infinity);
+  return [...new Set([...ids, ...source.lines.map((l) => l.id).filter((id) => id >= from && id < to)])];
 }
 
 /** ¿La expresión de la vacante aparece en el texto? (por palabras de contenido, con raíz de 5 letras) */
@@ -222,6 +277,7 @@ export function documentIssues(cv: CvDraft, source: CvSource, requirements: Requ
   const issues: Issue[] = [];
   const whole = linesText(source);
   const all = cvText(cv);
+  const skills = skillLines(source, new Set([...cv.experience, ...cv.education, ...cv.credentials].flatMap((e) => e.src)));
   const years = new Set(durations(cv, now).map((d) => String(d.years)));
 
   for (const item of itemsOf(cv)) {
@@ -232,6 +288,16 @@ export function documentIssues(cv: CvDraft, source: CvSource, requirements: Requ
     const claimed = item.scope === "whole" ? numbersIn((norm(item.text).match(/\w+\+?(?= (anos|years)\b)/g) ?? []).join(" ").replace(/\+/g, "")).filter((n) => years.has(n)) : [];
     const evidence = item.scope === "whole" ? `${whole}\n${claimed.join(" ")}` : linesText(source, item.src);
     issues.push(...claimIssues(item.id, item.text, evidence, whole));
+    if (detectLanguage(whole) === lang)
+      for (const moved of movedNumbers(item.text, evidence)) issues.push({ id: item.id, kind: "fact", code: "moved_number", message: `«${moved}»: el CV pone esa cifra con otra palabra. Usa la misma del CV.` });
+    const job = /^b(\d+)/.exec(item.id);
+    if (job) {
+      const e = cv.experience[Number(job[1])];
+      const block = linesText(source, [...blockLines(cv, source, e.src), ...e.bullets.flatMap((b) => b.src)].filter((id) => !skills.has(id)));
+      for (const tool of listedOnly(source, skills, block))
+        if (new RegExp(`(^|[^a-z0-9])${tool.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`).test(norm(item.text)))
+          issues.push({ id: item.id, kind: "fact", code: "borrowed_tool", message: `El CV nombra «${tool}» en habilidades, no en este trabajo. Quítalo de esta viñeta.` });
+    }
     const found = item.text.length > 40 ? detectLanguage(item.text) : null;
     if (found && found !== lang) issues.push({ id: item.id, kind: "quality", code: "language", message: `Debe ir en ${lang === "es" ? "español" : "inglés"}.` });
     if (/^b/.test(item.id) && item.text.length > 260) issues.push({ id: item.id, kind: "quality", code: "long", message: "Acórtala a menos de 220 caracteres sin perder cifras." });
