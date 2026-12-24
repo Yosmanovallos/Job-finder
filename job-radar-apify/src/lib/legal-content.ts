@@ -48,6 +48,7 @@ export const LEGAL_CONTENT: Record<LegalPageType, { title: string; updated: stri
         paragraphs: [
           "Tu correo electrónico y credenciales de sesión, gestionadas por Supabase Auth (incluye inicio de sesión con Google o con correo/contraseña).",
           "Vacantes que marques como guardadas o aplicadas — se guardan asociadas a tu sesión, no se comparten con nadie.",
+          `Si al crear tu cuenta con correo aceptas el boletín semanal, usamos tu correo y tu país para enviarte una vez por semana vacantes nuevas. Guardamos la versión del texto que aceptaste junto a la fecha de tu registro. Usamos Resend para enviar los correos. No es obligatorio para tener una cuenta y puedes darte de baja desde cada correo o escribiendo a ${CONTACT_EMAIL}.`,
           "Si usas la API desde tu cuenta, guardamos tu nombre y correo junto a tu acceso, el nombre de tus tokens (nunca el token completo) y cuántas consultas y vacantes usas. Sirve para aplicar los límites y responder tus mensajes.",
           `Si una empresa nos escribe desde /para-empresas, guardamos el nombre de la empresa, el nombre, cargo, correo y teléfono (opcional) de la persona de contacto, el tema y el mensaje. Los usamos solo para responder esa solicitud y hacerle seguimiento; no los usamos para publicidad ni los compartimos con terceros. Guardamos también la fecha y la versión de la autorización que se aceptó. Los conservamos hasta 24 meses desde el último intercambio y luego los borramos. Puedes pedir que los corrijamos o borremos escribiendo a ${CONTACT_EMAIL}.`,
         ],

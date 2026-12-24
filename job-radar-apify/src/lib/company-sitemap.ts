@@ -40,8 +40,13 @@ function isInitialsOnly(name: string): boolean {
   return words.every((word) => word.length === 1);
 }
 
+/** A portal or a person's initials, not the employer of the vacancy. */
+export function isPortalOrInitials(name: string): boolean {
+  return isInitialsOnly(name) || PORTAL_SLUGS.has(slugify(name));
+}
+
 export function isSitemapCompany(name: string, count: number): boolean {
-  return count >= COMPANY_SITEMAP_MIN_JOBS && !isPlaceholderEmployer(name) && !isInitialsOnly(name) && !PORTAL_SLUGS.has(slugify(name));
+  return count >= COMPANY_SITEMAP_MIN_JOBS && !isPlaceholderEmployer(name) && !isPortalOrInitials(name);
 }
 
 export interface CompanyCount {

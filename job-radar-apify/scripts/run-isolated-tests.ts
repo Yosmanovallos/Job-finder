@@ -96,7 +96,8 @@ const suites: Record<string, string[]> = {
     "validate-phase2-seo-growth.test.ts",
     "validate-seo-growth-wave3.test.ts",
     "validate-partner-api.test.ts",
-    "validate-company-page-content.test.ts"
+    "validate-company-page-content.test.ts",
+    "validate-newsletter.test.ts"
   ],
   integration: [
     "validate-isolated-database.ts",
@@ -120,6 +121,7 @@ const suites: Record<string, string[]> = {
     "validate-direct-inventory.ts",
     "validate-direct-inventory-probe.ts",
     "validate-saved-jobs.ts",
+    "validate-newsletter-consents.ts",
     "validate-site-feedback.ts",
     "validate-employer-leads-http.ts",
     "validate-employer-stats-http.ts",
