@@ -1312,6 +1312,17 @@ guardada como nuevo baseline manual.
 ciudad del mismo país (Accenture "Order to Cash" @ Colombia en Glassdoor vs @ Medellín en
 LinkedIn). Una solo-país sin ciudad hermana y las remotas se conservan. No toca el sitemap.
 
+### 1.25 Contenido de las páginas de empresa y sitemap acotado (2026-12-23, rama `codex/seo-company-pages`, sin desplegar)
+
+Cambio `openspec/changes/company-page-content`. Páginas de empresa con ciudades, cargos,
+modalidad, fuentes y fecha calculados con sus propias vacantes; 404 útil para una empresa sin
+vacantes; `sitemap-companies.xml` solo con empresas de 10 o más vacantes activas;
+`/empleos/sin-experiencia` enlaza sus versiones de ciudad; la calculadora de liquidación aclara
+que no es la del Ministerio. Título, descripción y canonical de empresa no cambian.
+
+**Actualiza la decisión de §1.16**: el usuario aprobó el 2026-12-23 enviar las páginas de
+empresa que pasan el umbral. El resto (miles, con pocas vacantes) sigue fuera del sitemap.
+
 ## 2. Primer paso al reiniciar sesión: baseline de `seo-drift`
 
 Antes de cualquier fase nueva de la tabla de abajo, capturar un baseline
@@ -1457,8 +1468,8 @@ releer las 16 subsecciones de §1:
   antes de proponer un fix.
 
 **Decisiones del usuario, ya tomadas (documentadas, no re-abrir sin razón nueva):**
-- Sitemap de las ~7,255 páginas de `/empresas/:slug`: **no enviarlas por
-  ahora** (§1.16) — mismo riesgo de índice-bloat que ya se evitó en
+- Sitemap de las ~7,255 páginas de `/empresas/:slug`: **no enviarlas todas**
+  (§1.16); desde §1.25 solo las que tienen 10 o más vacantes activas — mismo riesgo de índice-bloat que ya se evitó en
   §1.10. Revisar en unas semanas si mejora el patrón de indexación.
 - Lista de roles específica para Venezuela y categoría "Híbrido": reales,
   documentadas en §1.10, deliberadamente fuera de alcance de un swap de

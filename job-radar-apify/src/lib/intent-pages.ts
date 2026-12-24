@@ -279,8 +279,15 @@ export interface IntentLink {
 
 export const INTENT_LINKS_HEADING = "Búsquedas populares";
 
-/** Intent pages a city hub may link: its country's national ones, then its own city × intent. */
+/**
+ * Intent pages a city hub may link: its country's national ones, then its own
+ * city × intent. The national «sin experiencia» page links its city versions
+ * (company-page-content); every other intent page links none.
+ */
 export function hubIntentCandidates(hub: ResolvedCategory): ResolvedCategory[] {
+  if (hub.kind === "intencion" && hub.intent === "sin-experiencia" && !hub.city) {
+    return listIntentCategories().filter((page) => page.intent === hub.intent && page.country === hub.country && page.city);
+  }
   if (hub.kind !== "ciudad") return [];
   return listIntentCategories().filter(
     (intent) => intent.country === hub.country && (!intent.city || intent.city === hub.label)

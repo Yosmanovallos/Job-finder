@@ -37,6 +37,7 @@ const COMPANY_TIE_B = "ZzTest Corp Tie B";
 const COMPANY_TIE_C = "ZzTest Corp Tie C";
 const TEST_URL_PREFIX = "https://www.example.com/job/companies-search-";
 const MERGE_DISPLAY = "ZzMerge Holdings S.A.S";
+const SITEMAP_COMPANY = "Qwsitemap Diez";
 const MERGE_CAPS = "ZZMERGE HOLDINGS SAS";
 const MERGE_COUNTRY = "ZzMerge Holdings Colombia";
 const DUP_COMPANY_A = "ZzDup Corp";
@@ -151,6 +152,8 @@ async function runCompaniesSearchValidation() {
     makeJob("csearch_country_city", COUNTRY_COMPANY, { title: "Analista ZzCountry", location: "Bogotá, D.C." }),
     makeJob("csearch_country_remote", COUNTRY_COMPANY, { title: "Analista ZzCountry", location: "Remoto" }),
     makeJob("csearch_country_alone", COUNTRY_COMPANY, { title: "Gerente ZzCountry", location: "Colombia" }),
+    ...Array.from({ length: 10 }, (_, i) => makeJob(`csearch_sitemap_${i}`, SITEMAP_COMPANY)),
+    ...Array.from({ length: 10 }, (_, i) => makeJob(`csearch_initials_${i}`, "Q. Z.")),
     makeJob("csearch_official_0", OFFICIAL_COMPANY, { title: "Ingeniero Oficial Zz", location: "Bogotá" })
   ];
   await saveJobs(jobs, "Test Companies Search");
@@ -399,6 +402,29 @@ async function runCompaniesSearchValidation() {
       throw new Error(`[Test 13] /empresas-oficiales/no-existe respondió ${ssrOfficial404.status}, esperaba 404.`);
     }
     console.log(`✅ [PASSED] onlyOfficial=true y /empresas-oficiales SSR + 404 verificados.`);
+
+    // Test 14 (openspec/changes/company-page-content): facts block, useful
+    // 404 and the sitemap of companies with 10 or more live vacancies.
+    console.log(`\n🔍 [Test 14] Datos de empresa, 404 útil y sitemap-companies.xml...`);
+    const facts14 = await (await fetch(`${BASE_URL}/empresas/qwsitemap-diez`)).text();
+    if (!facts14.includes("data-company-facts") || !facts14.includes('href="/empleos/bogota"') || !facts14.includes('"BreadcrumbList"')) {
+      throw new Error("[Test 14] La página de empresa no trae el bloque de datos, el enlace a la ciudad o las migas.");
+    }
+    for (const [slug, prefix] of [["empresas/zztest-no-existe", ""], ["ve/empresas/zztest-no-existe", "/ve"]] as const) {
+      const res14 = await fetch(`${BASE_URL}/${slug}`);
+      const html14 = await res14.text();
+      if (res14.status !== 404 || !/name="robots" content="noindex"/.test(html14) || /rel="canonical"/.test(html14) || !html14.includes(`href="${prefix}/empresas"`)) {
+        throw new Error(`[Test 14] /${slug} debía ser un 404 noindex, sin canonical y con enlaces (status ${res14.status}).`);
+      }
+    }
+    const sitemap14 = await fetch(`${BASE_URL}/sitemap-companies.xml`);
+    const locs14 = [...(await sitemap14.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+    if (sitemap14.status !== 200 || JSON.stringify(locs14) !== JSON.stringify(["https://buscotrabajo.co/empresas/qwsitemap-diez"])) {
+      throw new Error(`[Test 14] sitemap-companies.xml: status ${sitemap14.status}, ${JSON.stringify(locs14)}.`);
+    }
+    const index14 = await (await fetch(`${BASE_URL}/sitemap.xml`)).text();
+    if (!index14.includes("https://buscotrabajo.co/sitemap-companies.xml")) throw new Error("[Test 14] El índice no lista sitemap-companies.xml.");
+    console.log(`✅ [PASSED] Bloque de datos, 404 y sitemap de empresas verificados.`);
 
     console.log(`\n==================================================`);
     console.log(`🎉 [TEST SUITE PASSED] GET /api/companies/search (Fase E4) verificado contra el servidor HTTP real.`);

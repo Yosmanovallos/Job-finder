@@ -7,6 +7,7 @@ import { CategoryJobRow } from "../components/CategoryJobRow.js";
 import { useAuth } from "../auth/auth-provider.js";
 import { usePageMeta } from "../lib/use-page-meta.js";
 import { buildCompanyMeta, buildCompanyPath } from "../lib/job-seo.js";
+import { COMPANY_NOT_FOUND_TITLE, buildCompanyInsights, companyNotFoundCopy } from "../lib/company-insights.js";
 import { fetchCompanyPage, type CompanyPagePayload, type CompanyPreview } from "../lib/company-page-client.js";
 import { Button } from "../components/ui/button.js";
 import { trackCompanyPageView } from "../lib/analytics.js";
@@ -22,6 +23,8 @@ type SsrCompanyWindow = Window & {
     slug?: string;
     country?: string;
     companyName: string | null;
+    /** Set on the server's 404 page: no vacancy for this slug in this country. */
+    notFound?: boolean;
     logoUrl?: string | null;
     reputation?: ReputationEntryProps[];
     officialCareersUrl?: string | null;
@@ -71,6 +74,9 @@ export default function CompanyLanding() {
         ...(ssrCompany.program ? { program: ssrCompany.program } : {})
       };
       return { slug, data, state: "found", fromSsr: true };
+    }
+    if (ssrCompany?.notFound && ssrCompany.slug === slug && ssrCompany.country === country) {
+      return { slug, data: null, state: "not-found", fromSsr: true };
     }
     return { slug, data: null, state: "loading" };
   });
@@ -135,10 +141,13 @@ export default function CompanyLanding() {
   // Same builder as server.ts's SSR head, so title/description don't change
   // when React mounts.
   const companyMeta = companyName ? buildCompanyMeta(companyName, total, country) : null;
+  const notFoundCopy = companyNotFoundCopy(country);
   usePageMeta({
-    title: companyMeta ? companyMeta.title : "Cargando empresa... | BuscoTrabajo",
-    description: companyMeta ? companyMeta.description : "Cargando información de la empresa."
+    title: companyMeta ? companyMeta.title : state === "not-found" ? COMPANY_NOT_FOUND_TITLE : "Cargando empresa... | BuscoTrabajo",
+    description: companyMeta ? companyMeta.description : state === "not-found" ? notFoundCopy.text : "Cargando información de la empresa."
   });
+  // Same builder and rows as the server HTML (company-insights.ts).
+  const insights = companyName ? buildCompanyInsights(companyName, total, jobs, country) : null;
 
   const directoryPath = country === "VE" ? "/ve/empresas" : "/empresas";
   const dashboardPath = country === "VE" ? "/ve/dashboard" : "/dashboard";
@@ -182,11 +191,14 @@ export default function CompanyLanding() {
 
           {state === "not-found" && (
             <div className="ink-card rounded-3xl bg-white p-8 md:p-12 text-center">
-              <p className="font-heading font-bold text-2xl md:text-3xl">No encontramos esta empresa</p>
-              <p className="mt-2 text-[#3d413e]">Puede que ya no tenga vacantes activas en {country === "VE" ? "Venezuela" : "Colombia"}.</p>
+              <h1 className="font-heading font-bold text-2xl md:text-3xl">{notFoundCopy.heading}</h1>
+              <p className="mt-2 text-[#3d413e]">{notFoundCopy.text}</p>
               <div className="mt-6 flex flex-wrap justify-center gap-2.5">
-                <Button onClick={() => navigate(dashboardPath)}>Ver todas las vacantes</Button>
-                <Button variant="outline" onClick={() => navigate(directoryPath)}>Explorar empresas</Button>
+                {notFoundCopy.links.map((link, index) => (
+                  <Button key={link.href} variant={index === 0 ? undefined : "outline"} onClick={() => navigate(link.href)}>
+                    {link.label}
+                  </Button>
+                ))}
               </div>
             </div>
           )}
@@ -316,6 +328,38 @@ export default function CompanyLanding() {
               </ul>
             )}
           </section>
+          {insights && (
+            <section data-company-facts className="sr-host max-w-[1240px] w-full mx-auto px-4 md:px-6 pb-8 md:pb-12">
+              <h2 className="sr font-heading font-bold text-[24px] md:text-[36px] leading-tight tracking-[-0.03em]">{insights.heading}</h2>
+              <p className="sr mt-2 md:mt-3 text-sm md:text-base leading-relaxed text-[#3d413e] max-w-[900px]">{insights.summary}</p>
+              {insights.facts.length > 0 && (
+                <div className="sr mt-4 md:mt-6 grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
+                  {insights.facts.map((fact) => (
+                    <div key={fact.label} className="ink-card-sm rounded-2xl bg-white p-4 md:p-5">
+                      <h3 className="font-heading font-bold text-lg">{fact.label}</h3>
+                      <ul className="mt-2 space-y-1.5 text-sm md:text-base text-[#3d413e]">
+                        {fact.items.map((item) => (
+                          <li key={item.label}>
+                            {item.href ? (
+                              <Link to={item.href} className="font-semibold text-foreground underline underline-offset-2">
+                                {item.label}
+                              </Link>
+                            ) : (
+                              item.label
+                            )}{" "}
+                            ({item.count})
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="sr mt-4 space-y-1 text-sm leading-relaxed text-[#3d413e]">
+                {[insights.latest, insights.basis].map((line) => line && <p key={line}>{line}</p>)}
+              </div>
+            </section>
+          )}
           <ContentCta to={dashboardPath} />
         </>
       )}
