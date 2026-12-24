@@ -152,7 +152,7 @@ async function runCompaniesSearchValidation() {
     makeJob("csearch_country_city", COUNTRY_COMPANY, { title: "Analista ZzCountry", location: "Bogotá, D.C." }),
     makeJob("csearch_country_remote", COUNTRY_COMPANY, { title: "Analista ZzCountry", location: "Remoto" }),
     makeJob("csearch_country_alone", COUNTRY_COMPANY, { title: "Gerente ZzCountry", location: "Colombia" }),
-    ...Array.from({ length: 10 }, (_, i) => makeJob(`csearch_sitemap_${i}`, SITEMAP_COMPANY)),
+    ...Array.from({ length: 10 }, (_, i) => ({ ...makeJob(`csearch_sitemap_${i}`, SITEMAP_COMPANY), country: "CO" })),
     ...Array.from({ length: 10 }, (_, i) => makeJob(`csearch_initials_${i}`, "Q. Z.")),
     makeJob("csearch_official_0", OFFICIAL_COMPANY, { title: "Ingeniero Oficial Zz", location: "Bogotá" })
   ];
@@ -407,8 +407,8 @@ async function runCompaniesSearchValidation() {
     // 404 and the sitemap of companies with 10 or more live vacancies.
     console.log(`\n🔍 [Test 14] Datos de empresa, 404 útil y sitemap-companies.xml...`);
     const facts14 = await (await fetch(`${BASE_URL}/empresas/qwsitemap-diez`)).text();
-    if (!facts14.includes("data-company-facts") || !facts14.includes('href="/empleos/bogota"') || !facts14.includes('"BreadcrumbList"')) {
-      throw new Error("[Test 14] La página de empresa no trae el bloque de datos, el enlace a la ciudad o las migas.");
+    for (const expected of ["data-company-facts", 'href="/empleos/bogota"', '"BreadcrumbList"']) {
+      if (!facts14.includes(expected)) throw new Error(`[Test 14] La página de empresa no trae ${expected}.`);
     }
     for (const [slug, prefix] of [["empresas/zztest-no-existe", ""], ["ve/empresas/zztest-no-existe", "/ve"]] as const) {
       const res14 = await fetch(`${BASE_URL}/${slug}`);
