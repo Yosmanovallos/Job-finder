@@ -14,7 +14,7 @@ const NEUTRAL = new Set(
     "experi anos meses aplic utilic utiliz emple usand usado usada usar uso empres area areas cargo puesto person " +
     "perfor carried work worked working during also including include using used use task tasks duties each across within various several multip role year years month experi handle handled compan team based both per " +
     "actual presen"
-  ).split(" ")
+  ).split(" ").map((w) => w.slice(0, 5))
 );
 
 export const stem = (word: string) => word.replace(/[^a-z0-9+#%]/g, "").slice(0, 5);
@@ -30,6 +30,8 @@ function distance(a: string, b: string): number {
   return row[b.length];
 }
 
+const VERB = /(ar|er|ir|ando|iendo|ante|aba|aban|amos|ado|ada|ido|ida|ing|ed|es)$/;
+
 /** ¿La misma palabra, contando plural, conjugación, abreviatura y error de escritura? */
 export function sameWord(a: string, b: string): boolean {
   if (a === b) return true;
@@ -38,6 +40,8 @@ export function sameWord(a: string, b: string): boolean {
   if (short.length >= 3 && short.length <= 4 && long.startsWith(short) && /^[a-z]+$/.test(short)) return true;
   if (short.length >= 5 && stem(a) === stem(b)) return true;
   if (short.length === 4 && long.length <= 6 && long.startsWith(short)) return true;
+  // «roté» y «rotar», «ayudé» y «ayudante»: conjugaciones de un verbo corto.
+  if (short.length >= 4 && short.length <= 6 && VERB.test(long) && /[aeo]$/.test(short) && long.startsWith(short.slice(0, -1)) && long.length - short.length <= 4) return true;
   if (/\d/.test(a + b)) return false;
   return long.length >= 8 ? distance(a, b) <= 2 : long.length >= 6 && distance(a, b) <= 1;
 }

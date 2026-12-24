@@ -70,7 +70,7 @@ Di qué es cada línea del CV. No resumas, no completes y no adivines: si un dat
 "education": títulos de colegio, técnicos, tecnólogos y universidad. "credentials": cursos, diplomados, certificados, licencias, tarjetas y matrículas profesionales, también si están en otra sección o en el perfil. "name", "place" (institución), "date" (como está escrita), "detail" (promedio, mención, vigencia, horas o categoría, si las dice).
 "skills": líneas con listas de habilidades, programas o herramientas. "languages": "name" y "level" solo como los da el CV. "about": líneas de perfil o presentación.
 Cada línea con información debe quedar en algún lado.
-Escribe "role", "name" y "title" en ${LANGUAGE[lang]}; deja igual los nombres de empresas, instituciones y programas.
+Escribe "role", "name", "title" y "detail" en ${LANGUAGE[lang]}; deja igual los nombres de empresas, instituciones y programas.
 
 JSON: {"title":{"text":"","src":[1]},"jobs":[{"kind":"job","role":"","company":"","city":"","start":"","end":"","head":[1],"body":[2]}],"education":[{"name":"","place":"","date":"","detail":"","src":[1]}],"credentials":[{"name":"","place":"","date":"","detail":"","src":[1]}],"skills":[1],"languages":[{"name":"","level":"","src":[1]}],"about":[1]}`,
     user: fence("CV", clip(numbered(lines), 18000))

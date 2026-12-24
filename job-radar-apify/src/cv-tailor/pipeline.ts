@@ -24,6 +24,8 @@ export interface TailorOptions {
   writer: string;
   /** Modelo que juzga si algo es cierto. */
   judge: string;
+  /** Tokens de razonamiento del juez; si falta, los que trae cada prompt. */
+  think?: number;
   /** Rondas de corrección por texto (0 a 2). */
   maxRepairs?: number;
   lang?: Lang;
@@ -93,6 +95,7 @@ const HEADING = /^(perfil|resumen|experiencia|experiencias|trayectoria|estudios?
 export async function tailorCv(input: { cv: string; job: { title: string; text: string } }, client: ModelClient, options: TailorOptions): Promise<TailorResult> {
   const emit = options.onEvent ?? (() => undefined);
   const now = options.now ?? new Date();
+  if (options.think !== undefined) client.judgeThink = options.think;
   const rounds = Math.min(options.maxRepairs ?? 2, 2);
   const source = readCv(input.cv);
   const job = readJob(input.job);

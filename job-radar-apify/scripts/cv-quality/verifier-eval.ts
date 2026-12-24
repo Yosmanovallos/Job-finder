@@ -1,4 +1,4 @@
-/** Mide el verificador solo: código, modelo y ambos. npx tsx scripts/cv-quality/verifier-eval.ts --models qwen3.8-flash,qwen3.7-plus */
+/** Mide el verificador solo: código, modelo y ambos. npx tsx scripts/cv-quality/verifier-eval.ts --models qwen3.8-flash:0,qwen3.7-plus:400 */
 import { claimIssues, movedNumbers } from "../../src/cv-tailor/checks.js";
 import { newWords, unproven } from "../../src/cv-tailor/evidence.js";
 import { ModelClient } from "../../src/cv-tailor/model.js";
@@ -32,9 +32,11 @@ function report(name: string, flagged: Set<string>) {
   for (const w of wrong) console.log(`   de más:    ${w.text}`);
 }
 report("solo código", code);
-for (const model of arg("models").split(",").filter(Boolean)) {
+for (const [model, think] of arg("models").split(",").filter(Boolean).map((m) => m.split(":"))) {
   const flagged = new Set<string>();
   const client = new ModelClient(cachedTransport(), 0.5);
+  client.judgeThink = Number(think ?? 0);
+  const began = Date.now();
   await pool(groups, 4, async (g) => {
     const out = await client.complete(verifyPrompt(g.source.lines, g.items.map((i) => ({ ...i, words: newWords(i.text, linesText(g.source, i.src)) }))), model);
     for (const i of g.items) {
@@ -46,6 +48,6 @@ for (const model of arg("models").split(",").filter(Boolean)) {
       if (item) flagged.add(item.text);
     }
   });
-  report(`modelo ${model} (USD ${client.spentUsd.toFixed(4)})`, flagged);
+  report(`modelo ${model} razonamiento ${think ?? 0} (USD ${client.spentUsd.toFixed(4)}, ${((Date.now() - began) / 1000).toFixed(0)} s)`, flagged);
   report(`código + ${model}`, new Set([...code, ...flagged]));
 }

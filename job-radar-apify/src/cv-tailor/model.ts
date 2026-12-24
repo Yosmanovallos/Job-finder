@@ -48,6 +48,8 @@ export const estimateTokens = (text: string) => Math.ceil(text.length / 3);
 
 export class ModelClient {
   readonly calls: CallRecord[] = [];
+  /** Cambia el razonamiento de los prompts que lo usan; 0 lo apaga. */
+  judgeThink: number | undefined;
 
   constructor(
     private readonly transport: Transport,
@@ -60,10 +62,11 @@ export class ModelClient {
 
   async complete<S extends z.ZodTypeAny>(prompt: Prompt<S>, model: string, incomplete?: (data: z.output<S>) => string[]): Promise<z.output<S>> {
     if (estimateTokens(prompt.system) + estimateTokens(prompt.user) > prompt.maxInputTokens) throw new ModelFailure("too_long", prompt.id);
+    const think = prompt.think === undefined ? 0 : (this.judgeThink ?? prompt.think);
     let hint = "";
     for (let attempt = 1; attempt <= 2; attempt++) {
       if (this.spentUsd >= this.capUsd) throw new ModelFailure("budget", prompt.id);
-      const reply = await this.transport({ promptId: prompt.id, model, system: prompt.system + hint, user: prompt.user, maxTokens: prompt.maxOutputTokens, ...(prompt.think ? { think: prompt.think } : {}) });
+      const reply = await this.transport({ promptId: prompt.id, model, system: prompt.system + hint, user: prompt.user, maxTokens: prompt.maxOutputTokens, ...(think ? { think } : {}) });
       const parsed = prompt.schema.safeParse(parseJson(reply.content));
       this.calls.push({
         promptId: prompt.id, version: prompt.version, model, attempt, ok: parsed.success,
