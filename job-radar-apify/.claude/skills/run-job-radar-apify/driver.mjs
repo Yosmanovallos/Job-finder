@@ -156,9 +156,11 @@ async function shoot(browser, base, route, device, { out, ver, completa, login }
     if (message.text().includes("hydration mismatch")) problems.push(message.text());
   });
   const response = await page.goto(`${base}${route}`, { waitUntil: "networkidle", timeout: 30000 });
-  if (!response?.ok()) problems.push(`HTTP ${response?.status()}`);
-  await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
-  if (ver) {
+  // An error page has no app to wait for: report it and photograph it as is.
+  const loaded = Boolean(response?.ok());
+  if (!loaded) problems.push(`HTTP ${response?.status()}`);
+  else await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  if (ver && loaded) {
     // Centered, then a pause: below the fold, sections animate in on scroll.
     const target = page.locator(ver).first();
     await target.waitFor({ state: "attached", timeout: 15000 });
