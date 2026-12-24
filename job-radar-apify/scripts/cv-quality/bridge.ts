@@ -18,7 +18,8 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { arg, BRIDGE_FILE, PRICES, usd } from "./common.js";
 
-const cap = Math.min(Number(arg("cap", "3")) || 3, 10);
+/** El dueño autorizó USD 3 por apertura: un número mayor se recorta. */
+const cap = Math.min(Number(arg("cap", "3")) || 3, 3);
 const envFile = arg("env-file");
 const settings: Record<string, string> = {};
 if (envFile) {
@@ -39,7 +40,8 @@ let spent = 0;
 let reserved = 0;
 let calls = 0;
 
-async function ask(model: string, system: string, user: string, maxTokens: number) {
+/** `think` = tokens de razonamiento (0 = apagado). Con razonamiento, el modo JSON no se pide: lo valida quien llama. */
+async function ask(model: string, system: string, user: string, maxTokens: number, think = 0) {
   const started = Date.now();
   const res = await fetch(endpoint, {
     method: "POST",
@@ -49,10 +51,9 @@ async function ask(model: string, system: string, user: string, maxTokens: numbe
     body: JSON.stringify({
       model,
       messages: [{ role: "system", content: system }, { role: "user", content: user }],
-      max_tokens: maxTokens,
+      max_tokens: maxTokens + think,
       temperature: 0,
-      response_format: { type: "json_object" },
-      enable_thinking: false
+      ...(think ? { enable_thinking: true, thinking_budget: think } : { enable_thinking: false, response_format: { type: "json_object" } })
     })
   });
   if (!res.ok) {
@@ -98,12 +99,12 @@ const server = http.createServer((req, res) => {
   req.on("end", async () => {
     let worst = 0;
     try {
-      const { model, system, user, maxTokens } = JSON.parse(raw);
-      if (!available.includes(model) || typeof system !== "string" || typeof user !== "string" || !(maxTokens > 0 && maxTokens <= 8000)) return send(400, { error: "bad_request" });
-      worst = usd(model, (system.length + user.length) / 2, maxTokens);
+      const { model, system, user, maxTokens, think = 0 } = JSON.parse(raw);
+      if (!available.includes(model) || typeof system !== "string" || typeof user !== "string" || !(maxTokens > 0 && maxTokens <= 8000) || !(think >= 0 && think <= 4000)) return send(400, { error: "bad_request" });
+      worst = usd(model, (system.length + user.length) / 2, maxTokens + think);
       if (spent + reserved + worst > cap) return send(402, { error: "cap", spentUsd: spent });
       reserved += worst;
-      const r = await ask(model, system, user, maxTokens);
+      const r = await ask(model, system, user, maxTokens, think);
       calls++;
       if (calls % 20 === 0) console.log(`${calls} llamadas, USD ${spent.toFixed(3)} de ${cap}`);
       send(r.status === 200 ? 200 : 502, r.reply ?? { error: "provider", status: r.status });

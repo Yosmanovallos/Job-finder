@@ -3,10 +3,10 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { blockText, cvBlocks, cvDocx, cvHtml } from "../../src/cv-tailor/export.js";
-import { arg, WORK_DIR } from "./common.js";
+import { arg, OUT_DIR } from "./common.js";
 
-const from = join(WORK_DIR, "runs", arg("split", "dev"), arg("variant"));
-const to = join(WORK_DIR, "files", arg("split", "dev"), arg("variant"));
+const from = join(OUT_DIR, "runs", arg("split", "dev"), arg("variant"));
+const to = join(OUT_DIR, "files", arg("split", "dev"), arg("variant"));
 mkdirSync(to, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ javaScriptEnabled: false });

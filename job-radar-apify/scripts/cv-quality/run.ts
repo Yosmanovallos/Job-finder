@@ -9,7 +9,7 @@ import { ModelClient } from "../../src/cv-tailor/model.js";
 import { tailorCv } from "../../src/cv-tailor/pipeline.js";
 import { DEV_PAIRS, HELD_PAIRS } from "../../tests/fixtures/cv-quality/index.js";
 import { runBaseline } from "./baseline.js";
-import { arg, flag, pool, WORK_DIR } from "./common.js";
+import { arg, flag, pool, OUT_DIR } from "./common.js";
 import { bridgeStatus, cachedTransport } from "./transport.js";
 
 const split = arg("split", "dev");
@@ -22,7 +22,7 @@ const tasks = variants.flatMap((variant) => pairs.map((pair) => ({ variant, pair
 let failed = 0;
 
 await pool(tasks, Number(arg("parallel", "4")), async ({ variant, pair }) => {
-  const dir = join(WORK_DIR, "runs", split, variant.replace(/[^a-z0-9.-]+/gi, "_"));
+  const dir = join(OUT_DIR, "runs", split, variant.replace(/[^a-z0-9.-]+/gi, "_"));
   mkdirSync(dir, { recursive: true });
   const save = (body: object) => writeFileSync(join(dir, `${pair.id}.json`), JSON.stringify({ pair: pair.id, variant, ...body }, null, 2));
   try {

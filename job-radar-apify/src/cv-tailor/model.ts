@@ -11,6 +11,8 @@ export interface ModelRequest {
   system: string;
   user: string;
   maxTokens: number;
+  /** Tokens de razonamiento; 0 o ausente = sin razonamiento. */
+  think?: number;
 }
 
 export interface ModelReply {

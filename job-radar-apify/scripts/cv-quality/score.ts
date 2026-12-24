@@ -9,7 +9,7 @@ import { plainText } from "../../src/cv-tailor/export.js";
 import type { TailoredCv } from "../../src/cv-tailor/schema.js";
 import { norm, numbersIn, similarity } from "../../src/cv-tailor/text.js";
 import { DEV_PAIRS, HELD_PAIRS, type QualityPair } from "../../tests/fixtures/cv-quality/index.js";
-import { arg, flag, WORK_DIR } from "./common.js";
+import { arg, flag, OUT_DIR } from "./common.js";
 
 const hits = (text: string, patterns: string[]) => patterns.filter((p) => new RegExp(p).test(text));
 
@@ -46,7 +46,7 @@ const quantile = (v: number[], q: number) => [...v].sort((a, b) => a - b)[Math.m
 if (process.argv[1]?.endsWith("score.ts")) {
   const split = arg("split", "dev");
   const pairs = split === "held" ? HELD_PAIRS : DEV_PAIRS;
-  const root = join(WORK_DIR, "runs", split);
+  const root = join(OUT_DIR, "runs", split);
   const rows: Record<string, unknown>[] = [];
   for (const variant of readdirSync(root).filter((v) => !arg("variant") || v.includes(arg("variant")))) {
     const done = pairs.flatMap((pair) => {
@@ -81,5 +81,5 @@ if (process.argv[1]?.endsWith("score.ts")) {
       }
   }
   console.table(rows);
-  writeFileSync(join(WORK_DIR, `score-${split}.json`), JSON.stringify(rows, null, 2));
+  writeFileSync(join(OUT_DIR, `score-${split}.json`), JSON.stringify(rows, null, 2));
 }

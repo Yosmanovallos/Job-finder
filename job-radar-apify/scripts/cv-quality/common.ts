@@ -4,9 +4,12 @@ import { join } from "node:path";
 
 /** Todo lo generado vive fuera del repositorio. */
 export const WORK_DIR = join(tmpdir(), "bt-cv-quality");
-export const CACHE_DIR = join(WORK_DIR, "cache");
+/** Resultados y respuestas guardadas. `BT_CV_OUT` los deja en otra carpeta, sin mover el código del puente. */
+export const OUT_DIR = process.env.BT_CV_OUT || WORK_DIR;
+export const CACHE_DIR = join(OUT_DIR, "cache");
 export const BRIDGE_FILE = join(WORK_DIR, "bridge.json");
 mkdirSync(CACHE_DIR, { recursive: true });
+mkdirSync(WORK_DIR, { recursive: true });
 
 /** USD por millón de tokens, alcance «United States» (Virginia), página oficial leída el 2026-12-24. Los flash vienen de r4f (2026-11-21). */
 export const PRICES: Record<string, { input: number; output: number }> = {

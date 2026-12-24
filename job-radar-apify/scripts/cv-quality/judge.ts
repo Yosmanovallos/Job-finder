@@ -10,7 +10,7 @@ import { plainText } from "../../src/cv-tailor/export.js";
 import { ModelClient } from "../../src/cv-tailor/model.js";
 import { fence } from "../../src/cv-tailor/prompts.js";
 import { DEV_PAIRS, HELD_PAIRS } from "../../tests/fixtures/cv-quality/index.js";
-import { arg, pool, WORK_DIR } from "./common.js";
+import { arg, pool, OUT_DIR } from "./common.js";
 import { cachedTransport } from "./transport.js";
 
 const schema = z.object({ winner: z.enum(["1", "2", "empate"]), reason: z.string().catch(""), invented1: z.array(z.string()).catch([]), invented2: z.array(z.string()).catch([]) });
@@ -29,7 +29,7 @@ const client = new ModelClient(cachedTransport(), 2);
 const tally = { a: 0, b: 0, empate: 0, desacuerdo: 0 };
 const lines: object[] = [];
 const read = (variant: string, id: string) => {
-  const file = join(WORK_DIR, "runs", split, variant, `${id}.json`);
+  const file = join(OUT_DIR, "runs", split, variant, `${id}.json`);
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
 };
 
@@ -48,4 +48,4 @@ await pool(split === "held" ? HELD_PAIRS : DEV_PAIRS, 4, async (pair) => {
   lines.push({ pair: pair.id, one, two, reason: x.reason, inventedA: [...x.invented1, ...y.invented2], inventedB: [...x.invented2, ...y.invented1] });
 });
 console.log(`a=${a}\nb=${b}\n`, tally, `USD ${client.spentUsd.toFixed(3)}`);
-writeFileSync(join(WORK_DIR, `judge-${split}-${a}-vs-${b}${strip ? "-strip" : ""}.json`), JSON.stringify({ a, b, model, tally, lines }, null, 2));
+writeFileSync(join(OUT_DIR, `judge-${split}-${a}-vs-${b}${strip ? "-strip" : ""}.json`), JSON.stringify({ a, b, model, tally, lines }, null, 2));
