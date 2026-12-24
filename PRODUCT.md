@@ -1,7 +1,5 @@
 # Producto — BuscoTrabajo
 
-> **Borrador.** Los principios de abajo esperan la aprobación del dueño.
-
 [BuscoTrabajo.co](https://buscotrabajo.co) reúne en un solo lugar vacantes
 públicas de Colombia y Venezuela, sin duplicados y con enlace a la oferta
 original. El código está en `job-radar-apify/`.
@@ -13,7 +11,7 @@ original. El código está en `job-radar-apify/`.
 2. **Empresas** que quieren entender o mejorar cómo se ven sus vacantes.
 3. **Clientes de datos y agentes de IA**, por interfaces con límites claros.
 
-## Principios (por aprobar)
+## Principios
 
 1. **Encontrar rápido.** Una persona debe llegar a vacantes útiles en segundos,
    sin cuenta y desde un celular modesto.
