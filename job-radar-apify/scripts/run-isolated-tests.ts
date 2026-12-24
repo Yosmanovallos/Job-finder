@@ -19,6 +19,7 @@ const suites: Record<string, string[]> = {
     "validate-google-readiness.test.ts",
     "validate-indexing-scheduler.test.ts",
     "validate-analytics.test.ts",
+    "validate-seo-geo-pr1.test.ts",
     "validate-employers-page.test.ts",
     "validate-employer-stats.test.ts",
     "validate-employer-programs.test.ts",

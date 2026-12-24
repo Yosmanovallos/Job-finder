@@ -70,11 +70,13 @@ import {
   buildEmpleosIndexMeta,
   buildEmpleosIndexSections,
   empleosIndexCountryForPath,
+  buildEmpleosIndexIntro,
   renderEmpleosIndexHtml,
   toEmpleosIndexJob,
   type EmpleosIndexCountry,
   type EmpleosIndexPayload
 } from "./lib/empleos-index.js";
+import { EMPLEOS_HUB_HTML_HEADERS, EMPLEOS_HUB_MARKDOWN_HEADERS, renderEmpleosHubMarkdown } from "./lib/empleos-markdown.js";
 import { markRoleForImmediateRescan } from "./db/scheduler-repository.js";
 import {
   listSavedJobs,
@@ -193,6 +195,7 @@ import {
   getHomeContent,
   injectPublicContent,
   injectRouteMeta,
+  insertMarkdownAlternate,
   renderContentHtml,
   renderContentMarkdown,
   wantsMarkdown
@@ -1878,6 +1881,17 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     }
     const payload = await loadEmpleosIndexPayload(empleosIndexCountry);
     const meta = buildEmpleosIndexMeta(empleosIndexCountry, payload.total);
+    if (wantsMarkdown(req.headers.accept)) {
+      await sendBody(req, res, 200, EMPLEOS_HUB_MARKDOWN_HEADERS, renderEmpleosHubMarkdown({
+        heading: meta.heading,
+        summary: buildEmpleosIndexIntro(empleosIndexCountry, payload.total),
+        canonicalUrl: meta.canonicalUrl,
+        jobs: payload.jobs.map((job) => ({ href: job.path, title: job.title, company: job.company, location: job.location })),
+        links: payload.sections.cities,
+        linksHeading: "Empleos por ciudad"
+      }));
+      return;
+    }
     const itemList = buildEmpleosIndexItemList(payload);
     indexHtml = indexHtml
       .replace('<div id="app"></div>', () => `<div id="app">${renderEmpleosIndexHtml(payload)}</div>`)
@@ -1919,7 +1933,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
           `</head>`
       );
     if (isAdEligibleListing(payload.total, null)) indexHtml = markAdEligible(indexHtml);
-    await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8" }, indexHtml);
+    indexHtml = insertMarkdownAlternate(indexHtml, meta.canonicalUrl);
+    // private/no-store: this zone's edge ignores Vary: Accept, so a shared
+    // HTML cache would be served to Accept: text/markdown.
+    await sendBody(req, res, 200, EMPLEOS_HUB_HTML_HEADERS, indexHtml);
     return;
   }
 
@@ -2072,6 +2089,22 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       const internalLinks = buildCategoryInternalLinks(category);
       const relatedCityLinks = buildRelatedCityLinks(category);
       const sectionHeadings = buildCategorySectionHeadings(category);
+      if (wantsMarkdown(req.headers.accept)) {
+        await sendBody(req, res, 200, EMPLEOS_HUB_MARKDOWN_HEADERS, renderEmpleosHubMarkdown({
+          heading: meta.heading,
+          summary: insights.intro,
+          canonicalUrl: meta.canonicalUrl,
+          jobs: page.map((job) => ({
+            href: buildJobPath(job),
+            title: job.title,
+            company: job.company || "Confidencial",
+            location: job.location || getCountryConfig(job.country || category.country).name
+          })),
+          links: relatedCityLinks,
+          linksHeading: sectionHeadings.relatedCities
+        }));
+        return;
+      }
 
       // Same "real links in the raw HTML" pattern /dashboard already uses
       // (see 7c below) — this page's whole SEO value is being a crawlable
@@ -2287,7 +2320,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       }
       if (isAdEligibleListing(total, categoryRobots)) indexHtml = markAdEligible(indexHtml);
 
-      await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8" }, indexHtml);
+      indexHtml = insertMarkdownAlternate(indexHtml, meta.canonicalUrl);
+      await sendBody(req, res, 200, EMPLEOS_HUB_HTML_HEADERS, indexHtml);
       return;
     }
 
@@ -3428,6 +3462,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     }
     // The home is our own copy (intro, how it works, city discovery).
     indexHtml = markAdEligible(indexHtml);
+    indexHtml = insertMarkdownAlternate(indexHtml, selfUrl);
 
     await sendBody(
       req,
@@ -3913,6 +3948,7 @@ async function handleMarketReportRoute(
       jsonLd.map((data) => `  <script type="application/ld+json">${escapeJsonForScriptTag(data)}</script>\n`).join("") +
       `  <script>window.__SSR_REPORT__=${escapeJsonForScriptTag({ pathname, content, noindex })};</script>\n</head>`
   );
+  html = insertMarkdownAlternate(html, `${SITE_ORIGIN}${content.pathname}`);
   await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", Vary: "Accept" }, html);
   return true;
 }
