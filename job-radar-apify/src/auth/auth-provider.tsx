@@ -5,6 +5,8 @@ import { isSupabaseConfigError } from "../lib/auth-error-messages.js";
 import { trackEvent } from "../lib/analytics.js";
 import { trackAuthCallback, trackConfirmedAuth } from "../lib/auth-analytics.js";
 import { readFirstTouch, sendFirstTouchOnce } from "../lib/first-touch.js";
+import { newsletterSignupMetadata } from "../lib/newsletter-consent.js";
+import { getEffectiveCountry } from "../lib/country-context.js";
 
 export interface UserProfile {
   id: string;
@@ -31,7 +33,8 @@ export interface AuthContextType {
   signUpWithEmail: (
     email: string,
     password: string,
-    returnTo?: string
+    returnTo?: string,
+    newsletter?: boolean
   ) => Promise<{ error?: string }>;
   logout: () => Promise<void>;
   refreshTier: () => Promise<void>;
@@ -196,7 +199,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { error: error?.message };
   };
 
-  const signUpWithEmail = async (email: string, password: string, returnTo?: string) => {
+  const signUpWithEmail = async (email: string, password: string, returnTo?: string, newsletter = false) => {
     // Without emailRedirectTo, Supabase falls back to the project's "Site
     // URL" for the confirmation link — which is easy to leave pointed at
     // localhost (a real-world case we hit: see docs/BACKLOG.md). Pin it to
@@ -215,7 +218,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         emailRedirectTo: callbackUrl.toString(),
         // Copy of the first touch (src/lib/first-touch.ts, no PII) for when
         // the confirmation link opens in another browser.
-        ...(firstTouch ? { data: { bt_first_touch: firstTouch } } : {})
+        // The newsletter consent travels the same way.
+        data: {
+          ...(firstTouch ? { bt_first_touch: firstTouch } : {}),
+          ...newsletterSignupMetadata(newsletter, getEffectiveCountry("/login"))
+        }
       }
     });
     if (error && isSupabaseConfigError(error.message)) {

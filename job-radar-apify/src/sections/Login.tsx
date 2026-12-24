@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/auth-provider.js";
 import { translateAuthError } from "../lib/auth-error-messages.js";
 import { suggestEmailCorrection } from "../lib/email-typo.js";
+import { NEWSLETTER_CONSENT_TEXT } from "../lib/newsletter-consent.js";
 import { GoogleIcon } from "../components/ui/google-icon.js";
 
 // Supabase Auth refuses a second email to the same address within 60s
@@ -33,6 +34,8 @@ export default function Login() {
   const [signupSent, setSignupSent] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+  // Never ticked for the person: consent has to be their own choice.
+  const [newsletter, setNewsletter] = useState(false);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -75,7 +78,7 @@ export default function Login() {
       const result =
         mode === "login"
           ? await loginWithEmail(email, password)
-          : await signUpWithEmail(email, password, returnTo);
+          : await signUpWithEmail(email, password, returnTo, newsletter);
 
       if (result.error) {
         setError(translateAuthError(result.error));
@@ -313,6 +316,18 @@ export default function Login() {
                     </p>
                   )}
                 </div>
+              )}
+
+              {mode === "signup" && (
+                <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-snug text-[#3d413e]">
+                  <input
+                    type="checkbox"
+                    checked={newsletter}
+                    onChange={(e) => setNewsletter(e.target.checked)}
+                    className="h-[22px] w-[22px] shrink-0 accent-[hsl(var(--primary))]"
+                  />
+                  <span>{NEWSLETTER_CONSENT_TEXT}</span>
+                </label>
               )}
 
               {error && (

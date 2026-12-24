@@ -1,6 +1,6 @@
 # Proposal: `company-page-content`
 
-- **Estado:** implementado en `codex/seo-company-pages`, sin desplegar.
+- **Estado:** desplegado el 2026-12-23 (PR #212).
 
 ## Por qué
 

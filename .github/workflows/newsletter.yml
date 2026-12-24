@@ -1,0 +1,54 @@
+name: Newsletter
+
+# Weekly newsletter (job-radar-apify/openspec/changes/weekly-newsletter).
+# Manual only, and it cannot send: "draft" leaves a draft in Resend that the
+# owner reviews and sends there. Logs are public: totals only.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview: muestra las vacantes | check: solo lee | draft: crea los borradores"
+        required: true
+        default: "preview"
+        type: choice
+        options:
+          - preview
+          - check
+          - draft
+
+permissions:
+  contents: read
+
+concurrency:
+  group: newsletter
+  cancel-in-progress: false
+
+jobs:
+  newsletter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: job-radar-apify
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24.18.0"
+          package-manager-cache: false
+      - run: npm ci
+      - name: Preview
+        if: inputs.mode == 'preview'
+        run: npx tsx scripts/newsletter.ts preview
+      - name: Run
+        if: inputs.mode != 'preview'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          case "$MODE" in
+            check) npx tsx scripts/newsletter.ts check --allow-remote-db ;;
+            draft) npx tsx scripts/newsletter.ts draft --execute --allow-remote-db ;;
+            *) echo "Modo desconocido"; exit 1 ;;
+          esac
