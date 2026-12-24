@@ -4,7 +4,7 @@ Canonical, concise rules for any agent (human or AI) working in this repo.
 `PLAN_RADAR_EMPLEO_LOCAL.md` is the full source of truth; this file is the
 quick-reference summary kept under ~200 lines. When in doubt, the plan wins.
 
-One-page guides (BuscoTrabajo): `PRODUCT.md` (draft principles), `DESIGN.md`,
+One-page guides (BuscoTrabajo): `PRODUCT.md`, `DESIGN.md`,
 `SECURITY.md`, `REVIEW.md` (what every review checks) and the skill
 `.claude/skills/verify/SKILL.md` (how to check a change without
 production).
