@@ -9,6 +9,7 @@ import { buildLlmsTxt } from "../src/lib/agent-readiness.js";
 import { LABOR_SOURCES } from "../src/lib/labor-values.js";
 import {
   LIQUIDATION_TOOL,
+  MINIMUM_WAGE_TOOL,
   NET_SALARY_TOOL,
   SEO_TITLE_MAX,
   TOOLS_INDEX,
@@ -17,8 +18,9 @@ import {
   toolLinksForGuide
 } from "../src/lib/tools-content.js";
 import { handleToolsRoute, isToolsRoute, renderToolPageHtml, renderToolsIndexHtml } from "../src/server/routes/tools.js";
-import { renderGuidePageHtml } from "../src/server/routes/guides.js";
+import { renderGuidePageHtml, renderGuidesIndexHtml } from "../src/server/routes/guides.js";
 import { loadGuidesFrom, GUIDES_CONTENT_DIR } from "../src/server/guides-store.js";
+import { JOB_TOOL_LINKS, renderToolLinksHtml } from "../src/lib/tool-links.js";
 import type { Guide } from "../src/lib/guides.js";
 
 // openspec/changes/adsense-readiness F5 (ADS-060, AV-4): /herramientas
@@ -61,12 +63,12 @@ test("ADS-060 titles, descriptions and paths", () => {
 test("ADS-060 each calculator page: full explanation, canonical, JSON-LD and ad marker", () => {
   for (const tool of TOOL_PAGES) {
     const html = renderToolPageHtml(indexHtml, tool, []);
-    assert.match(html, new RegExp(`<title>${tool.title.replace(/[|()]/g, "\\$&")}</title>`));
+    assert.match(html, new RegExp(`<title>${tool.title.replace(/[|().$]/g, "\\$&")}</title>`));
     assert.match(html, new RegExp(`<link rel="canonical" href="https://buscotrabajo.co${tool.path}" />`));
     assert.match(html, /<meta name="description" content="[^"]{70,}"/);
     const body = appHtml(html);
     assert.ok(visibleWords(body) >= 800, `${tool.path}: ${visibleWords(body)} words in the raw HTML`);
-    assert.match(body, new RegExp(`<h1>${tool.heading}</h1>`));
+    assert.match(body, new RegExp(`<h1>${tool.heading.replace(/[.$]/g, "\\$&")}</h1>`));
     assert.match(body, /no se envía a BuscoTrabajo/, "privacy note in the raw HTML");
     assert.match(body, /no una asesoría legal/, "disclaimer in the raw HTML");
     assert.match(body, /data-tool-noscript/);
@@ -147,4 +149,27 @@ test("ADS-060 cross-links: guides point to the tools, tools to published guides 
   assert.match(appHtml(withGuides), /href="\/guias\/liquidacion-del-contrato"/);
   assert.match(withGuides, /window\.__SSR_GUIDE_LINKS__=/);
   assert.deepEqual(toolJsonLd(LIQUIDATION_TOOL, "https://buscotrabajo.co").citation, LIQUIDATION_TOOL.sources.map((key) => LABOR_SOURCES[key].url));
+});
+
+test("salario mínimo 2027: official figures, tables and discovery", () => {
+  const body = appHtml(renderToolPageHtml(indexHtml, MINIMUM_WAGE_TOOL, []));
+  for (const text of ["$1.927.746", "$294.254", "$2.222.000", "$2.067.780", "$64.258", "$9.180", "$11.475", "$16.065", "$3.855.492", "$1.111.000", "Decreto 1985", "Decreto 1986", "10,1 %", "18,13 %"]) {
+    assert.ok(body.includes(text), text);
+  }
+  assert.equal(body.match(/<table>/g)?.length, 4);
+  assert.ok(read("static/sitemap.xml").includes(`<loc>https://buscotrabajo.co${MINIMUM_WAGE_TOOL.path}</loc>`));
+  for (const tool of TOOL_PAGES) assert.ok(read("src/App.tsx").includes(`path="${tool.path}"`), tool.path);
+});
+
+test("tool links: real tools, Colombia only, same block in the server and in React", () => {
+  for (const link of JOB_TOOL_LINKS) {
+    assert.ok(TOOL_PAGES.some((tool) => tool.path === link.path), link.path);
+    assert.ok(renderToolLinksHtml("CO").includes(`href="${link.path}"`));
+  }
+  assert.equal(renderToolLinksHtml("VE"), "");
+  assert.equal(renderToolLinksHtml(undefined), "");
+  for (const file of ["src/sections/JobLanding.tsx", "src/sections/CategoryLanding.tsx"]) assert.match(read(file), /<ToolLinks country=/, file);
+  assert.equal(read("src/server.ts").match(/renderToolLinksHtml\(/g)?.length, 2);
+  const index = appHtml(renderGuidesIndexHtml(indexHtml, []));
+  for (const tool of TOOL_PAGES) assert.ok(index.includes(`href="${tool.path}"`), tool.path);
 });

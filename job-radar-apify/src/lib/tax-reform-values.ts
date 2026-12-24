@@ -2,9 +2,8 @@
 // force in 2026 against the 2027 reform. ONE place to update.
 //
 // When the pending norms are published:
-//  1. DIAN's final UVT resolution and the minimum-wage decree: change `uvt`
-//     and `minimumWage` in RULES_2027 and the sources in labor-values.ts
-//     (the decree replaces AGREED_WAGE_SOURCE below).
+//  1. DIAN's final UVT resolution: change `uvt` in RULES_2027 and its source
+//     in labor-values.ts. The 2027 minimum wage is official since 2026-12-23.
 //  2. The reform is signed: change REFORM_STATUS and swap the source from the
 //     conciliated text to the numbered law, re-reading every article below.
 //  3. If it is NOT promulgated by 2026-12-31, the income-tax rules cannot
@@ -13,7 +12,7 @@
 // Every figure was read in its source on 2026-12-22; article numbers and
 // quotes are in docs/REFORMA-TRIBUTARIA-2027-FUENTES.md.
 
-import { LABOR_VALUES } from "./labor-values.js";
+import { LABOR_VALUES, LABOR_VALUES_2027 } from "./labor-values.js";
 
 /** Rate for a contribution base; brackets are compared in whole pesos. */
 export interface RateBracket {
@@ -94,7 +93,7 @@ export const RULES_2026: SalaryTaxRules = {
 /** PROJECTED: conciliated text (arts. 25, 47 and 48), DIAN's draft UVT and the agreed minimum wage. */
 export const RULES_2027: SalaryTaxRules = {
   uvt: 55_673,
-  minimumWage: 1_927_746,
+  minimumWage: LABOR_VALUES_2027.minimumWage,
   healthEmployee: [
     { upTo: 3, inclusive: true, rate: 0.04 },
     { upTo: 4, inclusive: true, rate: 0.045 },
@@ -120,15 +119,6 @@ export const RULES_2027: SalaryTaxRules = {
     { fromUvt: 18_970, rate: 0.37, baseUvt: 5_934 },
     { fromUvt: 31_000, rate: 0.39, baseUvt: 10_385 }
   ]
-};
-
-/**
- * No government page states the agreed 2027 wage yet, so this source stays out
- * of LABOR_SOURCES (official pages only). Move it there once the decree exists.
- */
-export const AGREED_WAGE_SOURCE = {
-  label: "Salario mínimo 2027 acordado, resumen de PwC Colombia (fuente no oficial; falta el decreto)",
-  href: "https://www.pwc.com/co/es/pwc-insights/se-anuncia-acuerdo-sobre-el-incremento-del-salario-minimo-y-auxilio-de-transporte-para-2027.html"
 };
 
 export const REFORM_STATUS = {

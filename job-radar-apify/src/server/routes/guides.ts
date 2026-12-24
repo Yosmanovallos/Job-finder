@@ -36,7 +36,7 @@ import {
   type SsrGuideLinks
 } from "../../lib/guides.js";
 import type { SendBody } from "./agent-readiness.js";
-import { toolLinksForGuide } from "../../lib/tools-content.js";
+import { TOOL_PAGES, toolLinksForGuide } from "../../lib/tools-content.js";
 
 // /guias, /guias/:slug, /api/guias[/:slug] and /sitemap-guides.xml
 // (adsense-readiness F3, ADS-040). Kept out of server.ts's dashboard paths:
@@ -104,7 +104,10 @@ export function renderGuidesIndexHtml(indexHtml: string, guides: Guide[]): strin
     return `<li><a href="${guidePath(guide.meta.slug)}">${escapeHtml(guide.meta.titulo)}</a><p>${escapeHtml(guide.meta.descripcion)}</p>` +
       `<p>Actualizada el <time datetime="${date}">${formatSpanishDate(date)}</time></p></li>`;
   }).join("");
-  const appHtml = `<article data-guides-index><h1>${escapeHtml(GUIDES_INDEX_HEADING)}</h1>\n<p>${escapeHtml(GUIDES_INDEX_INTRO)}</p>\n<ul>${items}</ul></article>`;
+  const appHtml = `<article data-guides-index><h1>${escapeHtml(GUIDES_INDEX_HEADING)}</h1>\n<p>${escapeHtml(GUIDES_INDEX_INTRO)}</p>\n<ul>${items}</ul>` +
+    `<nav aria-label="Calculadoras" data-guides-tools><h2>Calculadoras y datos para trabajadores</h2><ul>` +
+    TOOL_PAGES.map((tool) => `<li><a href="${tool.path}">${escapeHtml(tool.name)}</a>: ${escapeHtml(tool.summary)}</li>`).join("") +
+    `</ul></nav></article>`;
   const html = withApp(indexHtml, content, appHtml);
   // A list of links is a navigation screen (PP-3): no ad marker here.
   return appendToHead(html,

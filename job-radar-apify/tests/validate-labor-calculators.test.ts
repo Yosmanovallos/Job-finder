@@ -5,6 +5,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   computeLiquidation,
+  computeMinimumWagePay,
+  computePrimaServicios,
   computeNetSalary,
   days360,
   parseIsoDate,
@@ -13,7 +15,7 @@ import {
   type LiquidationResult,
   type NetSalaryResult
 } from "../src/lib/labor-calculators.js";
-import { LABOR_SOURCES, LABOR_VALUES, LABOR_VALUES_YEAR } from "../src/lib/labor-values.js";
+import { LABOR_SOURCES, LABOR_VALUES, LABOR_VALUES_2027, LABOR_VALUES_YEAR } from "../src/lib/labor-values.js";
 
 // openspec/changes/adsense-readiness F5 (ADS-060). Every expected amount
 // below was worked out by hand from the formula written next to it, with
@@ -294,4 +296,44 @@ test("F5 privacidad: the calculators never send, store or log what people type",
       assert.ok(!source.includes(forbidden), `${file} must not use ${forbidden}`);
     }
   }
+});
+
+// 2027: Decretos 1985 and 1986 de 2026, both read on 2026-12-24.
+test("2027 values: minimum wage, transport allowance and net salary by hand", () => {
+  assert.equal(LABOR_VALUES_2027.minimumWage, 1_927_746);
+  assert.equal(LABOR_VALUES_2027.transportAllowance, 294_254);
+  // 1.927.746 × 4 % = 77.109,84 → 77.110, twice; + 294.254
+  const net = ok(computeNetSalary({ salary: 1_927_746, salaryType: "ordinario", transportAllowance: true, year: 2027 }));
+  assert.deepEqual([net.health, net.pension, net.transport, net.net], [77_110, 77_110, 294_254, 2_067_780]);
+  // 3.600.000 is over two 2026 wages (3.501.810) and under two 2027 wages (3.855.492).
+  const pay = { salary: 3_600_000, salaryType: "ordinario", transportAllowance: true } as const;
+  assert.equal(ok(computeNetSalary(pay)).transport, 0);
+  assert.equal(ok(computeNetSalary({ ...pay, year: 2027 })).transport, 294_254);
+});
+
+test("2027 net salary stops at 3 minimum wages: above it depends on an unsigned law", () => {
+  const at = (salary: number) => computeNetSalary({ salary, salaryType: "ordinario", transportAllowance: false, year: 2027 });
+  assert.ok(!("error" in at(3 * 1_927_746)));
+  const above = at(3 * 1_927_746 + 1);
+  assert.ok("error" in above && /reforma tributaria/.test(above.error));
+  assert.ok("error" in at(1_750_905), "the 2026 minimum is not a legal 2027 full-time salary");
+});
+
+test("2027 liquidation and prima use the year of the end date; other years are refused", () => {
+  const year = ok(computeLiquidation({ ...base, salary: 1_927_746, startDate: "2027-01-01", endDate: "2027-12-31" }));
+  // base 2.222.000: prima 180/360, cesantías 360/360, 12 %, vacations 15 days of 64.258,2
+  assert.deepEqual(["prima", "cesantias", "intereses", "vacaciones"].map((key) => amount(year, key)), [1_111_000, 2_222_000, 266_640, 963_873]);
+  assert.ok("error" in computeLiquidation({ ...base, endDate: "2028-01-15" }));
+  assert.ok("error" in computeLiquidation({ ...base, startDate: "2025-01-01", endDate: "2025-06-30" }));
+  const prima = computePrimaServicios({ salary: 1_927_746, salaryType: "ordinario", transportAllowance: true, daysWorked: 180, year: 2027 });
+  assert.ok(!("error" in prima));
+  assert.equal(prima.amount, 1_111_000);
+});
+
+test("minimum wage pay: full month, part of a month and bad days", () => {
+  const half = computeMinimumWagePay({ days: 15, transportAllowance: true, year: 2027 });
+  assert.ok(!("error" in half));
+  // 963.873 + 147.127 − 38.555 − 38.555
+  assert.deepEqual([half.salary, half.transport, half.health, half.pension, half.net], [963_873, 147_127, 38_555, 38_555, 1_033_890]);
+  for (const days of [0, 31, 1.5, Number.NaN]) assert.ok("error" in computeMinimumWagePay({ days, transportAllowance: true, year: 2027 }), String(days));
 });

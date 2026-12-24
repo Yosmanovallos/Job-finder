@@ -1,0 +1,9 @@
+- [x] Leer los decretos 1985 y 1986 en la Presidencia (2026-12-24)
+- [x] Valores por año y casos resueltos a mano
+- [x] Página del salario mínimo 2027 y tablas por sueldo
+- [x] Enlaces internos en HTML del servidor y en React
+- [x] Tipos, build, pruebas y revisión a 1280 y 375 px
+- [ ] Aprobación del dueño y despliegue
+- [ ] `seo-drift` contra producción, IndexNow y solicitud de indexación
+- [ ] Leer Search Console cuatro semanas después
+- [ ] Revisar textos cuando haya sanción de la reforma y UVT definitiva
