@@ -1,5 +1,11 @@
 # Backlog — job-radar-apify
 
+> **Documento histórico.** Último cambio de contenido: 2026-07-26. Se conserva como
+> registro; puede no describir el sitio actual y nada de aquí es un pendiente
+> vigente sin comprobarlo antes en el código. Estado actual:
+> `PROD-IMPROVEMENTS-PLAN.md` y `../openspec/`. Cómo probar: guía `verify`
+> (`.claude/skills/verify/SKILL.md`, en la raíz del repo).
+
 Pendientes detectados durante el trabajo de auth/cuenta que no bloquean la
 fase en curso, pero hay que retomar antes de depender de ellos en producción.
 
