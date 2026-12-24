@@ -20,7 +20,7 @@ propios. Sus tres ejemplos dan las mismas cifras que nuestro cálculo.
 | Tabla de renta 2027 | tramo nuevo del 9 % entre 720 y 1.090 UVT | Texto conciliado, art. 48 |
 | Contratantes pagan los aportes de contratistas | desde el 2027-04-01 | Texto conciliado, art. 161 |
 | UVT | 52.374 (2026); 55.673 (2027, **proyecto**) | Resolución DIAN 238 de 2025; proyecto del 2026-11-25 |
-| Salario mínimo 2027 | 1.927.746, **acordado, sin decreto** | PwC Colombia y prensa; reemplazar por el decreto |
+| Salario mínimo 2027 | 1.927.746 | Decreto 1985 del 2026-12-23, leído el 2026-12-24 |
 | Fondo de solidaridad desde abril de 2027 | 1,5 / 1,8 / 2,5 / 2,8 / 3 % | Ley 2381 de 2024, art. 20; Sentencia C-264 de 2026 |
 | Base de independientes | 40 % del contrato, sin IVA; 25 % exento también aplica | Ley 2277 de 2022, art. 89; ET art. 206 par. 5 |
 | Tope de la base | 25 SMMLV, también en salud | Decreto 1833 de 2016, art. 2.2.3.1.7 |
@@ -41,7 +41,7 @@ propios. Sus tres ejemplos dan las mismas cifras que nuestro cálculo.
 
 ## Qué actualizar
 
-1. Resolución definitiva de la UVT 2027 y decreto del salario mínimo.
+1. Resolución definitiva de la UVT 2027.
 2. Sanción: número de la ley, `REFORM_STATUS` y relectura de los artículos.
 3. Si no se publica antes del 2026-12-31, la renta de 2027 sigue con las reglas
    de hoy: cambiar `RULES_2027` y los textos.

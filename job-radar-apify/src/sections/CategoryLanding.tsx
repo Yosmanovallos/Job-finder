@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import RelatedGuides from "../components/RelatedGuides.js";
+import ToolLinks from "../components/ToolLinks.js";
 import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { CategoryJobRow } from "../components/CategoryJobRow.js";
 import { ContentCta } from "../components/ContentPage.js";
@@ -536,6 +537,7 @@ export default function CategoryLanding() {
             </nav>
           )}
           <RelatedGuides className="max-w-[1240px] w-full mx-auto px-4 md:px-6 pb-8 md:pb-12" />
+          <ToolLinks country={category?.country} className="max-w-[1240px] w-full mx-auto px-4 md:px-6 pb-8 md:pb-12" />
           <ContentCta to={dashboardPath} />
         </>
       )}

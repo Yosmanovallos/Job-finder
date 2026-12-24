@@ -5,7 +5,7 @@
 import type { PublicContent } from "./agent-readiness.js";
 import { LABOR_SOURCES, formatPesos, type LaborSourceKey } from "./labor-values.js";
 import { compareReform, incomeTaxStartsAt, type ReformComparison, type WorkerType } from "./tax-reform-calculator.js";
-import { AGREED_WAGE_SOURCE, REFORM_STATUS, RULES_2026, RULES_2027, type RateBracket } from "./tax-reform-values.js";
+import { REFORM_STATUS, RULES_2026, RULES_2027, type RateBracket } from "./tax-reform-values.js";
 import type { ToolPage } from "./tools-content.js";
 
 const P = formatPesos;
@@ -47,7 +47,7 @@ function healthRows(brackets: readonly RateBracket[], independent: readonly Rate
 }
 
 const SOURCE_KEYS: LaborSourceKey[] = [
-  "reformText", "reformApproval", "uvt2026", "uvt2027Draft", "minimumWage", "incomeTaxTable", "taxCode",
+  "reformText", "reformApproval", "uvt2026", "uvt2027Draft", "minimumWage", "minimumWage2027", "incomeTaxTable", "taxCode",
   "health", "pensionRate", "pension", "contributionCap", "independentBase", "pensionReform", "pensionReformDate", "laborCode", "constitution338"
 ];
 
@@ -98,7 +98,7 @@ const sections: PublicContent["sections"] = [
     paragraphs: [
       REFORM_STATUS.long,
       "Si se publica después del 31 de diciembre de 2026, los cambios en el impuesto de renta no podrían aplicarse a 2027, sino desde 2028: la Constitución (art. 338) no deja cambiar un impuesto anual cuando el año ya empezó.",
-      `Tampoco son definitivos la UVT de ${P(RULES_2027.uvt)}, que viene de un proyecto de la DIAN, ni el salario mínimo de ${P(RULES_2027.minimumWage)}, acordado pero todavía sin decreto. Actualizaremos la calculadora cuando salgan las normas.`
+      `Tampoco es definitiva la UVT de ${P(RULES_2027.uvt)}, que viene de un proyecto de la DIAN. El salario mínimo de ${P(RULES_2027.minimumWage)} sí es oficial: lo fijó el Decreto 1985 del 23 de diciembre de 2026. Actualizaremos la calculadora cuando salgan las otras normas.`
     ]
   },
   {
@@ -132,11 +132,8 @@ const sections: PublicContent["sections"] = [
   },
   {
     heading: SOURCES_HEADING,
-    paragraphs: [`Leímos cada tarifa y cada tope en la norma o en el texto publicado, el ${REFORM_STATUS.reviewedOn}. El único dato de una fuente privada es el salario mínimo de 2027, porque el decreto aún no se publica.`],
-    links: [
-      ...SOURCE_KEYS.map((key) => ({ label: LABOR_SOURCES[key].label, href: LABOR_SOURCES[key].url })),
-      AGREED_WAGE_SOURCE
-    ]
+    paragraphs: [`Leímos cada tarifa y cada tope en la norma o en el texto publicado, el ${REFORM_STATUS.reviewedOn}. El decreto del salario mínimo de 2027 lo leímos el 24 de diciembre de 2026.`],
+    links: SOURCE_KEYS.map((key) => ({ label: LABOR_SOURCES[key].label, href: LABOR_SOURCES[key].url }))
   }
 ];
 

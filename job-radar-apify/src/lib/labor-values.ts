@@ -3,10 +3,10 @@
 // in an official .gov.co page on the date shown; the verbatim quotes are in
 // openspec/changes/adsense-readiness/f5-fuentes-calculadoras.md.
 //
-// Yearly update (each January): replace the 2026 decrees with the new
-// ones, change LABOR_VALUES_YEAR and the figures, re-read every source and
-// update `consulted`. Until that is done the calculators refuse dates
-// outside LABOR_VALUES_YEAR instead of applying last year's values.
+// Yearly update: once the new decrees are published, add the year to
+// LABOR_VALUES_BY_YEAR with its sources and re-read the other norms. The
+// calculators refuse any year that is not there instead of applying another
+// year's values. LABOR_VALUES stays the default year (2026).
 
 export interface OfficialSource {
   label: string;
@@ -18,6 +18,7 @@ export interface OfficialSource {
 export const LABOR_VALUES_YEAR = 2026;
 const CONSULTED = "2026-11-18";
 const REFORM_CONSULTED = "2026-12-22";
+const DECREES_2027_CONSULTED = "2026-12-24";
 
 export const LABOR_VALUES = {
   /** Salario mínimo legal mensual vigente 2026, in pesos. */
@@ -45,6 +46,28 @@ export const LABOR_VALUES = {
   daysPerYear: 360
 } as const;
 
+export type LaborYear = 2026 | 2027;
+export type LaborValues = { readonly [K in keyof typeof LABOR_VALUES]: number };
+
+/** Decretos 1985 y 1986 de 2026, in force from 2027-01-01. The other rules do not change with the year. */
+export const LABOR_VALUES_2027: LaborValues = { ...LABOR_VALUES, minimumWage: 1_927_746, transportAllowance: 294_254 };
+
+export const LABOR_VALUES_BY_YEAR: Record<LaborYear, LaborValues> = { 2026: LABOR_VALUES, 2027: LABOR_VALUES_2027 };
+
+/**
+ * Up to 3 minimum wages the 2027 payroll deductions are the same with or
+ * without the tax reform (health stays at 4 %). Above that they depend on a
+ * law still waiting for signature: only the reform calculator covers it.
+ */
+export const NET_SALARY_2027_MAX_WAGES = 3;
+
+/** 42 hours a week over 6 days × 30: the usual payroll criterion, not a figure set by law. */
+export const MONTHLY_HOURS = 210;
+
+export function isLaborYear(year: number): year is LaborYear {
+  return year === 2026 || year === 2027;
+}
+
 export const LABOR_SOURCES = {
   minimumWage: {
     label: "Decreto 1469 de 2025 (salario mínimo 2026), normograma del Ministerio TIC",
@@ -60,6 +83,21 @@ export const LABOR_SOURCES = {
     label: "Decreto 1470 de 2025 (auxilio de transporte 2026), normograma del Ministerio TIC",
     url: "https://normograma.mintic.gov.co/mintic/compilacion/docs/decreto_1470_2025.htm",
     consulted: CONSULTED
+  },
+  minimumWage2027: {
+    label: "Decreto 1985 de 2026 (salario mínimo 2027), Presidencia de la República",
+    url: "https://dapre.presidencia.gov.co/normativa/normativa/DECRETO%20No.%201985%20DEL%2023%20DE%20DICIEMBRE%20DE%202026.pdf",
+    consulted: DECREES_2027_CONSULTED
+  },
+  transportAllowance2027: {
+    label: "Decreto 1986 de 2026 (auxilio de transporte 2027), Presidencia de la República",
+    url: "https://dapre.presidencia.gov.co/normativa/normativa/DECRETO%20No.%201986%20DEL%2023%20DE%20DICIEMBRE%20DE%202026.pdf",
+    consulted: DECREES_2027_CONSULTED
+  },
+  hoursAndSurcharges: {
+    label: "Código Sustantivo del Trabajo (arts. 161, 168 y 179: jornada, horas extra y recargos), normograma de Colpensiones",
+    url: "https://normativa.colpensiones.gov.co/colpensiones/compilacion/docs/codigo_sustantivo_trabajo.htm",
+    consulted: "2026-12-11"
   },
   laborCode: {
     label: "Código Sustantivo del Trabajo (arts. 64, 132, 186, 189, 249 y 306), Gestor Normativo de Función Pública",

@@ -1,6 +1,6 @@
 # Proposal: `weekly-newsletter`
 
-- **Estado:** implementado en `codex/weekly-newsletter`, sin desplegar.
+- **Estado:** implementado en `codex/weekly-newsletter`, desplegado el 2026-12-23 (PR #214).
 
 ## Por qué
 

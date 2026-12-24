@@ -9,10 +9,11 @@ import {
   computePrimaServicios,
   nextColombiaHoliday,
   type ContractType,
+  parseIsoDate,
   type SalaryType,
   type Termination
 } from "../lib/labor-calculators.js";
-import { COLOMBIA_HOLIDAYS_2027, LABOR_SOURCES, LABOR_VALUES, LABOR_VALUES_YEAR, formatPesos } from "../lib/labor-values.js";
+import { COLOMBIA_HOLIDAYS_2027, LABOR_SOURCES, LABOR_VALUES, LABOR_VALUES_BY_YEAR, LABOR_VALUES_YEAR, formatPesos, isLaborYear, type LaborYear } from "../lib/labor-values.js";
 import {
   HOLIDAYS_2027_TOOL,
   LIQUIDATION_TOOL,
@@ -29,7 +30,7 @@ import {
 // (tools-content.ts). The numbers live only in this component's state:
 // nothing is sent, stored, logged or put in the URL.
 
-const inputClass =
+export const inputClass =
   "mt-1.5 block w-full rounded-xl border-2 border-foreground bg-white px-3.5 py-3 text-[16px] text-foreground focus:outline-none focus:ring-4 focus:ring-primary/30";
 const labelClass = "block text-[14px] md:text-[15px] font-semibold text-foreground";
 const hintClass = "mt-1 text-[13px] leading-snug text-[#5b605c]";
@@ -96,7 +97,29 @@ export function Choice<T extends string>({ legend, value, options, onChange }: {
   );
 }
 
-function Checkbox({ checked, onChange, label, hint }: { checked: boolean; onChange: (value: boolean) => void; label: string; hint?: string }) {
+export function YearChoice({ value, onChange }: { value: LaborYear; onChange: (value: LaborYear) => void }) {
+  return (
+    <Choice
+      legend="Año"
+      value={value === 2027 ? "2027" : "2026"}
+      onChange={(next) => onChange(next === "2027" ? 2027 : 2026)}
+      options={[{ value: "2027", label: "2027" }, { value: "2026", label: "2026" }]}
+    />
+  );
+}
+
+/** Year and salary together: a salary left at one year's minimum follows the year. */
+function useYearAndSalary() {
+  const [year, setYearState] = useState<LaborYear>(2027);
+  const [salary, setSalary] = useState(formatTyped(String(LABOR_VALUES_BY_YEAR[2027].minimumWage)));
+  const setYear = (next: LaborYear) => {
+    if (parsePesos(salary) === LABOR_VALUES_BY_YEAR[year].minimumWage) setSalary(formatTyped(String(LABOR_VALUES_BY_YEAR[next].minimumWage)));
+    setYearState(next);
+  };
+  return { year, setYear, salary, setSalary };
+}
+
+export function Checkbox({ checked, onChange, label, hint }: { checked: boolean; onChange: (value: boolean) => void; label: string; hint?: string }) {
   const id = useId();
   return (
     <div className="flex items-start gap-3">
@@ -111,7 +134,7 @@ function Checkbox({ checked, onChange, label, hint }: { checked: boolean; onChan
   );
 }
 
-function ResultRow({ label, amount, formula, emphasis = false, negative = false }: { label: string; amount: number; formula?: string; emphasis?: boolean; negative?: boolean }) {
+export function ResultRow({ label, amount, formula, emphasis = false, negative = false }: { label: string; amount: number; formula?: string; emphasis?: boolean; negative?: boolean }) {
   return (
     <div className={`py-3 ${emphasis ? "" : "border-b border-foreground/15"}`}>
       <div className="flex items-baseline justify-between gap-3">
@@ -126,17 +149,17 @@ function ResultRow({ label, amount, formula, emphasis = false, negative = false 
   );
 }
 
-function ResultPanel({ children, error }: { children?: ReactNode; error?: string }) {
+export function ResultPanel({ children, error, year = LABOR_VALUES_YEAR }: { children?: ReactNode; error?: string; year?: LaborYear }) {
   return (
     <div aria-live="polite" className="ink-card-sm rounded-2xl bg-[#eef7f2] p-5 md:p-7">
-      <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#16704f]">Resultado estimado · valores {LABOR_VALUES_YEAR}</p>
+      <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#16704f]">Resultado estimado · valores {year}</p>
       {error ? <p className="mt-3 text-[15px] leading-relaxed text-[#7a2e12]">{error}</p> : children}
       <p className="mt-4 text-[13px] leading-snug text-[#5b605c]">{TOOLS_PRIVACY_NOTE}</p>
     </div>
   );
 }
 
-function SourceNote({ keys }: { keys: Array<keyof typeof LABOR_SOURCES> }) {
+export function SourceNote({ keys, year = LABOR_VALUES_YEAR }: { keys: Array<keyof typeof LABOR_SOURCES>; year?: LaborYear }) {
   return (
     <p className="mt-3 text-[13px] leading-snug text-[#3d413e]">
       Norma aplicada:{" "}
@@ -148,10 +171,15 @@ function SourceNote({ keys }: { keys: Array<keyof typeof LABOR_SOURCES> }) {
           </a>
         </span>
       ))}
-      . Salario mínimo {formatPesos(LABOR_VALUES.minimumWage)} y auxilio de transporte {formatPesos(LABOR_VALUES.transportAllowance)}, vigentes en {LABOR_VALUES_YEAR}.
+      . Salario mínimo {formatPesos(LABOR_VALUES_BY_YEAR[year].minimumWage)} y auxilio de transporte {formatPesos(LABOR_VALUES_BY_YEAR[year].transportAllowance)}, vigentes en {year}.
     </p>
   );
 }
+
+const YEAR_SOURCES: Record<LaborYear, Array<keyof typeof LABOR_SOURCES>> = {
+  2026: ["minimumWage", "transportAllowance"],
+  2027: ["minimumWage2027", "transportAllowance2027"]
+};
 
 function LiquidationCalculator() {
   const [salary, setSalary] = useState(formatTyped(String(LABOR_VALUES.minimumWage)));
@@ -164,6 +192,14 @@ function LiquidationCalculator() {
   const [remainingObra, setRemainingObra] = useState("0");
   const [termination, setTermination] = useState<Termination>("renuncia");
   const [taken, setTaken] = useState("0");
+  const endYear = parseIsoDate(endDate)?.y ?? LABOR_VALUES_YEAR;
+  const year: LaborYear = isLaborYear(endYear) ? endYear : LABOR_VALUES_YEAR;
+  // A salary left at one year's minimum follows the year of the end date.
+  const changeEndDate = (value: string) => {
+    const next = parseIsoDate(value)?.y ?? 0;
+    if (isLaborYear(next) && parsePesos(salary) === LABOR_VALUES_BY_YEAR[year].minimumWage) setSalary(formatTyped(String(LABOR_VALUES_BY_YEAR[next].minimumWage)));
+    setEndDate(value);
+  };
 
   const result = useMemo(
     () =>
@@ -201,7 +237,7 @@ function LiquidationCalculator() {
             checked={transport}
             onChange={setTransport}
             label="Recibo auxilio de transporte"
-            hint={`Solo aplica si ganas hasta ${formatPesos(2 * LABOR_VALUES.minimumWage)}. Desmárcalo si haces teletrabajo o el empleador te da el transporte.`}
+            hint={`Solo aplica si ganas hasta ${formatPesos(2 * LABOR_VALUES_BY_YEAR[year].minimumWage)}. Desmárcalo si haces teletrabajo o el empleador te da el transporte.`}
           />
         ) : null}
         <Choice
@@ -219,8 +255,8 @@ function LiquidationCalculator() {
         />
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="Fecha de inicio">{(id) => <input id={id} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className={inputClass} />}</Field>
-          <Field label="Fecha de terminación" hint={`Debe estar en ${LABOR_VALUES_YEAR}.`}>
-            {(id) => <input id={id} type="date" value={endDate} min={`${LABOR_VALUES_YEAR}-01-01`} max={`${LABOR_VALUES_YEAR}-12-31`} onChange={(event) => setEndDate(event.target.value)} className={inputClass} />}
+          <Field label="Fecha de terminación" hint="En 2026 o 2027. Usamos los valores de ese año.">
+            {(id) => <input id={id} type="date" value={endDate} min={`${LABOR_VALUES_YEAR}-01-01`} max="2027-12-31" onChange={(event) => changeEndDate(event.target.value)} className={inputClass} />}
           </Field>
         </div>
         <Choice legend="¿Cómo terminó el contrato?" value={termination} onChange={setTermination} options={terminationOptions} />
@@ -239,7 +275,7 @@ function LiquidationCalculator() {
         </Field>
       </form>
 
-      <ResultPanel error={"error" in result ? result.error : undefined}>
+      <ResultPanel year={year} error={"error" in result ? result.error : undefined}>
         {"error" in result ? null : (
           <>
             <p className="mt-2 text-[14px] text-[#3d413e]">
@@ -263,7 +299,7 @@ function LiquidationCalculator() {
               </ul>
             ) : null}
             <p className="mt-3 text-[13px] leading-snug text-[#3d413e]">Suma también el salario de los días trabajados que aún no te hayan pagado.</p>
-            <SourceNote keys={["laborCode", "severanceInterest", "proportionalVacation", "minimumWage", "transportAllowance"]} />
+            <SourceNote year={year} keys={["laborCode", "severanceInterest", "proportionalVacation", ...YEAR_SOURCES[year]]} />
           </>
         )}
       </ResultPanel>
@@ -272,14 +308,15 @@ function LiquidationCalculator() {
 }
 
 function NetSalaryCalculator() {
-  const [salary, setSalary] = useState(formatTyped(String(LABOR_VALUES.minimumWage)));
+  const { year, setYear, salary, setSalary } = useYearAndSalary();
   const [salaryType, setSalaryType] = useState<SalaryType>("ordinario");
   const [transport, setTransport] = useState(true);
-  const result = useMemo(() => computeNetSalary({ salary: parsePesos(salary), salaryType, transportAllowance: transport }), [salary, salaryType, transport]);
+  const result = useMemo(() => computeNetSalary({ salary: parsePesos(salary), salaryType, transportAllowance: transport, year }), [salary, salaryType, transport, year]);
 
   return (
     <div className="grid grid-cols-1 gap-6 md:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <form className="ink-card-sm md:ink-card rounded-2xl md:rounded-3xl bg-white p-5 md:p-8 space-y-5" onSubmit={(event) => event.preventDefault()} aria-label="Datos del salario">
+        <YearChoice value={year} onChange={setYear} />
         <Field label="Salario mensual" hint="Lo que dice tu contrato, sin auxilio de transporte.">
           {(id) => <MoneyInput id={id} value={salary} onChange={setSalary} />}
         </Field>
@@ -289,11 +326,11 @@ function NetSalaryCalculator() {
             checked={transport}
             onChange={setTransport}
             label="Recibo auxilio de transporte"
-            hint={`Solo aplica si ganas hasta ${formatPesos(2 * LABOR_VALUES.minimumWage)}. Desmárcalo si haces teletrabajo o el empleador te da el transporte.`}
+            hint={`Solo aplica si ganas hasta ${formatPesos(2 * LABOR_VALUES_BY_YEAR[year].minimumWage)}. Desmárcalo si haces teletrabajo o el empleador te da el transporte.`}
           />
         ) : null}
       </form>
-      <ResultPanel error={"error" in result ? result.error : undefined}>
+      <ResultPanel year={year} error={"error" in result ? result.error : undefined}>
         {"error" in result ? null : (
           <>
             <p className="mt-2 text-[14px] text-[#3d413e]">
@@ -312,7 +349,7 @@ function NetSalaryCalculator() {
               <ResultRow label="Neto antes de retención en la fuente" amount={result.net} emphasis />
             </dl>
             <p className="mt-2 text-[13px] leading-snug text-[#3d413e]">No incluye la retención en la fuente ni descuentos como libranzas o aportes voluntarios.</p>
-            <SourceNote keys={["health", "pensionRate", "pension", "minimumWage", "transportAllowance"]} />
+            <SourceNote year={year} keys={["health", "pensionRate", "pension", ...YEAR_SOURCES[year]]} />
           </>
         )}
       </ResultPanel>
@@ -334,7 +371,7 @@ const MONTH_LABELS: ReadonlyArray<{ value: number; label: string }> = [
 ];
 
 function PrimaServiciosCalculator() {
-  const [salary, setSalary] = useState(formatTyped(String(LABOR_VALUES.minimumWage)));
+  const { year, setYear, salary, setSalary } = useYearAndSalary();
   const [salaryType, setSalaryType] = useState<SalaryType>("ordinario");
   const [transport, setTransport] = useState(true);
   const [daysWorked, setDaysWorked] = useState("180");
@@ -345,14 +382,16 @@ function PrimaServiciosCalculator() {
         salary: parsePesos(salary),
         salaryType,
         transportAllowance: transport,
-        daysWorked: daysWorked.trim() === "" ? 0 : Number(daysWorked)
+        daysWorked: daysWorked.trim() === "" ? 0 : Number(daysWorked),
+        year
       }),
-    [salary, salaryType, transport, daysWorked]
+    [salary, salaryType, transport, daysWorked, year]
   );
 
   return (
     <div className="grid grid-cols-1 gap-6 md:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <form className="ink-card-sm md:ink-card rounded-2xl md:rounded-3xl bg-white p-5 md:p-8 space-y-5" onSubmit={(event) => event.preventDefault()} aria-label="Datos de la prima de servicios">
+        <YearChoice value={year} onChange={setYear} />
         <Field label="Salario mensual" hint="El salario base mensual, sin auxilio de transporte.">
           {(id) => <MoneyInput id={id} value={salary} onChange={setSalary} />}
         </Field>
@@ -362,7 +401,7 @@ function PrimaServiciosCalculator() {
             checked={transport}
             onChange={setTransport}
             label="Recibo auxilio de transporte"
-            hint={`Solo aplica si ganas hasta ${formatPesos(2 * LABOR_VALUES.minimumWage)}. Desmárcalo si haces teletrabajo o el empleador te da el transporte.`}
+            hint={`Solo aplica si ganas hasta ${formatPesos(2 * LABOR_VALUES_BY_YEAR[year].minimumWage)}. Desmárcalo si haces teletrabajo o el empleador te da el transporte.`}
           />
         ) : null}
         <Field label="Días trabajados en el semestre" hint="Semestre completo = 180 días (6 meses de 30 días, CST art. 306).">
@@ -380,7 +419,7 @@ function PrimaServiciosCalculator() {
           )}
         </Field>
       </form>
-      <ResultPanel error={"error" in result ? result.error : undefined}>
+      <ResultPanel year={year} error={"error" in result ? result.error : undefined}>
         {"error" in result ? null : (
           <>
             <p className="mt-2 text-[14px] text-[#3d413e]">
@@ -392,7 +431,7 @@ function PrimaServiciosCalculator() {
               <ResultRow label="Prima de servicios estimada" amount={result.amount} formula={result.formula} emphasis />
             </dl>
             <p className="mt-2 text-[13px] leading-snug text-[#3d413e]">Se paga sin descuentos de salud ni pensión, a más tardar el 30 de junio y el 20 de diciembre.</p>
-            <SourceNote keys={["laborCode", "laborReform", "minimumWage", "transportAllowance"]} />
+            <SourceNote year={year} keys={["laborCode", "laborReform", ...YEAR_SOURCES[year]]} />
           </>
         )}
       </ResultPanel>
