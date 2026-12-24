@@ -3,8 +3,10 @@
 - [x] Tubería: plan, escritura completa, verificación y reparación
 - [x] Alternativa de una sola llamada
 - [x] Puente local con tope de gasto
-- [ ] Medir en los pares de ajuste y corregir
-- [ ] Medir una vez en los pares reservados
-- [ ] Lectura de PDF y DOCX de los CV finales
-- [ ] Lectura humana de los CV reservados
-- [ ] Página privada y decisión del dueño
+- [x] Medir en los pares de ajuste y corregir
+- [x] Medir una vez en los pares reservados
+- [x] Lectura de PDF y DOCX de los CV finales
+- [x] Lectura humana de los CV reservados
+- [x] Página privada
+- [ ] Cero datos sin respaldo en pares reservados (no se cumplió)
+- [ ] Decisión del dueño

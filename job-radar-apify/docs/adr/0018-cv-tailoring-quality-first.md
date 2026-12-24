@@ -31,6 +31,33 @@ de versión y modelo queda pendiente de su aprobación.
 7. No se promete pasar filtros automáticos de selección en ningún texto.
 8. No se descargan páginas de LinkedIn.
 
+## Resultado de la Fase 1 (2026-12-24)
+
+Diez pares reservados, una sola corrida, con los prompts congelados en `c776b5f`.
+«Dato sin respaldo» es un hecho inventado, cambiado o movido de lugar, contado
+a mano por un solo lector.
+
+| | Actual | Plan + CV (flash) | Un solo paso (flash) | Plan + CV (plus) |
+|---|---|---|---|---|
+| Casi iguales al original | 4/10 | 0/10 | 0/10 | 0/10 |
+| Términos respaldados | 62/66 | 65/66 | 66/66 | 66/66 |
+| Datos valiosos conservados | 65/72 | 71/72 | 71/72 | 71/72 |
+| CV con datos sin respaldo | 3/10 (3) | 6/10 (15) | 8/10 (10) | 5/10 (8) |
+| Encaje bien juzgado | no lo da | 8/10 | 10/10 | 8/10 |
+| Segundos, p50 / máx | 12 / 17 | 40 / 53 | 37 / 45 | 52 / 73 |
+
+- **El criterio de cero datos inventados no se cumple en ninguna variante.** No
+  se elige versión ni modelo, y la Fase 2 no empieza por este resultado.
+- El juez automático prefirió la nueva 9 a 0, con 1 empate, también sin contacto
+  ni fechas. Prefirió CV con datos sin respaldo: no sirve como prueba de verdad.
+- Causas: palabras de la vacante que pasan al CV, datos movidos entre empleos o
+  desde la lista de habilidades, ciudad de residencia usada como la del empleo,
+  y años o frecuencias mal resumidos.
+- Los pares H01–H10 quedan gastados. Otra ronda necesita pares nuevos.
+- El teléfono inventado del banco (`300 000 00 xx`) no lo reconoce la versión
+  actual; uno real sí. No se cuenta como fallo suyo.
+- `qwen3.8-max` y `qwen3.7-max` no están habilitados en la cuenta: sin probar.
+
 ## Consecuencias
 
 - El código de las ramas viejas no se fusiona. Se rescatan piezas sueltas.

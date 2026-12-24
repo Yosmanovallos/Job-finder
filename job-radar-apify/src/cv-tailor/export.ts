@@ -54,6 +54,9 @@ export function plainText(cv: TailoredCv): string {
 const FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
 const escape = (v: string) => v.replace(FORBIDDEN, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+// «S7-1200» partido en el guion se lee «S71200» en algunos lectores de PDF.
+const unbroken = (html: string) => html.replace(/(?<![\w-])[\w.]{1,12}-\d[\w.-]{0,12}/g, '<span class="k">$&</span>');
+
 export function cvHtml(cv: TailoredCv): string {
   const body: string[] = [];
   let open = false;
@@ -65,15 +68,15 @@ export function cvHtml(cv: TailoredCv): string {
     if (b.kind === "bullet") {
       if (!open) body.push("<ul>");
       open = true;
-      body.push(`<li>${escape(b.text)}</li>`);
+      body.push(`<li>${unbroken(escape(b.text))}</li>`);
     } else if (b.kind === "entry") body.push(`<p class="entry"><strong>${escape(b.text)}</strong>${b.rest ? `, ${escape(b.rest)}` : ""}</p>`);
-    else body.push(`<${{ name: "h1", section: "h2" }[b.kind as string] ?? "p"} class="${b.kind}">${escape(b.text)}</${{ name: "h1", section: "h2" }[b.kind as string] ?? "p"}>`);
+    else body.push(`<${{ name: "h1", section: "h2" }[b.kind as string] ?? "p"} class="${b.kind}">${unbroken(escape(b.text))}</${{ name: "h1", section: "h2" }[b.kind as string] ?? "p"}>`);
   }
   if (open) body.push("</ul>");
   return `<!doctype html><html lang="${cv.lang}"><head><meta charset="utf-8"><title>${escape(cv.name)}</title><style>
 @page{size:A4;margin:16mm 17mm}body{font:10.5pt/1.42 Arial,Helvetica,sans-serif;color:#111;margin:0}h1{font-size:19pt;margin:0 0 2pt}p{margin:0 0 3pt}
 .headline{font-size:11.5pt}.contact,.meta{color:#444;font-size:9.5pt}h2{font-size:11pt;margin:12pt 0 5pt;border-bottom:1px solid #888;padding-bottom:2pt;break-after:avoid}
-.entry{margin-top:7pt;break-after:avoid}ul{margin:2pt 0 4pt;padding-left:14pt}li{margin:0 0 2.5pt;break-inside:avoid}</style></head><body>${body.join("\n")}</body></html>`;
+.entry{margin-top:7pt;break-after:avoid}ul{margin:2pt 0 4pt;padding-left:14pt}.k{white-space:nowrap}li{margin:0 0 2.5pt;break-inside:avoid}</style></head><body>${body.join("\n")}</body></html>`;
 }
 
 function docParagraph(b: Block): string {

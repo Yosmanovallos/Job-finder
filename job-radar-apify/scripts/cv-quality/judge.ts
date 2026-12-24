@@ -22,6 +22,9 @@ JSON: {"winner":"1|2|empate","reason":"una frase","invented1":[],"invented2":[]}
 const split = arg("split", "dev");
 const [a, b] = [arg("a"), arg("b")];
 const model = arg("model", "qwen3.7-plus");
+// --strip quita contacto y fechas a las DOS versiones: así no deciden el voto.
+const strip = process.argv.includes("--strip");
+const shown = (cv: any) => plainText(strip ? { ...cv, contact: [], experience: cv.experience.map((e: any) => ({ ...e, dates: "" })), education: cv.education.map((e: any) => ({ ...e, date: "" })), credentials: cv.credentials.map((c: any) => ({ ...c, date: "" })) } : cv);
 const client = new ModelClient(cachedTransport(), 2);
 const tally = { a: 0, b: 0, empate: 0, desacuerdo: 0 };
 const lines: object[] = [];
@@ -36,7 +39,7 @@ await pool(split === "held" ? HELD_PAIRS : DEV_PAIRS, 4, async (pair) => {
   const vote = async (first: any, second: any) =>
     client.complete({
       id: "cv_judge", version: 1, maxInputTokens: 14000, maxOutputTokens: 700, schema, system,
-      user: `${fence("VACANTE", `${pair.job.title}\n${pair.job.text}`)}\n\n${fence("CV_ORIGINAL", pair.cv)}\n\n${fence("VERSION_UNO", plainText(first.cv))}\n\n${fence("VERSION_DOS", plainText(second.cv))}`
+      user: `${fence("VACANTE", `${pair.job.title}\n${pair.job.text}`)}\n\n${fence("CV_ORIGINAL", pair.cv)}\n\n${fence("VERSION_UNO", shown(first.cv))}\n\n${fence("VERSION_DOS", shown(second.cv))}`
     }, model);
   const [x, y] = [await vote(ra, rb), await vote(rb, ra)];
   const one = x.winner === "1" ? "a" : x.winner === "2" ? "b" : "empate";
@@ -45,4 +48,4 @@ await pool(split === "held" ? HELD_PAIRS : DEV_PAIRS, 4, async (pair) => {
   lines.push({ pair: pair.id, one, two, reason: x.reason, inventedA: [...x.invented1, ...y.invented2], inventedB: [...x.invented2, ...y.invented1] });
 });
 console.log(`a=${a}\nb=${b}\n`, tally, `USD ${client.spentUsd.toFixed(3)}`);
-writeFileSync(join(WORK_DIR, `judge-${split}-${a}-vs-${b}.json`), JSON.stringify({ a, b, model, tally, lines }, null, 2));
+writeFileSync(join(WORK_DIR, `judge-${split}-${a}-vs-${b}${strip ? "-strip" : ""}.json`), JSON.stringify({ a, b, model, tally, lines }, null, 2));
