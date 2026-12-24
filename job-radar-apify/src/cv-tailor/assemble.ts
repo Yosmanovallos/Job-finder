@@ -1,0 +1,133 @@
+import { mentions } from "./checks.js";
+import { monthsIn, type Term, type Trace } from "./pipeline.js";
+import type { Entry, Job, Lang, Structure, TailoredCv } from "./schema.js";
+import type { CvSource } from "./source.js";
+import { contentWords, norm } from "./text.js";
+
+// La parte del CV que arma el código, sin modelo: encabezado, tiempo de
+// experiencia, habilidades, idiomas y fechas. Aquí no se puede inventar.
+
+export interface Heads {
+  title: string;
+  titleSrc: number[];
+  jobs: { role: string }[];
+  education: Entry[];
+  credentials: Entry[];
+}
+
+const listed = (items: string[], lang: Lang) => {
+  if (items.length < 2) return items.join("");
+  const last = items[items.length - 1];
+  const and = lang === "en" ? "and" : /^h?i(?![ae])/i.test(norm(last)) ? "e" : "y";
+  return `${items.slice(0, -1).join(", ")} ${and} ${last}`;
+};
+
+const relevant = (s: Structure, terms: Term[]) => s.jobs.map((job, index) => ({ job, index, hits: terms.filter((t) => t.src.some((id) => [...job.head, ...job.body].includes(id))).length })).filter((x) => x.job.kind === "job");
+
+/** Su oficio real y hasta tres cosas comprobadas que pide la vacante. */
+export function chooseHeadline(heads: Heads, terms: Term[], s: Structure): { text: string; role: string; src: number[]; terms: string[] } {
+  const jobs = relevant(s, terms);
+  // El trabajo más reciente que sirve; si ninguno sirve, el más reciente.
+  const main = jobs.find((j) => j.hits >= 2 && heads.jobs[j.index].role) ?? jobs.find((j) => j.hits > 0 && heads.jobs[j.index].role) ?? jobs.find((j) => heads.jobs[j.index].role);
+  const role = heads.title && heads.title.length <= 60 ? heads.title : (main ? heads.jobs[main.index].role : (heads.education[0]?.name ?? heads.title));
+  const picked: Term[] = [];
+  for (const t of terms) {
+    if (picked.length === 3 || t.term.length > 32 || mentions(role, t.term) || picked.some((p) => mentions(p.term, t.term) || mentions(t.term, p.term))) continue;
+    if ([role, ...picked.map((p) => p.term), t.term].join("   ").length > 100) continue;
+    picked.push(t);
+  }
+  const text = [role, picked.map((p) => capital(p.term)).join(", ")].filter(Boolean).join(" | ");
+  return { text, role, terms: picked.map((p) => p.term), src: [...new Set([...(heads.title ? heads.titleSrc : (main?.job.head ?? [])), ...picked.map((p) => p.src[0])])] };
+}
+
+/** «Auxiliar de bodega con 5 años de experiencia en A y B.»: oficio, tiempo y empresas, todo calculado con las fechas del CV. */
+export function openingSentence(role: string, s: Structure, terms: Term[], now: Date, lang: Lang): Trace | null {
+  if (!role) return null;
+  const jobs = relevant(s, terms);
+  const useful = jobs.filter((j) => j.hits > 0);
+  const chosen = (useful.length ? useful : jobs.slice(0, 1)).map((x) => x.job);
+  const dated = chosen.filter((j) => j.start && j.end);
+  const months = monthsIn(dated, now);
+  const names = dated.map((j) => j.company).filter(Boolean);
+  const years = Math.floor(months / 12);
+  if (months < 3 || names.length !== dated.length || !names.length) return null;
+  const unique = [...new Set(names)];
+  const time = lang === "es" ? (years ? `${years} ${years === 1 ? "año" : "años"}` : `${months} meses`) : years ? `${years} ${years === 1 ? "year" : "years"}` : `${months} months`;
+  const where = unique.length <= 3 ? listed(unique, lang) : lang === "es" ? `${unique.length} empresas` : `${unique.length} companies`;
+  const text = lang === "es" ? `${capital(role)} con ${time} de experiencia en ${where}` : `${capital(role)} with ${time} of experience at ${where}`;
+  const src = [...new Set(dated.flatMap((j: Job) => j.head))];
+  return { id: "s0", text, from: src.map((line) => ({ line, text: "" })), terms: [], how: "computed" };
+}
+
+export const capital = (t: string) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+
+const TRAIT = /\b(responsab\w+|honest\w+|puntual\w*|proactiv\w+|dinamic\w+|trabajo en equipo|trabajo bajo presion|liderazgo|comunicacion( asertiva| efectiva)?|adapta\w+|compromis\w+|comprometid\w+|empatia|creativ\w+|organizad\w+|actitud|iniciativa|resolucion de (problemas|conflictos)|teamwork|leadership|proactive|punctual|responsible|hard ?working|ganas de|aprendizaje rapido|tolerancia)\b/;
+const LANGUAGE_WORD = /^(espanol|spanish|ingles|english|frances|french|portugues|portuguese|italiano|italian|aleman|german)\b/;
+
+/** Las habilidades que la persona escribió, una por una y sin cualidades. */
+export function splitSkills(lines: string[]): string[] {
+  const out: string[] = [];
+  for (const line of lines) {
+    const body = line.replace(/^[^:,;]{0,45}:\s*/, "");
+    for (const part of body.split(/[,;|·•]\s*(?![^(]*\))|\.\s+/)) {
+      const item = part.replace(/^[\s*–—-]+|[\s.]+$/g, "").trim();
+      const n = norm(item);
+      if (item.length < 2 || item.length > 60 || contentWords(item).length > 7 || TRAIT.test(n) || LANGUAGE_WORD.test(n) || /^(habilidades|skills|herramientas|conocimientos|sistemas|tools)\b.{0,20}$/.test(n)) continue;
+      if (!out.some((x) => norm(x) === n)) out.push(capital(item));
+    }
+  }
+  return out;
+}
+
+const NAMES = [["espanol", "spanish"], ["ingles", "english"], ["frances", "french"], ["portugues", "portuguese"], ["italiano", "italian"], ["aleman", "german"], ["mandarin", "mandarin"]];
+const LABELS: Record<Lang, string[]> = { es: ["Español", "Inglés", "Francés", "Portugués", "Italiano", "Alemán", "Mandarín"], en: ["Spanish", "English", "French", "Portuguese", "Italian", "German", "Mandarin"] };
+const LEVELS: [RegExp, string, string][] = [[/nativ/, "nativo", "native"], [/basic/, "básico", "basic"], [/intermed/, "intermedio", "intermediate"], [/avanzad|advanced/, "avanzado", "advanced"], [/fluid|fluent/, "fluido", "fluent"], [/bilingu/, "bilingüe", "bilingual"], [/lectura|reading/, "lectura", "reading"], [/conversac|conversat/, "conversación", "conversational"]];
+
+/** Un idioma y su nivel solo si el CV los escribe juntos en alguna línea. */
+export function languageLabel<T extends { name: string; level: string }>(l: T, whole: string): T[] {
+  const names = NAMES.find((x) => x.some((n) => norm(l.name).slice(0, 5) === n.slice(0, 5)));
+  const line = whole.split("\n").map(norm).find((t) => names?.some((n) => t.includes(n)));
+  if (!names || !line) return [];
+  const own = norm(l.level);
+  const code = /\b[abc][12]\b/.exec(own)?.[0];
+  const near = line.slice(line.search(new RegExp(names.join("|"))));
+  const words = LEVELS.filter(([re]) => re.test(own) && re.test(near)).map(([re]) => re.source);
+  return [{ ...l, name: names[0], level: code && near.includes(code) ? code : words.join("+") }];
+}
+
+const MONTHS = {
+  es: ["ene.", "feb.", "mar.", "abr.", "may.", "jun.", "jul.", "ago.", "sep.", "oct.", "nov.", "dic."],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+};
+
+export function formatDate(value: string, lang: Lang): string {
+  if (value === "actual") return lang === "es" ? "actualidad" : "Present";
+  const [y, m] = value.split("-");
+  return m ? `${MONTHS[lang][Number(m) - 1]} ${y}` : y;
+}
+
+export function assemble(input: { source: CvSource; structure: Structure; heads: Heads; headline: string; summary: Trace[]; bullets: Trace[][]; terms: Term[]; skills: string[]; lang: Lang; extra: string[] }): TailoredCv {
+  const { source, structure, heads, headline, summary, bullets, terms, skills, lang, extra } = input;
+  const range = (a: string, b: string) => [a, a === b ? "" : b].filter(Boolean).map((d) => formatDate(d, lang)).join(" – ");
+  const wanted = terms.filter((t) => t.term.length <= 45).map((t) => capital(t.term));
+  const all: string[] = [];
+  for (const s of [...wanted, ...skills]) if (!all.some((x) => norm(x) === norm(s) || norm(x).startsWith(`${norm(s)} (`))) all.push(s);
+  return {
+    lang,
+    name: source.name,
+    contact: [source.city, source.phone, source.email, ...source.links].filter(Boolean),
+    headline,
+    summary: summary.map((s) => (/[.!?]$/.test(s.text) ? s.text : `${s.text}.`)).join(" "),
+    experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: capital(heads.jobs[i].role), company: e.company, city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),
+    education: heads.education.map(({ name, place, date, detail }) => ({ name: capital(name), place, date, detail })),
+    credentials: heads.credentials.map(({ name, place, date, detail }) => ({ name: capital(detail && !mentions(name, detail) ? `${name} (${detail})` : name), place, date })),
+    skills: all.slice(0, 22),
+    languages: structure.languages.map((l) => {
+      const i = NAMES.findIndex((x) => x[0] === l.name);
+      const words = LEVELS.filter(([re]) => l.level.split("+").includes(re.source)).map((x) => x[lang === "es" ? 1 : 2]);
+      const level = /^[abc][12]$/.test(l.level) ? l.level.toUpperCase() : words.join(lang === "es" ? " " : " ");
+      return level ? `${LABELS[lang][i]} (${level})` : LABELS[lang][i];
+    }),
+    ...(extra.length ? { extra } : {})
+  };
+}

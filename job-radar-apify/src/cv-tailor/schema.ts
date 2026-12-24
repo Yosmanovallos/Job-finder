@@ -1,14 +1,14 @@
 import { z } from "zod";
 
 // Tolerante con la forma (claves de más, null, números sueltos), nunca con el
-// contenido: todo texto pasa después por checks.ts y por el verificador.
+// contenido: todo texto pasa después por evidence.ts y por el verificador.
 
 const text = (max: number) =>
   z.preprocess((v) => (v === null || v === undefined ? "" : typeof v === "number" ? String(v) : v), z.string()).transform((v) => v.replace(/\s+/g, " ").trim().slice(0, max));
 
 const src = z
   .preprocess((v) => (Array.isArray(v) ? v : v === null || v === undefined ? [] : [v]), z.array(z.unknown()))
-  .transform((ids) => [...new Set(ids.map((x) => Number(String(x).replace(/\D/g, ""))).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 12));
+  .transform((ids) => [...new Set(ids.map((x) => Number(String(x).replace(/\D/g, ""))).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 60));
 
 function list<T extends z.ZodTypeAny>(item: T, max: number) {
   return z
@@ -23,53 +23,65 @@ function list<T extends z.ZodTypeAny>(item: T, max: number) {
     );
 }
 
-// A veces el modelo devuelve la frase suelta, sin cita: se conserva y el código le asigna las líneas de su trabajo.
-const sourced = z.preprocess((v) => (typeof v === "string" ? { text: v, src: [] } : v), z.object({ text: text(400), src }).refine((o) => o.text.length > 0));
-export type Sourced = z.output<typeof sourced>;
+const yes = z.preprocess((v) => v === true || v === "true" || v === "si" || v === "sí" || v === "yes", z.boolean());
 
-export const planSchema = z.object({
-  fit: z.enum(["yes", "partial", "no"]),
-  fitReason: text(300),
-  jobs: list(z.object({ role: text(120), company: text(120), src }), 15),
+/** Lo que pide la vacante. Sale solo de la vacante: quien lo lee no ve el CV. */
+export const KINDS = ["tarea", "herramienta", "conocimiento", "estudio", "licencia", "idioma", "anos", "condicion", "personal"] as const;
+export type Kind = (typeof KINDS)[number];
+export const requirementsSchema = z.object({
+  title: text(120),
+  company: text(120),
   requirements: list(
-    z.object({ term: text(90), must: z.boolean().catch(false), supported: z.boolean().catch(false), src, wording: text(160) }).refine((r) => r.term.length > 1),
-    20
+    z.object({ term: text(90), kind: z.enum(KINDS).catch("conocimiento"), must: yes, years: z.coerce.number().min(0).max(40).catch(0) }).refine((r) => r.term.length > 1),
+    18
   )
 });
-export type Plan = z.output<typeof planSchema>;
-export type Requirement = Plan["requirements"][number];
+export type JobNeeds = z.output<typeof requirementsSchema>;
 
-export const cvSchema = z.object({
-  headline: sourced,
-  summary: list(sourced, 4),
-  experience: list(
+/** Qué línea del CV es qué. Los valores se comprueban contra esas líneas. */
+const entry = z.object({ name: text(170), place: text(120), date: text(24), detail: text(200), src }).refine((e) => e.name.length > 0);
+export const structureSchema = z.object({
+  title: z.object({ text: text(110), src }).catch({ text: "", src: [] }),
+  jobs: list(
     z
-      .object({ kind: z.enum(["job", "project"]).catch("job"), role: text(120), company: text(120), city: text(60), start: text(10), end: text(10), src, bullets: list(sourced, 9) })
-      .refine((e) => e.role.length > 0 || e.company.length > 0),
-    15
+      .object({ kind: z.enum(["job", "project"]).catch("job"), role: text(120), company: text(120), city: text(60), start: text(10), end: text(10), head: src, body: src })
+      .refine((e) => (e.role.length > 0 || e.company.length > 0) && e.head.length + e.body.length > 0),
+    16
   ),
-  education: list(z.object({ name: text(160), place: text(120), date: text(20), detail: text(200), src }).refine((e) => e.name.length > 0), 12),
-  credentials: list(z.object({ name: text(160), place: text(120), date: text(20), src }).refine((e) => e.name.length > 0), 20),
-  skills: list(sourced, 24),
+  education: list(entry, 12),
+  credentials: list(entry, 24),
+  skills: src,
   languages: list(z.object({ name: text(30), level: text(40), src }).refine((l) => l.name.length > 0), 6),
-  omitted: list(z.object({ src, reason: text(160) }), 30)
+  about: src
 });
-export type CvDraft = z.output<typeof cvSchema>;
+export type Structure = z.output<typeof structureSchema>;
+export type Job = Structure["jobs"][number];
+export type Entry = Structure["education"][number];
 
-export const singleSchema = z.object({ plan: planSchema, cv: cvSchema });
+/** Cada línea del CV, bien escrita y en el idioma pedido, sin cambiar lo que dice. */
+export const cleanSchema = z.object({ lines: list(z.object({ id: z.coerce.number().int(), text: text(500) }).refine((l) => l.text.length > 0), 160) });
+
+export const matchSchema = z.object({
+  trade: z.enum(["mismo", "cercano", "otro"]).catch("cercano"),
+  why: text(300),
+  matches: list(z.object({ id: text(6), status: z.enum(["si", "cerca", "no"]).catch("no"), src, quote: text(240) }), 20)
+});
+export type Match = z.output<typeof matchSchema>;
+
+export const termCheckSchema = z.object({ results: list(z.object({ id: text(6), ok: yes, why: text(200) }), 20) });
+
+const sourced = z.object({ text: text(420), src }).refine((o) => o.text.length > 0);
+export type Sourced = z.output<typeof sourced>;
+export const bulletsSchema = z.object({ bullets: list(sourced, 10) });
+export const summarySchema = z.object({ sentences: list(sourced, 4) });
 
 export const verdictSchema = z.object({
-  checked: z.coerce.number().int().catch(0),
-  // «detail» es un matiz: el verificador lo puede anotar, pero no bloquea.
-  bad: list(z.object({ id: text(20), fragment: text(160), problem: text(240), kind: z.enum(["new", "more", "detail"]).catch("new") }).refine((b) => b.id !== "" && b.fragment !== "" && b.problem !== ""), 60)
+  words: list(z.object({ id: text(8), word: text(60), quote: text(200) }), 80),
+  bad: list(z.object({ id: text(8), fragment: text(200), problem: text(240) }).refine((b) => b.id !== "" && b.problem !== ""), 40)
 });
-export type Verdicts = z.output<typeof verdictSchema>;
+export type Verdict = z.output<typeof verdictSchema>;
 
-export const repairSchema = z.object({
-  items: list(z.object({ id: text(20), text: text(400), src }).refine((i) => i.id.length > 0), 60),
-  add: list(z.object({ job: z.coerce.number().int().catch(0), text: text(400), src }).refine((a) => a.text.length > 0), 10)
-});
-export type Repair = z.output<typeof repairSchema>;
+export const adjustSchema = z.object({ items: list(z.object({ id: text(12), text: text(420) }).refine((i) => i.id.length > 0), 12), reply: text(300) });
 
 export type Lang = "es" | "en";
 
@@ -85,4 +97,6 @@ export interface TailoredCv {
   credentials: { name: string; place: string; date: string }[];
   skills: string[];
   languages: string[];
+  /** Datos ciertos que no caben en otra sección («Moto propia»). */
+  extra?: string[];
 }

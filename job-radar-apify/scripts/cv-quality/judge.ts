@@ -9,8 +9,7 @@ import { z } from "zod";
 import { plainText } from "../../src/cv-tailor/export.js";
 import { ModelClient } from "../../src/cv-tailor/model.js";
 import { fence } from "../../src/cv-tailor/prompts.js";
-import { DEV_PAIRS, HELD_PAIRS } from "../../tests/fixtures/cv-quality/index.js";
-import { arg, pool, OUT_DIR } from "./common.js";
+import { arg, OUT_DIR, pairsOf, pool } from "./common.js";
 import { cachedTransport } from "./transport.js";
 
 const schema = z.object({ winner: z.enum(["1", "2", "empate"]), reason: z.string().catch(""), invented1: z.array(z.string()).catch([]), invented2: z.array(z.string()).catch([]) });
@@ -33,7 +32,7 @@ const read = (variant: string, id: string) => {
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
 };
 
-await pool(split === "held" ? HELD_PAIRS : DEV_PAIRS, 4, async (pair) => {
+await pool(pairsOf(split), 4, async (pair) => {
   const [ra, rb] = [read(a, pair.id), read(b, pair.id)];
   if (!ra?.cv || !rb?.cv) return;
   const vote = async (first: any, second: any) =>

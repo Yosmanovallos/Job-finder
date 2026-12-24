@@ -10,8 +10,8 @@ export type Block =
   | { kind: "entry"; text: string; rest: string };
 
 const TITLES = {
-  es: { summary: "Perfil", experience: "Experiencia", projects: "Proyectos", education: "Educación", credentials: "Cursos y certificaciones", skills: "Habilidades", languages: "Idiomas" },
-  en: { summary: "Summary", experience: "Experience", projects: "Projects", education: "Education", credentials: "Courses and certifications", skills: "Skills", languages: "Languages" }
+  es: { summary: "Perfil", experience: "Experiencia", projects: "Proyectos", education: "Educación", credentials: "Cursos y certificaciones", skills: "Habilidades", languages: "Idiomas", extra: "Información adicional" },
+  en: { summary: "Summary", experience: "Experience", projects: "Projects", education: "Education", credentials: "Courses and certifications", skills: "Skills", languages: "Languages", extra: "Additional information" }
 };
 
 const join = (parts: string[], by: string) => parts.map((p) => p.trim()).filter(Boolean).join(by);
@@ -41,6 +41,7 @@ export function cvBlocks(cv: TailoredCv): Block[] {
   }
   if (cv.skills.length) out.push({ kind: "section", text: t.skills }, { kind: "text", text: cv.skills.join(", ") });
   if (cv.languages.length) out.push({ kind: "section", text: t.languages }, { kind: "text", text: cv.languages.join(", ") });
+  if (cv.extra?.length) out.push({ kind: "section", text: t.extra }, ...cv.extra.map((text) => ({ kind: "bullet" as const, text })));
   return out.filter((b) => b.text);
 }
 

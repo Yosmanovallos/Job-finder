@@ -1,5 +1,6 @@
 /** Mide el verificador solo: código, modelo y ambos. npx tsx scripts/cv-quality/verifier-eval.ts --models qwen3.8-flash,qwen3.7-plus */
 import { claimIssues, movedNumbers } from "../../src/cv-tailor/checks.js";
+import { newWords, unproven } from "../../src/cv-tailor/evidence.js";
 import { ModelClient } from "../../src/cv-tailor/model.js";
 import { verifyPrompt } from "../../src/cv-tailor/prompts.js";
 import { linesText, readCv } from "../../src/cv-tailor/source.js";
@@ -35,7 +36,11 @@ for (const model of arg("models").split(",").filter(Boolean)) {
   const flagged = new Set<string>();
   const client = new ModelClient(cachedTransport(), 0.5);
   await pool(groups, 4, async (g) => {
-    const out = await client.complete(verifyPrompt(g.source, g.items.map((i) => ({ ...i, scope: "lines" as const }))), model);
+    const out = await client.complete(verifyPrompt(g.source.lines, g.items.map((i) => ({ ...i, words: newWords(i.text, linesText(g.source, i.src)) }))), model);
+    for (const i of g.items) {
+      const lines = linesText(g.source, i.src);
+      if (unproven(newWords(i.text, lines), out.words.filter((w) => w.id === i.id), lines).length) flagged.add(i.text);
+    }
     for (const b of out.bad) {
       const item = g.items.find((i) => i.id === b.id);
       if (item) flagged.add(item.text);

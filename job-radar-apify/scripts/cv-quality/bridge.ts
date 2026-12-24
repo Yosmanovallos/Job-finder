@@ -104,7 +104,10 @@ const server = http.createServer((req, res) => {
       worst = usd(model, (system.length + user.length) / 2, maxTokens + think);
       if (spent + reserved + worst > cap) return send(402, { error: "cap", spentUsd: spent });
       reserved += worst;
-      const r = await ask(model, system, user, maxTokens, think);
+      // Una llamada que falla o se corta pudo cobrarse igual: se cuenta a su costo máximo.
+      const before = spent;
+      const r = await ask(model, system, user, maxTokens, think).catch(() => ({ status: 504, reply: undefined }));
+      if (r.status >= 500 && spent === before) spent += worst;
       calls++;
       if (calls % 20 === 0) console.log(`${calls} llamadas, USD ${spent.toFixed(3)} de ${cap}`);
       send(r.status === 200 ? 200 : 502, r.reply ?? { error: "provider", status: r.status });

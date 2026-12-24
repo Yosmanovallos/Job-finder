@@ -1,6 +1,7 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DEV_PAIRS, HELD_PAIRS, type QualityPair } from "../../tests/fixtures/cv-quality/index.js";
 
 /** Todo lo generado vive fuera del repositorio. */
 export const WORK_DIR = join(tmpdir(), "bt-cv-quality");
@@ -33,4 +34,15 @@ export async function pool<T>(items: T[], size: number, work: (item: T) => Promi
   await Promise.all(Array.from({ length: size }, async () => {
     for (let item = queue.shift(); item !== undefined; item = queue.shift()) await work(item);
   }));
+}
+
+/**
+ * «dev»: pares de ajuste, más los diez reservados de la Fase 1, que ya se gastaron.
+ * «held»: el archivo de casos nuevos de `BT_CV_CASES`, escrito por otra persona.
+ * Se corre con --final y con el motor congelado.
+ */
+export function pairsOf(split: string): QualityPair[] {
+  if (split !== "held") return [...DEV_PAIRS, ...HELD_PAIRS];
+  if (!flag("final")) throw new Error("Los casos reservados se corren con --final y el motor congelado.");
+  return JSON.parse(readFileSync(process.env.BT_CV_CASES ?? "", "utf8"));
 }

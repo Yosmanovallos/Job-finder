@@ -1,0 +1,112 @@
+import { claimIssues, movedNumbers, type Issue } from "./checks.js";
+import { contentWords, norm, numbersIn } from "./text.js";
+
+// La prueba palabra por palabra. Cada palabra con contenido que sale en el CV
+// nuevo tiene que venir de las líneas que cita o de un término ya comprobado.
+// Lo demás es «palabra nueva»: el verificador debe copiar las palabras exactas
+// del CV que la respaldan y el código comprueba que esa copia existe. Sin
+// prueba, la palabra no sale. La duda siempre juega contra el texto nuevo.
+
+/** Verbos y conectores que no afirman nada por sí solos. */
+const NEUTRAL = new Set(
+  (
+    "realic realiz hice hago hacer efectu trabaj labor durant ademas tambien cada diari incluy inclui mediant segun acuerd relaci tareas activid funcio respon proces general nuevo nueva nuevos nuevas propio propia mismo misma varios varias difere distin parte " +
+    "experi anos meses aplic utilic utiliz emple usand usado usada usar uso empres area areas cargo puesto person " +
+    "perfor carried work worked working during also including include using used use task tasks duties each across within various several multip role year years month experi handle handled compan team based both per " +
+    "actual presen"
+  ).split(" ")
+);
+
+export const stem = (word: string) => word.replace(/[^a-z0-9+#%]/g, "").slice(0, 5);
+
+function distance(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+/** ¿La misma palabra, contando plural, conjugación, abreviatura y error de escritura? */
+export function sameWord(a: string, b: string): boolean {
+  if (a === b) return true;
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  // «aux» → «auxiliar», «bach» → «bachiller»: abreviatura de 3 o más letras.
+  if (short.length >= 3 && short.length <= 4 && long.startsWith(short) && /^[a-z]+$/.test(short)) return true;
+  if (short.length >= 5 && stem(a) === stem(b)) return true;
+  if (short.length === 4 && long.length <= 6 && long.startsWith(short)) return true;
+  if (/\d/.test(a + b)) return false;
+  return long.length >= 8 ? distance(a, b) <= 2 : long.length >= 6 && distance(a, b) <= 1;
+}
+
+/** Palabras del texto que no están en la prueba. */
+export function newWords(text: string, evidence: string): string[] {
+  const known = [...new Set(contentWords(evidence))];
+  const out: string[] = [];
+  for (const w of new Set(contentWords(text))) {
+    // Las cifras se comprueban aparte, con lo que cuentan al lado.
+    if (/^[\d.,%/+-]+$/.test(w) || w.length < 3) continue;
+    if (NEUTRAL.has(stem(w)) || NEUTRAL.has(w)) continue;
+    if (known.some((k) => sameWord(w, k))) continue;
+    // «cargue/descargue», «on-line»: se mira por partes.
+    const parts = w.split(/[./-]/).filter((p) => p.length > 2);
+    if (parts.length > 1 && parts.every((p) => known.some((k) => sameWord(p, k)))) continue;
+    out.push(w);
+  }
+  return out;
+}
+
+/** «diarios», «al día», «cada mes»… en una sola escala. */
+const FREQUENCY: [string, RegExp][] = [
+  ["hora", /\b(por hora|cada hora|hourly|per hour|an hour)\b/],
+  ["día", /\b(diari\w+|al dia|por dia|cada dia|todos los dias|daily|per day|a day|every day|each day|por turno|per shift)\b/],
+  ["semana", /\b(semanal\w*|a la semana|por semana|cada semana|cada \d+ dias|weekly|per week|a week|every week)\b/],
+  ["quincena", /\b(quincenal\w*|cada quincena|biweekly)\b/],
+  ["mes", /\b(mensual\w*|al mes|por mes|cada mes|monthly|per month|a month|every month|each month)\b/],
+  ["trimestre", /\b(trimestral\w*|quarterly|per quarter)\b/],
+  ["año", /\b(anual\w*|al ano|por ano|cada ano|annual\w*|yearly|per year|a year)\b/]
+];
+
+export function newFrequencies(text: string, evidence: string): string[] {
+  const [t, e] = [norm(text), norm(evidence)];
+  return FREQUENCY.filter(([, re]) => re.test(t) && !re.test(e)).map(([name]) => name);
+}
+
+export interface Claim {
+  id: string;
+  text: string;
+  src: number[];
+}
+
+/**
+ * Lo que el código puede decidir solo. `lines`: las líneas citadas (original y
+ * versión corregida). `terms`: términos comprobados para esas líneas.
+ */
+export function checkClaim(claim: Claim, lines: string, terms: string[], whole: string): { facts: Issue[]; words: string[] } {
+  // Un término comprobado cuenta como prueba de sus propias palabras, no de otras.
+  const evidence = [lines, ...terms].join("\n");
+  const facts = claimIssues(claim.id, claim.text, evidence, `${whole}\n${terms.join("\n")}`).filter((i) => i.kind === "fact");
+  if (!claim.src.length) facts.push({ id: claim.id, kind: "fact", code: "no_source", message: "No cita ninguna línea." });
+  for (const moved of movedNumbers(claim.text, lines)) facts.push({ id: claim.id, kind: "fact", code: "moved_number", message: `«${moved}»: el CV pone esa cifra con otra palabra. Usa la misma.` });
+  for (const f of newFrequencies(claim.text, lines)) facts.push({ id: claim.id, kind: "fact", code: "frequency", message: `La línea no dice que sea por ${f}. Quítalo.` });
+  return { facts, words: newWords(claim.text, evidence) };
+}
+
+/** Palabras que el verificador no pudo respaldar con una copia real del CV. */
+export function unproven(words: string[], proofs: { word: string; quote: string }[], lines: string): string[] {
+  const said = norm(lines).replace(/[^a-z0-9%+#]+/g, " ");
+  return words.filter((w) => {
+    const quote = proofs.find((p) => contentWords(p.word).some((x) => sameWord(x, w)))?.quote ?? "";
+    const q = norm(quote).replace(/[^a-z0-9%+#]+/g, " ").trim();
+    return q.length < 3 || !said.includes(q);
+  });
+}
+
+/** Cifras de unas líneas que el texto final ya no dice. */
+export function lostNumbers(text: string, line: string): string[] {
+  const kept = new Set(numbersIn(text));
+  return [...new Set(numbersIn(line))].filter((n) => !kept.has(n) && !/^(19|20)\d{2}$/.test(n));
+}

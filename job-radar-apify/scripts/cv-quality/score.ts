@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { plainText } from "../../src/cv-tailor/export.js";
 import type { TailoredCv } from "../../src/cv-tailor/schema.js";
 import { norm, numbersIn, similarity } from "../../src/cv-tailor/text.js";
-import { DEV_PAIRS, HELD_PAIRS, type QualityPair } from "../../tests/fixtures/cv-quality/index.js";
-import { arg, flag, OUT_DIR } from "./common.js";
+import type { QualityPair } from "../../tests/fixtures/cv-quality/index.js";
+import { arg, flag, OUT_DIR, pairsOf } from "./common.js";
 
 const hits = (text: string, patterns: string[]) => patterns.filter((p) => new RegExp(p).test(text));
 
@@ -45,7 +45,7 @@ const quantile = (v: number[], q: number) => [...v].sort((a, b) => a - b)[Math.m
 
 if (process.argv[1]?.endsWith("score.ts")) {
   const split = arg("split", "dev");
-  const pairs = split === "held" ? HELD_PAIRS : DEV_PAIRS;
+  const pairs = pairsOf(split);
   const root = join(OUT_DIR, "runs", split);
   const rows: Record<string, unknown>[] = [];
   for (const variant of readdirSync(root).filter((v) => !arg("variant") || v.includes(arg("variant")))) {
@@ -69,8 +69,8 @@ if (process.argv[1]?.endsWith("score.ts")) {
       parecido: (sum((d) => d.s!.same) / (ok.length || 1)).toFixed(2),
       encaje_ok: ok[0]?.run.fit ? `${ok.filter((d) => d.run.fit === d.pair.fit).length}/${ok.length}` : "—",
       respaldo: sum((d) => d.run.fallbacks?.length ?? 0),
-      s_p50: quantile(ok.map((d) => d.run.seconds), 0.5).toFixed(0),
-      s_max: quantile(ok.map((d) => d.run.seconds), 1).toFixed(0),
+      s_p50: quantile(ok.map((d) => (d.run.wall ?? (d.run.wall ?? d.run.seconds))), 0.5).toFixed(0),
+      s_max: quantile(ok.map((d) => (d.run.wall ?? (d.run.wall ?? d.run.seconds))), 1).toFixed(0),
       usd: (sum((d) => d.run.costUsd) / (ok.length || 1)).toFixed(4)
     });
     if (flag("detail"))

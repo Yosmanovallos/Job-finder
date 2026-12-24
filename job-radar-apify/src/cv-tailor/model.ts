@@ -63,7 +63,7 @@ export class ModelClient {
     let hint = "";
     for (let attempt = 1; attempt <= 2; attempt++) {
       if (this.spentUsd >= this.capUsd) throw new ModelFailure("budget", prompt.id);
-      const reply = await this.transport({ promptId: prompt.id, model, system: prompt.system + hint, user: prompt.user, maxTokens: prompt.maxOutputTokens });
+      const reply = await this.transport({ promptId: prompt.id, model, system: prompt.system + hint, user: prompt.user, maxTokens: prompt.maxOutputTokens, ...(prompt.think ? { think: prompt.think } : {}) });
       const parsed = prompt.schema.safeParse(parseJson(reply.content));
       this.calls.push({
         promptId: prompt.id, version: prompt.version, model, attempt, ok: parsed.success,
