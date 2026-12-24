@@ -1395,6 +1395,51 @@ async function querySearchActiveCompanies(
   };
 }
 
+/**
+ * Employers with at least `minJobs` live vacancies, for sitemap-companies.xml:
+ * same grouping, count and display name as the directory, so each URL is the
+ * page's own canonical. The 503-or-fresh rule is the route's.
+ */
+export async function getSitemapCompanies(
+  country: string,
+  minJobs: number,
+  prioritizedCompanies: string[]
+): Promise<Array<{ company: string; count: number }>> {
+  const code = country.toUpperCase();
+  return sitemapCompaniesCache.get(`${code}|${minJobs}`, async () => {
+    const sql = createSqlParts();
+    const rowWhere = ["company IS NOT NULL", "trim(company) <> ''", `(country IS NULL OR country = ${sql.param(code)})`];
+    const prioritizedParam = sql.param(prioritizedCompanies);
+    const result = await pool.query(
+      `WITH ${companyVariantsCte(rowWhere, prioritizedParam)}
+       SELECT (array_agg(company ORDER BY ${DISPLAY_NAME_ORDER}))[1] AS company, SUM(count) AS count
+       FROM variants
+       GROUP BY company_key
+       HAVING NOT ${isPlaceholderCompanyKeySql("company_key")} AND SUM(count) >= ${sql.param(minJobs)}
+       ORDER BY 2 DESC, 1
+       LIMIT 5000`,
+      sql.values
+    );
+    return (result.rows as Array<{ company: string; count: string | number }>).map((row) => ({
+      company: row.company,
+      count: Number(row.count)
+    }));
+  });
+}
+
+// The grouping reads every live row, and a sitemap doesn't need minute-level
+// freshness: one query per country every 6 h at most, in its own two entries
+// (never companySearchCache nor the dashboard LRU).
+const sitemapCompaniesCache = new StaleWhileRevalidateCache<string, Array<{ company: string; count: number }>>({
+  freshForMs: 6 * 60 * 60_000,
+  staleForMs: 24 * 60 * 60_000,
+  maxEntries: 2,
+  clone: (rows) => rows.map((row) => ({ ...row })),
+  onBackgroundRefreshError: () => {
+    console.warn("[sitemap-companies-cache] Background refresh failed; serving the last valid list.");
+  }
+});
+
 export interface HomeJobCounts {
   totalJobs: number;
   last7Days: number;

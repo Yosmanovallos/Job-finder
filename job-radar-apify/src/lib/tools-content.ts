@@ -169,6 +169,7 @@ export const LIQUIDATION_TOOL: ToolPage = {
   ctaLabel: "Abrir la calculadora →",
   introduction: [
     "Escribe tu salario, las fechas del contrato y cómo terminó, y la calculadora estima cada concepto de tu liquidación con la fórmula que fija la ley colombiana. Debajo de cada valor ves la operación con tus números, para que puedas compararla con la liquidación que te entregue tu empleador.",
+    "Es una herramienta independiente de BuscoTrabajo: no es la calculadora del Ministerio del Trabajo ni tiene relación con esa entidad. Las normas y los valores que usa están enlazados a su fuente oficial al final de la página.",
     TOOLS_PRIVACY_NOTE,
     TOOLS_DISCLAIMER
   ],
@@ -220,6 +221,10 @@ export const LIQUIDATION_TOOL: ToolPage = {
   ],
   sources: ["minimumWage", "minimumWageTransitory", "transportAllowance", "laborCode", "severanceInterest", "proportionalVacation", "laborReform", "transportInPrestaciones", "days360"],
   faqs: [
+    {
+      question: "¿Esta es la calculadora de liquidación del Ministerio del Trabajo?",
+      answer: "No. Es una calculadora independiente de BuscoTrabajo. Aplica las normas laborales colombianas citadas en esta página, con enlace a cada fuente oficial, para que puedas comprobar el resultado. Es una estimación, no un cálculo oficial."
+    },
     {
       question: "¿Qué incluye la liquidación de un contrato de trabajo en Colombia?",
       answer: "Incluye el salario pendiente, la prima de servicios proporcional, las cesantías del año no consignadas, los intereses sobre cesantías al 12 % anual y las vacaciones no disfrutadas. Si hubo despido sin justa causa, suma la indemnización del artículo 64 del CST."

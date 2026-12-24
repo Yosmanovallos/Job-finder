@@ -15,6 +15,7 @@ import {
   getJobById,
   getHomeJobCounts,
   getHomeCompanies,
+  getSitemapCompanies,
   getSupersedingTarget,
   isJobExpiredInPlace,
   getActiveCompanyNames,
@@ -35,6 +36,14 @@ import {
 } from "./db/job-repository.js";
 import { buildNewTodayBlock, type RecentReadyJob } from "./lib/recent-jobs.js";
 import { buildFaqPageJsonLd } from "./lib/faq-content.js";
+import {
+  buildCompanyBreadcrumbList,
+  buildCompanyInsights,
+  companyDirectoryPath,
+  renderCompanyInsightsHtml,
+  renderCompanyNotFoundHtml
+} from "./lib/company-insights.js";
+import { COMPANY_SITEMAP_MIN_JOBS, buildCompaniesSitemapXml, companySitemapEnabled, companySitemapUrls } from "./lib/company-sitemap.js";
 import {
   buildHubIntentLinks,
   buildIntentAnswer,
@@ -2039,11 +2048,12 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
           siblingTotal = 0;
         }
       }
-      // City hubs link the intent pages that pass the guard, from their last
+      // City hubs (and the national «sin experiencia» page, for its own city
+      // versions) link the intent pages that pass the guard, from their last
       // known total (never a query of the hub's own): an unknown count means
       // no link yet, never a guess.
       const hubIntentLinks =
-        category.kind === "ciudad" && intentPagesEnabled()
+        (category.kind === "ciudad" || isIntent) && intentPagesEnabled()
           ? buildHubIntentLinks(category, (intent) => knownIntentTotal(intentFilters(intent), CITY_HUB_PAGE_LIMIT))
           : [];
 
@@ -2712,9 +2722,12 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // fetch would have shown.
     const companyPage = await loadCompanyPage(slug, requestCountry);
     if (companyPage.kind === "unknown") {
-      res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" });
-      res.end(
-        '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Empresa no encontrada | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Empresa no encontrada</h1><p><a href="/dashboard">Ver todas las vacantes</a></p></body></html>'
+      await sendBody(
+        req,
+        res,
+        404,
+        { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" },
+        renderCompanyNotFoundHtml(indexHtml, slug, requestCountry)
       );
       return;
     }
@@ -2734,9 +2747,12 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // "not found here", never an empty-but-200 page, same rule the API
     // enforces (server.ts's /api/companies/:slug handler).
     if (matched.total === 0) {
-      res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" });
-      res.end(
-        '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Empresa no encontrada | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Empresa no encontrada</h1><p><a href="/dashboard">Ver todas las vacantes</a></p></body></html>'
+      await sendBody(
+        req,
+        res,
+        404,
+        { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" },
+        renderCompanyNotFoundHtml(indexHtml, slug, requestCountry)
       );
       return;
     }
@@ -2769,14 +2785,19 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         return `<li><a href="${href}">${escapeHtml(job.title)}</a> — ${escapeHtml(job.location || countryConfig.name)}${featured}</li>`;
       })
       .join("\n");
+    const insights = buildCompanyInsights(companyName, matched.total, page, requestCountry);
     const ssrSnippet =
+      `<nav aria-label="Ruta"><a href="${companyDirectoryPath(requestCountry)}">Empresas</a></nav>\n` +
       `<h1>${escapeHtml(companyName)}</h1>\n` +
       (program?.verified ? `<p>${escapeHtml(VERIFIED_LABEL)}</p>\n` : "") +
-      (reputationItems ? `<ul aria-label="Reputación">\n${reputationItems}\n</ul>` : "") +
+      (reputationItems
+        ? `<h2>Reputación de ${escapeHtml(companyName)}</h2>\n<ul aria-label="Reputación">\n${reputationItems}\n</ul>`
+        : "") +
       (companyView.officialCareersUrl
         ? `<p><a href="${escapeHtml(companyView.officialCareersUrl)}" rel="nofollow noopener" target="_blank">Ver todas sus vacantes en su portal oficial</a></p>\n`
         : "") +
-      `<nav aria-label="Vacantes"><ul>\n${jobItems}\n</ul></nav>`;
+      `<h2>Vacantes activas de ${escapeHtml(companyName)}</h2>\n<nav aria-label="Vacantes"><ul>\n${jobItems}\n</ul></nav>` +
+      renderCompanyInsightsHtml(insights);
     indexHtml = indexHtml.replace('<div id="app"></div>', () => `<div id="app">${ssrSnippet}</div>`);
 
     const ssrCompanyPayload = escapeJsonForScriptTag({
@@ -2800,7 +2821,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     indexHtml = indexHtml.replace(
       "</head>",
       () =>
-        `  <script type="application/ld+json">${escapeJsonForScriptTag(organizationSchema)}</script>\n</head>`
+        `  <script type="application/ld+json">${escapeJsonForScriptTag(organizationSchema)}</script>\n` +
+        `  <script type="application/ld+json">${escapeJsonForScriptTag(buildCompanyBreadcrumbList(companyName, requestCountry))}</script>\n</head>`
     );
 
     indexHtml = indexHtml
@@ -3039,6 +3061,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       "https://buscotrabajo.co/sitemap-jobs.xml",
       "https://buscotrabajo.co/sitemap-jobs-recent.xml",
       "https://buscotrabajo.co/sitemap-categories.xml",
+      ...(companySitemapEnabled() ? ["https://buscotrabajo.co/sitemap-companies.xml"] : []),
       ...guidesSitemapEntries(getPublishedGuides())
     ]);
     await sendBody(req, res, 200, { "Content-Type": "application/xml; charset=utf-8" }, xml);
@@ -3267,6 +3290,22 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       xml = buildCategoriesSitemapXml({ knownTotal: knownHubTotalFromEditions });
     }
     await sendBody(req, res, 200, { "Content-Type": "application/xml; charset=utf-8" }, xml);
+    return;
+  }
+
+  if (pathname === "/sitemap-companies.xml" && method === "GET" && companySitemapEnabled()) {
+    // Company pages with enough live vacancies (company-page-content). One
+    // country at a time: the pool has 5 connections and visitors come first.
+    // A failed query is a 503 no-store, never a 200 missing URLs.
+    try {
+      const prioritized = Object.keys(COMPANY_LOGO_DOMAINS);
+      const CO = await getSitemapCompanies("CO", COMPANY_SITEMAP_MIN_JOBS, prioritized);
+      const VE = await getSitemapCompanies("VE", COMPANY_SITEMAP_MIN_JOBS, prioritized);
+      await sendBody(req, res, 200, { "Content-Type": "application/xml; charset=utf-8" }, buildCompaniesSitemapXml(companySitemapUrls({ CO, VE })));
+    } catch {
+      res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "60" });
+      res.end("Sitemap temporalmente no disponible");
+    }
     return;
   }
 
