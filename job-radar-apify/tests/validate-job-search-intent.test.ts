@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Job } from "../src/sources/types.js";
 import { applyJobFilters } from "../src/lib/job-filters.js";
-import { buildSearchPlan, likeMatches, searchTitleText, titleMatchesFamilies } from "../src/lib/job-search-intent.js";
+import { DEFAULT_ROLES_200 } from "../src/queue/scheduler.js";
+import { buildSearchPlan, roleTitleFilter, likeMatches, searchTitleText, titleMatchesFamilies } from "../src/lib/job-search-intent.js";
 import { SEARCH_FAMILIES } from "../src/lib/job-search-families.js";
 
 // Real titles/companies/locations from the production corpus (2026-10-31
@@ -122,11 +123,11 @@ test("employer names containing a family word still find the employer", () => {
   assert.ok(search("Consultora de Recursos Humanos Karina Frossasco").includes("Power Platform Developer SSR/Senior"));
 });
 
-test("queries naming no family keep the literal search", () => {
-  assert.equal(buildSearchPlan("Bancolombia"), null);
-  assert.equal(buildSearchPlan("Senior"), null);
-  assert.equal(buildSearchPlan("Desarrollador React"), null);
-  assert.equal(buildSearchPlan("ingeniero"), null);
+test("queries naming no family match whole words of title, company or city", () => {
+  assert.deepEqual(buildSearchPlan("Bancolombia")!.families, []);
+  assert.deepEqual(buildSearchPlan("Senior")!.families, []);
+  assert.equal(buildSearchPlan("de la"), null);
+  assert.equal(buildSearchPlan("???"), null);
   assert.deepEqual(search("DHL"), ["Agente de Clasificación Arancelaria"]);
   assert.deepEqual(search("Bancolombia"), ["Desarrollador Senior Java"]);
   assert.equal(search("Medellín").length, 5);
@@ -196,10 +197,86 @@ test("new families: operations, billing, internships", () => {
   assert.deepEqual(searchMore("practicante"), ["Aprendiz SENA Logística"]);
 });
 
-test("each trade ranks its own postings first, related trades after", () => {
+test("each trade lists only its own postings", () => {
   const trades = ["Pintor productos industriales", "Soldador armador TIG", "Plomero redes hidráulicas"]
     .map((title, i) => ({ ...jobs[0], jobId: `trade-${i}`, title }));
   const titles = applyJobFilters(trades, { search: "soldador" }).map((job) => job.title);
-  assert.equal(titles[0], "Soldador armador TIG");
-  assert.equal(titles.length, 3);
+  assert.deepEqual(titles, ["Soldador armador TIG"]);
+});
+
+// 2026-12-23: "TI" returned 15,082 jobs because it named no family and was
+// searched as letters. Real titles it used to return, and IT titles it must.
+const NOT_IT = [
+  "Coordinador logistico e inventarios (mosquera-madrid)", "Auxiliar de Salud", "Profesional en Gestión Normativa y Atención a Requerimientos ARL",
+  "Senior Provider Relations & Contracting Analyst - Healthcare", "Mobile Application Architect (Temporary)", "Jefe financiero y administrativo",
+  "Auxiliar de Enfermería Hospitalaria", "Community Manager Redes Sociales", "Desarrollador Comercial - Canal Premium", "Programador de cirugía",
+  "Analista de Cartera", "Esta vacante es para ti: mesero"
+];
+const IT = [
+  "Líder de TI", "IT Support Specialist", "Técnico de sistemas", "Ingeniero de Sistemas", "Desarrollador Full Stack", "Analista de datos",
+  "Senior QA Automation (C#)", "Cloud Engineer", "Analista de ciberseguridad", "Mesa de ayuda nivel 1", "Administrador de redes", "Java Developer"
+];
+const titlesOnly = (titles: string[], company = "Confidencial") => titles.map((title, i) => ({ ...jobs[0], jobId: `t-${i}`, title, company, location: "Bogotá" }));
+
+test("TI and every way of saying it list the IT area and nothing else", () => {
+  const corpus = titlesOnly([...NOT_IT, ...IT]);
+  for (const query of ["TI", "ti", "IT", "TIC", "tecnología", "tecnologia", "informática", "sistemas", "tecnologías de la información"]) {
+    const found = applyJobFilters(corpus, { search: query }).map((job) => job.title);
+    for (const title of IT) assert.ok(found.includes(title), `${query} should list ${title}`);
+    for (const title of NOT_IT.filter((t) => !t.startsWith("Mobile Application"))) assert.ok(!found.includes(title), `${query} must not list ${title}`);
+  }
+  const first = applyJobFilters(corpus, { search: "TI" })[0].title;
+  assert.equal(first, "Líder de TI");
+});
+
+test("jobs that sell or teach technology are listed after the IT jobs", () => {
+  const found = applyJobFilters(titlesOnly(["Ejecutivo Comercial Soluciones TI", "Docente de Sistemas TI", "Desarrollador Java", "Coordinador TI"]), { search: "TI" });
+  assert.deepEqual(found.map((job) => job.title), ["Coordinador TI", "Desarrollador Java", "Ejecutivo Comercial Soluciones TI", "Docente de Sistemas TI"]);
+});
+
+test("no search matches letters inside a word", () => {
+  const corpus = titlesOnly(["Analista de Cartera", "Docente de Arte", "Guía turístico", "Auxiliar de Calidad", "Administrador", "Vendedor"], "Roca");
+  const found = (search: string) => applyJobFilters(corpus, { search }).map((job) => job.title);
+  assert.deepEqual(found("arte"), ["Docente de Arte"]);
+  assert.deepEqual(found("guia"), ["Guía turístico"]);
+  assert.deepEqual(found("cali"), []);
+  assert.deepEqual(found("oca"), []);
+  assert.equal(found("roca").length, 6);
+  // Typing: a word of 5 or more letters also matches the words it starts.
+  assert.deepEqual(found("carte"), ["Analista de Cartera"]);
+});
+
+test("a role word alone searches that role in both languages, typed form first", () => {
+  const corpus = titlesOnly(["Store Manager", "Gerente de tienda", "Auxiliar de bodega", "Desarrollador comercial", "Software Developer", "Arquitecto de software", "Arquitecto residente"]);
+  const found = (search: string) => applyJobFilters(corpus, { search }).map((job) => job.title);
+  assert.deepEqual(found("gerente"), ["Gerente de tienda", "Store Manager"]);
+  assert.deepEqual(found("desarrollador"), ["Software Developer", "Arquitecto de software"]);
+  assert.deepEqual(found("arquitecto"), ["Arquitecto residente"]);
+});
+
+test("different jobs of one family are not mixed", () => {
+  const corpus = titlesOnly(["Cajero", "Asesor punto de venta", "Mesero", "Cocinero", "Conductor C2", "Mensajero con moto", "Enfermera domiciliaria", "Consultor SAP", "Salesforce Developer"]);
+  const found = (search: string) => applyJobFilters(corpus, { search }).map((job) => job.title);
+  assert.deepEqual(found("cajera"), ["Cajero"]);
+  assert.deepEqual(found("cocinera"), ["Cocinero"]);
+  assert.deepEqual(found("chofer"), ["Conductor C2"]);
+  assert.deepEqual(found("domiciliario"), ["Mensajero con moto"]);
+  assert.deepEqual(found("sap"), ["Consultor SAP"]);
+});
+
+test("the role filter keeps the role, not every title sharing a word with it", () => {
+  const corpus = titlesOnly([
+    "Médico especialista endocrinólogo", "Analista de Marketing Digital", "Especialista de servicio digital", "Director administrativo",
+    "Auxiliar administrativo", "Auxiliar de Enfermería", "Enfermera Jefe", "Mecánico master", "Scrum Master", "Desarrollador Node.js"
+  ]);
+  const found = (role: string) => applyJobFilters(corpus, { roleTitles: [role] }).map((job) => job.title);
+  assert.deepEqual(found("Especialista en Marketing Digital"), ["Analista de Marketing Digital"]);
+  assert.deepEqual(found("Auxiliar Administrativo"), ["Auxiliar administrativo"]);
+  assert.deepEqual(found("Auxiliar de Enfermería"), ["Auxiliar de Enfermería"]);
+  assert.deepEqual(found("Scrum Master"), ["Scrum Master"]);
+  assert.deepEqual(found("Desarrollador Node.js"), ["Desarrollador Node.js"]);
+});
+
+test("every tracked role has a family, so its filter never falls back to loose words", () => {
+  for (const role of DEFAULT_ROLES_200) assert.ok(roleTitleFilter(role), role);
 });

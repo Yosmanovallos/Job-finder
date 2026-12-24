@@ -7,13 +7,14 @@ import { getCountryConfig } from "../countries/index.js";
 import { saveRunToCache } from "../cache-manager.js";
 import { validateJobs } from "./job-validator.js";
 import { PAYWALL_ENABLED } from "../config.js";
-import { getRoleMatchWords, literalSearchForms, tokenizeJobSearch } from "../lib/job-filters.js";
+import { getRoleMatchWords } from "../lib/job-filters.js";
 import {
   buildSearchPlan,
+  roleTitleFilter,
   sqlLowerText,
   sqlPrefilterText,
   sqlSearchTitle,
-  shortResidualPatterns,
+  type ResidualWord,
   type SearchPlan,
   type TitlePattern
 } from "../lib/job-search-intent.js";
@@ -797,16 +798,10 @@ function rolePredicate(sql: SqlParts, role: string, column = "title"): string {
   return `(${match.words.map((word) => titleWordPredicate(sql, word, column)).join(joiner)})`;
 }
 
-// Literal search text across title/company/location — unchanged substring
-// semantics (the short words that used to misfire, "ia"/"ux"/"bi", are job
-// families now and never reach this path).
+// Only for a query without a single searchable word ("de la", "???").
 function literalTextPredicate(sql: SqlParts, text: string): string {
   const like = sql.param(`%${text.toLowerCase()}%`);
   return `(LOWER(title) LIKE ${like} OR LOWER(COALESCE(company, '')) LIKE ${like} OR LOWER(COALESCE(location, '')) LIKE ${like})`;
-}
-
-function literalWordPredicate(sql: SqlParts, word: string): string {
-  return `(${literalSearchForms(word).map((form) => literalTextPredicate(sql, form)).join(" OR ")})`;
 }
 
 function titleLikeAny(sql: SqlParts, pattern: TitlePattern, column = "title"): string {
@@ -817,24 +812,67 @@ function titleLikeAny(sql: SqlParts, pattern: TitlePattern, column = "title"): s
 // before the (costlier) normalized text is ever built.
 function familyColumnPredicate(sql: SqlParts, family: SearchPlan["families"][number], column: string): string {
   const matched = family.exclude
-    ? `CASE WHEN ${titleLikeAny(sql, family.match, column)} THEN NOT (${titleLikeAny(sql, family.exclude, column)}) ELSE FALSE END`
-    : titleLikeAny(sql, family.match, column);
-  const prefilter = [`${sqlPrefilterText(column)} LIKE ANY (${sql.param(family.match.stems)}::text[])`];
-  if (family.match.shortWords) prefilter.push(`${sqlLowerText(column)} ~ ${sql.param(family.match.shortWords)}`);
-  return `CASE WHEN ${prefilter.join(" OR ")} THEN ${matched} ELSE FALSE END`;
+    ? `CASE WHEN ${familyLikeAny(sql, family.match, column)} THEN NOT (${titleLikeAny(sql, family.exclude, column)}) ELSE FALSE END`
+    : familyLikeAny(sql, family.match, column);
+  return `CASE WHEN ${prefilterPredicate(sql, family.match, column)} THEN ${matched} ELSE FALSE END`;
 }
 
-function residualWordPredicate(sql: SqlParts, word: string): string {
-  const forms = literalSearchForms(word).map((form) => {
-    const short = shortResidualPatterns(form);
-    if (!short) return literalTextPredicate(sql, form);
-    const stem = sql.param(short.stem);
-    const like = sql.param(short.like);
-    return `(${["title", "company", "location"]
-      .map((column) => `CASE WHEN ${sqlLowerText(column)} LIKE ${stem} THEN ${sqlSearchTitle(column)} LIKE ${like} ELSE FALSE END`)
-      .join(" OR ")})`;
-  });
-  return `(${forms.join(" OR ")})`;
+// Postgres hashes a constant list of 9 or more words.
+function titleHasWord(sql: SqlParts, words: string[], column: string): string {
+  return `EXISTS (SELECT 1 FROM unnest(string_to_array(${sqlSearchTitle(column)}, ' ')) title_word WHERE title_word = ANY (${sql.param(words)}::text[]))`;
+}
+
+// titleLikeAny() for a family's whole vocabulary: in a large one, most titles
+// are settled by a single word ("% software %"), tested by hash.
+function familyLikeAny(sql: SqlParts, pattern: TitlePattern, column: string): string {
+  if (pattern.stems.length <= PREFILTER_MAX_STEMS) return titleLikeAny(sql, pattern, column);
+  const words: string[] = [];
+  const phrases: string[] = [];
+  for (const like of pattern.like) {
+    const word = /^% ([^ %]+) %$/.exec(like);
+    if (word) words.push(word[1]);
+    else phrases.push(like);
+  }
+  return `(${titleHasWord(sql, words, column)} OR ${sqlSearchTitle(column)} LIKE ANY (${sql.param(phrases)}::text[]))`;
+}
+
+// Above this many stems, hashing the title's words is cheaper than testing
+// each stem (measured on 50k titles; small families stay on stems).
+const PREFILTER_MAX_STEMS = 60;
+
+function prefilterPredicate(sql: SqlParts, pattern: TitlePattern, column: string): string {
+  if (pattern.stems.length > PREFILTER_MAX_STEMS) {
+    const title = sqlSearchTitle(column);
+    const words = titleHasWord(sql, pattern.keyWords, column);
+    return pattern.keyPrefixes.length ? `${words} OR ${title} LIKE ANY (${sql.param(pattern.keyPrefixes)}::text[])` : words;
+  }
+  const prefilter = [`${sqlPrefilterText(column)} LIKE ANY (${sql.param(pattern.stems)}::text[])`];
+  if (pattern.shortWords) prefilter.push(`${sqlLowerText(column)} ~ ${sql.param(pattern.shortWords)}`);
+  return prefilter.join(" OR ");
+}
+
+// "Rol buscado" and the onboarding preference, same as job-filters.ts
+// jobMatchesRoleTitle().
+function roleTitlePredicate(sql: SqlParts, role: string): string {
+  const filter = roleTitleFilter(role);
+  if (!filter) return rolePredicate(sql, role);
+  const checks = [
+    ...filter.match.map((pattern) => titleLikeAny(sql, pattern)),
+    ...filter.exclude.map((pattern) => `NOT (${titleLikeAny(sql, pattern)})`)
+  ];
+  // The last pattern is a family's own vocabulary, the one with a prefilter.
+  const family = filter.match[filter.match.length - 1];
+  return `CASE WHEN ${prefilterPredicate(sql, family, "title")} THEN ${checks.join(" AND ")} ELSE FALSE END`;
+}
+
+// Same as job-search-intent.ts textContainsResidual() on any of the three
+// columns; CASE keeps the cheap stem test before the normalized text.
+function residualWordPredicate(sql: SqlParts, word: ResidualWord): string {
+  const stems = sql.param(word.stems);
+  const like = sql.param(word.like);
+  return `(${["title", "company", "location"]
+    .map((column) => `CASE WHEN ${sqlPrefilterText(column)} LIKE ANY (${stems}::text[]) THEN ${sqlSearchTitle(column)} LIKE ANY (${like}::text[]) ELSE FALSE END`)
+    .join(" OR ")})`;
 }
 
 // Industry families (matchCompany) also accept the employer's name.
@@ -844,7 +882,8 @@ function familyPlanPredicate(sql: SqlParts, plan: SearchPlan): string {
       ? `${familyColumnPredicate(sql, family, "title")} OR ${familyColumnPredicate(sql, family, "company")}`
       : familyColumnPredicate(sql, family, "title")
   );
-  for (const word of plan.residual) parts.push(residualWordPredicate(sql, word));
+  // The other words first: "ti medellín" tests the area on Medellín rows only.
+  parts.unshift(...plan.residual.map((word) => residualWordPredicate(sql, word)));
   return parts.map((part) => `(${part})`).join(" AND ");
 }
 
@@ -860,7 +899,9 @@ function searchRankSql(filters: JobFilterParams, sql: SqlParts): string | null {
   const employer = plan.companyPhrase
     ? `WHEN LOWER(COALESCE(company, '')) LIKE ${sql.param(`%${plan.companyPhrase}%`)} THEN -1 `
     : "";
-  return `CASE ${employer}WHEN ${all(plan.exact)} THEN 0 WHEN ${all(plan.core)} THEN 1 ELSE 2 END`;
+  const demoted = plan.demote ? `WHEN ${titleLikeAny(sql, plan.demote)} THEN 2 ` : "";
+  // No pattern to rank by (a city alone): every row is equal, as in JS.
+  return `CASE ${employer}${demoted}WHEN ${all(plan.exact) || "TRUE"} THEN 0 WHEN ${all(plan.core) || "TRUE"} THEN 1 ELSE 2 END`;
 }
 
 // Within a rank, a job-title search lists employment before freelance
@@ -889,8 +930,8 @@ function buildJobWhere(filters: JobFilterParams, sql: SqlParts): string[] {
 
   const searchPlan = rawSearch ? buildSearchPlan(rawSearch) : null;
   if (searchPlan) {
-    // Job-family search (job-search-intent.ts): title only, ranked by
-    // searchRankSql() in queryJobsPage.
+    // Job-family search (job-search-intent.ts): the job is matched in the
+    // title, other words also in company/location; ranked by searchRankSql().
     const familyMatch = `(${familyPlanPredicate(sql, searchPlan)})`;
     where.push(
       searchPlan.companyPhrase
@@ -898,13 +939,7 @@ function buildJobWhere(filters: JobFilterParams, sql: SqlParts): string[] {
         : familyMatch
     );
   } else if (rawSearch) {
-    const search = rawSearch.toLowerCase();
-    const searchWords = tokenizeJobSearch(search);
-    if (searchWords.length <= 1) {
-      where.push(`(${literalTextPredicate(sql, search)} OR ${rolePredicate(sql, rawSearch)})`);
-    } else {
-      for (const word of searchWords) where.push(literalWordPredicate(sql, word));
-    }
+    where.push(literalTextPredicate(sql, rawSearch));
   }
 
   if (filters.sources?.length) {
@@ -935,6 +970,10 @@ function buildJobWhere(filters: JobFilterParams, sql: SqlParts): string[] {
 
   if (filters.roles?.length) {
     where.push(`(${filters.roles.map((role) => rolePredicate(sql, role)).join(" OR ")})`);
+  }
+
+  if (filters.roleTitles?.length) {
+    where.push(`(${filters.roleTitles.map((role) => roleTitlePredicate(sql, role)).join(" OR ")})`);
   }
 
   if (filters.company) where.push(companyMatchSql(sql.param(filters.company)));
@@ -1139,9 +1178,9 @@ async function queryJobsPage(options: JobsPageOptions, narrowSearch = true): Pro
   const offset = Math.max(options.offset ?? 0, 0);
   const sql = createSqlParts();
   const where = buildJobWhere(filters, sql);
-  const preferredRoles = filters.roles?.length ? [] : options.preferredRoles || [];
+  const preferredRoles = filters.roles?.length || filters.roleTitles?.length ? [] : options.preferredRoles || [];
   const preferencePredicate = preferredRoles.length
-    ? `(${preferredRoles.map((role) => rolePredicate(sql, role)).join(" OR ")})`
+    ? `(${preferredRoles.map((role) => roleTitlePredicate(sql, role)).join(" OR ")})`
     : "FALSE";
   const searchRank = searchRankSql(filters, sql);
   const limitParam = sql.param(limit);

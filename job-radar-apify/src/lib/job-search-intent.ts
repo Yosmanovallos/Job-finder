@@ -1,3 +1,5 @@
+import { TRANSLATION_MAP } from "../ai-role-agent.js";
+import { COUNTRIES } from "../countries/index.js";
 import { ROLE_FUNCTIONS, SEARCH_FAMILIES, SENIORITY_WORDS } from "./job-search-families.js";
 
 // Turns a free-text dashboard search into a "search plan" that both the
@@ -7,9 +9,13 @@ import { ROLE_FUNCTIONS, SEARCH_FAMILIES, SENIORITY_WORDS } from "./job-search-f
 // A query naming a job family ("AI Engineer", "QA", "recursos humanos",
 // "enfermera") is matched against the job TITLE only, on word boundaries,
 // with the whole family's vocabulary, then ranked: the exact role first,
-// the family next, related families last. A query naming no family
-// (company names, cities, technologies, "Senior") returns null and keeps
-// the literal search exactly as it was.
+// the family next, related families last. An area ("TI", "salud") covers all
+// of its families. A role word alone ("gerente") matches its own forms.
+//
+// Every other word (company names, cities, "Senior") is matched against
+// title, company and location as a WORD, accent-insensitive, never as
+// letters inside another one: until 2026-12-23 "TI" returned 15,082 jobs
+// ("gesTIón"), "arte" returned "cARTEra" and "guia" missed "guía".
 //
 // Matching is LIKE over a normalized title, not regex: on a 60k-row corpus
 // one Postgres regex alternation of a family's vocabulary took 2-5 s, while
@@ -94,13 +100,20 @@ function parsePhrase(phrase: string): { all: PhraseWord[]; words: PhraseWord[]; 
   return { all, words: all.filter((word) => !CONNECTOR_SET.has(word.text)), queryOnly };
 }
 
+/** The word and its plurals: "arte(s)", "vendedor(s|es)", "ventas". */
+function pluralForms(word: string): string[] {
+  // Acronyms have none ("TI", "IA"): "ias" is SAP IAS, not AI.
+  if (word.endsWith("s") || word.length <= SHORT_STEM_MAX_LENGTH) return [word];
+  return /[aeiou]$/.test(word) ? [word, `${word}s`] : [word, `${word}s`, `${word}es`];
+}
+
 // "% ingenier% de sistemas %": whole words between spaces of the normalized
 // title, "*" words as prefixes, the last word also in plural.
 function likePatterns(words: PhraseWord[]): string[] {
   if (words.length === 0) return [];
   const head = words.slice(0, -1).map((word) => (word.prefix ? `${word.text}%` : word.text));
   const last = words[words.length - 1];
-  const tails = last.prefix ? [`${last.text}%`] : [`${last.text} `, `${last.text}s `, `${last.text}es `];
+  const tails = last.prefix ? [`${last.text}%`] : pluralForms(last.text).map((form) => `${form} `);
   return tails.map((tail) => `% ${[...head, tail].join(" ")}${last.prefix ? "" : "%"}`);
 }
 
@@ -124,6 +137,16 @@ export interface TitlePattern {
   like: string[];
   stems: string[];
   shortWords: string | null;
+  // The same prefilter for a large vocabulary: whole words, tested against a
+  // hash of the title's words, and prefixes ("% ingenier%"). ~125 stems and
+  // the regex cost 2.5 s over 50k titles; this costs ~0.5 s.
+  keyWords: string[];
+  keyPrefixes: string[];
+}
+
+/** For ranking only: the row already matched, so there is nothing to prefilter. */
+function matchOnly(like: string[]): TitlePattern {
+  return { like: pruneLikePatterns(like), stems: [], shortWords: null, keyWords: [], keyPrefixes: [] };
 }
 
 function shortWordsRegex(words: string[]): string | null {
@@ -132,23 +155,54 @@ function shortWordsRegex(words: string[]): string | null {
   return `(^|[^a-z0-9])(${escaped.join("|")})([^a-z0-9]|$)`;
 }
 
+/**
+ * Drops the patterns another one already covers: a title matching
+ * "% desarrollo de software %" always matches "% software %". Same matches,
+ * fewer patterns to test in an area such as "TI" (~470).
+ */
+export function pruneLikePatterns(patterns: Iterable<string>): string[] {
+  const unique = Array.from(new Set(patterns)).sort((a, b) => a.length - b.length);
+  const kept: Array<{ pattern: string; needle: string | null }> = [];
+  for (const pattern of unique) {
+    const segments = pattern.split("%");
+    if (kept.some(({ needle }) => needle !== null && segments.some((segment) => segment.includes(needle)))) continue;
+    // Only "%text%" covers others; "_" never appears in the vocabulary.
+    const single = /^%([^%_]+)%$/.exec(pattern);
+    kept.push({ pattern, needle: single ? single[1] : null });
+  }
+  return kept.map(({ pattern }) => pattern);
+}
+
 function compileTitlePattern(phrases: string[]): TitlePattern | null {
   const like = new Set<string>();
   const stems = new Set<string>();
   const shortWords = new Set<string>();
+  const keyWords = new Set<string>();
+  const keyPrefixes = new Set<string>();
   for (const phrase of phrases) {
     const parsed = parsePhrase(phrase);
     if (parsed.queryOnly || parsed.words.length === 0) continue;
     for (const pattern of likePatterns(parsed.all)) like.add(pattern);
-    for (const pattern of likePatterns(parsed.words)) like.add(pattern);
+    // "para ti" without its connector would be "ti", every IT title.
+    if (parsed.words.length > 1 || parsed.all.length === 1) {
+      for (const pattern of likePatterns(parsed.words)) like.add(pattern);
+    }
     // The last word that isn't a role word is the distinctive one
     // ("auxiliar de SISTEMAS", "inteligencia ARTIFICIAL", "ML engineer").
     const key = [...parsed.words].reverse().find((word) => !isRoleWord(word.text)) ?? parsed.words[parsed.words.length - 1];
+    if (key.prefix) keyPrefixes.add(`% ${key.text}%`);
+    else for (const form of pluralForms(key.text)) keyWords.add(form);
     if (!key.prefix && key.text.length <= SHORT_STEM_MAX_LENGTH) shortWords.add(key.text);
     else stems.add(stemPattern(key.text));
   }
   if (like.size === 0) return null;
-  return { like: Array.from(like), stems: Array.from(stems), shortWords: shortWordsRegex(Array.from(shortWords)) };
+  return {
+    like: pruneLikePatterns(like),
+    stems: pruneLikePatterns(stems),
+    shortWords: shortWordsRegex(Array.from(shortWords)),
+    keyWords: Array.from(keyWords),
+    keyPrefixes: pruneLikePatterns(keyPrefixes)
+  };
 }
 
 // ---- Vocabulary index ----
@@ -182,15 +236,24 @@ interface CompiledFamily {
   all: TitlePattern | null;
   exclude: TitlePattern | null;
   groups: Array<TitlePattern | null>;
+  demote: TitlePattern | null;
 }
 
+const FAMILY_INDEX = new Map(SEARCH_FAMILIES.map((family, index) => [family.id, index]));
+
 const COMPILED_FAMILIES: CompiledFamily[] = SEARCH_FAMILIES.map((family) => {
-  const corePhrases = [...family.groups.flat(), ...(family.extra || [])];
+  const included = (family.includes || []).flatMap((id) => {
+    const index = FAMILY_INDEX.get(id);
+    if (index === undefined) throw new Error(`Unknown search family "${id}" in ${family.id}`);
+    return [...SEARCH_FAMILIES[index].groups.flat(), ...(SEARCH_FAMILIES[index].extra || [])];
+  });
+  const corePhrases = [...family.groups.flat(), ...(family.extra || []), ...included];
   return {
     core: compileTitlePattern(corePhrases),
     all: compileTitlePattern([...corePhrases, ...(family.related || [])]),
     exclude: family.exclude ? compileTitlePattern(family.exclude) : null,
-    groups: family.groups.map((group) => compileTitlePattern(group))
+    groups: family.groups.map((group) => compileTitlePattern(group)),
+    demote: family.demote ? compileTitlePattern(family.demote) : null
   };
 });
 
@@ -207,10 +270,15 @@ export interface SearchPlan {
   // role-type word if the query had one). Anything else matching
   // `families` is rank 2.
   core: TitlePattern[];
-  // Leftover words ("medellín", "python") keep the literal per-word search,
-  // spelled as the user typed them; words of 3 letters or fewer as whole
-  // words ("Tiendas Ara" must not take "ara" from "para"/"Barranquilla").
-  residual: string[];
+  // The names a "Rol buscado" checkbox accepts: `exact` without the role-type
+  // word ("QA Engineer" also takes "Analista QA"), except for assistants,
+  // where that word is the level of the job ("Auxiliar administrativo").
+  roleNames: TitlePattern[];
+  // Titles of another trade that only mention the family: rank 2 at best.
+  demote: TitlePattern | null;
+  // Leftover words ("medellín", "bancolombia"): each must appear in the
+  // title, company or location (residualWord).
+  residual: ResidualWord[];
   // A query with leftover words may be an employer name that contains a
   // family word ("Tiendas Ara", "Torre.ai"): postings at an employer whose
   // name contains the whole query rank first. Not for pure family queries,
@@ -219,9 +287,68 @@ export interface SearchPlan {
   companyPhrase: string | null;
 }
 
+// ---- Leftover words ----
+
+export interface ResidualWord {
+  // LIKE patterns over prefilterText (a cheap superset) and searchTitleText.
+  stems: string[];
+  like: string[];
+  // A city says where, not what: it never ranks a title above another.
+  isCity: boolean;
+}
+
+// From this length a word also matches the words it starts ("enferm" while
+// typing, "entrenador" -> "entrenadora"); shorter ones match whole
+// ("Tiendas Ara" must not take "ara" from "Barranquilla", "arte" from "arteria").
+const PREFIX_MIN_LENGTH = 5;
+
+const CITY_WORDS = new Set(
+  Object.values(COUNTRIES).flatMap((country) =>
+    country.cities.flatMap((city) => searchTitleText(city).trim().split(" ")).filter((word) => word.length > 2)
+  )
+);
+
+function residualForms(word: string): string[] {
+  if (CITY_WORDS.has(word)) return [`${word} `];
+  if (word.length < PREFIX_MIN_LENGTH) return word.length < 3 ? [`${word} `] : [`${word} `, `${word}s `, `${word}es `];
+  // Plural typed, singular in the title ("repartos" -> "reparto").
+  const base = /[rlndj]es$/.test(word) && word.length > 6 ? word.slice(0, -2) : /[aeo]s$/.test(word) ? word.slice(0, -1) : word;
+  const forms = [base];
+  // The other gender ("ortodoncista" is covered by the prefix, "médico"/"médica" not).
+  const gender = /^(.{4,})([oa])$/.exec(base);
+  if (gender) {
+    const other = `${gender[1]}${gender[2] === "o" ? "a" : "o"}`;
+    forms.push(`${other} `, `${other}s `);
+  }
+  return forms;
+}
+
+function residualWord(original: string): ResidualWord {
+  const word = stripAccents(original);
+  const like = new Set<string>();
+  const stems = new Set<string>();
+  const synonyms = TRANSLATION_MAP[original] || TRANSLATION_MAP[word] || [];
+  for (const [index, spelling] of [original, ...synonyms].entries()) {
+    const words = searchTitleText(spelling).trim().split(" ").filter(Boolean);
+    if (words.length === 0) continue;
+    const head = words.slice(0, -1);
+    const last = words[words.length - 1];
+    // Only what was typed may be the start of a longer word.
+    for (const form of index === 0 ? residualForms(last) : [`${last} `, `${last}s `]) {
+      like.add(`% ${[...head, form].join(" ")}%`);
+      stems.add(stemPattern(form.trim()));
+    }
+  }
+  return { stems: Array.from(stems), like: Array.from(like), isCity: CITY_WORDS.has(word) };
+}
+
+export function textContainsResidual(text: string | null | undefined, word: ResidualWord): boolean {
+  return likeAny(prefilterText(text), word.stems) && likeAny(searchTitleText(text), word.like);
+}
+
 const planCache = new Map<string, SearchPlan | null>();
 
-/** Null when the query names no job family: the caller keeps the literal search. */
+/** Null only when the query has no searchable word ("de la", "???"). */
 export function buildSearchPlan(rawQuery: string | null | undefined): SearchPlan | null {
   const query = (rawQuery || "").trim();
   if (!query) return null;
@@ -242,7 +369,9 @@ function computeSearchPlan(query: string): SearchPlan | null {
 
   const hits = new Map<number, Set<number>>();
   const functions = new Set<string>();
+  const functionForms = new Map<string, string[]>();
   const residual: string[] = [];
+  const seniority: string[] = [];
 
   for (let i = 0; i < tokens.length; ) {
     let best: Trigger | null = null;
@@ -258,12 +387,28 @@ function computeSearchPlan(query: string): SearchPlan | null {
       continue;
     }
     const fn = FUNCTION_WORDS.find((candidate) => candidate.words.some((word) => wordMatches(tokens[i], word)));
-    if (fn) functions.add(fn.id);
-    else if (!SENIORITY_WORDS.has(tokens[i])) residual.push(original[i]);
+    if (fn) {
+      functions.add(fn.id);
+      functionForms.set(fn.id, FUNCTIONS_BY_ID.get(fn.id)!.forms.filter((form) => wordMatches(tokens[i], parseWords(form)[0])));
+    } else if (SENIORITY_WORDS.has(tokens[i])) seniority.push(original[i]);
+    else residual.push(original[i]);
     i += 1;
   }
 
-  if (hits.size === 0) return null;
+  // Only role words named the job: "desarrollador react" already hit the
+  // technology, but "desarrollador" alone means its default family.
+  const roleOnly: string[] = [];
+  if (hits.size === 0) {
+    for (const id of functions) {
+      const family = FUNCTIONS_BY_ID.get(id)!.family;
+      const index = family === undefined ? undefined : FAMILY_INDEX.get(family);
+      if (index === undefined) roleOnly.push(id);
+      else hits.set(index, new Set());
+    }
+  }
+  // "Senior" says nothing once a job is named; alone it is the search.
+  if (hits.size === 0 && roleOnly.length === 0) residual.push(...seniority);
+  if (hits.size === 0 && roleOnly.length === 0 && residual.length === 0) return null;
 
   const strict = compileTitlePattern(Array.from(functions).flatMap((id) => FUNCTIONS_BY_ID.get(id)!.forms));
   const near = compileTitlePattern(
@@ -278,13 +423,20 @@ function computeSearchPlan(query: string): SearchPlan | null {
   for (const [f, groups] of hits) {
     const compiled = COMPILED_FAMILIES[f];
     if (!compiled.all || !compiled.core) continue;
+    const separate = SEARCH_FAMILIES[f].separateGroups;
+    const onlyNamedGroups = groups.size > 0 && (separate === "all" || (separate === "after-first" && !groups.has(0)));
+    const named = onlyNamedGroups
+      ? compileTitlePattern(Array.from(groups).flatMap((g) => SEARCH_FAMILIES[f].groups[g]))
+      : null;
     families.push({
       id: SEARCH_FAMILIES[f].id,
-      match: compiled.all,
+      match: named ?? compiled.all,
       exclude: compiled.exclude,
       matchCompany: SEARCH_FAMILIES[f].matchCompany === true
     });
-    core.push(compiled.core);
+    // Rank 1 needs no test when everything the family matches is its own
+    // vocabulary (no related terms, no employer match).
+    if (!named && ((SEARCH_FAMILIES[f].related || []).length > 0 || SEARCH_FAMILIES[f].matchCompany)) core.push(compiled.core);
     // Two names of the same family in one query ("cuidadora adultos
     // mayores") rank first when the title has either of them.
     const groupPatterns = Array.from(groups)
@@ -292,15 +444,72 @@ function computeSearchPlan(query: string): SearchPlan | null {
       .filter((pattern): pattern is TitlePattern => pattern !== null);
     exact.push(
       groupPatterns.length > 0
-        ? { like: Array.from(new Set(groupPatterns.flatMap((p) => p.like))), stems: [], shortWords: null }
+        ? matchOnly(groupPatterns.flatMap((p) => p.like))
         : compiled.core
     );
   }
-  if (families.length === 0) return null;
-  if (strict) exact.push(strict);
-  if (near) core.push(near);
+  for (const id of roleOnly) {
+    const match = compileTitlePattern(FUNCTIONS_BY_ID.get(id)!.forms)!;
+    families.push({ id: `role:${id}`, match, exclude: null, matchCompany: false });
+    exact.push(compileTitlePattern(functionForms.get(id)!) ?? match);
+  }
+  const roleNames = [...exact];
+  if (strict && functions.has("assistant")) roleNames.push(strict);
+  if (hits.size > 0) {
+    if (strict) exact.push(strict);
+    if (near) core.push(near);
+  }
 
-  return { families, exact, core, residual, companyPhrase: residual.length > 0 ? query.toLowerCase() : null };
+  const words = residual.map(residualWord);
+  if (families.length === 0) {
+    // Nothing but leftover words: titles that say all of them rank first,
+    // then the ones where the employer or the place does.
+    const inTitle = words.filter((word) => !word.isCity);
+    exact.push(...inTitle.map((word) => matchOnly(word.like)));
+  }
+  const demote = hits.size === 1 ? COMPILED_FAMILIES[Array.from(hits.keys())[0]].demote : null;
+  // One leftover word alone is matched as a word like any other; the phrase
+  // only adds something when the employer's name spans several.
+  const companyPhrase = residual.length > 0 && tokens.length > 1 ? query.toLowerCase() : null;
+  return { families, exact, core, roleNames, demote, residual: words, companyPhrase };
+}
+
+// ---- "Rol buscado" filter ----
+
+// The dashboard's role checkboxes. jobMatchesRole() (job-filters.ts) trusts
+// any word no other tracked role uses, so "Especialista en Marketing Digital"
+// also took every "especialista" and every "digital". This keeps the exact
+// names of the role; the SEO role pages stay on jobMatchesRole().
+export interface RoleTitleFilter {
+  match: TitlePattern[];
+  exclude: TitlePattern[];
+}
+
+const roleFilterCache = new Map<string, RoleTitleFilter | null>();
+
+/** Null when the role names no job family (the caller keeps its own matcher). */
+export function roleTitleFilter(role: string): RoleTitleFilter | null {
+  const cached = roleFilterCache.get(role);
+  if (cached !== undefined) return cached;
+  const plan = buildSearchPlan(role);
+  let filter: RoleTitleFilter | null = null;
+  if (plan && plan.families.length > 0 && plan.residual.length === 0) {
+    filter = {
+      match: [...plan.roleNames, ...plan.families.map((family) => family.match)],
+      exclude: [...plan.families.flatMap((family) => family.exclude ?? []), ...(plan.demote ? [plan.demote] : [])]
+    };
+  }
+  if (roleFilterCache.size > 500) roleFilterCache.clear();
+  roleFilterCache.set(role, filter);
+  return filter;
+}
+
+export function titleMatchesRoleFilter(filter: RoleTitleFilter, title: string | null | undefined): boolean {
+  const normalized = searchTitleText(title);
+  return (
+    filter.match.every((pattern) => likeAny(normalized, pattern.like)) &&
+    !filter.exclude.some((pattern) => likeAny(normalized, pattern.like))
+  );
 }
 
 // ---- Evaluation (JS side; job-repository.ts emits the same in SQL) ----
@@ -347,25 +556,8 @@ export function titleMatchesFamilies(
 /** 0 exact role, 1 same family, 2 related family. Only meaningful for titles that match the families. */
 export function familyRank(plan: SearchPlan, title: string | null | undefined): 0 | 1 | 2 {
   const normalized = searchTitleText(title);
+  if (plan.demote && likeAny(normalized, plan.demote.like)) return 2;
   if (plan.exact.every((pattern) => likeAny(normalized, pattern.like))) return 0;
   if (plan.core.every((pattern) => likeAny(normalized, pattern.like))) return 1;
   return 2;
-}
-
-// ---- Leftover words of a family search ----
-
-const SHORT_RESIDUAL_MAX_LENGTH = 3;
-
-/** Whole-word patterns for a short leftover word; null keeps the substring match. */
-export function shortResidualPatterns(word: string): { stem: string; like: string } | null {
-  const lower = word.toLowerCase();
-  if (lower.length > SHORT_RESIDUAL_MAX_LENGTH || !/^[a-z0-9]+$/.test(lower)) return null;
-  return { stem: `%${lower}%`, like: `% ${lower} %` };
-}
-
-export function textContainsResidual(text: string | null | undefined, word: string): boolean {
-  const lower = (text || "").toLowerCase();
-  const short = shortResidualPatterns(word);
-  if (!short) return lower.includes(word.toLowerCase());
-  return likeMatches(lower, short.stem) && likeMatches(searchTitleText(text), short.like);
 }

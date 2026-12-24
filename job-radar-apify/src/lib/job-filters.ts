@@ -5,8 +5,11 @@ import { getCountryConfig } from "../countries/index.js";
 import {
   buildSearchPlan,
   familyRank,
+  roleTitleFilter,
   textContainsResidual,
   titleMatchesFamilies,
+  titleMatchesRoleFilter,
+  type ResidualWord,
   type SearchPlan
 } from "./job-search-intent.js";
 import { classifyModality, isFreelanceProject, modalityForFilter } from "./job-modality.js";
@@ -18,13 +21,6 @@ import { isParaEmpezar, type ExperienceFilter } from "./job-entry-level.js";
 // keeping one copy avoids the filter logic silently drifting between them.
 
 const ROLE_STOPWORDS = new Set(["de", "la", "el", "los", "las", "en", "y", "del", "para"]);
-
-export function tokenizeJobSearch(search: string): string[] {
-  return search
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((word) => word.length > 0 && !ROLE_STOPWORDS.has(word));
-}
 
 // role_origin only records which of the searched roles happened to discover
 // a job's URL first (the dedup upsert never updates it on later
@@ -185,7 +181,12 @@ export interface JobFilterParams {
   cities?: string[];
   modality?: string;
   freshness?: string;
+  // Any title word of the role (jobMatchesRole): SEO role pages and the
+  // public API, whose listings must not change with the dashboard.
   roles?: string[];
+  // The dashboard's "Rol buscado" checkboxes: the exact names of the role
+  // (job-search-intent.ts roleTitleFilter).
+  roleTitles?: string[];
   // Exact (not fuzzy, not case-insensitive) match against job.company —
   // used by the /empresas/:slug company page (company-reputation-repository.ts's
   // getReputationForCompanies/resolveCompanyBySlug key reputation by this
@@ -213,32 +214,14 @@ export interface JobFilterParams {
 
 const normalizeText = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** One word of a literal (multi-word) search: the word plus its synonyms. */
-export function literalSearchForms(word: string): string[] {
-  // expandRoleWords applies its own length/stopword filter, so it can
-  // return [] for a short word even though we already decided to require
-  // it — fall back to the literal word so it's still checked, just without
-  // synonym expansion.
-  const candidates = expandRoleWords(word);
-  return candidates.length > 0 ? candidates : [word];
+function residualWordMatchesJob(word: ResidualWord, job: Job): boolean {
+  return [job.title, job.company, job.location].some((text) => textContainsResidual(text, word));
 }
 
-function literalWordMatchesJob(word: string, job: Job): boolean {
-  const title = (job.title || "").toLowerCase();
-  const company = (job.company || "").toLowerCase();
-  const location = (job.location || "").toLowerCase();
-  return literalSearchForms(word).some(
-    (form) => title.includes(form) || company.includes(form) || location.includes(form)
-  );
-}
-
-function residualWordMatchesJob(word: string, job: Job): boolean {
-  return literalSearchForms(word).some(
-    (form) =>
-      textContainsResidual(job.title, form) ||
-      textContainsResidual(job.company, form) ||
-      textContainsResidual(job.location, form)
-  );
+/** "Rol buscado": the role's own names, or jobMatchesRole() for a role no family covers. */
+export function jobMatchesRoleTitle(role: string, job: { title?: string | null }): boolean {
+  const filter = roleTitleFilter(role);
+  return filter ? titleMatchesRoleFilter(filter, job.title) : jobMatchesRole(role, job);
 }
 
 /**
@@ -278,47 +261,8 @@ export function applyJobFilters(jobs: Job[], filters: JobFilterParams): Job[] {
     result = ranked.sort((a, b) => a.rank - b.rank || a.freelance - b.freelance).map((entry) => entry.job);
   } else if (rawSearch) {
     const search = rawSearch.toLowerCase();
-    // Only drop genuine stopwords ("de", "la", ...) — NOT short words. A
-    // 1-2 char query ("r", "go") is a legitimate literal search and must
-    // still be required below; dropping it here would leave searchWords
-    // empty and match the entire corpus instead of nothing extra.
-    const searchWords = tokenizeJobSearch(search);
-
-    if (searchWords.length <= 1) {
-      // Single word (or only stopwords): unchanged from before this fix —
-      // plain substring PLUS jobMatchesRole's synonym-aware OR. Left
-      // exactly as-is because jobMatchesRole's "distinctive word" gate is
-      // load-bearing here: a bare word like "desarrollador" expands (via
-      // TRANSLATION_MAP) to also include "engineer", which is shared by
-      // dozens of tracked roles (QA/Data/AI Engineer, ...) — the gate
-      // excludes it from matching alone specifically so a lone
-      // "desarrollador" search doesn't pull in every unrelated Engineer
-      // posting. That guard only makes sense with nothing else narrowing
-      // the query, which is exactly the single-word case.
-      result = result.filter(
-        (j) =>
-          (j.title && j.title.toLowerCase().includes(search)) ||
-          (j.company && j.company.toLowerCase().includes(search)) ||
-          (j.location && j.location.toLowerCase().includes(search)) ||
-          jobMatchesRole(rawSearch, j)
-      );
-    } else {
-      // 2+ words: require EACH word independently (AND across words), using
-      // the full synonym set per word (expandRoleWords, unfiltered by
-      // jobMatchesRole's frequency gate) for recall — e.g. "ingeniería" also
-      // matching "ingeniero"/"engineer". This is safe to be permissive on a
-      // single word's synonyms specifically because another word in the
-      // query still has to match too: "ingeniería civil" only matches
-      // "Civil Engineer" because "civil" independently confirms it, not
-      // because "ingeniería" alone decided it. The bug this replaces was
-      // passing the WHOLE multi-word phrase to jobMatchesRole, which ORs
-      // together words the 200 tracked role names don't share — "ingeniería"
-      // and "civil" both counted as "distinctive" (neither appears in any
-      // tracked role name, those are English, e.g. "QA Engineer") and got
-      // OR'd, so any "ingeniería" job matched regardless of "civil": the
-      // second word never actually narrowed anything.
-      result = result.filter((j) => searchWords.every((word) => literalWordMatchesJob(word, j)));
-    }
+    // No searchable word at all ("de la", "???"): the text as typed.
+    result = result.filter((j) => [j.title, j.company, j.location].some((text) => (text || "").toLowerCase().includes(search)));
   }
 
   if (filters.sources && filters.sources.length > 0) {
@@ -358,6 +302,11 @@ export function applyJobFilters(jobs: Job[], filters: JobFilterParams): Job[] {
     result = result.filter((j) => roles.some((role) => jobMatchesRole(role, j)));
   }
 
+  if (filters.roleTitles && filters.roleTitles.length > 0) {
+    const roles = filters.roleTitles;
+    result = result.filter((j) => roles.some((role) => jobMatchesRoleTitle(role, j)));
+  }
+
   if (filters.company) {
     const company = filters.company;
     result = result.filter((j) => j.company === company);
@@ -394,7 +343,7 @@ export function sortByPreferredRoles(jobs: Job[], preferredRoles: string[] | nul
   const matches: Job[] = [];
   const rest: Job[] = [];
   for (const job of jobs) {
-    if (preferredRoles.some((role) => jobMatchesRole(role, job))) matches.push(job);
+    if (preferredRoles.some((role) => jobMatchesRoleTitle(role, job))) matches.push(job);
     else rest.push(job);
   }
   return [...matches, ...rest];

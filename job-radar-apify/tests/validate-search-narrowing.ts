@@ -81,7 +81,8 @@ const ROWS: Row[] = [
 const QUERIES: Array<{ name: string; filters: Record<string, unknown> }> = [];
 const searches = [
   "AI Engineer", "community manager", "marketing", "markerting", "contador", "analista", "vendedor", "auxiliar",
-  "zznarrow", "antioquia", "empresa confidencial", "analista contable", "ventas bogota", "zzzzqx"
+  "zznarrow", "antioquia", "empresa confidencial", "analista contable", "ventas bogota", "zzzzqx",
+  "TI", "salud", "analista bogota"
 ];
 for (const search of searches) {
   for (const country of ["CO", "VE", undefined]) QUERIES.push({ name: `${search} ${country ?? "*"}`, filters: { search, country } });
@@ -94,6 +95,7 @@ QUERIES.push(
   { name: "marketing + Medellín", filters: { search: "marketing", country: "CO", cities: ["Medellín"] } },
   { name: "marketing + 24h", filters: { search: "marketing", country: "CO", freshness: "24h" } },
   { name: "analista + rol", filters: { search: "analista", country: "CO", roles: ["Contador"] } },
+  { name: "rol buscado", filters: { search: "zznarrow", country: "CO", roleTitles: ["Especialista en Marketing Digital", "Contador Público"] } },
   { name: "zznarrow + empresa", filters: { search: "zznarrow", company: "ZzNarrow Retail" } },
   // More hits than SEARCH_NARROW_MAX_HITS: the query reads every live row.
   { name: "zzbroad (amplia)", filters: { search: "zzbroad", country: "CO" } },
