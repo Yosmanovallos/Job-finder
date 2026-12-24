@@ -1312,7 +1312,7 @@ guardada como nuevo baseline manual.
 ciudad del mismo país (Accenture "Order to Cash" @ Colombia en Glassdoor vs @ Medellín en
 LinkedIn). Una solo-país sin ciudad hermana y las remotas se conservan. No toca el sitemap.
 
-### 1.25 Contenido de las páginas de empresa y sitemap acotado (2026-12-23, rama `codex/seo-company-pages`, sin desplegar)
+### 1.25 Contenido de las páginas de empresa y sitemap acotado (2026-12-23, PR #212, desplegado)
 
 Cambio `openspec/changes/company-page-content`. Páginas de empresa con ciudades, cargos,
 modalidad, fuentes y fecha calculados con sus propias vacantes; 404 útil para una empresa sin
