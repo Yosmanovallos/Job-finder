@@ -29,7 +29,7 @@ import { initialDetailStatus, refreshGoogleReadinessInTransaction } from "./job-
 import { sourceSupportsDetail } from "../sources/detail-capability.js";
 import { seoReadySql } from "../lib/google-job-readiness.js";
 import { experienceForFilter, sqlSinExperiencia } from "../lib/job-experience.js";
-import { sqlTitleIsEntryLevel } from "../lib/job-entry-level.js";
+import { sqlParaEmpezar, sqlTitleIsEntryLevel } from "../lib/job-entry-level.js";
 import { scheduleForFilter, scheduleIndexQuery, sqlSchedule } from "../lib/job-schedule.js";
 import { INTENT_PAGE_CACHE_ENTRIES } from "../lib/intent-pages.js";
 import { liveJobSql } from "../lib/job-freshness.js";
@@ -935,7 +935,55 @@ function companyMatchSql(nameParam: string): string {
   );
 }
 
-function buildJobWhere(filters: JobFilterParams, sql: SqlParts): string[] {
+// "Para empezar" / "sin experiencia" reads the description of every job whose
+// title doesn't settle it: 5 s in production for "trabajo sin experiencia".
+// The ids that pass are few (~3k uuids), so one snapshot serves every
+// combination of filters. Rows created or re-described after it was taken are
+// tested in the query itself; one that stops saying so leaves at the next
+// refresh (two hours).
+export interface EntryLevelSnapshot {
+  ids: string[];
+  takenAt: string;
+}
+
+const ENTRY_LEVEL_KEY = "entry-level";
+const entryLevelCache = new StaleWhileRevalidateCache<string, EntryLevelSnapshot>({
+  freshForMs: 2 * 60 * 60_000,
+  staleForMs: 10 * 60 * 60_000,
+  maxEntries: 1,
+  // Read-only and large: shared, never copied.
+  clone: (value) => value,
+  onBackgroundRefreshError: () => {
+    console.warn("[entry-level-cache] Background refresh failed; the filter reads descriptions until the next one.");
+  }
+});
+
+export async function loadEntryLevelSnapshot(): Promise<EntryLevelSnapshot> {
+  // Ten minutes back: a scraper transaction still open now commits rows whose
+  // created_at is its start time.
+  const result = await pool.query<{ ids: string[] | null; taken_at: string }>(
+    `SELECT array_agg(id::text) FILTER (WHERE ${sqlParaEmpezar("title", "description")}) AS ids,
+            (NOW() - INTERVAL '10 minutes')::text AS taken_at
+     FROM jobs WHERE is_active = TRUE`
+  );
+  return { ids: result.rows[0].ids ?? [], takenAt: result.rows[0].taken_at };
+}
+
+/** Server startup, in the background: the first visitor finds it ready. */
+export async function warmEntryLevelSnapshot(): Promise<number> {
+  return (await entryLevelCache.get(ENTRY_LEVEL_KEY, loadEntryLevelSnapshot)).ids.length;
+}
+
+function entryLevelSnapshotSql(snapshot: EntryLevelSnapshot, sql: SqlParts): string {
+  const since = sql.param(snapshot.takenAt);
+  return (
+    `(id = ANY (${sql.param(snapshot.ids)}::uuid[]) OR id IN (SELECT entry_row.id FROM jobs entry_row ` +
+    `WHERE (entry_row.created_at > ${since}::timestamptz OR entry_row.content_updated_at > ${since}::timestamptz) ` +
+    `AND ${sqlParaEmpezar("entry_row.title", "entry_row.description")}))`
+  );
+}
+
+function buildJobWhere(filters: JobFilterParams, sql: SqlParts, entryLevel?: EntryLevelSnapshot): string[] {
   const where: string[] = [];
   const rawSearch = filters.search?.trim();
 
@@ -1016,7 +1064,9 @@ function buildJobWhere(filters: JobFilterParams, sql: SqlParts): string[] {
   // primary-key probe for the description, like the intent filter above.
   // It names canonical.id, so the search_hits prefilter of queryJobsPage
   // (plain jobs rows) leaves it out: CANONICAL_ONLY marks it.
-  if (filters.experienceLevel === "para-empezar") {
+  if (filters.experienceLevel === "para-empezar" && entryLevel) {
+    where.push(entryLevelSnapshotSql(entryLevel, sql));
+  } else if (filters.experienceLevel === "para-empezar") {
     where.push(
       `${CANONICAL_ONLY}(${sqlTitleIsEntryLevel("title")} OR EXISTS (SELECT 1 FROM jobs entry_row WHERE entry_row.id = canonical.id AND ${sqlSinExperiencia("entry_row.title", "entry_row.description")}))`
     );
@@ -1222,7 +1272,11 @@ async function queryJobsPage(options: JobsPageOptions, narrowSearch = true): Pro
   const indexQuery = narrowSearch ? searchIndexQuery(filters) : [];
   const indexed = indexQuery.length > 0 && (await hasSearchWordsIndex());
   const sql = createSqlParts();
-  const where = buildJobWhere(filters, sql);
+  // Never waits: while the snapshot is cold, the query reads descriptions.
+  const entryLevel = narrowSearch && filters.experienceLevel === "para-empezar"
+    ? entryLevelCache.peek(ENTRY_LEVEL_KEY, loadEntryLevelSnapshot)
+    : undefined;
+  const where = buildJobWhere(filters, sql, entryLevel);
   const preferredRoles = filters.roles?.length || filters.roleTitles?.length ? [] : options.preferredRoles || [];
   const preferencePredicate = preferredRoles.length
     ? `(${preferredRoles.map((role) => roleTitlePredicate(sql, role)).join(" OR ")})`
@@ -1263,7 +1317,7 @@ async function queryJobsPage(options: JobsPageOptions, narrowSearch = true): Pro
     ? indexQuery.map((group) => group.map((query) => `${SEARCH_WORDS_SQL} @@ ${sql.param(query)}::tsquery`).join(" OR "))
     : [];
   rowWhere.push(...wordHits.map((_, i) => `id IN (SELECT id FROM word_hits_${i})`));
-  const narrowToMatches = narrowSearch && (indexed || Boolean(filters.search?.trim())) && rowWhere.length > 0;
+  const narrowToMatches = narrowSearch && (indexed || entryLevel !== undefined || Boolean(filters.search?.trim())) && rowWhere.length > 0;
   const maxHits = indexed ? INDEXED_NARROW_MAX_HITS : SEARCH_NARROW_MAX_HITS;
   const groupKey = vacancyGroupKeySql();
   const sourceWhere = narrowToMatches

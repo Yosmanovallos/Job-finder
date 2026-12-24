@@ -32,6 +32,7 @@ import {
   streamCanonicalSitemapJobs,
   SitemapStreamAbortedError,
   getRecentSeoReadyJobs,
+  warmEntryLevelSnapshot,
   peekRecentSeoReadyJobs
 } from "./db/job-repository.js";
 import { buildNewTodayBlock, type RecentReadyJob } from "./lib/recent-jobs.js";
@@ -3680,6 +3681,7 @@ async function loadEmpleosIndexPayload(country: EmpleosIndexCountry): Promise<Em
 // It does ~5 queries per run, served from Postgres's cache (0 disk reads,
 // seo-intent-pages validation.md §2).
 const INTENT_TOTALS_FIRST_RUN_MS = 60_000;
+const ENTRY_LEVEL_WARMUP_MS = 5_000;
 const INTENT_TOTALS_INTERVAL_MS = 3 * 60 * 60_000;
 
 async function refreshIntentTotals(): Promise<void> {
@@ -3917,6 +3919,10 @@ async function handleMarketReportRoute(
 
 server.listen(PORT, () => {
   startIntentTotalsKeeper();
+  // After the dashboard warmup and before the keepers: "sin experiencia"
+  // searches (job-repository.ts entryLevelCache). A failure only means the
+  // first such search loads it.
+  setTimeout(() => void warmEntryLevelSnapshot().catch(() => console.warn("[entry-level-cache] Warmup failed.")), ENTRY_LEVEL_WARMUP_MS).unref();
   startHubTotalsKeeper();
   startEmployerStatsFlusher();
   startPartnerApi();

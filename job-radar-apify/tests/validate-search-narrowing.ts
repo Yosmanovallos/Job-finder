@@ -1,5 +1,5 @@
 import "./require-isolated-database.js";
-import { queryJobsPageForParity } from "../src/db/job-repository.js";
+import { queryJobsPageForParity, warmEntryLevelSnapshot } from "../src/db/job-repository.js";
 import { pool } from "../src/db/client.js";
 import { vacancyGroupKeySql } from "../src/lib/company-identity.js";
 
@@ -101,6 +101,9 @@ QUERIES.push(
   { name: "medio tiempo", filters: { search: "vacantes marketing medio tiempo", country: "CO" } },
   { name: "página de intención", filters: { country: "CO", schedule: "medio-tiempo", googleReady: true } },
   { name: "sin experiencia", filters: { search: "empleo sin experiencia zznarrow", country: "CO" } },
+  { name: "para empezar", filters: { country: "CO", experienceLevel: "para-empezar" } },
+  { name: "para empezar + Cali", filters: { country: "CO", experienceLevel: "para-empezar", cities: ["Cali"] } },
+  { name: "auxiliar para empezar", filters: { search: "auxiliar", experienceLevel: "para-empezar" } },
   { name: "zznarrow + empresa", filters: { search: "zznarrow", company: "ZzNarrow Retail" } },
   // More hits than INDEXED_NARROW_MAX_HITS: the query reads every live row.
   { name: "zzbroad (amplia)", filters: { search: "zzbroad", country: "CO" } },
@@ -175,6 +178,19 @@ async function run(): Promise<void> {
     "Solo la consulta con búsqueda lee search_hits; sin búsqueda el SQL no cambia.",
     "El acotamiento no se aplicó como se esperaba."
   );
+
+  // "Sin experiencia" from the snapshot: a job whose description says so
+  // before it, one after it, and one re-described after it. The narrowed
+  // query must find all three, like the full one that reads descriptions.
+  const describe = (key: string, text: string, stamp: string) =>
+    pool.query(`UPDATE jobs SET description = $2, ${stamp} WHERE url = $1`, [`${PREFIX}${key}`, text]);
+  await pool.query("UPDATE jobs SET created_at = NOW() - INTERVAL '2 days' WHERE url LIKE $1", [`${PREFIX}%`]);
+  await describe("dir-e", "Bodega. No requiere experiencia.", "content_updated_at = NOW() - INTERVAL '1 day'");
+  await warmEntryLevelSnapshot();
+  await describe("vend-co", "Sin experiencia", "created_at = NOW()");
+  await describe("conf-1", "Primer empleo", "content_updated_at = NOW()");
+  const starters = await pageIds({ search: "zznarrow", country: "CO", experienceLevel: "para-empezar" }, true);
+  check(starters.total === 4, "«Sin experiencia» incluye las vacantes nuevas y las redescritas.", `Se esperaban 4 vacantes sin experiencia, hay ${starters.total}.`);
 
   let nonEmpty = 0;
   for (const { name, filters } of QUERIES) {
