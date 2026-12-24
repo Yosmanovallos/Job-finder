@@ -1306,3 +1306,15 @@ REVOKE ALL ON partner_clients, partner_api_keys, partner_refreshes, partner_jobs
     partner_documents, partner_export_parts, partner_disabled_sources, partner_usage_daily,
     partner_usage_periods, partner_deliveries FROM anon, authenticated;
 -- END partner-api
+
+-- BEGIN search-words
+-- Word index of the vacancy search (job-search-intent.ts sqlSearchWords()).
+-- Applied to production by scripts/migrate-search-words.ts, never on startup.
+CREATE OR REPLACE FUNCTION jobs_search_words(title text, company text, location text) RETURNS tsvector
+LANGUAGE plpgsql IMMUTABLE COST 50 SET search_path = pg_catalog AS $fn$
+BEGIN
+  RETURN array_to_tsvector(array_remove(string_to_array((' ' || REGEXP_REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(COALESCE(LEFT(COALESCE(title, '') || ' ' || COALESCE(company, '') || ' ' || COALESCE(location, ''), 2000), '')), 'á', 'a'), 'é', 'e'), 'í', 'i'), 'ó', 'o'), 'ú', 'u'), 'ü', 'u'), 'ñ', 'n'), '[^a-z0-9+#]+', ' ', 'g') || ' '), ' '), ''));
+END
+$fn$;
+CREATE INDEX IF NOT EXISTS idx_jobs_search_words ON jobs USING GIN (jobs_search_words(title, company, location)) WITH (fastupdate = on, gin_pending_list_limit = 512);
+-- END search-words

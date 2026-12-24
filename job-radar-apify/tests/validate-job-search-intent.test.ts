@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { Job } from "../src/sources/types.js";
 import { applyJobFilters } from "../src/lib/job-filters.js";
 import { DEFAULT_ROLES_200 } from "../src/queue/scheduler.js";
-import { buildSearchPlan, roleTitleFilter, likeMatches, searchTitleText, titleMatchesFamilies } from "../src/lib/job-search-intent.js";
+import { interpretSearch } from "../src/lib/job-search-query.js";
+import { buildSearchPlan, planIndexQuery, searchWordsSchemaSql, roleTitleFilter, likeMatches, searchTitleText, titleMatchesFamilies } from "../src/lib/job-search-intent.js";
 import { SEARCH_FAMILIES } from "../src/lib/job-search-families.js";
 
 // Real titles/companies/locations from the production corpus (2026-10-31
@@ -279,4 +281,32 @@ test("the role filter keeps the role, not every title sharing a word with it", (
 
 test("every tracked role has a family, so its filter never falls back to loose words", () => {
   for (const role of DEFAULT_ROLES_200) assert.ok(roleTitleFilter(role), role);
+});
+
+test("words that only say 'I want a job' never narrow a search", () => {
+  const titles = (search: string) => applyJobFilters([["Analista de Ciberseguridad", "ACME", "Cali"], ["Dibujante de planos", "ACME", "Cali"], ["Trabajador social", "ACME", "Cali"]].map(([title, company, location]) => ({ ...jobs[0], title, company, location })), { search }).map((job) => job.title);
+  assert.deepEqual(titles("empleo ciberseguridad"), ["Analista de Ciberseguridad"]);
+  assert.deepEqual(titles("busco trabajo de dibujante"), ["Dibujante de planos"]);
+  // Still the name of a profession.
+  assert.deepEqual(titles("trabajo social"), ["Trabajador social"]);
+  assert.equal(titles("vacantes en cali").length, 3);
+  assert.equal(titles("busco trabajo").length, 3);
+});
+
+test("a condition typed in the search becomes the dashboard's filter", () => {
+  assert.deepEqual(interpretSearch({ search: "Community Manager remoto" }), { search: "Community Manager", modality: "remoto" });
+  assert.deepEqual(interpretSearch({ search: "trabajo medio tiempo", country: "CO" }), { search: undefined, country: "CO", schedule: "medio-tiempo" });
+  assert.deepEqual(interpretSearch({ search: "auxiliar contable sin experiencia" }), { search: "auxiliar contable", experienceLevel: "para-empezar" });
+  // What the visitor set by hand wins, and a plain search is left alone.
+  assert.deepEqual(interpretSearch({ search: "cajero remoto", modality: "presencial" }), { search: "cajero remoto", modality: "presencial" });
+  const plain = { search: "Diseñador gráfico" };
+  assert.equal(interpretSearch(plain), plain);
+});
+
+test("schema.sql holds the word index the search reads", () => {
+  const schema = readFileSync(new URL("../src/db/schema.sql", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(schema.includes(searchWordsSchemaSql()));
+  // A large area is split; every group is an OR of tsqueries.
+  assert.ok(planIndexQuery(buildSearchPlan("TI")!)[0].length > 1);
+  assert.deepEqual(planIndexQuery(buildSearchPlan("cali")!), [["('cali')"]]);
 });

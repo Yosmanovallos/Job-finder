@@ -413,6 +413,10 @@ async function main(): Promise<void> {
       const purgedBlock = /-- BEGIN purged-lookup\r?\n([\s\S]*?)-- END purged-lookup/.exec(schema)?.[1];
       if (!purgedBlock) throw new Error("[P0] schema.sql no contiene el bloque purged-lookup.");
       await pool.query(purgedBlock);
+      // Word index of the vacancy search: the suites cover the indexed path.
+      const searchBlock = /-- BEGIN search-words\r?\n([\s\S]*?)-- END search-words/.exec(schema)?.[1];
+      if (!searchBlock) throw new Error("[P0] schema.sql no contiene el bloque search-words.");
+      await pool.query(searchBlock);
       await pool.query("INSERT INTO test_sandbox (run_id) VALUES ($1)", [runId]);
       await pool.end();
       pool = undefined;
