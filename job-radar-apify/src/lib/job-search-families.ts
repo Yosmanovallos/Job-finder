@@ -37,10 +37,53 @@ export interface SearchFamily {
   // Industry families ("seguros", "inmobiliaria", "viajes"): a posting AT
   // such an employer also matches, ranked with the related families.
   matchCompany?: boolean;
+  // The groups are different jobs, not names of one: "soldador" must not list
+  // "plomero", nor "cajero" every shop vacancy. A query then matches only the
+  // groups it names. "after-first": the first group names the whole family
+  // ("logística" lists it all, "compras" only purchasing).
+  separateGroups?: "all" | "after-first";
+  // Area families ("TI", "salud"): every name of these families also belongs
+  // to the area, ranked after the titles that name the area itself. Same idea
+  // as LinkedIn's job functions or Computrabajo's categories.
+  includes?: string[];
+  // Titles of another trade that only mention this one ("Ejecutivo comercial
+  // sector tecnología"): still listed, but last.
+  demote?: string[];
 }
+
+// Someone who sells, teaches or recruits for technology does not work in it.
+const NOT_A_TECH_JOB = [
+  "comercial*", "ventas", "sales", "vendedor*", "seller", "closer", "account executive", "account manager",
+  "docente*", "profesor*", "teacher", "tutor*", "reclutador*", "recruiter", "marketing", "mercadeo", "abogad*",
+  "sector tecnolog*", "empresa* de tecnologia", "recursos humanos", "talento humano", "reclutamiento", "administrativ*", "conductor*", "contable", "practicante* tecnico*"
+];
 
 export const SEARCH_FAMILIES: SearchFamily[] = [
   // ---- Technology ----
+  {
+    // The whole IT area. Before 2026-12-23 "TI" named no family, so it was
+    // searched as the letters "ti" inside any word (15,082 results:
+    // "parTIme", "gesTIón", "logísTIca").
+    id: "it-area",
+    groups: [
+      ["ti", "it", "tic", "tics", "tecnologia* de la informacion", "tecnologia* de informacion", "information technology", "informatic*", "tecnologia", "technology", "infraestructura tecnologic*", "servicio* tecnologic*", "solucion* tecnologic*", "desarrollo tecnologic*", "proyecto* tecnologic*", "soporte tecnologic*", "seguridad tecnologic*", "riesgo* tecnologic*", "innovacion tecnologic*", "~tech", "~computacion"],
+      ["~sistemas", "ingenier* de sistemas", "ingenieria sistemas", "analista de sistemas", "auxiliar de sistemas", "tecnic* en sistemas", "tecnic* de sistemas", "tecnolog* en sistemas", "auditor* de sistemas", "coordinador* de sistemas", "jefe de sistemas", "lider de sistemas"]
+    ],
+    includes: [
+      "software", "data", "data-science", "ai", "qa", "ux-ui", "devops-cloud", "frontend", "backend", "fullstack", "mobile",
+      "cybersecurity", "it-support", "networks", "web-development", "agile",
+      "tech-java", "tech-python", "tech-node", "tech-dotnet", "tech-php", "tech-react", "tech-angular", "tech-sql", "tech-javascript"
+    ],
+    extra: ["sap", "abap", "odoo", "salesforce", "oracle", "rpa", "systems engineer*", "system administrator", "application support", "soporte de aplicaciones"],
+    exclude: [
+      "para ti", "programacion quirurgic*", "programacion de cirugia*", "programador* de cirugia*", "programador* de mantenimiento", "programador* de planta", "programador* de produccion", "programador* de maquina*", "programador* planeador*", "centro mecanizado", "cnc", "redes sociales", "data entry", "entrada de datos", "proteccion de datos", "datos personales",
+      "redes hidraulic*", "redes electric*", "redes de gas", "redes de acueducto", "redes contra incendio*", "redes humedas", "redes secas", "sistemas de gestion", "sistema de gestion",
+      "sistemas integrados de gestion", "sistemas de acueducto", "tecnologia medica", "tecnologia en salud",
+      "desarrollador* de negocio*", "desarrollo de negocio*", "desarrollador* comercial*", "desarrollador* de marca*", "desarrollador* de ventas", "desarrollador* de mercado*", "desarrollador* de producto*",
+      "business developer", "business development", "security guard", "security officer", "seguridad fisica", "linea movil", "telefonia movil", "unidad movil"
+    ],
+    demote: NOT_A_TECH_JOB
+  },
   {
     id: "ai",
     groups: [
@@ -98,7 +141,8 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
       ["ilustrador*", "illustrator"],
       ["logo*", "logotipo*", "identidad visual", "manual de marca", "branding", "flyer*", "vectorizacion"]
     ],
-    related: ["disenador*", "designer", "editor* de video", "video editor", "creativo", "creativa"]
+    related: ["disenador*", "designer", "editor* de video", "video editor", "creativo", "creativa"],
+    exclude: ["disenador* de moda*", "diseno de moda*", "disenador* de interiores", "disenador* industrial", "disenador* mecanic*", "disenador* electric*", "disenador* estructural*", "instructional designer"]
   },
   {
     id: "devops-cloud",
@@ -106,9 +150,10 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
       ["devops", "dev ops", "devsecops"],
       ["sre", "site reliability"],
       ["cloud", "nube", "cloud engineer*"],
+      ["aws", "azure", "gcp", "google cloud"],
+      ["kubernetes", "terraform", "docker"],
       ["platform engineer*", "ingenier* de plataforma*"]
     ],
-    extra: ["aws", "azure", "gcp", "google cloud", "kubernetes", "terraform"],
     related: ["infraestructura ti", "infraestructura tecnologica", "sysadmin", "administrador de servidores"]
   },
   {
@@ -145,18 +190,29 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
     id: "software",
     groups: [
       ["software", "desarrollo de software", "software developer", "software engineer*"],
+      ["arquitect* de software", "software architect*", "arquitect* de solucion*", "solution* architect*", "arquitectura de software"],
       ["programador*", "programmer", "programacion", "programming"],
-      ["ingenier* de sistemas", "~sistemas", "analista de sistemas", "auxiliar de sistemas", "tecnic* en sistemas", "tecnolog* en sistemas"]
+      ["ingenier* de sistemas", "analista de sistemas", "auxiliar de sistemas", "tecnic* en sistemas", "tecnolog* en sistemas"]
     ],
+    demote: NOT_A_TECH_JOB,
     extra: [
-      "developer", "desarrollador*", "full stack", "fullstack", "frontend", "backend",
-      "arquitect* de software", "software architect", "arquitect* de soluciones", "solution architect", "solutions architect"
+      "developer", "desarrollador*", "full stack", "fullstack", "frontend", "backend"
     ],
-    // Before family search, "software" also listed IT postings
-    // (TRANSLATION_MAP software -> ti/it); they stay, ranked last.
-    related: ["ti", "it", "tecnologia*", "tic", "informatica", "enterprise architect*", "arquitect* empresarial"],
-    exclude: ["desarrollador* de negocio*", "desarrollo de negocio*", "business developer", "business development", "sistemas de gestion", "sistema de gestion", "sistemas integrados de gestion"]
+    // The rest of IT (support, networks, data) belongs to the it-area family.
+    related: ["enterprise architect*", "arquitect* empresarial"],
+    exclude: ["programacion quirurgic*", "programacion de cirugia*", "programador* de cirugia*", "programador* de mantenimiento", "programador* de planta", "programador* de produccion", "programador* de maquina*", "programador* planeador*", "centro mecanizado", "cnc", "desarrollador* comercial*", "desarrollador* de marca*", "desarrollador* de ventas", "desarrollador* de mercado*", "desarrollador* de producto*", "desarrollador* de negocio*", "desarrollo de negocio*", "business developer", "business development", "sistemas de gestion", "sistema de gestion", "sistemas integrados de gestion"]
   },
+  // One technology is its own family: "java" lists Java postings, not every
+  // backend posting. Aliases only.
+  { id: "tech-java", groups: [["java", "spring boot", "springboot", "j2ee"]] },
+  { id: "tech-python", groups: [["python", "django"]] },
+  { id: "tech-node", groups: [["node js", "nodejs", "node", "nestjs", "nest js"]] },
+  { id: "tech-dotnet", groups: [["net", "dotnet", "dot net", "asp net", "c#", "csharp"]] },
+  { id: "tech-php", groups: [["php", "laravel"]] },
+  { id: "tech-react", groups: [["react", "reactjs", "react js", "nextjs", "next js"]] },
+  { id: "tech-angular", groups: [["angular", "angularjs", "angular js"]] },
+  { id: "tech-javascript", groups: [["javascript", "typescript"]] },
+  { id: "tech-sql", groups: [["sql", "pl sql", "plsql", "postgresql", "mysql", "sql server", "base* de datos", "dba"]] },
   {
     id: "cybersecurity",
     groups: [[
@@ -179,7 +235,7 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
   {
     id: "networks",
     groups: [["redes", "telecomunicaciones", "telecom", "networking", "network engineer*", "cableado estructurado", "fibra optica"]],
-    exclude: ["redes sociales"]
+    exclude: ["redes sociales", "redes hidraulic*", "redes electric*", "redes de gas", "redes de acueducto", "redes contra incendio*", "redes humedas", "redes secas"]
   },
   {
     id: "business-analysis",
@@ -237,27 +293,29 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
       ["vendedor*", "seller", "salesperson"],
       ["ventas", "sales"],
       ["comercial", "asesor* comercial", "ejecutiv* comercial", "representante comercial"],
-      ["televentas", "telemercadeo", "telemarketing"],
+      ["televentas", "telemercadeo", "telemarketing", "televendedor*"],
+      ["preventista*", "tat", "venta directa", "ventas por catalogo", "venta por catalogo"],
       ["account executive", "account manager", "key account", "kam", "gerente de cuenta*", "ejecutiv* de cuenta*"],
       ["sdr", "bdr", "business development", "desarrollo de negocio*"],
       ["appointment setter", "setter", "closer", "cold caller", "captacion de clientes"]
     ],
-    related: ["cajer*", "mercaderista*", "impulsador*", "preventa*"]
+    related: ["mercaderista*", "impulsador*", "preventa*"]
   },
   {
     id: "customer-service",
     groups: [
-      ["servicio al cliente", "atencion al cliente", "customer service", "customer support", "soporte al cliente", "customer success"],
+      ["servicio al cliente", "atencion al usuario", "servicio al usuario", "asesor* de servicio*", "customer care", "atencion al cliente", "customer service", "customer support", "soporte al cliente", "customer success"],
       ["call center", "contact center", "teleoperador*", "agente de call center"],
       ["experiencia del cliente", "customer experience", "cx", "posventa"]
     ],
-    related: ["televentas", "telemercadeo", "recepcionista"]
+    related: ["televentas", "telemercadeo", "recepcionista"],
+    exclude: ["servicio a la mesa", "servicio de mesa"]
   },
   {
     id: "hr",
+    separateGroups: "after-first",
     groups: [
-      ["recursos humanos", "rrhh", "rr hh", "human resources", "hr"],
-      ["talento humano", "gestion humana", "gestion del talento", "hrbp", "people partner"],
+      ["recursos humanos", "rrhh", "rr hh", "human resources", "hr", "talento humano", "gestion humana", "gestion del talento", "hrbp", "people partner"],
       ["reclutador*", "reclutamiento", "recruiter", "talent acquisition", "seleccion de personal", "analista de seleccion"],
       ["nomina", "payroll"],
       ["desarrollo humano", "relaciones laborales", "bienestar laboral"]
@@ -269,14 +327,21 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
       ["contador", "contadora", "contador publico", "contadora publica", "accountant", "contaduria"],
       ["contable", "contabilidad", "accounting"],
       ["impuestos", "tributari*", "tax"],
-      ["revisor fiscal"],
-      ["facturacion", "billing", "cuentas por pagar", "accounts payable", "cuentas por cobrar", "accounts receivable", "recaudo*"],
-      ["costos", "presupuesto*"]
+      ["revisor fiscal"]
     ],
-    related: ["auditor*", "auditoria", "finanzas", "financiero", "financiera", "tesoreria"]
+    related: ["auditor*", "auditoria", "tesoreria", "facturacion", "cuentas por pagar", "costos", "presupuesto*"]
+  },
+  {
+    id: "billing",
+    separateGroups: "all",
+    groups: [
+      ["facturacion", "facturador*", "billing", "cuentas por pagar", "accounts payable", "cuentas por cobrar", "accounts receivable", "recaudo*"],
+      ["costos", "presupuesto*"]
+    ]
   },
   {
     id: "finance",
+    separateGroups: "after-first",
     groups: [
       ["finanzas", "financiero", "financiera", "finance", "financial", "pricing"],
       ["tesoreria", "tesorero", "tesorera", "treasury"],
@@ -285,35 +350,39 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
       ["bancari*", "banca", "banking"],
       ["inversiones", "patrimonial", "wealth", "medios de pago", "payments"]
     ],
-    related: ["contable", "contabilidad", "contador", "auditor*", "riesgo*", "risk"]
+    extra: ["fiduciari*"],
+    related: ["riesgo*", "risk"]
   },
   {
     id: "legal",
     groups: [[
-      "abogado", "abogada", "lawyer", "attorney", "legal", "juridic*", "counsel",
+      "abogad*", "judicante*", "notaria*", "fiscalia", "lawyer", "attorney", "legal", "juridic*", "counsel",
       "paralegal", "litigio*", "litigante*", "derecho"
     ]]
   },
   {
     id: "logistics",
+    separateGroups: "after-first",
     groups: [
-      ["logistica", "logistico", "logistics"],
-      ["supply chain", "cadena de suministro", "cadena de abastecimiento"],
-      ["bodega", "bodeguero", "almacen", "almacenista", "warehouse", "inventario*"],
+      ["logistic*"],
+      ["supply chain", "cadena de suministro", "cadena de abastecimiento", "abastecimiento", "demand planner", "planeacion de demanda"],
+      ["bodeg*", "almacen", "almacenista", "warehouse", "inventario*"],
       ["comercio exterior", "importacion*", "exportacion*", "aduana*", "comex"],
       ["compras", "procurement", "purchasing", "comprador*"],
       ["distribucion", "almacenamiento", "cedi", "cargue*", "descargue*", "estibador*", "transporte", "trazabilidad"]
     ],
-    related: ["montacarga*", "despacho*", "picking"]
+    related: ["montacarg*", "despach*", "picking", "alistamiento", "alistador*"]
   },
   {
     id: "admin",
+    separateGroups: "all",
     groups: [
       ["administrativ*", "administrative"],
       ["secretari*"],
       ["recepcionista", "receptionist"],
       ["asistente de gerencia", "asistente ejecutiv*", "executive assistant"],
       ["asistente virtual", "virtual assistant"],
+      ["admisiones", "admisionista*"],
       ["archivo", "gestion documental", "digitador*", "digitacion"],
       ["data entry", "entrada de datos", "transcripcion*", "mecanografia"],
       ["gerente de oficina", "office manager", "auxiliar de oficina", "jefe de oficina"]
@@ -325,7 +394,7 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
     id: "civil-construction",
     groups: [
       ["~civil", "ingenier* civil", "civil engineer*", "obra civil", "obras civiles"],
-      ["residente de obra*", "ingenier* residente", "director* de obra*", "maestro de obra*", "auxiliar de obra*", "inspector* de obra*"],
+      ["residente de obra*", "residente de estructura*", "residente de acabados", "ingenier* residente", "director* de obra*", "maestro de obra*", "auxiliar de obra*", "inspector* de obra*"],
       ["construccion", "constructor*", "construction"],
       ["estructural*", "structural"],
       ["interventor*", "interventoria"],
@@ -344,7 +413,7 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
   },
   {
     id: "hse",
-    groups: [["sst", "seguridad y salud en el trabajo", "salud ocupacional", "hse", "hseq", "sisoma", "seguridad industrial", "ehs", "prevencionista"]]
+    groups: [["sst", "seguridad y salud en el trabajo", "salud ocupacional", "hse", "hseq", "sisoma", "seguridad industrial", "ehs", "prevencionista", "salud en el trabajo", "arl", "riesgos laborales"]]
   },
   {
     id: "electrical",
@@ -359,7 +428,7 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
   },
   {
     id: "quality",
-    groups: [["calidad", "quality", "control de calidad", "inspector* de calidad"]],
+    groups: [["calidad", "quality", "control de calidad", "inspector* de calidad"], ["metrolog*"]],
     related: ["qa", "aseguramiento de calidad", "hseq"]
   },
   {
@@ -384,11 +453,11 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
   },
   {
     id: "medical",
+    separateGroups: "all",
     groups: [
       ["medico", "medica", "medicos", "medicina", "physician", "medical", "clinical"],
       ["atencion prehospitalaria", "prehospitalari*", "paramedic*"]
-    ],
-    related: ["enfermer*", "salud"]
+    ]
   },
   {
     id: "pharmacy",
@@ -400,6 +469,7 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
   },
   {
     id: "therapy",
+    separateGroups: "all",
     groups: [
       ["fisioterapeut*", "physiotherap*"],
       ["terapeut*", "terapia*"],
@@ -408,6 +478,7 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
   },
   {
     id: "lab",
+    separateGroups: "all",
     groups: [
       ["bacteriolog*", "microbiolog*"],
       ["laboratorio", "laboratorista*"],
@@ -433,43 +504,53 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
       ["docente*", "profesor*", "teacher", "maestro", "maestra", "educador*", "licenciad*"],
       ["tutor*"],
       ["instructor*"],
+      ["rector*", "decan*", "academic*", "orientador* escolar"],
       ["pedagog*"]
     ],
     exclude: ["maestro de obra*"]
   },
   {
     id: "transport",
+    separateGroups: "all",
     groups: [
       ["conductor*", "chofer*", "driver", "motorista*"],
-      ["domiciliari*", "mensajer*", "repartidor*"]
-    ]
+      ["domiciliari*", "mensajer*", "repartidor*", "motorizad*", "auxiliar de reparto", "auxiliar de ruta", "auxiliar de entrega*"]
+    ],
+    // Home care ("enfermera domiciliaria") is not delivery.
+    exclude: ["enfermer*", "cuidador*", "terapeut*", "fisioterapeut*", "medico", "medica", "psicolog*", "atencion domiciliaria", "visita* domiciliaria*"]
   },
   {
     id: "food-service",
+    separateGroups: "all",
     groups: [
-      ["cocinero*", "cocina", "chef", "cook", "kitchen"],
+      ["cociner*", "cocina", "chef", "cook", "kitchen", "parriller*"],
+      ["restaurante*", "servicio de alimentos", "manipulador* de alimentos", "servicio de mesa", "servicio a la mesa"],
+      ["carnicer*"],
       ["mesero*", "mesera*", "waiter", "camarer*"],
       ["barista*", "bartender", "barman"],
       ["panader*", "pastel*", "reposter*"]
-    ]
+    ],
+    exclude: ["mesa de ayuda", "mesa de servicio*"]
   },
   {
     id: "retail",
+    separateGroups: "all",
     groups: [
       ["cajer*", "cashier"],
-      ["mercaderista*", "impulsador*", "impulsadora*", "promotor* de ventas"],
+      ["mercaderista*", "mercaimpulsador*", "promotor*", "impulsador*", "impulsadora*", "promotor* de ventas"],
       ["tienda*", "punto* de venta", "store manager", "retail"]
     ],
-    related: ["vendedor*", "ventas"],
     exclude: ["tienda* online", "tienda* virtual*", "tienda* en linea", "shopify", "woocommerce", "ecommerce", "e commerce"]
   },
   {
     id: "security-guard",
+    separateGroups: "all",
     groups: [
-      ["vigilante*", "guarda de seguridad", "guardia de seguridad", "guarda", "seguridad privada", "security guard"],
+      ["vigilante*", "vigilancia", "control de acceso*", "guarda de seguridad", "guardia de seguridad", "guarda", "seguridad privada", "security guard"],
       ["escolta*"],
       ["prevencion de perdidas", "control de perdidas", "loss prevention"]
-    ]
+    ],
+    exclude: ["vigilancia epidemiologic*", "vigilancia tecnologic*", "vigilancia judicial"]
   },
   {
     id: "cleaning",
@@ -477,6 +558,7 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
   },
   {
     id: "audiovisual",
+    separateGroups: "all",
     groups: [
       ["editor* de video", "video editor", "edicion de video", "creacion de video", "audiovisual*", "youtube"],
       ["fotograf*", "photographer", "camarograf*", "videograf*"],
@@ -516,6 +598,7 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
   },
   {
     id: "erp-crm",
+    separateGroups: "all",
     groups: [["sap"], ["erp"], ["salesforce"], ["crm"], ["odoo"], ["oracle"], ["dynamics 365"]],
     related: ["consultor* funcional", "analista funcional"]
   },
@@ -554,6 +637,7 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
   },
   {
     id: "construction-trades",
+    separateGroups: "all",
     groups: [
       ["oficial de obra*", "oficial de acabados", "mamposter*", "obra blanca", "obra gris", "estructura metalica"],
       ["plomer*", "fontaner*"],
@@ -563,11 +647,11 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
       ["albanil*"],
       ["ornamentador*"],
       ["refrigeracion", "aire acondicionado", "hvac"]
-    ],
-    related: ["construccion", "obra civil", "residente de obra*"]
+    ]
   },
   {
     id: "automotive",
+    separateGroups: "after-first",
     groups: [
       ["automotri*", "concesionario*"],
       ["repuestos"],
@@ -590,7 +674,14 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
   },
   {
     id: "architecture-drafting",
-    groups: [["diseno arquitectonico", "auxiliar de arquitectura", "dibujante*", "autocad", "revit", "sketchup", "bim"]]
+    groups: [["arquitect*", "architect*"], ["diseno arquitectonico", "auxiliar de arquitectura", "dibujante*", "autocad", "revit", "sketchup", "bim"]],
+    // Software, cloud and enterprise "architects" are IT jobs.
+    exclude: [
+      "arquitect* de software", "software architect*", "arquitect* de solucion*", "solution* architect*", "solution* architecture", "arquitect* de datos", "data architect*",
+      "cloud architect*", "arquitect* cloud", "arquitect* de nube", "application* architect*", "arquitect* de aplicacion*", "security architect*", "arquitect* de seguridad",
+      "enterprise architect*", "arquitect* empresarial*", "arquitect* ti", "arquitect* de ti", "arquitect* it", "arquitect* tecnologic*", "technical architect*", "arquitect* tecnic*",
+      "system* architect*", "arquitect* de sistemas", "arquitect* crm", "arquitect* de integracion*", "arquitect* devops", "arquitect* aws", "arquitect* azure", "ai architect*", "arquitect* de ia", "arquitect* java", "arquitect* net", "arquitect* sap", "network architect*"
+    ]
   },
   {
     id: "hosting",
@@ -602,25 +693,68 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
   },
   {
     id: "mining-oil",
-    groups: [["mineria", "minero", "mining", "petroler*", "oil gas", "geolog*"]]
-  }
+    groups: [["mineria", "minero", "mining", "petroler*", "petroleo*", "hidrocarburo*", "oil gas", "geolog*"]]
+  },
+  // ---- Added 2026-12-23 from the 20 % of 11,082 live titles no family covered ----
+  {
+    // The whole health area, like "it-area".
+    id: "health-area",
+    groups: [["~salud", "salud", "healthcare", "health care", "hospital*", "clinica*", "hospitalari*"]],
+    includes: ["nursing", "medical", "pharmacy", "dental", "therapy", "lab", "psychology", "caregiving", "nutrition", "optometry", "biomedical"],
+    exclude: ["salud ocupacional", "salud en el trabajo", "analista quimic*"],
+    demote: ["comercial*", "ventas", "sales", "vendedor*", "docente*", "profesor*"]
+  },
+  { id: "nutrition", groups: [["nutricion*", "nutrition*", "dietist*", "dietetic*"]] },
+  { id: "optometry", groups: [["optometr*", "optica*", "optico*", "oftalmolog*"]], exclude: ["fibra optica"] },
+  { id: "biomedical", groups: [["biomedic*", "biomedical"]] },
+  { id: "audit", groups: [["auditor*", "auditoria*", "audit", "auditing"]] },
+  { id: "gas-station", groups: [["estacion* de servicio", "isler*", "bombero* de gasolina", "gasolinera*", "bomba de gasolina"]] },
+  {
+    id: "heavy-equipment",
+    separateGroups: "all",
+    groups: [
+      ["montacarg*", "forklift"],
+      ["operador* de maquinaria", "maquinaria pesada", "maquinaria amarilla", "retroexcavador*", "excavador*", "minicargador*", "grua*", "gruer*", "volquet*"]
+    ]
+  },
+  { id: "fitness", groups: [["entrenador*", "personal trainer", "fitness", "gimnasio*", "gym", "deportiv*", "coach deportivo", "salvavidas"]], exclude: ["entrenador* comercial*", "entrenador* de ventas"] },
+  { id: "beauty", groups: [["peluquer*", "estilista*", "barber*", "manicur*", "cosmetolog*", "estetic*", "maquillador*", "maquillaje", "masajista*", "spa", "belleza", "asesor* de imagen", "lashista*"]] },
+  { id: "domestic", groups: [["niner*", "nanny", "babysitter", "emplead* domestic*", "emplead* intern*", "servicio domestico", "trabajador* domestic*", "ama de llaves", "emplead* de hogar", "oficios domesticos"]] },
+  { id: "communications", groups: [["comunicador*", "comunicacion", "comunicaciones", "communications", "periodist*", "journalist", "relaciones publicas", "public relations", "jefe de prensa", "oficina de prensa"]] },
+  { id: "textile", groups: [["textil*", "confeccion*", "costur*", "modista*", "patronaje", "patronista*", "maquina plana", "sastre*", "bordad*", "fileteador*", "disenador* de moda*", "diseno de moda*", "moda", "calzado", "marroquineria"]] },
+  { id: "statistics-economics", separateGroups: "all", groups: [["estadistic*", "statistician", "actuari*", "actuary"], ["economist*", "economia"]] },
+  { id: "planning", separateGroups: "all", groups: [["planeacion", "planificacion", "planificador*", "planeador*", "planner", "planning"], ["estrategia", "strategist", "strategy"]] },
+  { id: "aviation", groups: [["aviacion", "aviation", "piloto*", "tripulante*", "auxiliar de vuelo", "aeronautic*", "aeropuerto*", "azafata*"]], exclude: ["prueba piloto", "proyecto piloto", "plan piloto"] },
+  { id: "maritime", groups: [["portuari*", "maritim*", "naval", "marinero*", "buque*"]] },
+  { id: "energy", groups: [["energia*", "energy", "solar*", "energetic*", "fotovoltaic*"]] },
+  { id: "water", groups: [["acueducto*", "alcantarillado", "tratamiento de agua*", "aguas residuales", "ptar", "ptap", "hidraulic*", "hidrolog*"]] },
+  { id: "parking", groups: [["parqueadero*", "valet", "valet parking", "estacionamiento*"]] },
+  { id: "casino", groups: [["casino*", "croupier*", "sala* de juego*"]] },
+  { id: "biology", groups: [["biolog*", "biologist", "biotecnolog*"]] },
+  { id: "english", groups: [["ingles", "english", "bilingue*", "bilingual"]] },
+  { id: "events", groups: [["evento*", "events", "event planner", "logistica de eventos"]] }
 ];
 
 // Role-type words. In a query that also names a family they rank results
 // (an "AI Engineer" title ranks above "Docente de IA") but never filter: a
 // role word like "engineer" is shared by hundreds of unrelated postings,
 // which is exactly how "AI Engineer" used to return "Ingeniero Residente".
+// Alone ("gerente", "ingeniero medellín") they are the search itself.
 export interface RoleFunction {
   id: string;
   forms: string[];
   // Close role types that still earn the second rank.
   near?: string[];
+  // The family meant when the query is only this word: "desarrollador" is a
+  // software developer, "arquitecto" designs buildings. Without one, the
+  // word alone matches the titles that use any of its forms.
+  family?: string;
 }
 
 export const ROLE_FUNCTIONS: RoleFunction[] = [
   { id: "engineer", forms: ["engineer", "ingenier*"], near: ["developer", "architect", "scientist"] },
-  { id: "developer", forms: ["developer", "desarrollador*", "programador*", "programmer", "dev"], near: ["engineer"] },
-  { id: "architect", forms: ["architect", "arquitect*"], near: ["engineer"] },
+  { id: "developer", forms: ["developer", "desarrollador*", "programador*", "programmer", "dev"], near: ["engineer"], family: "software" },
+  { id: "architect", forms: ["architect*", "arquitect*"], near: ["engineer"], family: "architecture-drafting" },
   { id: "scientist", forms: ["scientist", "cientific*"], near: ["engineer", "analyst"] },
   { id: "analyst", forms: ["analyst", "analista*"], near: ["scientist", "specialist"] },
   { id: "manager", forms: ["manager", "gerente*", "jefe*", "head"], near: ["lead", "director"] },
@@ -631,8 +765,8 @@ export const ROLE_FUNCTIONS: RoleFunction[] = [
   { id: "specialist", forms: ["specialist", "especialista*", "expert", "experto*", "experta*"], near: ["analyst", "consultant"] },
   { id: "consultant", forms: ["consultant", "consultor*", "asesor*", "advisor"], near: ["specialist"] },
   { id: "designer", forms: ["designer", "disenador*"] },
-  { id: "assistant", forms: ["assistant", "asistente*", "auxiliar*", "aide"] },
-  { id: "technician", forms: ["technician", "tecnic*", "tecnolog*"] },
+  { id: "assistant", forms: ["assistant", "asistente*", "auxiliar*", "ayudante*", "aide"] },
+  { id: "technician", forms: ["technician", "tecnic*", "tecnologo*", "tecnologa*"] },
   { id: "intern", forms: ["intern", "internship", "practicante*", "pasante*", "aprendiz*", "trainee"] },
   { id: "executive", forms: ["executive", "ejecutiv*"] },
   { id: "operator", forms: ["operator", "operador*", "operari*"] },

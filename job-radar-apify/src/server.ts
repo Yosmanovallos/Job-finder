@@ -1177,7 +1177,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       cities: params.getAll("cities").length ? params.getAll("cities") : undefined,
       modality: params.get("modality") || undefined,
       freshness: params.get("freshness") || undefined,
-      roles: params.getAll("roles").length ? params.getAll("roles") : undefined,
+      roleTitles: params.getAll("roles").length ? params.getAll("roles") : undefined,
       company: params.get("company") || undefined,
       country: params.get("country") || undefined,
       experienceLevel: experienceFilterFromParam(params.get("experience"))
