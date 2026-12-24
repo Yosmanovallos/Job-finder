@@ -1,5 +1,6 @@
 import { TRANSLATION_MAP } from "../ai-role-agent.js";
 import { COUNTRIES } from "../countries/index.js";
+import { isFillerWord } from "./job-search-query.js";
 import { ROLE_FUNCTIONS, SEARCH_FAMILIES, SENIORITY_WORDS } from "./job-search-families.js";
 
 // Turns a free-text dashboard search into a "search plan" that both the
@@ -284,6 +285,7 @@ export interface SearchPlan {
   // name contains the whole query rank first. Not for pure family queries,
   // where it would put a "Consultora de Recursos Humanos" developer posting
   // above every HR job for "recursos humanos".
+  // LIKE pattern over searchTitleText(company), on word boundaries.
   companyPhrase: string | null;
 }
 
@@ -346,6 +348,92 @@ export function textContainsResidual(text: string | null | undefined, word: Resi
   return likeAny(prefilterText(text), word.stems) && likeAny(searchTitleText(text), word.like);
 }
 
+// The last word may be the start of a longer one, as in residualForms().
+function companyPattern(words: string[]): string {
+  return `% ${words.join(" ")}${words[words.length - 1].length < PREFIX_MIN_LENGTH ? " " : ""}%`;
+}
+
+export function companyMatchesPhrase(company: string | null | undefined, phrase: string): boolean {
+  return likeMatches(searchTitleText(company), phrase);
+}
+
+// ---- Word index (schema.sql idx_jobs_search_words) ----
+
+/**
+ * The words of title, company and location as a tsvector. The index only
+ * proposes candidates: every rule above still runs on them, so it can never
+ * change a result. LEFT keeps each word under the 2 KB lexeme limit.
+ *
+ * A function with a declared COST, not a bare expression: Postgres priced the
+ * expression as nearly free and, for "TI", chose to build it for every row
+ * (16 s) over reading the index (0.1 s). A much higher COST (2000) made it add
+ * parallel workers and JIT instead (4 s); not PARALLEL SAFE for the same reason.
+ */
+export const SEARCH_WORDS_SQL = "jobs_search_words(title, company, location)";
+
+// fastupdate stays on (its default): writing each row straight into the index
+// made the scrapers' updates write up to 60 % more to disk, against 1-6 % this
+// way. The small pending list bounds what a search reads before it is merged.
+/** schema.sql's `search-words` block; kept identical by test:unit. */
+export function searchWordsSchemaSql(): string {
+  const text = "LEFT(COALESCE(title, '') || ' ' || COALESCE(company, '') || ' ' || COALESCE(location, ''), 2000)";
+  return [
+    "CREATE OR REPLACE FUNCTION jobs_search_words(title text, company text, location text) RETURNS tsvector",
+    "LANGUAGE plpgsql IMMUTABLE COST 50 SET search_path = pg_catalog AS $fn$",
+    "BEGIN",
+    `  RETURN array_to_tsvector(array_remove(string_to_array(${sqlSearchTitle(text)}, ' '), ''));`,
+    "END",
+    "$fn$;",
+    `CREATE INDEX IF NOT EXISTS idx_jobs_search_words ON jobs USING GIN (${SEARCH_WORDS_SQL}) WITH (fastupdate = on, gin_pending_list_limit = 512);`
+  ].join("\n");
+}
+
+// "% ingenier% de sistemas %" -> 'ingenier':* & 'de' & 'sistemas'. The words
+// of our patterns are only [a-z0-9+#], so quoting them is enough.
+function likeToTsquery(pattern: string): string {
+  const words = pattern.replace(/^%/, "").replace(/ %$/, " ").split(" ").filter(Boolean);
+  return words.map((word) => (word.endsWith("%") ? `'${word.slice(0, -1)}':*` : `'${word}'`)).join(" & ");
+}
+
+/** OR of LIKE patterns as one tsquery. */
+export const anyOf = (patterns: string[]) => `(${patterns.map(likeToTsquery).join(" | ")})`;
+
+// An area has hundreds of phrases, and the index tests the whole expression on
+// every candidate (1 s for "TI"): there, the distinctive word of each phrase,
+// in small queries that Postgres joins with a BitmapOr.
+const INDEX_MAX_PHRASES = 60;
+const INDEX_QUERY_WORDS = 25;
+
+/** Candidates satisfy every group; a group is satisfied by any of its tsqueries. */
+export type IndexQuery = string[][];
+
+function patternQueries(pattern: TitlePattern): string[] {
+  if (pattern.like.length <= INDEX_MAX_PHRASES) return [anyOf(pattern.like)];
+  const words = pruneLikePatterns([...pattern.keyPrefixes, ...pattern.keyWords.map((word) => `% ${word} %`)]);
+  const queries: string[] = [];
+  for (let i = 0; i < words.length; i += INDEX_QUERY_WORDS) queries.push(anyOf(words.slice(i, i + INDEX_QUERY_WORDS)));
+  return queries;
+}
+
+/** Every job the plan accepts satisfies this; empty when the plan names no word. */
+export function planIndexQuery(plan: SearchPlan): IndexQuery {
+  const groups = [...plan.families.map((family) => patternQueries(family.match)), ...plan.residual.map((word) => [anyOf(word.like)])];
+  // An employer named by the whole query is accepted on its own.
+  return plan.companyPhrase ? groups.map((group) => [...group, anyOf([plan.companyPhrase!])]) : groups;
+}
+
+/** Same for the "Rol buscado" checkboxes; empty when one has no vocabulary. */
+export function roleTitlesIndexQuery(roles: string[]): IndexQuery {
+  const any: string[] = [];
+  for (const role of roles) {
+    const filter = roleTitleFilter(role);
+    if (!filter) return [];
+    // The first pattern holds the role's own names, the narrowest one.
+    any.push(...patternQueries(filter.match[0]));
+  }
+  return any.length > 0 ? [any] : [];
+}
+
 const planCache = new Map<string, SearchPlan | null>();
 
 /** Null only when the query has no searchable word ("de la", "???"). */
@@ -391,7 +479,7 @@ function computeSearchPlan(query: string): SearchPlan | null {
       functions.add(fn.id);
       functionForms.set(fn.id, FUNCTIONS_BY_ID.get(fn.id)!.forms.filter((form) => wordMatches(tokens[i], parseWords(form)[0])));
     } else if (SENIORITY_WORDS.has(tokens[i])) seniority.push(original[i]);
-    else residual.push(original[i]);
+    else if (!isFillerWord(tokens[i])) residual.push(original[i]);
     i += 1;
   }
 
@@ -470,7 +558,8 @@ function computeSearchPlan(query: string): SearchPlan | null {
   const demote = hits.size === 1 ? COMPILED_FAMILIES[Array.from(hits.keys())[0]].demote : null;
   // One leftover word alone is matched as a word like any other; the phrase
   // only adds something when the employer's name spans several.
-  const companyPhrase = residual.length > 0 && tokens.length > 1 ? query.toLowerCase() : null;
+  const phraseWords = searchTitleText(query).trim().split(" ").filter((word) => word && !isFillerWord(word));
+  const companyPhrase = residual.length > 0 && phraseWords.length > 1 ? companyPattern(phraseWords) : null;
   return { families, exact, core, roleNames, demote, residual: words, companyPhrase };
 }
 

@@ -4,6 +4,7 @@ import { TRANSLATION_MAP } from "../ai-role-agent.js";
 import { getCountryConfig } from "../countries/index.js";
 import {
   buildSearchPlan,
+  companyMatchesPhrase,
   familyRank,
   roleTitleFilter,
   textContainsResidual,
@@ -12,8 +13,9 @@ import {
   type ResidualWord,
   type SearchPlan
 } from "./job-search-intent.js";
+import { interpretSearch } from "./job-search-query.js";
 import { classifyModality, isFreelanceProject, modalityForFilter } from "./job-modality.js";
-import type { ScheduleIntent } from "./job-schedule.js";
+import { matchesSchedule, type ScheduleIntent } from "./job-schedule.js";
 import { isParaEmpezar, type ExperienceFilter } from "./job-entry-level.js";
 
 // Shared between the server (GET /api/jobs, so a 10k+ job corpus is filtered
@@ -229,7 +231,7 @@ export function jobMatchesRoleTitle(role: string, job: { title?: string | null }
  * named by the whole query, 0 exact role, 1 same family, 2 related family.
  */
 export function searchRankForJob(plan: SearchPlan, job: Job): number | null {
-  if (plan.companyPhrase && (job.company || "").toLowerCase().includes(plan.companyPhrase)) return -1;
+  if (plan.companyPhrase && companyMatchesPhrase(job.company, plan.companyPhrase)) return -1;
   if (titleMatchesFamilies(plan, job.title, job.company) && plan.residual.every((word) => residualWordMatchesJob(word, job))) {
     return familyRank(plan, job.title);
   }
@@ -243,7 +245,8 @@ export function searchRankForJob(plan: SearchPlan, job: Job): number | null {
  * today), so the caller applies them itself on top of whatever page is
  * already loaded.
  */
-export function applyJobFilters(jobs: Job[], filters: JobFilterParams): Job[] {
+export function applyJobFilters(jobs: Job[], rawFilters: JobFilterParams): Job[] {
+  const filters = interpretSearch(rawFilters);
   let result = jobs;
 
   const rawSearch = filters.search?.trim();
@@ -315,6 +318,11 @@ export function applyJobFilters(jobs: Job[], filters: JobFilterParams): Job[] {
   if (filters.country) {
     const wanted = filters.country.toUpperCase();
     result = result.filter((j) => j.country == null || j.country === wanted);
+  }
+
+  if (filters.schedule) {
+    const schedule = filters.schedule;
+    result = result.filter((j) => matchesSchedule(schedule, j.title));
   }
 
   if (filters.experienceLevel === "para-empezar") {

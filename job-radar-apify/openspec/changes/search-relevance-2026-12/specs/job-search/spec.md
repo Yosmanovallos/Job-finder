@@ -19,3 +19,16 @@
 #### Scenario: paridad
 - **WHEN** se ejecuta una búsqueda en PostgreSQL y en `applyJobFilters`
 - **THEN** coinciden las vacantes, el total y el orden
+
+### Requirement: Las palabras de relleno y las condiciones no son cargos
+#### Scenario: relleno
+- **WHEN** se busca «empleo ciberseguridad»
+- **THEN** se lista lo mismo que con «ciberseguridad»
+#### Scenario: condición
+- **WHEN** se busca «community manager remoto», «... medio tiempo» o «... sin experiencia»
+- **THEN** la condición se aplica como el filtro existente, salvo que la persona ya haya elegido otro valor
+
+### Requirement: El índice de palabras solo acelera
+#### Scenario: con y sin índice
+- **WHEN** existe o no `idx_jobs_search_words`
+- **THEN** las vacantes, el total y el orden son iguales

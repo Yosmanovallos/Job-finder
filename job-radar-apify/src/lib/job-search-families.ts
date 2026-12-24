@@ -674,7 +674,7 @@ export const SEARCH_FAMILIES: SearchFamily[] = [
   },
   {
     id: "architecture-drafting",
-    groups: [["arquitect*", "architect*"], ["diseno arquitectonico", "auxiliar de arquitectura", "dibujante*", "autocad", "revit", "sketchup", "bim"]],
+    groups: [["arquitect*", "architect*"], ["diseno arquitectonico", "auxiliar de arquitectura", "dibujante*", "delineante*", "autocad", "revit", "sketchup", "bim"]],
     // Software, cloud and enterprise "architects" are IT jobs.
     exclude: [
       "arquitect* de software", "software architect*", "arquitect* de solucion*", "solution* architect*", "solution* architecture", "arquitect* de datos", "data architect*",
