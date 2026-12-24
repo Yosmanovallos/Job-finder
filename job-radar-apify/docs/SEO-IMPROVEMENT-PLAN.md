@@ -35,8 +35,8 @@ realmente lee (título, canonical, hreflang, schema, CWV).
    cualquier fuente externa no da un dato real y verificable, se omite o
    se pide al usuario — nunca se rellena con una estimación disfrazada de
    hecho.
-2. **Solo lectura por defecto.** `test:seo` es de solo lectura contra la
-   BD real (no hay BD de test separada, ver `docs/SEO-PLAN.md` §0). Los
+2. **Solo lectura por defecto.** `test:seo` corre en una base
+   PostgreSQL desechable y nunca toca la BD real. Los
    scripts del plugin (`content_quality.py`, `sitemap_discovery.py`, etc.)
    son de solo lectura salvo que se pida explícitamente lo contrario
    (`indexnow_submit.py`, `indexing_notify.py` escriben hacia afuera —

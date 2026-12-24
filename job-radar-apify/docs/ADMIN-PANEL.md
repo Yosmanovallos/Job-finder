@@ -173,7 +173,8 @@ npx tsx scripts/admin-preview.ts
 - Compila el frontend con un Supabase falso.
 - Imprime la URL con el token de esa ejecución.
 - No lee `.env` y no toca producción.
-- Ctrl+C lo apaga.
+- Ctrl+C lo apaga. Para abrirla en segundo plano y tomar capturas, usa la guía
+  `run-job-radar-apify` (`start`, `shot`, `stop`).
 
 ## Fase B: perfil de empresa (diseño; se construye después de aprobar la A)
 

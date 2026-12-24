@@ -1,5 +1,12 @@
 # Notas de sesión — rediseño del dashboard + SEO (Fases 0-2)
 
+> **Documento histórico.** Último cambio de contenido: 2026-07-29. Se conserva como
+> registro; puede no describir el sitio actual y nada de aquí es un pendiente
+> vigente sin comprobarlo antes en el código. En especial,
+> `test:seo` ya no usa la base de producción ni es de solo lectura. Estado actual:
+> `PROD-IMPROVEMENTS-PLAN.md` y `../openspec/`. Cómo probar: guía `verify`
+> (`.claude/skills/verify/SKILL.md`, en la raíz del repo).
+
 Resumen de decisiones, causas raíz y datos que costó trabajo averiguar en
 esta sesión, para no tener que volver a investigarlos ni repetir intentos
 que ya se descartaron. No es un plan (para eso está `SEO-PLAN.md`) — es la
