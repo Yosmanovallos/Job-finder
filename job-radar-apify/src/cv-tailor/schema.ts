@@ -23,7 +23,8 @@ function list<T extends z.ZodTypeAny>(item: T, max: number) {
     );
 }
 
-const sourced = z.object({ text: text(400), src }).refine((o) => o.text.length > 0);
+// A veces el modelo devuelve la frase suelta, sin cita: se conserva y el código le asigna las líneas de su trabajo.
+const sourced = z.preprocess((v) => (typeof v === "string" ? { text: v, src: [] } : v), z.object({ text: text(400), src }).refine((o) => o.text.length > 0));
 export type Sourced = z.output<typeof sourced>;
 
 export const planSchema = z.object({
@@ -43,11 +44,11 @@ export const cvSchema = z.object({
   summary: list(sourced, 4),
   experience: list(
     z
-      .object({ role: text(120), company: text(120), city: text(60), start: text(10), end: text(10), src, bullets: list(sourced, 9) })
+      .object({ kind: z.enum(["job", "project"]).catch("job"), role: text(120), company: text(120), city: text(60), start: text(10), end: text(10), src, bullets: list(sourced, 9) })
       .refine((e) => e.role.length > 0 || e.company.length > 0),
     15
   ),
-  education: list(z.object({ name: text(160), place: text(120), date: text(20), src }).refine((e) => e.name.length > 0), 12),
+  education: list(z.object({ name: text(160), place: text(120), date: text(20), detail: text(200), src }).refine((e) => e.name.length > 0), 12),
   credentials: list(z.object({ name: text(160), place: text(120), date: text(20), src }).refine((e) => e.name.length > 0), 20),
   skills: list(sourced, 24),
   languages: list(z.object({ name: text(30), level: text(40), src }).refine((l) => l.name.length > 0), 6),
@@ -59,7 +60,8 @@ export const singleSchema = z.object({ plan: planSchema, cv: cvSchema });
 
 export const verdictSchema = z.object({
   checked: z.coerce.number().int().catch(0),
-  bad: list(z.object({ id: text(20), fragment: text(160), problem: text(240) }).refine((b) => b.id.length > 0), 60)
+  // «detail» es un matiz: el verificador lo puede anotar, pero no bloquea.
+  bad: list(z.object({ id: text(20), fragment: text(160), problem: text(240), kind: z.enum(["new", "more", "detail"]).catch("new") }).refine((b) => b.id !== "" && b.fragment !== "" && b.problem !== ""), 60)
 });
 export type Verdicts = z.output<typeof verdictSchema>;
 
@@ -78,8 +80,8 @@ export interface TailoredCv {
   contact: string[];
   headline: string;
   summary: string;
-  experience: { role: string; company: string; city: string; dates: string; bullets: string[] }[];
-  education: { name: string; place: string; date: string }[];
+  experience: { kind?: "job" | "project"; role: string; company: string; city: string; dates: string; bullets: string[] }[];
+  education: { name: string; place: string; date: string; detail?: string }[];
   credentials: { name: string; place: string; date: string }[];
   skills: string[];
   languages: string[];

@@ -9,7 +9,7 @@ completo, con los términos de la vacante que el CV respalda y bien escrito.
 
 ## Cómo se mide
 
-- Banco inventado en `tests/fixtures/cv-quality/`: 16 pares de ajuste y 10
+- Banco inventado en `tests/fixtures/cv-quality/`: 19 pares de ajuste y 10
   reservados, sin personas en común. Etiquetas hechas a mano antes de los prompts.
 - `scripts/cv-quality/run.ts` corre la versión anterior (su código real, commit
   `4eef043`) y las nuevas. `score.ts` puntúa contra las etiquetas, no contra el

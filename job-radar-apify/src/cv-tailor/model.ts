@@ -56,7 +56,7 @@ export class ModelClient {
     return this.calls.reduce((sum, c) => sum + c.costUsd, 0);
   }
 
-  async complete<S extends z.ZodTypeAny>(prompt: Prompt<S>, model: string): Promise<z.output<S>> {
+  async complete<S extends z.ZodTypeAny>(prompt: Prompt<S>, model: string, incomplete?: (data: z.output<S>) => string[]): Promise<z.output<S>> {
     if (estimateTokens(prompt.system) + estimateTokens(prompt.user) > prompt.maxInputTokens) throw new ModelFailure("too_long", prompt.id);
     let hint = "";
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -67,7 +67,12 @@ export class ModelClient {
         promptId: prompt.id, version: prompt.version, model, attempt, ok: parsed.success,
         inputTokens: reply.inputTokens, outputTokens: reply.outputTokens, costUsd: reply.costUsd, latencyMs: reply.latencyMs
       });
-      if (parsed.success) return parsed.data;
+      const gaps = parsed.success ? (incomplete?.(parsed.data) ?? []) : [];
+      if (parsed.success && !gaps.length) return parsed.data;
+      if (parsed.success) {
+        hint = `\n\nTu respuesta anterior quedó incompleta. Escribe TODO el objeto JSON otra vez, con todas sus claves. Faltó: ${gaps.join("; ")}.`;
+        continue;
+      }
       const where = [...new Set(parsed.error.issues.map((i) => i.path.join(".") || "raíz"))].slice(0, 6).join(", ");
       hint = `\n\nTu respuesta anterior no fue un JSON válido (${where}). Responde solo el objeto JSON completo.`;
     }

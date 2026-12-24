@@ -20,6 +20,7 @@ test("un hecho real con el término de la vacante pasa; un hecho nuevo no", () =
   assert.deepEqual(facts("Manejé el WMS de la bodega", "manejo de la pistola lectora"), ["name"]);
   assert.deepEqual(facts("Lideré el inventario", "ayudé con el inventario"), ["level"]);
   assert.deepEqual(facts("Aumenté las ventas", "vendí en la tienda"), ["result"]);
+  assert.deepEqual(facts("Hice la entrega de turno para garantizar la continuidad del cuidado de los pacientes", "Entrega de turno en la clínica de la ciudad"), ["purpose"]);
   assert.deepEqual(facts("Mira https://malo.test", "texto"), ["unsafe"]);
 });
 
@@ -62,7 +63,7 @@ const PLAN = {
 };
 const draft = (bullets: { text: string; src: number[] }[]) => ({
   headline: { text: "Auxiliar de bodega con experiencia en picking", src: [9, 11] },
-  summary: [{ text: "Auxiliar de bodega que alistó unos 80 pedidos diarios.", src: [11] }],
+  summary: [{ text: "Auxiliar de bodega que alistó unos 80 pedidos diarios.", src: [13] }],
   experience: [{ role: "Auxiliar de bodega", company: "Distribuciones El Roble Andino SAS", city: "Funza", start: "2020-02", end: "2023-08", src: [8, 9, 10], bullets }],
   education: [{ name: "Bachiller académico", place: "Universidad Inventada", date: "2011", src: [4] }],
   credentials: [], skills: [{ text: "Inventarios", src: [11] }], languages: [{ name: "Inglés", level: "C1", src: [] }], omitted: []
@@ -85,9 +86,9 @@ function fake(replies: Record<string, unknown[]>): { transport: Transport; seen:
 test("lo que falla se repara y queda; empresa, ciudad, fechas e idioma los fija el CV", async () => {
   const { transport } = fake({
     cv_plan: [PLAN],
-    cv_write: [draft([{ text: "Alisté 80 pedidos diarios con WMS.", src: [11] }])],
+    cv_write: [draft([{ text: "Alisté 80 pedidos diarios con WMS.", src: [13] }])],
     cv_verify: [{ checked: 1, bad: [] }],
-    cv_repair: [{ items: [{ id: "b0.0", text: "Alisté unos 80 pedidos diarios (picking).", src: [11] }], add: [] }]
+    cv_repair: [{ items: [{ id: "b0.0", text: "Alisté unos 80 pedidos diarios (picking).", src: [13] }], add: [] }]
   });
   const r = await tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(transport, 1), OPTIONS);
   assert.deepEqual(r.cv.experience[0].bullets, ["Alisté unos 80 pedidos diarios (picking)."]);
@@ -119,6 +120,25 @@ test("lo que marca el verificador tampoco sale", async () => {
   });
   const r = await tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(transport, 1), OPTIONS);
   assert.doesNotMatch(plainText(r.cv), /transportadores/);
+});
+
+test("un CV a medias o con viñetas sueltas no se pierde en silencio", async () => {
+  const full = draft([{ text: "Alisté unos 80 pedidos diarios (picking).", src: [13] }]);
+  const loose = { ...full, experience: [{ ...full.experience[0], bullets: ["Alisté unos 80 pedidos diarios (picking)."] }] };
+  const { transport, seen } = fake({ cv_plan: [PLAN], cv_write: [{ headline: full.headline, experience: full.experience }, loose], cv_verify: [{ checked: 1, bad: [] }], cv_repair: [{ items: [], add: [] }] });
+  const r = await tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(transport, 1), OPTIONS);
+  assert.equal(seen.filter((s) => s === "cv_write").length, 2);
+  assert.deepEqual(r.cv.experience[0].bullets, ["Alisté unos 80 pedidos diarios (picking)."]);
+  assert.equal(r.cv.education.length, 1);
+});
+
+test("los años se pueden calcular con las fechas, pero no inflar", async () => {
+  for (const [years, ok] of [["3", true], ["6", false]] as const) {
+    const d = { ...draft([{ text: "Alisté pedidos.", src: [13] }]), summary: [{ text: `Auxiliar de bodega con ${years} años de experiencia.`, src: [10] }] };
+    const { transport } = fake({ cv_plan: [PLAN], cv_write: [d], cv_verify: [{ checked: 1, bad: [] }], cv_repair: [{ items: [], add: [] }] });
+    const r = await tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(transport, 1), OPTIONS);
+    assert.equal(r.cv.summary.includes(`${years} años`), ok);
+  }
 });
 
 test("el gasto y los intentos tienen tope", async () => {

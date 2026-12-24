@@ -10,8 +10,8 @@ export type Block =
   | { kind: "entry"; text: string; rest: string };
 
 const TITLES = {
-  es: { summary: "Perfil", experience: "Experiencia", education: "Educación", credentials: "Cursos y certificaciones", skills: "Habilidades", languages: "Idiomas" },
-  en: { summary: "Summary", experience: "Experience", education: "Education", credentials: "Courses and certifications", skills: "Skills", languages: "Languages" }
+  es: { summary: "Perfil", experience: "Experiencia", projects: "Proyectos", education: "Educación", credentials: "Cursos y certificaciones", skills: "Habilidades", languages: "Idiomas" },
+  en: { summary: "Summary", experience: "Experience", projects: "Projects", education: "Education", credentials: "Courses and certifications", skills: "Skills", languages: "Languages" }
 };
 
 const join = (parts: string[], by: string) => parts.map((p) => p.trim()).filter(Boolean).join(by);
@@ -22,8 +22,10 @@ export function cvBlocks(cv: TailoredCv): Block[] {
   if (cv.headline) out.push({ kind: "headline", text: cv.headline });
   if (cv.contact.length) out.push({ kind: "contact", text: join(cv.contact, " | ") });
   if (cv.summary) out.push({ kind: "section", text: t.summary }, { kind: "text", text: cv.summary });
-  if (cv.experience.length) out.push({ kind: "section", text: t.experience });
-  for (const e of cv.experience) {
+  const projects = cv.experience.filter((e) => e.kind === "project");
+  for (const e of [...cv.experience.filter((x) => x.kind !== "project"), ...projects]) {
+    if (e === projects[0]) out.push({ kind: "section", text: t.projects });
+    else if (!out.some((b) => b.text === t.experience)) out.push({ kind: "section", text: t.experience });
     out.push({ kind: "entry", text: e.role || e.company, rest: e.role ? e.company : "" });
     const meta = join([e.dates, e.city], " | ");
     if (meta) out.push({ kind: "meta", text: meta });
@@ -32,7 +34,10 @@ export function cvBlocks(cv: TailoredCv): Block[] {
   for (const key of ["education", "credentials"] as const) {
     if (!cv[key].length) continue;
     out.push({ kind: "section", text: t[key] });
-    for (const e of cv[key]) out.push({ kind: "entry", text: e.name, rest: join([e.place, e.date], ", ") });
+    for (const e of cv[key]) {
+      out.push({ kind: "entry", text: e.name, rest: join([e.place, e.date], ", ") });
+      if ("detail" in e && e.detail) out.push({ kind: "text", text: e.detail });
+    }
   }
   if (cv.skills.length) out.push({ kind: "section", text: t.skills }, { kind: "text", text: cv.skills.join(", ") });
   if (cv.languages.length) out.push({ kind: "section", text: t.languages }, { kind: "text", text: cv.languages.join(", ") });

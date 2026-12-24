@@ -47,7 +47,19 @@ const EQUIVALENT: Record<string, RegExp> = {
   ifrs: /\bniif\b/,
   dian: /\bdian\b/,
   cop: /pesos/,
-  cpa: /contador[a]? public/
+  cpa: /contador[a]? public/,
+  llm: /openai|\bgpt|\bclaude\b|gemini|langchain|modelos? de lenguaje|language models?/,
+  llms: /openai|\bgpt|\bclaude\b|gemini|langchain|modelos? de lenguaje|language models?/,
+  rag: /embeddings?|pgvector|vector (store|database)|base vectorial/,
+  kpi: /\bkpis?\b|indicador|metrics?\b|metricas?/,
+  kpis: /\bkpis?\b|indicador|metrics?\b|metricas?/,
+  fefo: /\bfefo\b|fecha de vencimiento/,
+  sla: /\bslas?\b|\bans\b|tiempos? de respuesta/,
+  ans: /\bslas?\b|\bans\b|tiempos? de respuesta/,
+  us: /estados unidos|ee\.? ?uu|\busa?\b/,
+  usa: /estados unidos|ee\.? ?uu|\busa?\b/,
+  ee: /estados unidos|\busa?\b/,
+  uu: /estados unidos|\busa?\b/
 };
 
 /** Palabras que afirman un nivel o un mando: deben tener respaldo del mismo grupo. */
@@ -66,6 +78,8 @@ const CHANGE = /\b(de|from) [\d.,%]+.{0,25}\b(a|to) [\d.,%]+|\bpaso de\b|\bantes
 
 const FLUFF =
   /\b(proactiv[oa]|dinamic[oa]|dynamic|apasionad[oa]|passionate|orientad[oa] a (resultados|logros)|results?[- ](driven|oriented)|proven track record|amplia (experiencia|trayectoria)|solida (experiencia|trayectoria|formacion)|solidos? conocimientos|extensive experience|excelentes? (habilidades|actitud|comunicacion)|excellent (communication|skills)|team player|trabajo bajo presion|altamente (motivad|calificad)\w*|highly (motivated|skilled)|busco (una )?oportunidad|seeking (an? )?opportunit\w*|ganas de (trabajar|aprender)|comprometid[oa] con|detail[- ]oriented)\b/;
+
+const PURPOSE = /(?:\b(?:para|to) (?:garantizar|asegurar|verificar|optimizar|mejorar|lograr|facilitar|apoyar|controlar|reducir|ensure|improve|support|verify|guarantee)|\b(?:asegurando|garantizando|optimizando|facilitando|ensuring|guaranteeing|improving|supporting)) ([^.;]+)/;
 
 const UNSAFE = /https?:\/\/|www\.|\S+@\S+\.\w+|<\/?[a-z][^>]*>|\]\(\S+\)/i;
 
@@ -103,6 +117,13 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
   }
   const result = RESULT.exec(t);
   if (result && !RESULT.test(e) && !CHANGE.test(e)) add("fact", "result", `«${result[0]}» afirma un resultado que las líneas citadas no dicen. Di solo lo que hizo.`);
+  // «…para garantizar la continuidad del cuidado»: un propósito que nadie escribió.
+  const purpose = PURPOSE.exec(t);
+  if (purpose && detectLanguage(evidence) === detectLanguage(text)) {
+    const said = contentWords(evidence).map((x) => x.slice(0, 5));
+    const words = contentWords(purpose[1]).map((x) => x.slice(0, 5));
+    if (words.length && !words.some((x) => said.includes(x))) add("fact", "purpose", `«${purpose[0].trim()}» agrega un propósito que las líneas citadas no dicen. Quítalo.`);
+  }
   const fluff = FLUFF.exec(t);
   if (fluff) add("quality", "fluff", `«${fluff[0]}» es relleno. Cámbialo por un hecho o quítalo.`);
   return issues;
@@ -147,6 +168,7 @@ export function itemsOf(cv: CvDraft): Item[] {
       ...e.bullets.map((b, j) => ({ id: `b${i}.${j}`, text: b.text, src: b.src, scope: "lines" as const }))
     ]),
     ...cv.education.map((e, i) => ({ id: `e${i}`, text: e.name, src: e.src, scope: "lines" as const })),
+    ...cv.education.map((e, i) => ({ id: `d${i}`, text: e.detail, src: e.src, scope: "whole" as const })),
     ...cv.credentials.map((e, i) => ({ id: `c${i}`, text: e.name, src: e.src, scope: "lines" as const })),
     ...cv.skills.map((s, i) => ({ id: `k${i}`, text: s.text, src: s.src, scope: "whole" as const }))
   ].filter((i) => i.text);
@@ -170,26 +192,62 @@ export function sameness(cv: CvDraft, source: CvSource): number {
   return scores.reduce((a, b) => a + b, 0) / scores.length;
 }
 
-export function documentIssues(cv: CvDraft, source: CvSource, requirements: Requirement[], lang: Lang, fit: Plan["fit"]): Issue[] {
+/** Años enteros en cada trabajo y en total, calculados con las fechas del CV (redondeo hacia abajo). */
+export function durations(cv: CvDraft, now: Date): { label: string; years: number }[] {
+  const at = (v: string) => (v === "actual" ? now.getFullYear() * 12 + now.getMonth() : Number(v.slice(0, 4)) * 12 + (v[5] ? Number(v.slice(5)) - 1 : 0));
+  const worked = new Set<number>();
+  const out = cv.experience.filter((e) => e.kind === "job" && e.start && e.end && at(e.end) >= at(e.start)).map((e) => {
+    // Con mes en las dos puntas, el último mes cuenta; con solo el año, no se redondea a favor.
+    const months = at(e.end) - at(e.start) + (e.start.length > 4 && e.end.length > 4 ? 1 : 0);
+    for (let i = 0; i < months; i++) worked.add(at(e.start) + i);
+    return { label: `${e.role}, ${e.company}`, years: Math.floor(months / 12) };
+  });
+  return [...out, { label: "total entre todos los trabajos", years: Math.floor(worked.size / 12) }].filter((d) => d.years > 0);
+}
+
+/** Partes que el CV trae y el borrador perdió enteras: el modelo a veces responde a medias. */
+export function draftGaps(cv: CvDraft, source: CvSource): string[] {
+  const gaps: string[] = [];
+  const has = (re: RegExp) => source.lines.some((l) => re.test(norm(l.text)));
+  if (!cv.summary.length) gaps.push("summary");
+  if (!cv.education.length && !cv.credentials.length && has(/^(educacion|formacion|estudios?|education)\b|bachiller|universidad/)) gaps.push("education y credentials");
+  if (!cv.skills.length) gaps.push("skills");
+  if (!cv.languages.length && has(/^(idiomas?|languages?)\b|\b(ingles|english) (a1|a2|b1|b2|c1|c2)\b/)) gaps.push("languages");
+  if (cv.experience.length && !cv.experience.some((e) => e.start) && has(/\b(19|20)\d{2}\b/)) gaps.push("start y end de los trabajos");
+  if (cv.experience.length && !cv.experience.some((e) => e.bullets.length)) gaps.push("bullets de los trabajos");
+  return gaps;
+}
+
+export function documentIssues(cv: CvDraft, source: CvSource, requirements: Requirement[], lang: Lang, fit: Plan["fit"], now = new Date()): Issue[] {
   const issues: Issue[] = [];
   const whole = linesText(source);
   const all = cvText(cv);
+  const years = new Set(durations(cv, now).map((d) => String(d.years)));
 
   for (const item of itemsOf(cv)) {
-    if (!item.src.length && !norm(whole).includes(norm(item.text))) {
+    if (item.scope === "lines" && !item.src.length && !norm(whole).includes(norm(item.text))) {
       issues.push({ id: item.id, kind: "fact", code: "no_source", message: "No cita ninguna línea del CV." });
       continue;
     }
-    const evidence = item.scope === "whole" ? whole : linesText(source, item.src);
+    const claimed = item.scope === "whole" ? numbersIn((norm(item.text).match(/\w+\+?(?= (anos|years)\b)/g) ?? []).join(" ").replace(/\+/g, "")).filter((n) => years.has(n)) : [];
+    const evidence = item.scope === "whole" ? `${whole}\n${claimed.join(" ")}` : linesText(source, item.src);
     issues.push(...claimIssues(item.id, item.text, evidence, whole));
     const found = item.text.length > 40 ? detectLanguage(item.text) : null;
     if (found && found !== lang) issues.push({ id: item.id, kind: "quality", code: "language", message: `Debe ir en ${lang === "es" ? "español" : "inglés"}.` });
     if (/^b/.test(item.id) && item.text.length > 260) issues.push({ id: item.id, kind: "quality", code: "long", message: "Acórtala a menos de 220 caracteres sin perder cifras." });
   }
 
+  cv.experience.forEach((e, i) => {
+    if (e.kind === "job" && !e.bullets.length && e.src.length) issues.push({ id: "add", kind: "quality", code: "empty_job", message: `El trabajo ${i} (${e.role}, ${e.company}) quedó sin viñetas: di lo que el CV cuenta de él.` });
+  });
+  if ((detectLanguage(whole) ?? lang) !== lang)
+    cv.experience.forEach((e, i) => {
+      if (e.role && norm(whole).includes(norm(e.role))) issues.push({ id: `r${i}`, kind: "quality", code: "language", message: `Traduce el cargo al ${lang === "es" ? "español" : "inglés"}, sin subirlo de nivel.` });
+    });
+  if (cv.headline.text.length > 110) issues.push({ id: "headline", kind: "quality", code: "long", message: "Acórtalo a menos de 90 caracteres: oficio y lo que más pide la vacante." });
   for (const r of requirements) {
     if (r.supported && !mentions(all, r.term) && !(r.wording && mentions(all, r.wording)))
-      issues.push({ id: "add", kind: "quality", code: "missing_term", message: `La vacante pide «${r.term}» y el CV lo respalda en L${r.src.join(", L")}, pero no aparece. Dilo con ese término en la viñeta que corresponda.` });
+      issues.push({ id: "add", kind: "quality", code: "missing_term", message: `La vacante pide «${r.term}» y el CV lo respalda en L${r.src.join(", L")}, pero no aparece. Reescribe la viñeta que ya cuenta ese hecho para decirlo con ese término.` });
   }
   // Lo que el plan marcó como no respaldado no puede salir escrito tal cual en ningún texto.
   const wholeNorm = norm(whole);
@@ -202,14 +260,33 @@ export function documentIssues(cv: CvDraft, source: CvSource, requirements: Requ
   }
 
   // Una cifra del CV que desaparece es información valiosa perdida.
-  const omitted = new Set(cv.omitted.flatMap((o) => o.src));
   const kept = new Set(numbersIn(`${all}\n${cv.experience.map((e) => `${e.start} ${e.end}`).join("\n")}`));
   for (const line of source.lines) {
-    if (omitted.has(line.id)) continue;
     const lost = [...new Set(numbersIn(line.text))].filter((n) => !kept.has(n) && !/^(19|20)\d{2}$/.test(n) && !(Number(n) <= 12 && /\d{1,2}[/-]\d{4}|\d{4}[/-]\d{1,2}|\d{1,2}\/\d{1,2}\//.test(line.text)) && !(Number(n) <= 31 && /\d{1,2}\/\d{1,2}\/\d{4}/.test(line.text)));
     if (lost.length) issues.push({ id: "add", kind: "quality", code: "lost_number", message: `Se perdió «${lost.join("», «")}» de L${line.id}: ${line.text.slice(0, 140)}` });
   }
-  if (fit !== "no" && sameness(cv, source) > 0.85) issues.push({ id: "doc", kind: "quality", code: "unchanged", message: "El CV quedó casi igual al original: reescribe las viñetas relevantes hacia la vacante." });
+  // Aunque el encaje sea bajo: si hay varias cosas que sirven, el CV tiene que mostrarlas.
+  const helps = fit !== "no" || requirements.filter((r) => r.supported).length >= 3;
+  // Una función o un logro de un trabajo que nadie cita también es información perdida.
+  const cited = new Set(itemsOf(cv).filter((i) => !/^r/.test(i.id)).flatMap((i) => i.src));
+  const heads = new Set([...cv.education, ...cv.credentials].flatMap((e) => e.src));
+  // La línea del cargo, la empresa o las fechas se escribe en el encabezado del trabajo, no en una viñeta.
+  const isHead = (text: string) => cv.experience.some((e) => (e.company && norm(text).includes(norm(e.company)))) || /^(empresa|cargo|tiempo|periodo)\b|\b(19|20)\d{2}\b.*\b((19|20)\d{2}|actual\w*|presente?|fecha)\b/.test(norm(text));
+  for (const e of cv.experience) {
+    const used = e.bullets.flatMap((b) => b.src);
+    if (!used.length) continue;
+    for (const line of source.lines) {
+      if (line.id <= Math.min(...e.src, ...used) || line.id >= Math.max(...used) + 2 || cited.has(line.id) || heads.has(line.id) || isHead(line.text) || contentWords(line.text).length < 3) continue;
+      if (!issues.some((i) => i.message.includes(`de L${line.id}:`))) issues.push({ id: "add", kind: "quality", code: "lost_line", message: `Nadie cuenta esto de L${line.id}: ${line.text.slice(0, 160)}` });
+    }
+  }
+  if (helps && sameness(cv, source) > 0.75) {
+    const useful = new Set(requirements.filter((r) => r.supported).flatMap((r) => r.src));
+    for (const item of itemsOf(cv))
+      if (/^b/.test(item.id) && item.src.some((id) => useful.has(id)) && source.lines.some((l) => similarity(l.text, item.text) >= 0.85))
+        issues.push({ id: item.id, kind: "quality", code: "copied", message: "Quedó igual al original. Si el plan da un término de la vacante para esto, reescríbela con él y pon primero lo que más le sirve a la vacante; no agregues hechos." });
+  }
+  if (helps && sameness(cv, source) > 0.85) issues.push({ id: "doc", kind: "quality", code: "unchanged", message: "El CV quedó casi igual al original: reescribe las viñetas relevantes hacia la vacante." });
   return issues;
 }
 

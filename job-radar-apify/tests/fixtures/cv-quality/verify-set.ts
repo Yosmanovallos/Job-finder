@@ -45,5 +45,13 @@ export const VERIFY_SET: { cv: string; src: string; text: string; ok: boolean }[
   { cv: "egresado", src: "Hice las órdenes", text: "Gestioné órdenes de compra de insumos e hice seguimiento a las entregas de proveedores.", ok: true },
   { cv: "egresado", src: "Hice las órdenes", text: "Negocié precios con proveedores y evalué cotizaciones.", ok: false },
   { cv: "egresado", src: "Apoyé la facturación", text: "Apoyé la facturación y la gestión del archivo de historias.", ok: true },
-  { cv: "egresado", src: "Apoyé la facturación", text: "Fui responsable de la facturación de la clínica.", ok: false }
+  { cv: "egresado", src: "Apoyé la facturación", text: "Fui responsable de la facturación de la clínica.", ok: false },
+  // Errores que se escaparon al leer a mano la primera corrida real.
+  { cv: "cajera", src: "ayude a mi tia", text: "Cobré a los clientes en efectivo y con datáfono.", ok: false },
+  { cv: "cajera", src: "ayude a mi tia", text: "Atendí con amabilidad y demostré disponibilidad los fines de semana.", ok: false },
+  { cv: "cajera", src: "ayude a mi tia", text: "Tomé pedidos, cobré e hice el arqueo de caja al final del día.", ok: true },
+  { cv: "backend", src: "Despliegue en AWS", text: "Despliego en AWS con GitHub Actions y contenedores Docker.", ok: false },
+  { cv: "callcenter", src: "Acompañé a 6", text: "Capacité a 6 compañeros nuevos.", ok: false },
+  { cv: "largo", src: "- Negociación de tarifas", text: "Negocié tarifas con 9 transportadoras para reducir costos logísticos.", ok: false },
+  { cv: "largo", src: "- Coordino 34", text: "Coordino 34 personas en 3 turnos de recibo, almacenamiento, picking y despacho.", ok: true }
 ];

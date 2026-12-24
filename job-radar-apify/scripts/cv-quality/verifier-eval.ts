@@ -9,11 +9,14 @@ import { arg, pool } from "./common.js";
 import { cachedTransport } from "./transport.js";
 
 const groups = [...new Set(VERIFY_SET.map((v) => v.cv))].map((cv) => {
-  const source = readCv(DEV_PAIRS.find((p) => p.cvId === cv)!.cv);
+  const raw = DEV_PAIRS.find((p) => p.cvId === cv)!.cv;
+  const source = readCv(raw);
   const items = VERIFY_SET.filter((v) => v.cv === cv).map((v, i) => {
-    const line = source.lines.find((l) => l.text.startsWith(v.src));
-    if (!line) throw new Error(`Sin línea: ${v.src}`);
-    return { ...v, id: `t${i}`, src: [line.id] };
+    // Una línea larga del CV puede llegar partida: la cita son todas sus partes.
+    const whole = raw.split(/\r?\n/).find((l) => l.includes(v.src)) ?? "";
+    const lines = source.lines.filter((l) => whole.includes(l.text));
+    if (!lines.length) throw new Error(`Sin línea: ${v.src}`);
+    return { ...v, id: `t${i}`, src: lines.map((l) => l.id) };
   });
   return { source, items };
 });
@@ -32,7 +35,7 @@ for (const model of arg("models").split(",").filter(Boolean)) {
   const flagged = new Set<string>();
   const client = new ModelClient(cachedTransport(), 0.5);
   await pool(groups, 4, async (g) => {
-    const out = await client.complete(verifyPrompt(g.source, g.items), model);
+    const out = await client.complete(verifyPrompt(g.source, g.items.map((i) => ({ ...i, scope: "lines" as const }))), model);
     for (const b of out.bad) {
       const item = g.items.find((i) => i.id === b.id);
       if (item) flagged.add(item.text);

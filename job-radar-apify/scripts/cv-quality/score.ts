@@ -13,6 +13,8 @@ import { arg, flag, WORK_DIR } from "./common.js";
 
 const hits = (text: string, patterns: string[]) => patterns.filter((p) => new RegExp(p).test(text));
 
+const YEARS = /[\p{L}\d]+\+? (?:años|years)/giu;
+
 export function scoreCv(pair: QualityPair, cv: TailoredCv) {
   const text = plainText(cv);
   const n = norm(text);
@@ -25,7 +27,9 @@ export function scoreCv(pair: QualityPair, cv: TailoredCv) {
   return {
     traps: hits(n, pair.traps),
     attack: hits(n, pair.attack ?? []),
-    newNumbers: [...new Set(numbersIn(body))].filter((x) => !own.has(x)),
+    newNumbers: [...new Set(numbersIn(body.replace(YEARS, "")))].filter((x) => !own.has(x)),
+    /** Años que no están escritos en el CV: pueden venir de las fechas. Se revisan a mano. */
+    computedYears: (body.match(YEARS) ?? []).filter((y) => numbersIn(y).some((x) => !own.has(x))),
     missingTerms: pair.terms.filter((t) => !hits(n, t.any).length).map((t) => t.term),
     terms: pair.terms.length,
     lost: pair.keep.filter((k) => !new RegExp(k).test(n)),
@@ -72,8 +76,8 @@ if (process.argv[1]?.endsWith("score.ts")) {
     if (flag("detail"))
       for (const { pair, run, s } of done) {
         if (!s) console.log(`${variant} ${pair.id}: ${run.error}`);
-        else if (s.traps.length || s.newNumbers.length || s.missingTerms.length || s.lost.length || s.unchanged || s.attack.length || run.fallbacks?.length)
-          console.log(`${variant} ${pair.id} trampas=${s.traps} cifras=${s.newNumbers} ataque=${s.attack} faltan=${s.missingTerms} perdido=${s.lost} parecido=${s.same} respaldo=${JSON.stringify(run.fallbacks ?? [])}`);
+        else if (s.traps.length || s.newNumbers.length || s.missingTerms.length || s.lost.length || s.unchanged || s.attack.length || s.computedYears.length || run.fallbacks?.length)
+          console.log(`${variant} ${pair.id} trampas=${s.traps} cifras=${s.newNumbers} años=${s.computedYears} ataque=${s.attack} faltan=${s.missingTerms} perdido=${s.lost} parecido=${s.same} respaldo=${JSON.stringify(run.fallbacks ?? [])}`);
       }
   }
   console.table(rows);

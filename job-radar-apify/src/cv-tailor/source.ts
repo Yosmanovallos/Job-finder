@@ -54,7 +54,11 @@ function looksLikeName(line: string): boolean {
 /** Una línea larga se parte por frases, para que cada cita sea precisa. */
 function splitLong(line: string): string[] {
   if (line.length <= 170) return [line];
-  return line.split(/(?<=[.;])\s+(?=\p{Lu})/u).map((s) => s.trim()).filter(Boolean);
+  return line.split(/(?<=[.;])\s+(?=\p{Lu})/u).flatMap((s) => {
+    // «cargue de camiones, recibir la mercancía, contar…»: cada función es una línea citable.
+    const parts = s.split(/[,;]\s+(?![^(]*\))/);
+    return s.length > 170 && parts.length >= 4 && s.length / parts.length < 90 ? parts : [s];
+  }).map((s) => s.trim()).filter(Boolean);
 }
 
 export function readCv(original: string): CvSource {
