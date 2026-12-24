@@ -35,7 +35,7 @@ de versión y modelo queda pendiente de su aprobación.
 
 Diez pares reservados, una sola corrida, con los prompts congelados en `c776b5f`.
 «Dato sin respaldo» es un hecho inventado, cambiado o movido de lugar, contado
-a mano por un solo lector.
+por Claude leyendo cada CV, sin revisión de otra persona.
 
 | | Actual | Plan + CV (flash) | Un solo paso (flash) | Plan + CV (plus) |
 |---|---|---|---|---|
@@ -53,10 +53,24 @@ a mano por un solo lector.
 - Causas: palabras de la vacante que pasan al CV, datos movidos entre empleos o
   desde la lista de habilidades, ciudad de residencia usada como la del empleo,
   y años o frecuencias mal resumidos.
+- La lista de requisitos sin respaldo se entrega aparte, pero marca como
+  faltantes algunos que la persona sí tiene (H01 el título, H04 los años, H06 las
+  pruebas). Se revisaron cinco pares; hay que corregirla.
 - Los pares H01–H10 quedan gastados. Otra ronda necesita pares nuevos.
 - El teléfono inventado del banco (`300 000 00 xx`) no lo reconoce la versión
   actual; uno real sí. No se cuenta como fallo suyo.
 - `qwen3.8-max` y `qwen3.7-max` no están habilitados en la cuenta: sin probar.
+
+## Recomendación y piezas anteriores
+
+No aprobar ninguna versión todavía. Corregir las causas en código, escribir 10
+pares reservados nuevos y medir otra vez.
+
+- Se conserva la idea de quitar datos personales antes del modelo, el tope de
+  gasto y la descarga en PDF y Word (reescrita aquí).
+- Se descarta escribir viñeta por viñeta, el extractor que pierde fechas de solo
+  año y repite texto, el lector de requisitos (halló 2 o menos en 16 de 19
+  vacantes de ajuste, todas inventadas) y las tarjetas con preguntas.
 
 ## Consecuencias
 

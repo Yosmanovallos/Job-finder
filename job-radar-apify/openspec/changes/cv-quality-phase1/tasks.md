@@ -6,7 +6,8 @@
 - [x] Medir en los pares de ajuste y corregir
 - [x] Medir una vez en los pares reservados
 - [x] Lectura de PDF y DOCX de los CV finales
-- [x] Lectura humana de los CV reservados
+- [x] Lectura de los CV reservados por Claude
+- [ ] Lectura humana de los CV reservados
 - [x] Página privada
 - [ ] Cero datos sin respaldo en pares reservados (no se cumplió)
 - [ ] Decisión del dueño
