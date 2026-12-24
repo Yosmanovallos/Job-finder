@@ -419,7 +419,16 @@ async function runCompaniesSearchValidation() {
     }
     const sitemap14 = await fetch(`${BASE_URL}/sitemap-companies.xml`);
     const locs14 = [...(await sitemap14.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
-    if (sitemap14.status !== 200 || JSON.stringify(locs14) !== JSON.stringify(["https://buscotrabajo.co/empresas/qwsitemap-diez"])) {
+    // The database is shared with the pagination fixtures, so other synthetic
+    // companies may be listed: 10 vacancies in, 6 out, initials out, no repeats.
+    const listed14 = (slug: string) => locs14.filter((loc) => loc.endsWith(`/empresas/${slug}`)).length;
+    if (
+      sitemap14.status !== 200 ||
+      listed14("qwsitemap-diez") !== 1 ||
+      !locs14.includes("https://buscotrabajo.co/empresas/qwsitemap-diez") ||
+      locs14.some((loc) => loc.includes("zzmerge") || loc.endsWith("/q-z")) ||
+      new Set(locs14).size !== locs14.length
+    ) {
       throw new Error(`[Test 14] sitemap-companies.xml: status ${sitemap14.status}, ${JSON.stringify(locs14)}.`);
     }
     const index14 = await (await fetch(`${BASE_URL}/sitemap.xml`)).text();
