@@ -129,6 +129,17 @@ pnpm apply:prepare --job <uuid> && pnpm apply:approve --application <uuid>
   historical-test lint failures. Report these separately from new errors;
   do not alter frozen code or suppress checks to claim phase completion.
 
+## Merging to main — required check
+
+- Render deploys `main` automatically. Every PR runs
+  `.github/workflows/pr-gate.yml` (types, build, unit, integration); its
+  `PR gate` job is the required check. Wait for it; never merge around it.
+- Keep that workflow free of path filters and keep the job name `PR gate`:
+  branch protection matches the name. The other `verify-*` workflows are
+  path-filtered, so they must not be made required.
+- A push made with the Actions `GITHUB_TOKEN` (e.g. a re-run of the monthly
+  market report over an open PR) starts no checks: close and reopen the PR.
+
 ## Dashboard performance and Render budget — protected production invariant
 
 - Read `job-radar-apify/docs/DASHBOARD-PERFORMANCE-RUNBOOK.md` before changing

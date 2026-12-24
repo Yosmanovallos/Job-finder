@@ -1,0 +1,90 @@
+name: PR gate
+
+# Runs on EVERY pull request, with no path filter: the "PR gate" job below is
+# the required status check of main, and a required workflow skipped by a path
+# filter leaves the PR waiting forever. The other verify-* workflows stay
+# path-filtered and must not be made required.
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: job-radar-apify
+
+jobs:
+  build:
+    name: Types and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24.18.0"
+          package-manager-cache: false
+      - run: npm ci
+      - run: npx tsc --noEmit -p .
+      - run: npm run build
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24.18.0"
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run test:unit
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24.18.0"
+          package-manager-cache: false
+      - run: npm ci
+      # The suites start the real server, which serves the built public/.
+      - run: npm run build
+      - run: npm run test:integration
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pr-gate-integration
+          retention-days: 7
+          path: |
+            /tmp/job-radar-test-*/results.json
+            /tmp/job-radar-test-*/*.log
+
+  gate:
+    name: PR gate
+    # always(): a skipped required check counts as passed on GitHub, so this
+    # job must run and fail by itself when any of the others did not succeed.
+    if: always()
+    needs: [build, unit, integration]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "build, unit, integration: $RESULTS"
+          test "$RESULTS" = "success success success"
