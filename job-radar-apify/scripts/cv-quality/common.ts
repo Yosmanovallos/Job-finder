@@ -1,0 +1,33 @@
+import { mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+/** Todo lo generado vive fuera del repositorio. */
+export const WORK_DIR = join(tmpdir(), "bt-cv-quality");
+export const CACHE_DIR = join(WORK_DIR, "cache");
+export const BRIDGE_FILE = join(WORK_DIR, "bridge.json");
+mkdirSync(CACHE_DIR, { recursive: true });
+
+/** USD por millón de tokens, alcance «United States» (Virginia), página oficial leída el 2026-12-24. Los flash vienen de r4f (2026-11-21). */
+export const PRICES: Record<string, { input: number; output: number }> = {
+  "qwen3.7-flash": { input: 0.03, output: 0.13 },
+  "qwen3.8-flash": { input: 0.15, output: 0.47 },
+  "qwen3.7-plus": { input: 0.4, output: 1.6 },
+  "qwen3.8-max": { input: 2, output: 6 },
+  "qwen3.7-max": { input: 2.5, output: 7.5 }
+};
+
+export const usd = (model: string, input: number, output: number) => (input * PRICES[model].input + output * PRICES[model].output) / 1e6;
+
+export function arg(name: string, fallback = ""): string {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? (process.argv[i + 1] ?? fallback) : fallback;
+}
+export const flag = (name: string) => process.argv.includes(`--${name}`);
+
+export async function pool<T>(items: T[], size: number, work: (item: T) => Promise<void>): Promise<void> {
+  const queue = [...items];
+  await Promise.all(Array.from({ length: size }, async () => {
+    for (let item = queue.shift(); item !== undefined; item = queue.shift()) await work(item);
+  }));
+}

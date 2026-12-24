@@ -16,6 +16,8 @@ const suites: Record<string, string[]> = {
   "job-render": ["validate-job-render.test.ts"],
   unit: [
     "validate-login-link-crawl.test.ts",
+    "validate-cv-quality-bench.test.ts",
+    "validate-cv-tailor.test.ts",
     "validate-google-readiness.test.ts",
     "validate-indexing-scheduler.test.ts",
     "validate-analytics.test.ts",

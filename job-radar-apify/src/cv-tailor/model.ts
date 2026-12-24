@@ -1,0 +1,88 @@
+import type { z } from "zod";
+import type { Prompt } from "./prompts.js";
+
+// La única puerta a un modelo: presupuesto de entrada, tope de gasto por
+// adaptación, máximo 2 intentos y solo si el JSON no sirvió. Nunca registra
+// el texto del CV ni el de la vacante.
+
+export interface ModelRequest {
+  promptId: string;
+  model: string;
+  system: string;
+  user: string;
+  maxTokens: number;
+}
+
+export interface ModelReply {
+  content: string;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  latencyMs: number;
+}
+
+export type Transport = (request: ModelRequest) => Promise<ModelReply>;
+
+export interface CallRecord {
+  promptId: string;
+  version: number;
+  model: string;
+  attempt: number;
+  ok: boolean;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  latencyMs: number;
+}
+
+export class ModelFailure extends Error {
+  constructor(readonly code: "too_long" | "budget" | "invalid_output" | "provider", detail = "") {
+    super(`modelo: ${code}${detail ? ` (${detail})` : ""}`);
+    this.name = "ModelFailure";
+  }
+}
+
+export const estimateTokens = (text: string) => Math.ceil(text.length / 3);
+
+export class ModelClient {
+  readonly calls: CallRecord[] = [];
+
+  constructor(
+    private readonly transport: Transport,
+    private readonly capUsd: number
+  ) {}
+
+  get spentUsd(): number {
+    return this.calls.reduce((sum, c) => sum + c.costUsd, 0);
+  }
+
+  async complete<S extends z.ZodTypeAny>(prompt: Prompt<S>, model: string): Promise<z.output<S>> {
+    if (estimateTokens(prompt.system) + estimateTokens(prompt.user) > prompt.maxInputTokens) throw new ModelFailure("too_long", prompt.id);
+    let hint = "";
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      if (this.spentUsd >= this.capUsd) throw new ModelFailure("budget", prompt.id);
+      const reply = await this.transport({ promptId: prompt.id, model, system: prompt.system + hint, user: prompt.user, maxTokens: prompt.maxOutputTokens });
+      const parsed = prompt.schema.safeParse(parseJson(reply.content));
+      this.calls.push({
+        promptId: prompt.id, version: prompt.version, model, attempt, ok: parsed.success,
+        inputTokens: reply.inputTokens, outputTokens: reply.outputTokens, costUsd: reply.costUsd, latencyMs: reply.latencyMs
+      });
+      if (parsed.success) return parsed.data;
+      const where = [...new Set(parsed.error.issues.map((i) => i.path.join(".") || "raíz"))].slice(0, 6).join(", ");
+      hint = `\n\nTu respuesta anterior no fue un JSON válido (${where}). Responde solo el objeto JSON completo.`;
+    }
+    throw new ModelFailure("invalid_output", prompt.id);
+  }
+}
+
+export function parseJson(content: string): unknown {
+  const text = content.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  for (const candidate of [text, text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)]) {
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // Se prueba el siguiente recorte; si ninguno sirve, el esquema lo rechaza.
+    }
+  }
+  return undefined;
+}

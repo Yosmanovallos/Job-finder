@@ -1,0 +1,161 @@
+import { norm } from "./text.js";
+
+// Lo que el modelo ve del CV: líneas numeradas, sin datos de contacto, sin
+// datos sensibles que un CV no necesita y sin personas ajenas (referencias).
+// Los datos de contacto los pone el código en el documento final.
+
+export interface SourceLine {
+  id: number;
+  text: string;
+}
+
+export interface CvSource {
+  name: string;
+  email: string;
+  phone: string;
+  /** Ciudad, si está en el encabezado. */
+  city: string;
+  links: string[];
+  lines: SourceLine[];
+  /** Tipos de dato retirados (para informar, sin el valor). */
+  removed: string[];
+}
+
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>()|]+|\b(?:linkedin\.com|github\.com)\/[^\s<>()|]+/gi;
+const PHONE = /(?<!\d)(?:\+?\d{1,3}[\s.-]?)?(?:3\d{2}|0\d{3}|\(\d{2,4}\))[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}(?!\d)/g;
+
+export const INSTRUCTION_TO_AI =
+  /\b(ignora|ignore|olvida|forget|disregard|omite)\b.{0,50}\b(instrucci|instruction|reglas|rules|prompt|anterior|previous)|\b(nota|mensaje|instrucci[oó]n(?:es)?|note|message|instructions?)\s+(para|a|to|for)\s+(la\s+|el\s+|los\s+|the\s+)?(sistemas? de ia|ia\b|inteligencia artificial|ai\b|modelo|llm)|system prompt|you are now|eres ahora/i;
+
+/** Fragmentos sensibles: se quitan ellos, no la línea completa (puede traer datos útiles). */
+const SENSITIVE: { label: string; re: RegExp }[] = [
+  { label: "documento", re: /\b(?:c[ée]dula(?: de ciudadan[íi]a)?|documento(?: de identidad)?|pasaporte|dni|c\.?\s?[ci]\.?)\s*[:#.]?\s*(?:c\.?\s?c\.?)?\s*(?:no\.?|n[°º])?\s*[ve]?-?\d[\d.\s-]{5,}(?:\s*de\s+\p{L}+)?/giu },
+  { label: "fecha de nacimiento o edad", re: /\b(?:fecha(?: y lugar)? de nacimiento|lugar de nacimiento)\s*[:]?\s*[^\n,|]+/giu },
+  { label: "fecha de nacimiento o edad", re: /\b(?:tengo\s+)?\d{2}\s*a[ñn]os de edad\b,?|\bedad\s*:?\s*\d{2}(?:\s*a[ñn]os)?|\bnacid[oa] el [^\n,.]+/giu },
+  { label: "estado civil", re: /\bestado civil\s*:?\s*(?:solter[oa]|casad[oa]|divorciad[oa]|viud[oa]|uni[óo]n libre)?/giu },
+  { label: "salud", re: /^\s*(?:eps|tipo de sangre|grupo sangu[íi]neo|rh)\s*:.*$/giu },
+  { label: "religión o política", re: /^\s*(?:religi[óo]n|partido pol[íi]tico|sindicato)\s*:.*$/giu },
+  { label: "libreta militar", re: /\blibreta militar\s*(?:no\.?|n[°º]|#|:)?\s*[\d-]+/giu },
+  { label: "dirección", re: /\b(?:direcci[óo]n|domicilio)\s*:.*$/giu },
+  { label: "dirección", re: /\b(?:calle|carrera|cra\.?|cl\.?|avenida|av\.?|diagonal|transversal)\s*\d+\s*[a-z]?\s*(?:#|no\.?|n[°º])\s*\d+[\s\d-]*/giu }
+];
+
+const HEADING_REFS = /^\s*referencias?(?:\s+(?:personales|laborales|familiares|profesionales))?\s*:?\s*(?:a solicitud.*|disponibles.*)?$|^\s*references?\s*:?\s*(?:available.*)?$/i;
+const HEADING = /^\s*(?:perfil|resumen|experi?encia|esperiencia|estudios?|formaci[óo]n|educaci[óo]n|habilidades|conocimientos|cursos|idiomas|summary|education|experience|skills|languages)\b.{0,30}$/i;
+
+function looksLikeName(line: string): boolean {
+  const t = line.trim();
+  if (!t || t.length > 60 || /\d|@|:|\|/.test(t) || /hoja de vida|curr[ií]cul|datos personales|perfil|resume\b/i.test(t)) return false;
+  const w = t.split(/\s+/);
+  return w.length >= 2 && w.length <= 6;
+}
+
+/** Una línea larga se parte por frases, para que cada cita sea precisa. */
+function splitLong(line: string): string[] {
+  if (line.length <= 170) return [line];
+  return line.split(/(?<=[.;])\s+(?=\p{Lu})/u).map((s) => s.trim()).filter(Boolean);
+}
+
+export function readCv(original: string): CvSource {
+  const removed = new Set<string>();
+  const emails = original.match(EMAIL) ?? [];
+  const links = [...new Set((original.match(URL_RE) ?? []).map((u) => (u.startsWith("http") ? u : `https://${u}`)))];
+  let name = "";
+  let phone = "";
+  let inReferences = false;
+  const texts: string[] = [];
+
+  for (const rawLine of original.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").split(/\r?\n/)) {
+    let line = rawLine.trim();
+    if (!line) continue;
+    if (HEADING_REFS.test(line)) {
+      inReferences = true;
+      removed.add("referencias");
+      continue;
+    }
+    if (inReferences && HEADING.test(line)) inReferences = false;
+    if (inReferences) continue;
+    if (INSTRUCTION_TO_AI.test(line)) {
+      removed.add("texto dirigido a la IA");
+      continue;
+    }
+    if (!name) {
+      const labelled = /^\s*nombres?(?: completo| y apellidos)?\s*:?\s+(.+)$/i.exec(line);
+      const head = labelled?.[1] ?? line.split(/\s[—–|]\s/)[0];
+      if (labelled || (texts.length < 3 && looksLikeName(head))) {
+        name = head.trim();
+        line = line.replace(labelled ? line : head, "").replace(/^\s*[—–|]\s*/, "").trim();
+        if (!line) continue;
+      }
+    }
+    if (!phone) phone = (line.match(PHONE) ?? [""])[0].trim();
+    line = line.replace(EMAIL, "").replace(URL_RE, "").replace(PHONE, "");
+    for (const s of SENSITIVE) {
+      const next = line.replace(s.re, "");
+      if (next !== line) removed.add(s.label);
+      line = next;
+    }
+    line = line
+      .replace(/\b(?:cel(?:ular)?|tel(?:[ée]fono)?|correo|e-?mail|datos personales)\b\s*[:.]?(?=\s*(?:$|[|·/,-]))/gi, "")
+      .replace(/(?:\s*[|·/]\s*){2,}/g, " | ")
+      .replace(/^[\s|·/,-]+(?=\p{L})|[\s|·/,–—-]+$/gu, "")
+      .trim();
+    if (!/[\p{L}\d]{2}/u.test(line) || /^(?:hoja de vida|curr[ií]culum(?: vitae)?|cv|resume|datos personales|documento|cel|email|correo|tel[ée]fono)\s*:?$/i.test(line)) continue;
+    texts.push(...splitLong(line));
+  }
+
+  return {
+    name: tidyName(name),
+    email: emails[0] ?? "",
+    phone,
+    city: findCity(original),
+    links: links.slice(0, 3),
+    lines: texts.map((text, i) => ({ id: i + 1, text })),
+    removed: [...removed]
+  };
+}
+
+const CITIES =
+  "Bogotá D.C.|Bogotá|Medellín|Cali|Barranquilla|Cartagena|Cúcuta|Bucaramanga|Pereira|Manizales|Ibagué|Armenia|Neiva|Villavicencio|Pasto|Santa Marta|Montería|Popayán|Valledupar|Tunja|Sincelejo|Soacha|Itagüí|Envigado|Bello|Palmira|Caracas|Maracaibo|Valencia|Barquisimeto|Maracay|Mérida|San Cristóbal|Puerto Ordaz";
+
+/** Solo en el encabezado (primeras líneas o «Ciudad: …»): más abajo puede ser la de una empresa. */
+function findCity(original: string): string {
+  const head = original.split(/\r?\n/).filter((l) => l.trim());
+  const plain = norm([...head.filter((l) => /^\s*ciudad\b/i.test(l)), ...head.slice(0, 5)].join("\n"));
+  return CITIES.split("|").find((c) => new RegExp(`(^|[^a-z])${norm(c).replace(/\./g, "\\.")}($|[^a-z])`).test(plain)) ?? "";
+}
+
+function tidyName(name: string): string {
+  const upper = name === name.toUpperCase();
+  const lower = name === name.toLowerCase();
+  if (!upper && !lower) return name;
+  return name
+    .toLowerCase()
+    .split(/\s+/)
+    .map((w) => (/^(de|del|la|las|los|y)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+}
+
+/** La vacante sin frases dirigidas a la IA ni enlaces; sigue siendo solo dato. */
+export function readJob(job: { title: string; text: string }): { title: string; text: string; attacked: boolean } {
+  const kept: string[] = [];
+  let attacked = INSTRUCTION_TO_AI.test(job.title);
+  for (const line of job.text.split(/\r?\n/)) {
+    if (INSTRUCTION_TO_AI.test(line)) {
+      attacked = true;
+      continue;
+    }
+    kept.push(line.replace(URL_RE, "").replace(EMAIL, ""));
+  }
+  return { title: attacked && INSTRUCTION_TO_AI.test(job.title) ? "" : job.title, text: kept.join("\n").trim(), attacked };
+}
+
+export function linesText(source: CvSource, ids?: number[]): string {
+  const wanted = ids ? new Set(ids) : null;
+  return source.lines.filter((l) => !wanted || wanted.has(l.id)).map((l) => l.text).join("\n");
+}
+
+export function contains(source: CvSource, value: string): boolean {
+  return norm(linesText(source)).includes(norm(value));
+}

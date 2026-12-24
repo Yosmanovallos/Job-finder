@@ -1,0 +1,10 @@
+- [x] Banco de pares y etiquetas
+- [x] Lector del CV sin datos personales
+- [x] Tubería: plan, escritura completa, verificación y reparación
+- [x] Alternativa de una sola llamada
+- [x] Puente local con tope de gasto
+- [ ] Medir en los pares de ajuste y corregir
+- [ ] Medir una vez en los pares reservados
+- [ ] Lectura de PDF y DOCX de los CV finales
+- [ ] Lectura humana de los CV reservados
+- [ ] Página privada y decisión del dueño
