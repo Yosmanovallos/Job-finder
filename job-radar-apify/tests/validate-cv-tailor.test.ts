@@ -6,6 +6,7 @@ import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-ta
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { newestFirst, newInitials, oncePerLine, choices, outranks, pointsOf, reasonOf, settleReport, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
 import { lostActions, lostItems, strangeVerb } from "../src/cv-tailor/verbs.js";
@@ -556,4 +557,11 @@ test("un JSON con comillas sin escapar se entiende sin volver a preguntar", () =
   assert.deepEqual(parseJson('{"results":[{"id":"r2","ok":"cerca","why":"omite "atención", cambia el enfoque"},{"id":"r4","ok":"si","why":""}]}'), { results: [{ id: "r2", ok: "cerca", why: 'omite "atención", cambia el enfoque' }, { id: "r4", ok: "si", why: "" }] });
   assert.deepEqual(parseJson('{"a":"ya \\"escapado\\"","b":[1,2]}'), { a: 'ya "escapado"', b: [1, 2] });
   assert.equal(parseJson("no hay nada"), undefined);
+});
+
+test("a la persona se le dice por qué se frenó, no la orden al redactor", () => {
+  assert.equal(plainReason("«Ejecuté» es otra acción. Usa el verbo de la línea o uno que diga exactamente lo mismo."), "«Ejecuté» cambia lo que hiciste.");
+  assert.equal(plainReason("«bodega» no está en las líneas citadas."), "«bodega» no está en esa parte de tu CV.");
+  assert.equal(plainReason("«lideré» afirma liderazgo y las líneas citadas no lo dicen."), "«lideré» afirma liderazgo y tu CV no lo dice.");
+  assert.equal(bare("• Cierre contable"), "Cierre contable");
 });

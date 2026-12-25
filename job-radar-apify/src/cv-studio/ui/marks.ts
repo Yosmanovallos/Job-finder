@@ -28,3 +28,16 @@ export function markTerms(text: string, terms: string[]): Mark[] {
   });
   return out;
 }
+
+/** La línea de la persona sin la viñeta con que la escribió: «• Cierre contable» → «Cierre contable». */
+export const bare = (line: string) => line.replace(/^[\s•·*▪●○◦–—-]+(?=\S)/u, "");
+
+/** Lo que se le dice al redactor («Quítalo», «Usa el verbo de la línea») no se le dice a la persona: solo por qué se frenó. */
+export function plainReason(problem: string): string {
+  const said = problem.split(/(?<=\.)\s+(?=(?:Usa|Di|Dilo|Quita|Quítalo|Júntalos|Conserva|Consérvalo|Deja|Déjalo|Nómbralo|Haz|La cifra va)\b)/u)[0];
+  return said
+    .replace(/ es otra acción/, " cambia lo que hiciste")
+    .replace(/(?:en )?las líneas citadas no lo dicen/, "tu CV no lo dice").replace(/que las líneas citadas no dicen/, "que tu CV no dice").replace(/en las líneas citadas/, "en esa parte de tu CV")
+    .replace(/que la persona lo logró/, "que fue gracias a ti").replace(/que lo hizo la persona/, "que lo hiciste tú")
+    .replace(/\bla línea\b/g, "tu CV").replace(/\bLa línea\b/g, "Tu CV").replace(/\bel CV\b/g, "tu CV").replace(/\bEl CV\b/g, "Tu CV");
+}

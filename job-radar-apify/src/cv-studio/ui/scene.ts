@@ -1,4 +1,5 @@
 import type { Trace } from "../../cv-tailor/pipeline.js";
+import { bare, plainReason } from "./marks.js";
 import type { Failure, RunEvent } from "../service/runner.js";
 
 // Lo que se ve mientras el agente trabaja. Cada paso real del servidor se
@@ -87,10 +88,10 @@ export function beatsOf(e: RunEvent): Beat[] {
       const total = e.covered.length + e.near.length + e.missing.length;
       return [
         ...e.covered.slice(0, 7).map((c): Beat => ({
-          ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "yes"), line: c.line, dock: { tone: "find", title: `«${c.term}»: sí lo tienes`, quote: short(c.quote) } })
+          ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "yes"), line: c.line, dock: { tone: "find", title: `«${c.term}»: sí lo tienes`, quote: short(bare(c.quote)) } })
         })),
         ...e.near.slice(0, 2).map((c): Beat => ({
-          ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "near"), line: null, dock: { tone: "find", title: `«${c.term}»: lo tienes en parte`, quote: c.note ? undefined : short(c.quote), note: c.note }  })
+          ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "near"), line: null, dock: { tone: "find", title: `«${c.term}»: lo tienes en parte`, quote: c.note ? undefined : short(bare(c.quote)), note: c.note }  })
         })),
         {
           ms: 1500,
@@ -113,7 +114,7 @@ export function beatsOf(e: RunEvent): Beat[] {
         dock: s.dock.tone === "write" ? s.dock : { tone: "write", title: `Escribo tu experiencia${e.role ? ` como ${e.role}` : ""}` }
       }));
     case "caught":
-      return one(1500, (s) => ({ ...s, caught: [...s.caught, { text: e.text, problem: e.problem }], fresh: null, line: null, dock: { tone: "stop", title: "Frené una frase", quote: short(e.text), note: short(e.problem, 110) } }));
+      return one(1500, (s) => ({ ...s, caught: [...s.caught, { text: e.text, problem: e.problem }], fresh: null, line: null, dock: { tone: "stop", title: "Frené una frase", quote: short(e.text), note: short(plainReason(e.problem), 110) } }));
     case "bullets":
       return [
         ...e.bullets.map((b, k): Beat => ({
@@ -121,13 +122,13 @@ export function beatsOf(e: RunEvent): Beat[] {
           apply: (s) => ({
             ...s, phase: Math.max(3, s.phase) as Scene["phase"], line: null, fresh: b.id,
             jobs: s.jobs.map((j, i) => (i === e.job ? { ...j, role: e.role || j.role, bullets: e.bullets.slice(0, k + 1), uses: e.bullets.flatMap((x) => x.from.map((f) => f.line)), state: "writing" } : j)),
-            dock: { tone: "write", title: b.terms.length ? `Ahora dice «${b.terms[0]}»` : b.how === "original" ? "Esta línea queda con tus palabras" : "Más claro, con lo mismo que hiciste", quote: short(b.from.map((f) => f.text).join(" / ")) }
+            dock: { tone: "write", title: b.terms.length ? `Ahora dice «${b.terms[0]}»` : b.how === "original" ? "Esta línea queda con tus palabras" : "Más claro, con lo mismo que hiciste", quote: short(b.from.map((f) => bare(f.text)).join(" / ")) }
           })
         })),
         { ms: 250, apply: (s) => ({ ...s, fresh: null, jobs: s.jobs.map((j, i) => (i === e.job ? { ...j, state: "done", bullets: e.bullets } : j)) }) }
       ];
     case "summary":
-      return one(1700, (s) => ({ ...s, headline: e.headline, sentences: e.sentences, line: null, fresh: "headline", dock: { tone: "write", title: "Tu perfil abre con lo que más pesa", quote: short(e.sentences.filter((t) => t.how === "adapted").flatMap((t) => t.from.map((f) => f.text))[0] ?? "") || undefined } }));
+      return one(1700, (s) => ({ ...s, headline: e.headline, sentences: e.sentences, line: null, fresh: "headline", dock: { tone: "write", title: "Tu perfil abre con lo que más pesa", quote: short(e.sentences.filter((t) => t.how === "adapted").flatMap((t) => t.from.map((f) => bare(f.text)))[0] ?? "") || undefined } }));
     case "checked":
       return one(1500, (s) => ({ ...s, phase: 4, fresh: null, line: null, dock: { tone: "done", title: `Revisé ${plural(e.texts, "texto", "textos")} contra tu CV`, note: e.fixed ? `Frené ${plural(e.fixed, "frase", "frases")} sin pruebas.` : "Todo tiene de dónde salir." } }));
     case "done":

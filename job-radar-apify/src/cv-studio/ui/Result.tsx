@@ -4,18 +4,20 @@ import type { EditedTrace } from "../../cv-tailor/edit.js";
 import type { Laid } from "../document/layout.js";
 import type { TemplateId } from "../document/templates.js";
 import { api, ApiError, type Home, type RunState } from "./api.js";
-import { markTerms } from "./marks.js";
+import { bare, markTerms, plainReason } from "./marks.js";
 import { Page, useFonts } from "./Page.js";
 import { Dialog, field, Notice, primary, quiet, secondary } from "./Sheet.js";
 
 const Marked = ({ text, terms }: { text: string; terms: string[] }) => <>{markTerms(text, terms).map((m, i) => (m.term ? <mark key={i} className="cvs-term">{m.t}</mark> : m.t))}</>;
-const source = (t: { from: { text: string }[] }) => [...new Set(t.from.map((f) => f.text))].join(" / ");
+const source = (t: { from: { text: string }[] }) => [...new Set(t.from.map((f) => bare(f.text)))].join(" / ");
+/** Quedó igual a su línea, aunque haya pasado por la revisión: no hay un «antes» que mostrar. */
+const same = (t: EditedTrace) => t.how === "original" || (t.how === "adapted" && bare(source(t)).replace(/\.$/, "") === t.text.replace(/\.$/, ""));
 
 /** Lo que dice una pieza de la hoja y de dónde salió. */
 function pieceOf(run: RunState, id: string): { title: string; text: string; from: string; terms: string[]; note: string } | null {
   const { cv, trace } = run.result!;
   const own = trace.find((t) => t.id === id);
-  const join = (list: EditedTrace[]) => [...new Set(list.flatMap((t) => t.from.map((f) => f.text)))].join(" / ");
+  const join = (list: EditedTrace[]) => [...new Set(list.flatMap((t) => t.from.map((f) => bare(f.text))))].join(" / ");
   if (id === "summary") return { title: "Tu perfil", text: cv.summary, from: join(trace.filter((t) => /^s\d/.test(t.id))), terms: trace.filter((t) => /^s\d/.test(t.id)).flatMap((t) => t.terms), note: "" };
   if (id === "skills") return { title: "Tus habilidades", text: cv.skills.join(", "), from: join(trace.filter((t) => /^k\d/.test(t.id))), terms: [], note: "Sepáralas con comas." };
   if (id === "name") return { title: "Tu nombre", text: cv.name, from: "", terms: [], note: "" };
@@ -83,9 +85,9 @@ function Changes({ run, onPiece }: { run: RunState; onPiece: (id: string) => voi
               <li key={t.id}>
                 <button type="button" onClick={() => onPiece(/^s/.test(t.id) ? "summary" : t.id)} className="group flex w-full items-start gap-3 py-3 text-left hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-foreground">
                   <span className="min-w-0 flex-1">
-                    {source(t) && t.how !== "original" && <span className="block text-[13px] leading-snug text-muted-foreground"><span className="font-semibold">{t.how === "computed" ? "Con estos datos: " : "Antes: "}</span>{source(t)}</span>}
+                    {source(t) && !same(t) && <span className="block text-[13px] leading-snug text-muted-foreground"><span className="font-semibold">{t.how === "computed" ? "Con estos datos: " : "Antes: "}</span>{source(t)}</span>}
                     <span className="mt-0.5 block text-[15px] leading-snug"><Marked text={t.text} terms={t.terms} /></span>
-                    {t.how === "original" && <span className="mt-0.5 block text-[12.5px] text-muted-foreground">Con tus palabras</span>}
+                    {same(t) && <span className="mt-0.5 block text-[12.5px] text-muted-foreground">Con tus palabras</span>}
                     {t.how === "yours" && <span className="mt-0.5 block text-[12.5px] font-semibold text-primary">Lo escribiste tú</span>}
                   </span>
                   <Pencil size={15} className="mt-1 shrink-0 text-muted-foreground group-hover:text-foreground" aria-hidden="true" />
@@ -111,7 +113,7 @@ function Honest({ run }: { run: RunState }) {
       {r.covered.length > 0 && (
         <details className="mt-3 text-[14px]">
           <summary className="min-h-11 cursor-pointer content-center text-[15px] font-semibold">{r.covered.length === 1 ? "Cumples 1 punto" : `Cumples ${r.covered.length} puntos`} de lo que pide</summary>
-          <ul className="mt-1 space-y-2">{r.covered.map((c) => <li key={c.term} className="leading-snug"><span data-state="yes" className="cvs-need mr-2 inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold first-letter:uppercase">{c.term}</span>{c.quote && <span className="text-muted-foreground">Tu CV dice «{c.quote}»</span>}</li>)}</ul>
+          <ul className="mt-1 space-y-2">{r.covered.map((c) => <li key={c.term} className="leading-snug"><span data-state="yes" className="cvs-need mr-2 inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold first-letter:uppercase">{c.term}</span>{c.quote && <span className="text-muted-foreground">Tu CV dice «{bare(c.quote)}»</span>}</li>)}</ul>
         </details>
       )}
       {missing.length > 0 && (
@@ -123,7 +125,7 @@ function Honest({ run }: { run: RunState }) {
       {r.near.length > 0 && (
         <div className="mt-4">
           <p className="text-[15px] leading-snug">Lo cumples en parte. Prepáralo para la entrevista:</p>
-          <ul className="mt-2 space-y-2">{r.near.map((n) => <li key={n.term} className="text-[14px] leading-snug"><span data-state="near" className="cvs-need mr-2 inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold first-letter:uppercase">{n.term}</span><span className="text-muted-foreground">{n.quote && `Tu CV dice «${n.quote}». `}{n.note && `${n.note.replace(/\.$/, "")}.`}</span></li>)}</ul>
+          <ul className="mt-2 space-y-2">{r.near.map((n) => <li key={n.term} className="text-[14px] leading-snug"><span data-state="near" className="cvs-need mr-2 inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold first-letter:uppercase">{n.term}</span><span className="text-muted-foreground">{n.quote && `Tu CV dice «${bare(n.quote)}». `}{n.note && `${n.note.replace(/\.$/, "")}.`}</span></li>)}</ul>
         </div>
       )}
       {r.confirm.length > 0 && <p className="mt-4 text-[15px] leading-snug"><span className="font-bold">Mira si cumples: </span>{r.confirm.join(", ")}.</p>}
@@ -137,7 +139,7 @@ function Honest({ run }: { run: RunState }) {
       {r.caught.length > 0 && (
         <details className="mt-4 text-[14px]">
           <summary className="min-h-11 cursor-pointer content-center font-semibold">Frené {r.caught.length === 1 ? "una frase" : `${r.caught.length} frases`} sin pruebas</summary>
-          <ul className="space-y-2 border-l-[3px] border-destructive pl-3">{r.caught.slice(0, 8).map((c, i) => <li key={i} className="leading-snug"><span className="line-through decoration-destructive">{c.text}</span><span className="block text-[13px] text-muted-foreground">{c.problem}</span></li>)}</ul>
+          <ul className="space-y-2 border-l-[3px] border-destructive pl-3">{r.caught.slice(0, 8).map((c, i) => <li key={i} className="leading-snug"><span className="line-through decoration-destructive">{c.text}</span><span className="block text-[13px] text-muted-foreground">{plainReason(c.problem)}</span></li>)}</ul>
         </details>
       )}
     </section>
