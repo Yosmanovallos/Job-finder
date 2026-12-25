@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { wompiKeys } from "../cv-studio/service/config.js";
-import { ORDER_PREFIX, settleOrder, type OrderOutcome } from "../cv-studio/service/store.js";
+import { settleOrder, type OrderOutcome } from "../cv-studio/service/store.js";
 import { verifyWompiChecksum, type WompiSignedEvent } from "./wompi-signature.js";
 
 // Pago del pase de CV: un solo cobro, sin renovación. Usa el mismo aviso de

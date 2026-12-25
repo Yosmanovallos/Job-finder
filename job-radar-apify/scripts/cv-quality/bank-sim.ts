@@ -110,7 +110,7 @@ export function inspect(c: BankCase, out: TailorResult, sent: ModelRequest[]): {
     const have = new Set(contentWords(unit).map(root));
     return flat(unit).includes(flat(v)) || w.filter((x) => have.has(root(x))).length / w.length >= 0.65;
   });
-  c.jobs.forEach((j, i) => {
+  c.jobs.forEach((j) => {
     const mine = out.cv.experience.find((e) => flat(e.company) === flat(j.company));
     if (!mine) return add("trabajo perdido", j.company);
     if (flat(mine.role) !== flat(j.role)) add("cargo cambiado", `${j.role} → ${mine.role}`);

@@ -245,7 +245,7 @@ test("R4E-PDF: random binary bytes in a compressed stream that spell «/JS» are
   const pdf = makePdf({ extraObjects: [binary] });
   assert.doesNotThrow(() => precheckPdf(pdf), "binary stream data is not a JavaScript action");
   // «stream … endstream» faked as TEXT around an action: still scanned, still rejected.
-  const fake = "40 0 obj\n<< /Note (stream\n) /S /JavaScript /JS (app.alert\(1\)) /End (endstream) >>\nendobj";
+  const fake = "40 0 obj\n<< /Note (stream\n) /S /JavaScript /JS (app.alert(1)) /End (endstream) >>\nendobj";
   assert.match(withoutStreamBodies(fake), /\/JS/);
   assert.equal(await rejection(makePdf({ catalogExtra: "/OpenAction 40 0 R", extraObjects: [fake] })), "active_content");
 });

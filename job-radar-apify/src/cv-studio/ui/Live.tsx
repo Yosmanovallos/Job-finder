@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Check, Eye, Hand, PenLine, Search, WifiOff } from "lucide-react";
 import type { Step } from "../service/runner.js";
-import { api, listen, type JobDraft, type RunState } from "./api.js";
+import { listen, type JobDraft, type RunState } from "./api.js";
 import { markTerms } from "./marks.js";
 import { Paper } from "./Paper.js";
 import { beatsOf, opening, pace, STEPS, type Beat, type Dock, type Scene } from "./scene.js";

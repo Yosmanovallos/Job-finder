@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- herramienta de medición: lee JSON suelto de corridas y del puente */
 /**
  * Corre el banco. Necesita el puente abierto (bridge.ts) salvo lo ya guardado.
  *   npx tsx scripts/cv-quality/run.ts --split dev --variants v2:qwen3.8-flash:qwen3.7-plus:2

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- herramienta de medición: lee JSON suelto de corridas y del puente */
 /** Hoja para revisar a mano: cada texto con las líneas de donde salió. npx tsx scripts/cv-quality/show.ts --split dev --variant v2 [--only D01] */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

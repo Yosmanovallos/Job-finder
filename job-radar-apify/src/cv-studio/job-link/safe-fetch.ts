@@ -1,7 +1,7 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import http from "node:http";
 import https from "node:https";
-import { isIP } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
 import type { Readable } from "node:stream";
 import zlib from "node:zlib";
 import { ALLOW_ALL, DISALLOW_ALL, isAllowed, parseRobots, type RobotsPolicy } from "../../lib/robots-txt.js";
@@ -182,7 +182,7 @@ export const nodeTransport: Transport = (url, pinned, headers, signal) =>
         lookup: ((_host: string, options: { all?: boolean }, callback: (...args: unknown[]) => void) => {
           if (options?.all) callback(null, [{ address: pinned.address, family: pinned.family }]);
           else callback(null, pinned.address, pinned.family);
-        }) as unknown as typeof import("node:dns").lookup
+        }) as unknown as LookupFunction
       },
       (response) => {
         const out: Record<string, string> = {};

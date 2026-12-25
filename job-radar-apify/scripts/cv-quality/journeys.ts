@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import type * as Playwright from "playwright";
 import type { Browser, BrowserContextOptions, Page } from "playwright";
 import { makeDocx } from "../../tests/fixtures/cv-files.js";
 import { DEV_PAIRS } from "../../tests/fixtures/cv-quality/index.js";
@@ -18,7 +19,7 @@ import { extractDocxText } from "../../src/cv-studio/cv-file/cv-docx.js";
 import { extractPdfText } from "../../src/cv-studio/cv-file/cv-pdf.js";
 import { arg, OUT_DIR } from "./common.js";
 
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE ?? "playwright") as typeof import("playwright");
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE ?? "playwright") as typeof Playwright;
 const url = arg("url");
 assert.match(url, /^http:\/\/127\.0\.0\.1:\d+$/, "solo contra la vista previa local");
 const rounds = Number(arg("rounds", "20"));

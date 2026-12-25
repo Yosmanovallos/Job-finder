@@ -2,7 +2,7 @@ import { CASUAL, ownOpening, assemble, SKILL_PHRASE, capital, chooseHeadline, la
 import { mentions, supportedDate, standing } from "./checks.js";
 import { checkClaim, lostFrequencies, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
 import { firstPerson, joinedVerbs, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "./first-person.js";
-import { ModelClient, ModelFailure, type CallRecord } from "./model.js";
+import { type ModelClient, ModelFailure, type CallRecord } from "./model.js";
 import { bulletsPrompt, cleanPrompt, matchPrompt, focusPrompt, reportPrompt, repairPrompt, versionsPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, termDoubtPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
 import type { Entry, Focus, Job, JobNeeds, Kind, Lang, Match, Sourced, Structure, TailoredCv } from "./schema.js";
 import { readCv, readJob, type CvSource, type SourceLine } from "./source.js";
@@ -437,7 +437,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const first = await client.complete(summaryPrompt({ role: opening?.text ?? headline.role, facts, terms: usable.map((t) => t.term), lang }), author);
     // La primera frase (oficio y tiempo) la arma el código: ahí es donde más se inventaba.
     const body = first.sentences.filter((s) => !/\b(con|with) \d+ (años|meses|years?|months?)\b/i.test(s.text));
-    let { pass, wrong } = await judge(claims(body.slice(0, 2)), evidence, facts, terms, "");
+    const { pass: held, wrong } = await judge(claims(body.slice(0, 2)), evidence, facts, terms, "");
+    let pass = held;
     wrong.push(...pass.filter((p) => mixed(p.src)).map((p) => ({ ...p, problems: ["Une dos hechos distintos en una frase. Deja solo uno, con una sola línea en src."] })));
     pass = pass.filter((p) => !mixed(p.src));
     // «80 pedidos diarios» no puede subir al perfil como «80 pedidos»: con la cifra va su frecuencia.

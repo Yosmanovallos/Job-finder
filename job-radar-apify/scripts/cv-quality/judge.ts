@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- herramienta de medición: lee JSON suelto de corridas y del puente */
 /**
  * Juez a ciegas entre dos variantes, con el orden cambiado (dos votos por par).
  * Ayuda; no reemplaza la lectura humana. Usa un modelo distinto al redactor.

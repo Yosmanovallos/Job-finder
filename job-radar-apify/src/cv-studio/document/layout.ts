@@ -33,10 +33,16 @@ export interface Laid {
 
 const FILES = new URL("../../../static/fonts/cv/", import.meta.url);
 export const fontFile = (key: string) => fileURLToPath(new URL(`${key}.woff`, FILES));
-const FONTS = new Map<string, any>();
-export function fontOf(key: string): any {
+/** Lo que se usa de fontkit, que no trae tipos. */
+interface Font {
+  unitsPerEm: number;
+  hasGlyphForCodePoint(code: number): boolean;
+  layout(text: string, features?: Record<string, boolean>): { advanceWidth: number };
+}
+const FONTS = new Map<string, Font>();
+export function fontOf(key: string): Font {
   let font = FONTS.get(key);
-  if (!font) FONTS.set(key, (font = (fontkit as any).create(readFileSync(fontFile(key)))));
+  if (!font) FONTS.set(key, (font = (fontkit as unknown as { create(file: Buffer): Font }).create(readFileSync(fontFile(key)))));
   return font;
 }
 const key = (family: Family, bold?: boolean) => `${family}-${bold ? 700 : 400}`;
@@ -44,7 +50,7 @@ const key = (family: Family, bold?: boolean) => `${family}-${bold ? 700 : 400}`;
 export const FEATURES = { liga: false, clig: false, dlig: false, calt: false };
 
 /** Un signo que la letra no tiene sale como su letra base, nunca como un cuadro. */
-export function drawable(text: string, font: any): string {
+export function drawable(text: string, font: Pick<Font, "hasGlyphForCodePoint">): string {
   return [...text.replace(/[\u00a0\u2007\u202f\t]/g, " ").replace(/\u2011/g, "-")]
     .map((c) => {
       if (font.hasGlyphForCodePoint(c.codePointAt(0)!)) return c;

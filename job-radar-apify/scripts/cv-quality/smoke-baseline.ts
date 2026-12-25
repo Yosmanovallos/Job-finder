@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- herramienta de medición: lee JSON suelto de corridas y del puente */
 /** Sin red ni gasto: comprueba que la versión anterior se puede ejecutar aquí, con su propio modelo de mentira. */
 import { DEV_PAIRS } from "../../tests/fixtures/cv-quality/index.js";
 import { pathToFileURL } from "node:url";

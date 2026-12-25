@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- herramienta de medición: lee JSON suelto de corridas y del puente */
 /**
  * Puente local a Qwen para medir la calidad del CV. LO INICIA EL DUEÑO, en su
  * terminal, porque es quien tiene la clave:

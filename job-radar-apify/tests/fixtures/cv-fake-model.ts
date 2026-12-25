@@ -88,4 +88,5 @@ export function fakeModel(overrides: Record<string, unknown | Override> = {}, de
     }
   };
 }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- cada prueba cambia la respuesta a su gusto
 export const fakeReply = (id: string) => structuredClone(REPLIES[id]) as any;

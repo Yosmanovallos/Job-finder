@@ -154,7 +154,7 @@ export interface RunRow {
   quiet: number;
 }
 
-const toRun = (r: any): RunRow => ({ id: r.id, status: r.status, attempts: r.attempts, data: r.data, createdAt: new Date(r.created_at).toISOString(), expiresAt: new Date(r.expires_at).toISOString(), quiet: Number(r.quiet) });
+const toRun = (r: Pick<RunRow, "id" | "status" | "attempts" | "data"> & { created_at: Date; expires_at: Date; quiet: string }): RunRow => ({ id: r.id, status: r.status, attempts: r.attempts, data: r.data, createdAt: new Date(r.created_at).toISOString(), expiresAt: new Date(r.expires_at).toISOString(), quiet: Number(r.quiet) });
 const RUN = `id, status, attempts, data, created_at, expires_at, EXTRACT(EPOCH FROM NOW() - beat_at) AS quiet`;
 
 export async function getRun(ownerId: string, id: string): Promise<RunRow | null> {
