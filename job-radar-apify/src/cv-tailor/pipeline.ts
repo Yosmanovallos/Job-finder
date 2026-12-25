@@ -1403,7 +1403,7 @@ export function settleReport(points: Point[], said: { id: string; state: string;
     const proof = source.lines.filter((l) => src.includes(l.id) || (quote && l.text.includes(quote))).map((l) => norm(l.text)).join("\n");
     if (state === "cumple" && /\b(?:vigente|al dia|valid|up to date)\b/.test(norm(term)) && !/\b(?:vigente|al dia|valid|current|up to date)\b/.test(proof) && !/\b(?:tarjeta|matricula|rethus|registro)\b/.test(norm(term))) {
       state = "parte";
-      note = "Tu CV lo nombra; no dice si sigue vigente.";
+      note = "No dice si sigue vigente.";
     }
     // «Production-grade Python» con pandas para un informe: el apellido también se prueba.
     if (state === "cumple" && !tongue && outranks(term, proof || quote)) {

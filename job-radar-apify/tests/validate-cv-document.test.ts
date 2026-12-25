@@ -6,7 +6,7 @@ import { docxOf } from "../src/cv-studio/document/docx.js";
 import { fitted } from "../src/cv-studio/document/layout.js";
 import { pdfOf } from "../src/cv-studio/document/pdf.js";
 import { sheetFor, suggestTemplate, TEMPLATES } from "../src/cv-studio/document/templates.js";
-import { beatsOf, opening, pace, type Scene } from "../src/cv-studio/ui/scene.js";
+import { beatsOf, opening, pace, waiting, type Scene } from "../src/cv-studio/ui/scene.js";
 import { markTerms } from "../src/cv-studio/ui/marks.js";
 import { adjustCv, canEdit, setText, type EditableCv } from "../src/cv-tailor/edit.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
@@ -124,4 +124,12 @@ test("resaltar un término no cambia ni una letra", () => {
   const marks = markTerms(text, ["verificacion", "verificación de mercancía"]);
   assert.equal(marks.map((m) => m.t).join(""), text);
   assert.deepEqual(marks.filter((m) => m.term).map((m) => m.t), ["Verificación de mercancía", "verificación"]);
+});
+
+test("mientras se compara, la pantalla dice qué punto busca, y calla cuando ya hay respuesta", () => {
+  const needs = [{ term: "RETHUS", must: true, state: "new" as const }, { term: "Curaciones", must: true, state: "new" as const }];
+  assert.equal(waiting(opening, 0), null);
+  const ready: Scene = { ...opening, name: "Ana Prueba", needs };
+  assert.deepEqual([0, 1, 2].map((n) => waiting(ready, n)!.apply(ready).dock.title), ["Busco en tu CV: RETHUS", "Busco en tu CV: Curaciones", "Busco en tu CV: RETHUS"]);
+  assert.equal(waiting({ ...ready, needs: [{ ...needs[0], state: "yes" }, needs[1]] }, 0), null);
 });

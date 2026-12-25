@@ -21,6 +21,8 @@ export interface Dock {
   title: string;
   quote?: string;
   note?: string;
+  /** Se repite mientras llega una noticia: no se lee en voz alta. */
+  filler?: boolean;
 }
 export interface Scene {
   /** 0 vacante, 1 tu CV, 2 comparar, 3 escribir, 4 revisar, 5 listo. */
@@ -57,6 +59,13 @@ export interface Beat {
 const short = (text: string, max = 130) => (text.length > max ? `${text.slice(0, max).replace(/\s+\S*$/, "")}…` : text);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const setNeed = (s: Scene, term: string, state: NeedState) => s.needs.map((n) => (n.term === term ? { ...n, state } : n));
+
+/** Mientras se compara la vacante con el CV (lo más largo sin noticias), se ve qué punto se busca. */
+export function waiting(s: Scene, turn: number): Beat | null {
+  if (!s.name || !s.needs.length || s.phase > 2 || s.needs.some((n) => n.state !== "new")) return null;
+  const { term } = s.needs[turn % s.needs.length];
+  return { ms: 1700, apply: (now) => ({ ...now, phase: 2, dock: { tone: "find", title: `Busco en tu CV: ${short(term, 60)}`, filler: true } }) };
+}
 
 export function beatsOf(e: RunEvent): Beat[] {
   const one = (ms: number, apply: Beat["apply"]): Beat[] => [{ ms, apply }];

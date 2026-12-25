@@ -97,7 +97,7 @@ function Changes({ run, onPiece }: { run: RunState; onPiece: (id: string) => voi
           </ul>
         </div>
       ))}
-      {groups.length > 2 && !all && <button type="button" className={quiet} onClick={() => setAll(true)}>Ver los otros {groups.length - 2} trabajos</button>}
+      {groups.length > 2 && !all && <button type="button" className={quiet} onClick={() => setAll(true)}>{groups.length === 3 ? "Ver el otro trabajo" : `Ver los otros ${groups.length - 2} trabajos`}</button>}
     </section>
   );
 }
