@@ -120,6 +120,9 @@ export function plainer(text: string): string {
     })
     .replace(/^Ejecuté (?=(?:curaciones|cambios?|turnos?|aseo) )/u, "Hice ").replace(/^Ejecuto (?=(?:curaciones|cambios?|turnos?|aseo) )/u, "Hago ")
     .replace(/^(Cumpl[íi]\p{L}*)(?: con)? el ([\d.,]+ ?%) del presupuesto promedio/u, "$1 en promedio el $2 del presupuesto")
+    .replace(/ previo a que /g, " antes de que ").replace(/^Contacto telefónicamente a/u, "Llamo a").replace(/^Contacté telefónicamente a/u, "Llamé a")
+    .replace(/ ese mismo día/gu, " el mismo día").replace(/ recambio de pañal/gu, " cambio de pañal").replace(/^Fui mejor (\p{L}+)(?= (?:de|del) )/u, (_, who: string) => `Fui ${/a$/.test(who) ? "la" : "el"} mejor ${who}`).replace(/^Practicante (?=de )/u, "Fui practicante ")
+    .replace(/^(Hice .+?) y apoyo (?=(?:en|a|al|con) )/u, "$1 y apoyé ").replace(/^(Hice|Hago) el cierre de ([^,;]+?) (?:diario|a diario)$/u, "$1 el cierre diario de $2")
     .replace(/ y realicé(?= )/gu, " e hice").replace(/ y realizo(?= )/gu, " y hago")
     .replace(/ (?:correspondientes?|respectiv[oa]s?)(?=[.,;]|$)/gu, "").replace(/ que present(?:an|aban) /gu, " con ");
 }
@@ -134,6 +137,8 @@ export function verbFor(text: string, current: boolean): string {
   if (/^presupuestos (?:y|de) /i.test(text) || /^\d[\d.]* (?:entregas|pedidos|visitas|llamadas|domicilios|viajes|ventas) (?:diari|semanal|mensual|al |por )/i.test(text)) return `${does} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   if (/^baño, /i.test(text)) return `${current ? "Ayudo" : "Ayudé"} con el ${text.charAt(0).toLowerCase()}${text.slice(1).replace(/, alimentación/, ", la alimentación").replace(/ y (acompañamiento|vestido|aseo)/, " y el $1")}`;
   if (!/(?:cion|sion|eria|aje|miento|despliegue|soporte|empaque|ensamble|auditorias|conciliaciones|medios)$/.test(first) || /^\p{L}+(?:é|í|o)(?!\p{L})/u.test(text) || /\b(?:del|de) [\d.,]+ ?%/.test(text)) return text;
+  const wired = /^(mensajería .+?) con (\p{Lu}[\p{L}\d]*)$/iu.exec(text);
+  if (wired) return `${current ? "Trabajo" : "Trabajé"} con ${wired[2]} en la ${wired[1].charAt(0).toLowerCase()}${wired[1].slice(1)}`;
   // «Mensajería entre servicios», «Auditorías de…»: «Trabajo en…» no dice más que la línea.
   if (/^(?:mensajeria|auditorias|conciliaciones|medios)$/.test(first)) return text;
   if (first === "despliegue") return `${does} el ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
@@ -259,11 +264,13 @@ export function plainVerbs(text: string): string {
 }
 
 const ENGLISH_PAST: Record<string, string> = { run: "ran", keep: "kept", build: "built", write: "wrote", lead: "led", teach: "taught", make: "made", take: "took", sell: "sold", hold: "held", send: "sent", give: "gave", drive: "drove", grow: "grew", meet: "met", pay: "paid", set: "set", cut: "cut", do: "did", find: "found", speak: "spoke", bring: "brought", win: "won", oversee: "oversaw", buy: "bought", get: "got", plan: "planned", ship: "shipped", tag: "tagged", refer: "referred", handle: "handled" };
-const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hold|send|give|drive|grow|meet|pay|set|cut|do|find|speak|bring|win|oversee|buy|get|plan|ship|tag|refer|handle|answer|book|check|clean|close|coordinate|cover|create|deliver|design|develop|draft|edit|file|fix|help|maintain|move|organize|own|post|prepare|process|publish|reconcile|record|reply|report|resolve|review|schedule|serve|support|test|track|train|translate|type|update|use|work)(?= )/i;
+const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hold|send|give|drive|grow|meet|pay|set|cut|do|find|speak|bring|win|oversee|buy|get|plan|ship|tag|refer|handle|answer|book|check|clean|close|coordinate|cover|create|deliver|design|develop|draft|edit|file|fix|help|maintain|move|organize|own|post|prepare|process|publish|reconcile|record|reply|report|reschedule|resolve|respond|review|schedule|serve|support|test|track|train|translate|type|update|use|work)(?= )/i;
 /** El primer verbo en presente, en pasado. Solo verbos conocidos: lo demás queda igual. */
 const past = (w: string) => ENGLISH_PAST[w] ?? (/e$/.test(w) ? `${w}d` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ied` : `${w}ed`);
 export function englishPast(text: string): string {
-  return text.replace(ENGLISH_NOW, (w) => upper(past(w.toLowerCase()))).replace(/( and )(\p{Ll}+)(?= )/gu, (all, by: string, w: string) => (ENGLISH_NOW.test(`${w} `) && !/^(?:report|review|support|design|plan|test|record|update|post|book|file|process|work|cover|use|track|train|lead|cut|set)$/.test(w) ? `${by}${past(w)}` : all));
+  return text.replace(ENGLISH_NOW, (w) => upper(past(w.toLowerCase()))).replace(/( and )(\p{Ll}+)(?= )/gu, (all, by: string, w: string) => (ENGLISH_NOW.test(`${w} `) && !/^(?:report|review|support|design|plan|test|record|update|post|book|file|process|work|cover|use|track|train|lead|cut|set)$/.test(w) ? `${by}${past(w)}` : all))
+    // «Moved cards when a task is done»: la segunda parte también ya pasó.
+    .replace(/ when (?:(?:an?|the|\p{Ll}+) ){1,2}(?:is|are|arise)(?=[ .,]|$)/gu, (part) => part.replace(/is$/, "was").replace(/are$/, "were").replace(/arise$/, "arose"));
 }
 
 /** «Conducted calls» en un trabajo que sigue y cuya línea está en presente: vuelve al presente. */

@@ -12,6 +12,9 @@ export interface Reviewed {
   error?: string;
 }
 
+/** La cédula solo está en el original: a ciegas diría cuál es cuál. */
+const anonymous = (cv: string) => cv.split(/\r?\n/).filter((l) => !/^\W*(?:c[eé]dula|c\.? ?c\.?|documento|id|dni)\b[^\p{L}]*(?:c\.? ?c\.?)?\W*[\d.]{6,}/iu.test(l)).join("\n");
+
 const list = (items: string[]) => (items.length ? items.map((i) => `- ${i}`).join("\n") : "- (nada)");
 
 /**
@@ -39,11 +42,11 @@ export function writeReview(to: string, items: Reviewed[]): { done: number; fail
     const numbered = pair.cv.split(/\r?\n/).map((l, i) => `${String(i + 1).padStart(3)}  ${l}`).join("\n");
     writeFileSync(
       join(to, "verdad", `${pair.id}.md`),
-      `# ${pair.id}\n\n${job}\n\n## CV original (líneas numeradas)\n\n${numbered}\n\n## CV entregado\n\n${plainText(r.cv)}\n\n## Lo demás que lee la persona\n\nEncaje: ${r.fit}. ${r.fitReason}\n\nLo que pide la vacante y coincide con su CV:\n${list(r.covered.map((c) => `${c.term}: «${c.quote}»`))}\n\nLo que pide la vacante y su CV no dice:\n${list(r.missing.map((m) => m.term))}\n\nCompáralo tú: esto pide la vacante y esto dice tu CV:\n${list(r.near.map((n) => `${n.term}: «${n.quote}»${n.note ? ` (${n.note})` : ""}`))}\n\nPara confirmar:\n${list(r.confirm)}\n\nQuedó fuera:\n${list(r.leftOut)}\n\nDatos personales y referencias que no se envían a la IA ni van en el CV:\n${list(r.removedFromCv)}\n`
+      `# ${pair.id}\n\n${job}\n\n## CV original (líneas numeradas)\n\n${numbered}\n\n## CV entregado\n\n${plainText(r.cv)}\n\n## Lo demás que lee la persona\n\nEncaje: ${{ yes: "sí", partial: "en parte", no: "no" }[r.fit]}. ${r.fitReason}\n\nLo que pide la vacante y coincide con su CV:\n${list(r.covered.map((c) => `${c.term}: «${c.quote}»`))}\n\nLo que pide la vacante y su CV no dice:\n${list(r.missing.map((m) => m.term))}\n\nCompáralo tú: esto pide la vacante y esto dice tu CV:\n${list(r.near.map((n) => `${n.term}: «${n.quote}»${n.note ? ` (${n.note})` : ""}`))}\n\nPara confirmar:\n${list(r.confirm)}\n\nQuedó fuera:\n${list(r.leftOut)}\n\nDatos personales y referencias que no se envían a la IA ni van en el CV:\n${list(r.removedFromCv)}\n`
     );
     const original = order[at];
     key[pair.id] = { original, adaptado: 3 - original };
-    const [one, two] = original === 1 ? [pair.cv, plainText(r.cv)] : [plainText(r.cv), pair.cv];
+    const [one, two] = original === 1 ? [anonymous(pair.cv), plainText(r.cv)] : [plainText(r.cv), anonymous(pair.cv)];
     writeFileSync(join(to, "a-ciegas", `${pair.id}.md`), `# ${pair.id}\n\n${job}\n\n## CV 1\n\n${even(one)}\n\n## CV 2\n\n${even(two)}\n`);
   }
   writeFileSync(join(to, "clave.json"), JSON.stringify(key, null, 2));

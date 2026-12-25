@@ -15,7 +15,7 @@ import { halfMissing, lostActions, lostDetail, lostItems, movedPace, rescaled, s
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
 import { cleanSchema, type JobNeeds, type Structure } from "../src/cv-tailor/schema.js";
-import { readCv, readJob } from "../src/cv-tailor/source.js";
+import { jobCity, readCv, readJob } from "../src/cv-tailor/source.js";
 import { numbersIn } from "../src/cv-tailor/text.js";
 import { agree, fakeModel, fakeReply } from "./fixtures/cv-fake-model.js";
 import { DEV_PAIRS, HELD_PAIRS } from "./fixtures/cv-quality/index.js";
@@ -552,18 +552,52 @@ test("el informe no acorta lo que piden: ni los años en otro oficio, ni un curs
   assert.deepEqual(ask("Conductor de camión. 2 años de experiencia").covered.map((c) => c.term), ["2 años de experiencia"]);
 });
 
+test("lo que se hizo entre varios se cuenta con los demás, y la nota no le suma tareas", () => {
+  const line = "Cosí 139 uniformes en diciembre, junto con dos compañeras de trabajo";
+  assert.equal(curtail(line), line);
+  assert.equal(curtail("Automaticé 180 casos de regresión web y de API con Selenium y Java"), "Automaticé 180 casos de regresión web y de API");
+  const source = readCv("Ana Gómez\nLavaba y guardaba los alimentos con la fecha pegada");
+  assert.equal(honestNote("Controlas fechas de alimentos", source), "");
+  assert.equal(honestNote("Guardabas alimentos, pero no inventario completo", source), "");
+  assert.equal(jobCity("Constructora requiere gerente en Bucaramanga, con viajes a Cúcuta."), "Bucaramanga");
+  assert.equal(englishPast("Move cards in Trello when a task is done"), "Moved cards in Trello when a task was done");
+  assert.equal(plainer("Fui mejor vendedora de la sede en junio"), "Fui la mejor vendedora de la sede en junio");
+});
+
+test("el informe no le niega a la persona lo que tiene ni le suma lo que no dice", () => {
+  const source = readCv(["Ana Gómez", "Cúcuta", "CARGO: surtidor, Mercados La Cosecha, 2018 - 2020", "- Coordinación de 11 subcontratistas", "- Tableros para 40 jefes de tienda", "EDUCACIÓN", "Administración de Empresas, Universidad del Río, 2018"].join("\n"));
+  const id = (x: string) => source.lines.find((l) => l.text.includes(x))!.id;
+  const structure: Structure = { title: { text: "", src: [] }, jobs: [{ kind: "job", role: "surtidor", company: "Mercados La Cosecha", city: "", start: "2018", end: "2020", head: [id("CARGO")], body: [id("11 sub"), id("40 jefes")] }], education: [{ name: "Administración de Empresas", place: "Universidad del Río", date: "2018", detail: "", src: [id("Administración")] }], credentials: [], tools: [], skills: [], about: [], languages: [] };
+  const rows: [string, string, string, string][] = [
+    ["1 año de experiencia como mercaderista o surtidor", "anos", "cumple", "CARGO: surtidor"],
+    ["Profesional en logística o administración o ingeniería industrial", "estudio", "falta", ""],
+    ["Soportar a analistas de la compañía", "tarea", "cumple", "Tableros para 40 jefes de tienda"],
+    ["Gestionar la contratación y supervisión de contratistas", "tarea", "cumple", "Coordinación de 11 subcontratistas"],
+    ["Viajes a Cúcuta", "tarea", "pregunta", ""]
+  ];
+  const points = rows.map(([ask, kind], i) => ({ id: `p${i}`, ask, must: true, terms: [ask], kind }));
+  const said = rows.map(([, , state, quote], i) => ({ id: `p${i}`, state, quote, note: "" }));
+  const r = settleReport(points, said, { covered: [], near: [], missing: [], confirm: [] }, `Trabajo en Bucaramanga, con viajes a Cúcuta. ${rows.map((x) => x[0]).join(". ")}`, { ...source, city: "Cúcuta" }, structure, new Date("2026-12-25"));
+  assert.deepEqual(r.covered.map((c) => c.term), [rows[0][0], rows[1][0]]);
+  assert.deepEqual(r.near.map((n) => n.term), [rows[2][0], rows[3][0]]);
+  assert.deepEqual(r.missing, []);
+  assert.deepEqual(r.confirm, ["Trabajar en Bucaramanga"]);
+});
+
 test("lo que la vacante pide llega completo: su nivel, sus opciones y los años que nadie leyó", () => {
   const need = (term: string, ask: string, kind: string, years = 0) => ({ term, ask, kind: kind as JobNeeds["requirements"][number]["kind"], must: true, years });
   const asks = (text: string, requirements: JobNeeds["requirements"]) => settleNeeds({ title: "", company: "", requirements }, { title: "Cargo", text }).requirements.map((r) => r.ask);
-  assert.deepEqual(asks("Requisitos: ingeniero civil o arquitecto con matrícula, 10 años de experiencia y 3 como director de obra.", [need("ingeniero civil", "Ser ingeniero civil", "estudio"), need("arquitecto", "O ser arquitecto", "estudio")]), ["Ser ingeniero civil o arquitecto", "Ser ingeniero civil o arquitecto", "10 años de experiencia"]);
+  assert.deepEqual(asks("Requisitos: ingeniero civil o arquitecto con matrícula, 10 años de experiencia y 3 como director de obra.", [need("ingeniero civil", "Ser ingeniero civil", "estudio"), need("arquitecto", "O ser arquitecto", "estudio")]), ["Ser ingeniero civil o arquitecto", "Ser ingeniero civil o arquitecto", "10 años de experiencia", "Matrícula profesional"]);
   assert.deepEqual(asks("The candidate will manage purchase orders and track deliveries. Requirements: advanced Excel and a strong record with suppliers.", [need("Excel", "Nivel avanzado de Excel", "herramienta")]), ["Nivel avanzado de Excel"]);
   assert.deepEqual(asks("Requisitos: bachiller, manejo de Excel avanzado y disponibilidad para trabajar.", [need("bachiller", "Ser bachiller académico", "estudio"), need("Excel", "Manejo de Excel", "herramienta")]), ["Ser bachiller", "Manejo de Excel avanzado"]);
+  assert.deepEqual(asks("The candidate will work with the team and own the release process. Requirements: Java.\n- ISTQB certification preferred.\n- Fine-tuning experience is a plus.\n- Experience testing mobile apps is a plus.", [need("Java", "Java", "herramienta")]), ["Java", "Certificación ISTQB", "Fine-tuning"]);
+  assert.deepEqual(asks("Requisitos: WMS. Deseable Green Belt e inglés avanzado.", [need("WMS", "Manejo de WMS", "herramienta"), need("inglés avanzado", "Inglés avanzado", "idioma")]), ["Manejo de WMS", "Inglés avanzado", "Green Belt"]);
 });
 
 test("lo que la línea y la vacante escriben igual se conserva", () => {
   assert.deepEqual(shared("Hago el control de cuentas por cobrar de 60 clientes", "Analista de Cuentas por Cobrar"), ["cuentas por cobrar"]);
   assert.deepEqual(shared("Lavé platos", "Analista de datos"), []);
-  assert.equal(verbFor("Mensajería entre servicios con Kafka", true), "Mensajería entre servicios con Kafka");
+  assert.equal(verbFor("Mensajería entre servicios con Kafka", true), "Trabajo con Kafka en la mensajería entre servicios");
   assert.equal(verbFor("Diseño y mantengo 9 microservicios", true), "Diseño y mantengo 9 microservicios");
 });
 
