@@ -7,11 +7,12 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostItems, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
+import { rule, trueLack, type Doubt, type Ruling } from "../src/cv-tailor/arbiter.js";
 import { plainlySaid, whyNear } from "../src/cv-tailor/said.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
@@ -269,7 +270,7 @@ test("un término que agrega un grupo o un mando, o que uno de los dos lectores 
   assert.equal(newInitials("rotación (PEPS)", "rotar producto por fecha de vencimiento"), true);
   assert.equal(newInitials("tickets en el CRM (Salesforce)", "Registro cada caso en Salesforce"), false);
   assert.equal(outranks("brigada de emergencia", "Fui parte de la brigada de emergencia"), false);
-  const { transport } = fakeModel({ cv_term_doubt: { results: [{ id: "r0", ok: "si" }, { id: "r1", ok: "cerca" }, { id: "r3", ok: "cerca" }] } });
+  const { transport } = fakeModel({ cv_term_doubt: { results: [{ id: "r0", ok: "si" }, { id: "r1", ok: "cerca" }, { id: "r3", ok: "cerca" }] }, cv_arbiter: { results: [{ id: "q1", state: "parte", lines: [17], lacks: "" }] } });
   const r = await run(transport);
   assert.ok(r.near.some((n) => n.term === "Picking"));
   assert.ok(!r.covered.some((c) => c.term === "Picking"));
@@ -932,4 +933,34 @@ test("lo que el CV ya dice con esas palabras no sale como duda, y ninguna duda s
   assert.equal(whyNear({ term: "English C1", quote: "Español nativo. Inglés B2" }, cv("Español nativo. Inglés B2")), "Tienes inglés B2; piden C1.");
   assert.equal(whyNear({ term: "Dominio de Power BI con DAX", quote: "Built 14 Power BI dashboards" }, cv("Built 14 Power BI dashboards")), "No vi «DAX» en tu CV.");
   assert.notEqual(whyNear({ term: "Prospección", quote: "Abrí 38 clientes nuevos" }, cv("Abrí 38 clientes nuevos")), "");
+});
+
+test("la última lectura del informe: gana la línea que lo prueba, y una duda dice qué falta", () => {
+  const lines = ["Auxiliar de enfermería, Clínica X", "Administro medicamentos según orden médica", "Ayudé en la facturación", "Tableros en Power BI para 6 jefes", "Uso Excel intermedio", "Asistente con la API de OpenAI que usan 300 personas"].map((text, i) => ({ id: i + 1, text }));
+  const job = (head: number[], body: number[]) => ({ kind: "job" as const, role: "Auxiliar de enfermería", company: "Clínica X", city: "", start: "2021-01", end: "actual", head, body });
+  const ctx = { lines, jobs: [job([1], [2, 3])], posting: "Administración de medicamentos, facturación, Power BI con DAX, Excel avanzado, 3 años, pacientes pediátricos", months: () => 30 };
+  const say = (term: string, was: Doubt["was"], state: Ruling["state"], cited: number[], lacks = "", sure = false) => rule({ id: "q0", term, was, sure }, { id: "q0", state, lines: cited, lacks }, ctx);
+  assert.equal(say("Administración de medicamentos", "near", "cumple", [2]).state, "covered");
+  assert.equal(say("Aplicaciones con LLM", "near", "cumple", [6]).state, "covered", "la API de OpenAI es un LLM");
+  // Sin una línea que exista no se cree un «cumple»; tampoco si la línea solo dice que ayudó, falta el programa, el nivel o los años.
+  assert.equal(say("Administración de medicamentos", "near", "cumple", [99]).state, "near");
+  assert.match(say("Facturación", "near", "cumple", [3]).note, /ayudaste/);
+  assert.deepEqual(say("Power BI con DAX", "near", "cumple", [4]), { state: "near", lines: [4], note: "No vi «DAX» en tu CV." });
+  assert.equal(say("Excel avanzado", "near", "cumple", [5]).state, "near");
+  assert.deepEqual(say("3 años de experiencia", "near", "cumple", [1]), { state: "near", lines: [1], note: "Tus trabajos en eso suman 2 años." });
+  // Lo que ya se dio por cumplido con dos lecturas solo baja si se puede nombrar lo que falta.
+  assert.equal(say("Administración de medicamentos", "covered", "parte", [2], "", true).state, "covered");
+  assert.equal(say("Atender pacientes pediátricos", "covered", "parte", [2], "pediátricos", true).note, "No vi «pediátricos» en tu CV.");
+  assert.equal(say("Atender pacientes", "covered", "falta", []).state, "near");
+  assert.equal(rule({ id: "q0", term: "x", was: "covered" }, undefined, ctx).state, "near", "sin respuesta, lo prudente");
+  // Lo que «falta» tiene que estar en la vacante y no en el CV.
+  assert.equal(trueLack("medicamentos", "Administración de medicamentos", ctx.posting, lines), "");
+  assert.equal(trueLack("quirófano", "Administración de medicamentos", ctx.posting, lines), "");
+});
+
+test("con los programas centrales ausentes el encaje no es un «sí» a secas", () => {
+  const lines = [{ id: 1, text: "Desarrollo en Angular y PHP" }];
+  const point = (term: string) => ({ term, must: true, quote: "" });
+  assert.equal(namesMissing({ covered: [], near: [], missing: [point("React"), point("Node.js")] }, lines), true);
+  assert.equal(namesMissing({ covered: [{ ...point("Docker"), kind: "herramienta", src: [1] }, { ...point("AWS"), kind: "herramienta", src: [1] }, { ...point("Python"), kind: "herramienta", src: [1] }], near: [], missing: [point("React"), point("Node.js")] }, lines), false);
 });

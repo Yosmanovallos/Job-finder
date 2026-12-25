@@ -41,6 +41,7 @@ const REPLIES: Record<string, unknown> = {
   cv_focus: { lines: [], cards: [] },
   cv_term_check: { results: [{ id: "r0", ok: "si" }, { id: "r1", ok: "si" }, { id: "r3", ok: "cerca" }] },
   cv_term_doubt: { results: [{ id: "r0", ok: "si" }, { id: "r1", ok: "si" }, { id: "r3", ok: "cerca" }] },
+  cv_arbiter: { results: [{ id: "q0", state: "cumple", lines: [16], lacks: "" }, { id: "q1", state: "cumple", lines: [17], lacks: "" }, { id: "q2", state: "cumple", lines: [15], lacks: "" }, { id: "q3", state: "parte", lines: [18], lacks: "cíclicos" }, { id: "q4", state: "falta", lines: [], lacks: "montacargas" }, { id: "q5", state: "falta", lines: [], lacks: "WMS" }] },
   cv_summary: { sentences: [{ text: "Alisté unos 80 pedidos diarios (picking) para despacho.", src: [6] }] },
   cv_verify: { words: [], bad: [] },
   cv_repair: { bullets: [] },

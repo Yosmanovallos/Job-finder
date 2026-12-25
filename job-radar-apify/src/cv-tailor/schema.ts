@@ -74,6 +74,8 @@ export const matchSchema = z.object({
 
 /** Lo que se le cuenta a la persona de cada punto de la vacante. */
 export const reportSchema = z.object({ points: list(z.object({ id: text(6), state: z.enum(["cumple", "parte", "falta", "pregunta"]).catch("pregunta"), quote: text(260), note: text(140) }), 20) });
+/** La última lectura del informe: qué líneas lo prueban o qué palabras de la vacante faltan. */
+export const arbiterSchema = z.object({ results: list(z.object({ id: text(6), state: z.enum(["cumple", "parte", "falta"]).catch("parte"), lines: src, lacks: text(80) }), 30) });
 /** Qué mira primero un reclutador: solo números de línea y de requisito. */
 export const focusSchema = z.object({ lines: src, cards: z.preprocess((v) => (Array.isArray(v) ? v : []), z.array(z.unknown())).transform((v) => v.map(String).filter((x) => /^r\d{1,2}$/.test(x)).slice(0, 10)) });
 export type Focus = z.output<typeof focusSchema>;

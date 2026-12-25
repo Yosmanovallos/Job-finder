@@ -3,7 +3,8 @@ import { mentions, supportedDate, standing } from "./checks.js";
 import { checkClaim, lostFrequencies, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
 import { unowned, englishNow, englishPast, firstPerson, joinedVerbs, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "./first-person.js";
 import { type ModelClient, ModelFailure, type CallRecord } from "./model.js";
-import { bulletsPrompt, cleanPrompt, composePrompt, matchPrompt, focusPrompt, reportPrompt, repairPrompt, versionsPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, termDoubtPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
+import { namesAbsent, rule, type Doubt } from "./arbiter.js";
+import { arbiterPrompt, bulletsPrompt, cleanPrompt, composePrompt, matchPrompt, focusPrompt, reportPrompt, repairPrompt, versionsPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, termDoubtPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
 import type { Entry, Focus, Job, JobNeeds, Kind, Lang, Match, Sourced, Structure, TailoredCv } from "./schema.js";
 import { plainlySaid, whyNear } from "./said.js";
 import { jobCity, readCv, readJob, type CvSource, type SourceLine } from "./source.js";
@@ -72,7 +73,7 @@ export interface Trace {
 export type TailorEvent =
   | { type: "job"; title: string; company: string; needs: { term: string; must: boolean }[] }
   | { type: "cv"; name: string; lines: { id: number; text: string }[]; jobs: { role: string; company: string; lines: number[] }[]; education: number; removed: string[] }
-  | { type: "match"; fit: Fit; covered: { term: string; quote: string; line: number }[]; near: { term: string; quote: string; note?: string }[]; missing: string[]; confirm: string[] }
+  | { type: "match"; final?: boolean; fit: Fit; covered: { term: string; quote: string; line: number }[]; near: { term: string; quote: string; note?: string }[]; missing: string[]; confirm: string[] }
   | { type: "writing"; job: number; role: string; company: string }
   | { type: "caught"; text: string; problem: string }
   | { type: "bullets"; job: number; role: string; company: string; bullets: Trace[] }
@@ -194,20 +195,25 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     }
   };
   honour();
-  // «Ya lo cumples» pide la misma prueba que una frase del CV: si solo lo dijo una lectura, otra busca qué estaría exagerando.
-  const unsure = report.covered.filter((c) => c.unsure);
-  const doubting = Promise.all(groupsOf(unsure.map((c, i) => ({ id: `r${i}`, term: choices(c.term).find((o) => mentions(c.quote, o)) ?? c.term, line: c.src.map((id) => line.get(id) ?? "").join(" ") || c.quote })), 3).map((x) => client.complete(termDoubtPrompt(x), options.second ?? options.judge).then((r) => r.results, () => []))).then((all) => new Map(unsure.filter((c, i) => {
-    const said = all.flat().find((x) => x.id === `r${i}`);
-    return !(said?.ok === "si" || (said?.ok === "cerca" && (onlyOmits(said.why, c.term) || nearlySaid(c.term, c.quote))));
-  }).map((c) => [c, all.flat().find((x) => x.id === `r${unsure.indexOf(c)}`)?.why ?? ""] as const)));
+  // Lo que quedó en duda, y lo que solo una lectura dio por cumplido, se compara una vez más con el CV entero.
+  const kindOf = (term: string) => points.find((p) => norm(p.ask) === norm(term))?.kind;
+  const doubts: Doubt[] = [
+    ...report.covered.filter((c) => c.unsure || !["estudio", "licencia", "idioma", "anos"].includes(c.kind)).map((c) => ({ term: c.term, was: "covered" as const, sure: !c.unsure })), ...report.near.map((n) => ({ term: n.term, was: "near" as const })), ...report.missing.map((m) => ({ term: m.term, was: "missing" as const }))
+  ].map((d, i) => ({ ...d, id: `q${i}`, kind: kindOf(d.term) }));
+  const arbitrating = Promise.all(groupsOf(doubts, 8).map((x) => client.complete(arbiterPrompt(x.map((d) => ({ id: d.id, ask: d.term })), posting, source.lines, timed), options.second ?? options.judge).then((r) => r.results, () => []))).then((all) => all.flat());
+  const measure = (r: Report): Fit => {
+    const own = source.lines.map((l) => l.text);
+    const fits = [r, verdict].map((x) => fitOf(match.trade, x, own));
+    const least = (["no", "partial", "yes"] as const).find((f) => fits.includes(f))!;
+    return least === "yes" && (leadsUnproven(r, own) || namesMissing(r, source.lines)) ? "partial" : least;
+  };
   // Dos lecturas independientes, y vale la más prudente: decir que encaja a quien le falta lo central es engañarlo.
-  const fits = [report, verdict].map((r) => fitOf(match.trade, r, source.lines.map((l) => l.text)));
-  const least = (["no", "partial", "yes"] as const).find((f) => fits.includes(f))!;
-  const fit = least === "yes" && leadsUnproven(report, source.lines.map((l) => l.text)) ? "partial" : least;
-  emit({
-    type: "match", fit, missing: report.missing.map((m) => m.term), confirm: report.confirm,
-    covered: report.covered.filter((c) => !c.unsure).map((c) => ({ term: c.term, quote: c.quote, line: c.src[0] ?? 0 })), near: report.near.map(({ term, quote, note }) => ({ term, quote, ...(note ? { note } : {}) }))
+  let fit = measure(report);
+  const tell = (final = false) => emit({
+    type: "match", ...(final ? { final } : {}), fit, missing: report.missing.map((m) => m.term), confirm: report.confirm,
+    covered: report.covered.filter((c) => final || !c.unsure).map((c) => ({ term: c.term, quote: c.quote, line: c.src[0] ?? 0 })), near: report.near.map(({ term, quote, note }) => ({ term, quote, ...(note ? { note } : {}) }))
   });
+  tell();
   /** Lugar de una línea en lo que un reclutador miraría primero. */
   const seat = (ids: number[]) => Math.min(...ids.map((id) => focus.lines.indexOf(id)).map((i) => (i < 0 ? 50 : i)), 50);
   const card = (t: Term) => {
@@ -685,10 +691,22 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     ...structure.jobs.map(writeJob)
   ]);
 
-  // Lo que la segunda lectura no confirmó se le cuenta a la persona como cercano, no como cumplido.
-  const inflated = await doubting;
-  for (const c of report.covered.filter((x) => inflated.has(x))) report.near.push({ term: c.term, must: c.must, quote: c.quote });
-  report.covered = report.covered.filter((c) => !inflated.has(c)).map(({ unsure: _, ...c }) => c);
+  const rulings = await arbitrating;
+  for (const d of doubts) {
+    const now_ = rule(d, rulings.find((r) => r.id === d.id), { lines: source.lines, jobs: structure.jobs, posting, months: (jobs) => monthsIn(jobs, now) });
+    if (now_.state === "covered" && d.sure) continue;
+    const was = [...report.covered, ...report.near, ...report.missing].find((x) => x.term === d.term);
+    if (!was) continue;
+    const mine = now_.lines.map((id) => bareLine(line.get(id) ?? "")).filter(Boolean);
+    const quote = mine[0]?.slice(0, 200) ?? ("quote" in was ? was.quote : "");
+    const note = now_.note || ("note" in was && typeof was.note === "string" ? was.note : "");
+    report.covered = report.covered.filter((x) => x.term !== d.term);
+    report.near = report.near.filter((x) => x.term !== d.term);
+    report.missing = report.missing.filter((x) => x.term !== d.term);
+    if (now_.state === "covered") report.covered.push({ term: d.term, kind: (d.kind ?? "conocimiento") as Kind, must: was.must, src: now_.lines, quote });
+    else if (now_.state === "near" && quote) report.near.push({ term: d.term, must: was.must, quote, ...(note ? { note } : {}) });
+    else report.missing.push({ term: d.term, must: was.must });
+  }
   // Un término que un juez rechazó no queda en ningún otro lado.
   const dirty = (t: Trace) => [...revoked].some((x) => mentions(t.text, x) && !t.from.some((f) => mentions(f.text, x)));
   usable = usable.filter((t) => !revoked.has(t.term));
@@ -697,6 +715,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   for (const t of report.covered.filter((c) => [...revoked].some((x) => norm(x) === norm(c.term)))) report.near.push({ term: t.term, must: t.must, quote: t.quote });
   report.covered = report.covered.filter((c) => ![...revoked].some((x) => norm(x) === norm(c.term)));
   honour();
+  fit = measure(report);
+  tell(true);
   structure.jobs.forEach((_, i) => {
     bullets[i] = bullets[i].flatMap((b) => {
       if (!dirty(b)) return [b];
@@ -2110,6 +2130,13 @@ const HELPING = /^[^a-z0-9]*(?:apoy|ayud|colabor|asist[io]|helped|assisted|suppo
 export const leadsUnproven = (r: Pick<Report, "near" | "missing">, lines: string[]): boolean =>
   [...r.near, ...r.missing].some((x) => x.must && /^(?:liderar|dirigir|coordinar|supervisar|lead|manage|supervise|brigada|equipo) ?(?:a |de |el |la |un |una |al |the |a )*(?:equipos?|personal|brigadas?|cuadrillas?|personas|team|people|staff|crew)\b/.test(norm(x.term))) &&
   !lines.some((l) => /\b(?:lider|dirig|dirij|coordin|supervis|jefe|jefa|encargad|a cargo|lead|led|manage)/.test(norm(l)));
+
+/** Piden React y Node.js y ninguno está: con la mitad de sus programas ausente, un «sí» a secas engaña. */
+export const namesMissing = (r: Pick<Report, "covered" | "near" | "missing">, lines: SourceLine[]): boolean => {
+  const named = (x: { term: string; must: boolean }) => x.must && !YEARS_ASKED.test(norm(x.term)) && /(?<![\p{L}\d])(?:\p{Lu}{2,6}|\p{Lu}\p{Ll}+\.js|React|Angular|Vue|Python|Java|Django|Docker|Kubernetes|\p{Lu}\p{Ll}+\p{Lu}\p{L}*)(?![\p{L}\d])/u.test(x.term);
+  const gone = [...r.near, ...r.missing].filter((x) => named(x) && (r.missing.some((m) => m.term === x.term) || namesAbsent(x.term, lines).length > 0));
+  return gone.length >= 2 && gone.length >= r.covered.filter(named).length;
+};
 
 const YEARS_ASKED = /^(?:\d+\+? (?:anos|years)|(?:minimo|al menos|at least) \d+ (?:anos?|meses|years?)|experiencia|experience)\b/;
 /** El encaje sale de lo que se comprobó, no de la impresión del modelo. */

@@ -94,6 +94,8 @@ export function beatsOf(e: RunEvent): Beat[] {
         };
       });
     case "match": {
+      // La última lectura del informe: los puntos quedan como los va a leer en el resultado, sin otra animación.
+      if (e.final) return one(0, (s) => ({ ...s, needs: s.needs.map((n) => ({ ...n, state: e.covered.some((c) => c.term === n.term) ? "yes" : e.near.some((c) => c.term === n.term) ? "near" : e.missing.includes(n.term) ? "no" : "ask" })) }));
       return [
         ...e.covered.slice(0, 7).map((c): Beat => ({
           ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "yes"), line: c.line, dock: { tone: "find", title: `«${c.term}»: mira esta línea`, quote: short(bare(c.quote)) } })

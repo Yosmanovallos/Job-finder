@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { adjustSchema, bulletsSchema, composeSchema, focusSchema, reportSchema, versionsSchema, cleanSchema, matchSchema, requirementsSchema, structureSchema, summarySchema, termCheckSchema, verdictSchema, type JobNeeds, type Lang } from "./schema.js";
+import { adjustSchema, arbiterSchema, bulletsSchema, composeSchema, focusSchema, reportSchema, versionsSchema, cleanSchema, matchSchema, requirementsSchema, structureSchema, summarySchema, termCheckSchema, verdictSchema, type JobNeeds, type Lang } from "./schema.js";
 import type { SourceLine } from "./source.js";
 import { clip } from "./text.js";
 
@@ -134,6 +134,26 @@ No regales ni quites: decir que falta algo que está en el CV es tan grave como 
 
 JSON: {"points":[{"id":"p0","state":"cumple","quote":"","note":""}]}`,
     user: `${fence("VACANTE", clip(posting, 7000))}\n\n${fence("PUNTOS", points.map((p) => `${p.id}: ${p.ask}${p.must ? "" : " (deseable)"}`).join("\n"))}\n\n${fence("TRABAJOS", jobs || "sin trabajos")}\n\n${fence("CV", numbered(lines))}`
+  };
+}
+
+/** Lo que quedó en duda, y lo que solo una lectura dio por cumplido, se compara una vez más con el CV entero. No sabe qué dijo la lectura anterior. */
+export function arbiterPrompt(points: { id: string; ask: string }[], posting: string, lines: SourceLine[], jobs: string): Prompt<typeof arbiterSchema> {
+  return {
+    id: "cv_arbiter", version: 1, maxInputTokens: 14000, maxOutputTokens: 1400, think: 500, schema: arbiterSchema,
+    system: `Eres el árbitro final entre lo que pide una vacante y lo que dice un CV. La persona va a leer tu decisión junto a su propio CV: si le dices que le falta algo que ahí está, o que cumple algo que no está, deja de creerte. ${DATA_RULE}
+
+Para cada PUNTO, busca primero en TODO el CV las líneas que mejor lo prueban; después decide "state":
+  "cumple": un jefe de ese oficio, leyendo esas líneas, diría «sí, eso lo hace». Vale con otras palabras, en otro idioma, como caso concreto de lo que piden o con más de lo que piden: «Administro un edificio de 60 apartamentos» cumple «propiedad horizontal»; «Contesto llamadas y agendo pacientes» cumple «asignación de citas»; «Corto y confecciono uniformes» cumple «manejo de máquina plana» solo si nombra la máquina. Si el punto da opciones, basta una.
+  "parte": la línea habla de eso, pero le falta una parte que la vacante sí nombra: un programa, un nivel, un sector, un tamaño, mandar en vez de ayudar, o la mitad de una pareja («diseñar y dictar» con solo «dicté»). «Nómina de 40 empleados en Excel» frente a «nómina en Siigo Nube» es "parte".
+  "falta": ninguna línea habla de eso. Que alguien del oficio suela hacerlo no es prueba.
+Si piden años: suma los MESES de los trabajos de ese oficio, aunque el cargo tenga otro nombre o diga junior, senior, auxiliar o el sector.
+Pide solo lo que el PUNTO dice. No agregues exigencias que la vacante no pone.
+"lines": los números de las líneas que lo prueban o que más se acercan (hasta 4). En los años, la línea de cada trabajo que cuenta. Vacío en "falta".
+"lacks": solo en "parte" y "falta": las palabras del punto que el CV no muestra, copiadas tal cual, de 1 a 4 («Siigo Nube», «diseñar»). Vacío en "cumple".
+
+JSON: {"results":[{"id":"q0","state":"cumple","lines":[4],"lacks":""}]}`,
+    user: `${fence("VACANTE", clip(posting, 7000))}\n\n${fence("PUNTOS", points.map((p) => `${p.id}: ${p.ask}`).join("\n"))}\n\n${fence("TRABAJOS", jobs || "sin trabajos")}\n\n${fence("CV", numbered(lines))}`
   };
 }
 
