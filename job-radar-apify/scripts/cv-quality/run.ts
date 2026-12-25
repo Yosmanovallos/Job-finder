@@ -2,7 +2,7 @@
 /**
  * Corre el banco. Necesita el puente abierto (bridge.ts) salvo lo ya guardado.
  *   npx tsx scripts/cv-quality/run.ts --split dev --variants v2:qwen3.8-flash:qwen3.7-plus:2
- * Variante: «actual» (r4f) o nombre:lector:juez:reparaciones:razonamiento:redactor:segundo juez:quien escribe todo de una vez. El nombre solo separa carpetas.
+ * Variante: «actual» (r4f) o nombre:lector:juez:reparaciones:razonamiento:redactor:segundo juez:quien piensa el CV entero:hasta dónde (profile, whole o labels). El nombre solo separa carpetas.
  * `--only` acepta también casos del banco grande (B0147).
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -35,10 +35,10 @@ await pool(tasks, Number(arg("parallel", "4")), async ({ variant, pair }) => {
       variant === "actual"
         ? await runBaseline(pair.cv, pair.job, transport)
         : await (() => {
-            const [, writer, judge, repairs, think, author, second, whole] = variant.split(":");
+            const [, writer, judge, repairs, think, author, second, composer, compose] = variant.split(":");
             return tailorCv({ cv: normalizeExtractedText(pair.cv).text, job: pair.job }, new ModelClient(transport, 0.4), {
               onEvent: (e) => events.push({ at: Date.now() - began, e }),
-              writer, judge, maxRepairs: Number(repairs ?? 2), ...(think ? { think: Number(think) } : {}), ...(author ? { author } : {}), ...(second ? { second } : {}), ...(whole ? { whole } : {})
+              writer, judge, maxRepairs: Number(repairs ?? 2), ...(think ? { think: Number(think) } : {}), ...(author ? { author } : {}), ...(second ? { second } : {}), ...(composer ? { composer, compose: (compose || "whole") as "profile" | "whole" | "labels" } : {})
             });
           })();
     const seconds = result.calls.reduce((n: number, c: any) => n + c.latencyMs, 0) / 1000;

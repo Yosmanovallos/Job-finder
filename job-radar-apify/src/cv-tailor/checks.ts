@@ -228,7 +228,7 @@ export function movedNumbers(text: string, evidence: string): string[] {
     const places = said.flatMap((w, j) => (value(w) === n ? [(() => { const near = said.slice(j + 1, j + 1 + counted(said.slice(j + 1, j + 7)).length); const own = following([w, ...near], 0, 6).filter((x) => !WHEN.test(x)); return own.length ? own : following(said, j, 6).filter((x) => !WHEN.test(x)); })()] : []));
     const same = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a)));
     // «5 client project REST APIs» cuando eran «5 client projects»: en inglés lo contado es la última palabra del grupo.
-    const run = (list: string[], from: number) => { const next = list.slice(from + 1, from + 7); const end = next.findIndex((w) => /^(?:in|of|for|to|by|on|at|and|with|from|per|using|across|a|the)$/.test(w)); return (end < 0 ? next : next.slice(0, end)).map((w) => w.replace(/[^a-z0-9]/g, "").slice(0, 5)).filter(Boolean); };
+    const run = (list: string[], from: number) => { const near = list.slice(from + 1, from + 7); const stop = near.findIndex((w) => /[,;:.]$/.test(w)); const next = stop < 0 ? near : near.slice(0, stop + 1); const end = next.findIndex((w) => /^(?:in|of|for|to|by|on|at|and|with|from|per|using|across|a|the)$/.test(w)); return (end < 0 ? next : next.slice(0, end)).map((w) => w.replace(/[^a-z0-9]/g, "").slice(0, 5)).filter(Boolean); };
     if (detectLanguage(text, 1) === "en" || detectLanguage(evidence, 1) === "en") {
       const mine = run(all, i);
       const heads = said.flatMap((w, j) => (value(w) === n ? run(said, j).slice(-1) : []));

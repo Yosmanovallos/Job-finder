@@ -93,6 +93,14 @@ export const verdictSchema = z.object({
 });
 export type Verdict = z.output<typeof verdictSchema>;
 
+/** El CV pensado entero para una vacante: qué prueba cada necesidad, cómo se presenta la persona y cómo se cuenta cada trabajo. */
+export const composeSchema = z.object({
+  headline: list(sourced, 4),
+  profile: list(sourced, 3),
+  bullets: list(z.object({ label: text(60), text: text(420), src }).refine((o) => o.text.length > 0), 40)
+});
+export type Composed = z.output<typeof composeSchema>;
+
 export const adjustSchema = z.object({ items: list(z.object({ id: text(12), text: text(420) }).refine((i) => i.id.length > 0), 12), reply: text(300) });
 
 export type Lang = "es" | "en";

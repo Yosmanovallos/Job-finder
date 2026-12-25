@@ -12,6 +12,7 @@ import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostItems, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
+import { plainlySaid, whyNear } from "../src/cv-tailor/said.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
 import { cleanSchema, type JobNeeds, type Structure } from "../src/cv-tailor/schema.js";
@@ -913,4 +914,22 @@ test("el área donde trabajó no se pierde y un «sí» necesita más funciones 
   const item = (term: string) => ({ term, must: true, src: [1], quote: term });
   const report = { covered: [item("Mínimo 1 año de experiencia en el cargo"), item("Conciliaciones bancarias")], near: [item("Facturación"), item("Nómina"), item("Impuestos")], missing: [item("Revisoría fiscal"), item("SAP")] } as never;
   assert.equal(fitOf("mismo", report), "partial");
+});
+
+test("lo que el CV ya dice con esas palabras no sale como duda, y ninguna duda sale sin motivo", () => {
+  const cv = (...t: string[]) => t.map((text, i) => ({ id: i + 1, text }) as never);
+  assert.ok(plainlySaid("administración de medicamentos", cv("Control de signos vitales y administración de medicamentos según orden médica")));
+  assert.ok(plainlySaid("Haber realizado el curso de atención a víctimas de violencia sexual", cv("Curso de atención a víctimas de violencia sexual, 2023")));
+  assert.ok(plainlySaid("Knowledge of SQL databases", cv("Work on the internal portal (Node.js, PostgreSQL)")));
+  assert.ok(plainlySaid("realizar inspección preoperacional del vehículo", cv("REVISION DEL VEHICULO TODOS LOS DIAS")));
+  // Ayudar no es hacer, un nivel no se regala y dos palabras sueltas no son el requisito.
+  assert.equal(plainlySaid("administración de medicamentos", cv("Ayudé en la administración de medicamentos")), null);
+  assert.equal(plainlySaid("control de calidad", cv("Control de fechas y calidad del servicio")), null);
+  assert.equal(plainlySaid("BLS vigente", cv("Soporte vital básico (BLS), 2023")), null);
+  assert.equal(plainlySaid("Excel avanzado", cv("Excel")), null);
+  assert.equal(plainlySaid("3 años de ventas B2B", cv("3 años de ventas B2B")), null);
+  assert.equal(plainlySaid("administración de medicamentos", cv("No tengo experiencia en administración de medicamentos")), null);
+  assert.equal(whyNear({ term: "English C1", quote: "Español nativo. Inglés B2" }, cv("Español nativo. Inglés B2")), "Tienes inglés B2; piden C1.");
+  assert.equal(whyNear({ term: "Dominio de Power BI con DAX", quote: "Built 14 Power BI dashboards" }, cv("Built 14 Power BI dashboards")), "No vi «DAX» en tu CV.");
+  assert.notEqual(whyNear({ term: "Prospección", quote: "Abrí 38 clientes nuevos" }, cv("Abrí 38 clientes nuevos")), "");
 });

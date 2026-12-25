@@ -1,0 +1,59 @@
+import { standing } from "./checks.js";
+import { sameWord } from "./evidence.js";
+import { contentWords, norm } from "./text.js";
+import type { SourceLine } from "./source.js";
+
+// La prueba más barata y la que más confianza cuesta perder: si el CV ya dice el
+// requisito con esas palabras, no puede salir como duda por lo que opine un modelo.
+
+/** Palabras de relleno del requisito: no son lo que se pide demostrar. */
+const FILLER = /^(?:deseables?|preferibles?|plus|realiza\w*|hacer|hace\w*|efectua\w*|ejecuta\w*|tener|haber|contar|conta\w*|cumpli\w*|conocimientos?|conocer|manejo|manejar|curso|nice|have|knowledge|skills?|experiencia|experience|strong|solidos?|buen|buena)$/;
+const HELPED = /\b(?:apoy|ayud|colabor|asisti|particip|observ|practic|helped|assisted|supported|shadowed|participated)/;
+const LEVEL = /\b(?:avanzad|intermedi|basic|experto|expert|advanced|fluid|fluent|nativ|bilingu|senior|vigente|valid|certificad|certified|profesional|[abc][12]\b)/;
+
+/** Oficios y herramientas que nombran lo mismo con otras palabras. Solo pares que nadie del oficio discutiría. */
+const SAME: [asked: RegExp, said: RegExp][] = [
+  [/^(?:realizar |hacer )?(?:la )?inspeccion(?:es)? preoperacional(?:es)?(?: (?:del|de) (?:vehiculo|camion|moto))?$/, /\brevis\w+ (?:diaria )?(?:del?|el|la|los) (?:vehiculo|camion|moto|carro)\b.*\b(?:todos los dias|diari|antes de)|\brevis\w+ .*\b(?:aceite|llantas|frenos)\b.*\bantes de salir\b/],
+  [/^(?:conocimientos? (?:de|en) |knowledge of |manejo de )?(?:sql databases|relational databases|bases de datos (?:sql|relacionales))$/, /\b(?:postgresql|mysql|mariadb|sql server|oracle)\b/],
+  [/^(?:gestion|labores|manejo) de (?:cobranza|cobro|cartera)$/, /\b(?:clientes|cuentas|cartera) .*\b(?:mora|vencid)|\bcobr\w+ .*\bcartera\b|\brecaud\w+ .*\bcartera\b/],
+  [/^(?:manejo de |experiencia en )?(?:pauta digital|publicidad digital)$/, /\bpauta\w*\b.*\b(?:facebook|instagram|meta|google|tiktok)\b|\b(?:meta|google) ads\b/],
+  [/^(?:prestar |realizar )?(?:el )?servicio a la mesa$/, /\batend\w+ .*\bmesas\b/],
+  [/^(?:realizar |hacer )?(?:los )?acabados(?: de (?:obra|construccion))?$/, /\b(?:enchap|panet|estuc)\w*/]
+];
+
+/** La línea del CV que ya dice lo que piden, con sus palabras o con las del oficio. */
+export function plainlySaid(term: string, lines: SourceLine[]): SourceLine | null {
+  const asked = norm(term).replace(/\([^)]*\)/g, " ").replace(/[.:]/g, " ").replace(/\s+/g, " ").trim();
+  // Un nivel, unos años o una cifra se comparan aparte: aquí solo cuentan las cosas que se saben hacer.
+  if (/\d/.test(asked) || LEVEL.test(asked)) return null;
+  const words = contentWords(asked).filter((w) => !FILLER.test(w));
+  const same = SAME.find(([re]) => re.test(asked))?.[1];
+  return lines.find((l) => {
+    const own = norm(l.text);
+    if (HELPED.test(own)) return false;
+    if (same?.test(own)) return true;
+    if (words.length < 2 || standing(l.text, term) !== "has") return false;
+    // Juntas y no regadas: «control de fechas y calidad del servicio» no es «control de calidad».
+    const at = contentWords(own);
+    const first = at.findIndex((_, i) => words.every((w, k) => at[i + k] !== undefined && sameWord(w, at[i + k])));
+    return first >= 0;
+  }) ?? null;
+}
+
+const RANKS = ["intermedi", "avanzad"];
+/** Por qué un punto quedó por confirmar, cuando nada más lo explicó. Nunca se deja una duda sin motivo. */
+export function whyNear(near: { term: string; quote: string }, lines: SourceLine[]): string {
+  const asked = norm(near.term);
+  const tongue = /\b(ingles|english|frances|french|portugues|portuguese)\b/.exec(asked)?.[1];
+  const wanted = /\b([abc][12])\b|\b(basic|intermedi|avanzad|intermediate|advanced|fluid|fluent)/.exec(asked)?.[0];
+  if (tongue && wanted) {
+    const root = { english: "ingles", french: "frances", portuguese: "portugues" }[tongue] ?? tongue;
+    const own = lines.map((l) => new RegExp(`${root.slice(0, 5)}\\w* *[:(-]? *(b[aá]sico|intermedio|avanzado|[abc][12])\\b`, "iu").exec(l.text.normalize("NFC").replace(/Inglés/gi, "ingles"))?.[1]).find(Boolean);
+    if (own) return `Tienes ${root === "ingles" ? "inglés" : root === "frances" ? "francés" : "portugués"} ${/\d/.test(own) ? own.toUpperCase() : own.toLowerCase()}; piden ${/\d/.test(wanted) ? wanted.toUpperCase() : "más nivel"}.`;
+  }
+  // Una sigla se escribe igual en cualquier idioma: si no está, no está.
+  const acronyms = [...new Set(near.term.match(/(?<![\p{L}\d])[A-Z]{2,6}s?(?![\p{L}\d])/gu) ?? [])].filter((a) => !lines.some((l) => norm(l.text).split(/[^a-z0-9]+/).includes(norm(a)) || norm(l.text).split(/[^a-z0-9]+/).includes(norm(a).replace(/s$/, ""))));
+  if (acronyms.length && acronyms.length <= 2) return `No vi ${acronyms.map((a) => `«${a}»`).join(" ni ")} en tu CV.`;
+  if (RANKS.some((r) => asked.includes(r)) && contentWords(near.quote).some((w) => contentWords(asked).some((x) => sameWord(w, x))) && !["basic", ...RANKS].some((r) => norm(near.quote).includes(r))) return "Tu CV lo nombra, pero no dice qué nivel tienes.";
+  return near.quote ? "Se parece a lo que hiciste, pero tu CV no lo dice así." : "";
+}
