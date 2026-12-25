@@ -47,6 +47,13 @@ test("los datos personales no llegan al modelo y las líneas de trabajo sí", ()
   assert.deepEqual(NOT_PERSONAL.filter((l) => !read(l).includes(l)), []);
 });
 
+test("varias tareas cortas en una línea se leen por separado aunque la anterior acabe en cifra o en p. m.", () => {
+  const read = (line: string) => readCv(`Ana Gómez Ruiz\nEXPERIENCIA\n${line}`).lines.map((l) => l.text).slice(-2);
+  assert.deepEqual(read("Apoyé la mudanza de la sede en 2021. Separaba el reciclaje en bolsas"), ["Apoyé la mudanza de la sede en 2021", "Separaba el reciclaje en bolsas"]);
+  assert.deepEqual(read("Contesto los mensajes de 8 a.m. a 6 p.m. Diseño las piezas en Canva").at(-1), "Diseño las piezas en Canva");
+  assert.equal(read("Auxiliar de bodega en Rep. Dominicana Santo Domingo").at(-1), "Auxiliar de bodega en Rep. Dominicana Santo Domingo");
+});
+
 test("mentiras hechas solo con palabras del CV", () => {
   const codes = (line: string, text: string) => limitIssues("b0", text, line).map((i) => i.code);
   assert.deepEqual(codes("Ayudé al ingeniero a armar 3 tableros", "Armé 3 tableros"), ["helped"]);
