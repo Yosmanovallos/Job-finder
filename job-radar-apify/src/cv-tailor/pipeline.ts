@@ -169,7 +169,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     client.complete(focusPrompt(needs, posting, source.lines), options.writer).catch((): Focus => ({ lines: [], cards: [] })),
     Promise.all([naming, cleaning]).then(([named, tidied]) => {
       clean = tidied;
-      return settleHeads(named, source, tidied, client, options);
+      return settleHeads(named, structure, source, tidied, client, options);
     })
   ]);
   const verdict = await settleMatch(needs, match, job.text, structure, source, client, options.judge, now);
@@ -673,6 +673,11 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     if (core) profile = profile.map((p) => (p.id === "s0" || (seat(p.from.map((f) => f.line)) === 0 && numbersIn(p.text).length) ? p : { ...core, id: p.id, text: placed(core) }));
   }
   if (mine) profile.splice(opening ? 1 : 0, 0, { id: "s2", text: properNames(mine.text), from: cite([mine.id]), terms: [], how: "original" });
+  // Dos frases del perfil no cuentan lo mismo con otras palabras.
+  profile = profile.filter((p, i) => {
+    const words = contentWords(p.text);
+    return !profile.slice(0, i).some((q) => words.length > 0 && words.filter((w) => contentWords(q.text).some((x) => sameWord(w, x))).length >= words.length * 0.7);
+  });
   const last = profile.length ? closing() : null;
   if (last) profile.push(last);
   // El perfil se muestra cuando ya es el definitivo: sale de lo que pasó la revisión.
@@ -1122,11 +1127,13 @@ export function swapped(own: string, fixed: string): boolean {
 /** Cargos y estudios en el idioma del CV nuevo. Lo traducido se comprueba después, como todo lo demás. */
 async function translateNames(s: Structure, lang: Lang, client: ModelClient, model: string): Promise<Structure> {
   const names = [s.title.text, ...s.jobs.map((j) => j.role), ...[...s.education, ...s.credentials].flatMap((e) => [e.name, e.detail])];
-  const ask = names.map((text, i) => ({ id: i + 1, text })).filter((l) => l.text);
+  const asked = names.flatMap((text, i) => (text ? [i] : []));
+  const ask = asked.map((i, k) => ({ id: k + 1, text: names[i] }));
   if (!ask.length) return s;
   const done = await client.complete(cleanPrompt(ask, lang, true), model).catch(() => ({ lines: [] as { id: number; text: string }[] }));
   const get = (i: number) => {
-    const next = done.lines.find((l) => l.id === i + 1)?.text;
+    const at = asked.indexOf(i);
+    const next = at < 0 ? undefined : done.lines.find((l) => l.id === at + 1)?.text;
     return next && numbersIn(next).sort().join() === numbersIn(names[i]).sort().join() && next.length < names[i].length * 2 + 12 ? next.replace(/\.$/, "") : names[i];
   };
   let at = 1 + s.jobs.length;
@@ -1138,8 +1145,31 @@ async function translateNames(s: Structure, lang: Lang, client: ModelClient, mod
   }) };
 }
 
-/** Cargos, estudios y cursos: si traen una palabra que el CV no dice, se prueban; si no pasan, queda el texto del CV. */
-async function settleHeads(s: Structure, source: CvSource, clean: Map<number, string>, client: ModelClient, options: TailorOptions): Promise<Heads> {
+/** Palabras que dicen el nivel de un cargo o de un estudio: cambiarlas o quitarlas cambia el hecho. */
+const RANK = /^(?:tecnic[oa]|tecnolog[oa]|bachiller|licenciad[oa]|ingenier[oa]|especialista|especializacion|maestria|magister|diplomado|curso|profesional|estudiante|egresad[oa]|auxiliar|asistente|ayudante|aprendiz|practicante|pasante|jef[ea]|lider|coordinador[a]?|supervisor[a]?|director[a]?|gerente|junior|senior|assistant|associate|intern|trainee|lead|head|manager|supervisor|director|bachelor|master|student|certificate|diploma)$/;
+
+/**
+ * Un cargo, un estudio o un curso se copia del CV: el modelo dice dónde está, no cómo se llama.
+ * Vale lo que él escribió solo si son las mismas palabras (o una abreviatura completada: «aux» → «auxiliar»).
+ * Si no, queda el pedazo del CV que más se parece. null: el CV no lo dice en esas líneas.
+ */
+export function copied(value: string, lines: string[]): string | null {
+  const wanted = contentWords(value);
+  if (!wanted.length) return null;
+  const parts = lines.flatMap((l) => l.split(/\s[-–—|]\s|[|•;,]\s*|\t|\s{3,}/)).map(trim).filter((p) => contentWords(p).length > 0);
+  const same = (w: string, x: string) => w === x || (x.length >= 3 && x.length <= 5 && w.length > x.length && w.startsWith(x));
+  const hits = (p: string) => wanted.filter((w) => contentWords(p).some((x) => same(w, x))).length;
+  const best = [...parts].sort((a, b) => hits(b) - hits(a) || a.length - b.length)[0];
+  if (!best || !hits(best)) return null;
+  const dropped = contentWords(best).filter((x) => RANK.test(x) && !wanted.some((w) => same(w, x)));
+  const all = lines.join("\n");
+  if (hits(all) === wanted.length && !(dropped.length && hits(best) === wanted.length)) return value;
+  // Un renglón largo con otras cosas no es el nombre de nada.
+  return hits(best) >= wanted.length / 2 && contentWords(best).length <= wanted.length + 3 ? best : null;
+}
+
+/** Cargos, estudios y cursos salen copiados del CV. Lo traducido se prueba; si no pasa, queda el texto del CV. */
+async function settleHeads(s: Structure, written: Structure, source: CvSource, clean: Map<number, string>, client: ModelClient, options: TailorOptions): Promise<Heads> {
   const text = (ids: number[]) => ids.map((id) => `${source.lines.find((l) => l.id === id)?.text ?? ""}\n${clean.get(id) ?? ""}`).join("\n");
   const items = [
     ...s.jobs.map((j, i) => ({ id: `r${i}`, text: j.role, src: [...j.head, ...j.body] })),
@@ -1147,9 +1177,25 @@ async function settleHeads(s: Structure, source: CvSource, clean: Map<number, st
     ...s.credentials.flatMap((e, i) => [{ id: `c${i}`, text: e.name, src: e.src }, { id: `x${i}`, text: e.detail, src: e.src }]),
     { id: "t", text: s.title.text, src: s.title.src }
   ].filter((i) => i.text);
+  // El nombre tal como lo leyó, sin traducir.
+  const raw = new Map<string, string>([
+    ...written.jobs.map((j, i) => [`r${i}`, j.role] as const), ...written.education.map((e, i) => [`e${i}`, e.name] as const),
+    ...written.credentials.map((e, i) => [`c${i}`, e.name] as const), ["t", written.title.text] as const
+  ]);
+  const exact = new Map<string, string>();
+  for (const i of items) {
+    const own = raw.get(i.id);
+    if (own === undefined || own !== i.text) continue;
+    const name = copied(own, i.src.flatMap((id) => [clean.get(id) ?? "", source.lines.find((l) => l.id === id)?.text ?? ""]).filter(Boolean));
+    if (name) exact.set(i.id, name);
+  }
   const ok = new Map<string, boolean>();
   const pending: (Claim & { words: string[] })[] = [];
   for (const i of items) {
+    if (exact.has(i.id)) {
+      ok.set(i.id, true);
+      continue;
+    }
     const { facts, words } = checkClaim(i, text(i.src), [], text(i.src));
     if (facts.length) ok.set(i.id, false);
     else if (words.length) pending.push({ ...i, words });
@@ -1167,6 +1213,8 @@ async function settleHeads(s: Structure, source: CvSource, clean: Map<number, st
     const best = [...parts].sort((a, b) => score(b) - score(a))[0];
     return best && score(best) > 0 ? trim(best) : "";
   };
+  /** Lo que se escribe: el nombre copiado, lo traducido que pasó, su pedazo del CV o, antes que nada en blanco, lo que decía sin traducir. */
+  const settled = (id: string, value: string, ids: number[], drop: string[]) => exact.get(id) ?? (ok.get(id) ? value : own(value, ids, drop) || copied(raw.get(id) ?? "", ids.map((n) => source.lines.find((l) => l.id === n)?.text ?? "")) || "");
   // Quien escribió «ayudé» fue ayudante; «auxiliar» es un cargo que nadie le dio.
   const humble = (role: string, ids: number[]) => {
     const said = norm(text(ids));
@@ -1174,11 +1222,11 @@ async function settleHeads(s: Structure, source: CvSource, clean: Map<number, st
   };
   const fine = (value: string, ids: number[]) => withAccents(calm(value), ids.map((id) => clean.get(id) ?? "").join("\n"));
   return {
-    title: ok.get("t") ? fine(s.title.text, s.title.src) : "",
+    title: ok.get("t") ? fine(exact.get("t") ?? s.title.text, s.title.src) : "",
     titleSrc: s.title.src,
-    jobs: s.jobs.map((j, i) => ({ role: j.role ? fine(humble(ok.get(`r${i}`) ? j.role : own(j.role, j.head, [j.company]), [...j.head, ...j.body]), j.head) : "" })),
-    education: s.education.map((e, i) => ({ ...e, name: fine(ok.get(`e${i}`) ? e.name : own(e.name, e.src, [e.place]) || trim(clean.get(e.src[0]) ?? ""), e.src), place: calm(e.place, true), detail: ok.get(`d${i}`) ? e.detail : "" })),
-    credentials: s.credentials.map((e, i) => ({ ...e, name: fine(ok.get(`c${i}`) ? e.name : own(e.name, e.src, [e.place]) || trim(clean.get(e.src[0]) ?? ""), e.src), place: calm(e.place, true), detail: ok.get(`x${i}`) ? e.detail : "" }))
+    jobs: s.jobs.map((j, i) => ({ role: j.role ? fine(humble(settled(`r${i}`, j.role, j.head, [j.company]), [...j.head, ...j.body]), j.head) : "" })),
+    education: s.education.map((e, i) => ({ ...e, name: fine(settled(`e${i}`, e.name, e.src, [e.place]) || trim(clean.get(e.src[0]) ?? ""), e.src), place: calm(e.place, true), detail: ok.get(`d${i}`) ? e.detail : "" })),
+    credentials: s.credentials.map((e, i) => ({ ...e, name: fine(settled(`c${i}`, e.name, e.src, [e.place]) || trim(clean.get(e.src[0]) ?? ""), e.src), place: calm(e.place, true), detail: ok.get(`x${i}`) ? e.detail : "" }))
   };
 }
 

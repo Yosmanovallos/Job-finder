@@ -92,7 +92,8 @@ export function chooseHeadline(heads: Heads, terms: Term[], s: Structure, more: 
 }
 
 /** Ayudar los fines de semana en el negocio de la familia no son «2 años de experiencia» como cargo. */
-export const CASUAL = /\b(?:fin(?:es)? de semana|medio tiempo|por horas|por dias|ocasional\w*|en vacaciones|weekends?|part.?time|mi (?:tia|tio|mama|papa|madre|padre|familia|hermano|hermana|abuela|abuelo)|negocio familiar|family business)\b/;
+/** Ayudar los fines de semana no es un cargo; un turno de disponibilidad en un empleo fijo sí es parte de él. */
+export const CASUAL = /^(?!.*\b(?:turnos?|disponib\w*|guardias?|on.?call|shifts?)\b).*\b(?:fin(?:es)? de semana|medio tiempo|por horas|por dias|ocasional\w*|en vacaciones|weekends?|part.?time|mi (?:tia|tio|mama|papa|madre|padre|familia|hermano|hermana|abuela|abuelo)|negocio familiar|family business)\b/;
 const PADDED = /\b(?:proactiv\w+|dinamic\w+|dynamic|apasionad\w+|passionate|excelente|excellent|busco|buscando|seeking|looking for|oportunidad|opportunity|amplia|solida|responsable|comprometid\w+|orientad\w+ a|me caracterizo|me gusta|i like)\b/;
 
 /** La frase con que la persona ya se presentó, si cuenta sus años y no es relleno: nadie la dice mejor ni con más verdad. */

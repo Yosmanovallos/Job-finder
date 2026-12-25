@@ -27,12 +27,13 @@ const NAMES: Record<string, keyof Keys> = {
   ANTHROPIC_API_KEY: "anthropic"
 };
 
-export function readKeys(text: string): Keys {
+/** `others`: los proveedores que el dueño nombró al abrir. Sin nombrarlos, su clave ni se lee: nada se gasta en otra cuenta por descuido. */
+export function readKeys(text: string, others: string[] = []): Keys {
   const keys: Keys = {};
   for (const line of text.split(/\r?\n/)) {
     const m = /^\s*(?:export\s+)?([A-Z_]+)\s*=\s*["']?([^"'\s#]+)/.exec(line);
     const name = m && Object.hasOwn(NAMES, m[1]) ? NAMES[m[1]] : undefined;
-    if (m && name) keys[name] ??= m[2];
+    if (m && name && (name === "qwen" || name === "workspace" || others.includes(name))) keys[name] ??= m[2];
   }
   return keys;
 }

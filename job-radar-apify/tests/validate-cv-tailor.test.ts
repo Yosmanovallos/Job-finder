@@ -7,13 +7,14 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { copied, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostItems, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
+import { cleanSchema } from "../src/cv-tailor/schema.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
 import { numbersIn } from "../src/cv-tailor/text.js";
 import { agree, fakeModel, fakeReply } from "./fixtures/cv-fake-model.js";
@@ -794,4 +795,23 @@ test("lo que encontró la tanda 32 no se repite", () => {
   const job = { kind: "job" as const, role: "Cocinero", company: "Hotel Bahía", city: "", start: "2020", end: "2024", head: [head], body: [id] };
   const report = settleReport(pointsOf({ title: "", company: "", requirements: [{ term: "restaurantes de alto volumen", ask: "restaurantes de alto volumen", kind: "tarea", must: true, years: 0 }] }), [{ id: "p0", state: "cumple", quote: "Cocinero, Hotel Bahía, 2020 a 2024", note: "" }], { covered: [], near: [], missing: [], confirm: [] }, "restaurantes de alto volumen", kitchen, { title: { text: "", src: [] }, jobs: [job], education: [], credentials: [], skills: [], tools: [], languages: [], about: [] }, new Date("2026-12-25"));
   assert.match(report.near[0].note!, /120 cubiertos/);
+});
+
+test("los cargos y los estudios se copian del CV: el modelo no les cambia el nivel ni los deja en blanco", () => {
+  assert.equal(copied("Técnico en Electromecánica", ["TECNÓLOGO EN ELECTROMECÁNICA, COLEGIO PRUEBA, 2016"]), "TECNÓLOGO EN ELECTROMECÁNICA");
+  assert.equal(copied("Coordinadora de bodega", ["Auxiliar de bodega | Empresa Prueba"]), "Auxiliar de bodega");
+  assert.equal(copied("Auxiliar de bodega", ["aux bodega, Empresa Prueba"]), "Auxiliar de bodega", "completar una abreviatura no cambia el cargo");
+  assert.equal(copied("Enfermería", ["Técnico auxiliar en enfermería, Instituto Prueba"]), "Técnico auxiliar en enfermería", "no se le quita el nivel");
+  assert.equal(copied("Data Analyst", ["Data Analyst"]), "Data Analyst");
+  assert.equal(copied("Gerente comercial", ["Atendí el mostrador y organicé la bodega"]), null);
+});
+
+test("si el modelo vuelve a numerar desde 1 pero copia «L3:», vale ese número", () => {
+  const { lines } = cleanSchema.parse({ lines: [{ id: 1, text: "L2: Data Analyst" }, { id: 2, text: "L3: Frontend Developer" }, { id: 4, text: "SQL" }] });
+  assert.deepEqual(lines, [{ id: 2, text: "Data Analyst" }, { id: 3, text: "Frontend Developer" }, { id: 4, text: "SQL" }]);
+});
+
+test("un turno de disponibilidad no convierte un empleo en ayuda de fin de semana", () => {
+  assert.ok(CASUAL.test("ayude los fines de semana en la tienda"));
+  assert.ok(!CASUAL.test("turno de disponibilidad un fin de semana al mes"));
 });
