@@ -203,7 +203,7 @@ export interface VerifyItem {
 
 export function verifyPrompt(lines: SourceLine[], items: VerifyItem[], header = ""): Prompt<typeof verdictSchema> {
   return {
-    id: "cv_verify", version: 7, maxInputTokens: 7000, maxOutputTokens: 1800, think: 1200, schema: verdictSchema,
+    id: "cv_verify", version: 8, maxInputTokens: 7000, maxOutputTokens: 1800, think: 0, schema: verdictSchema,
     system: `Eres verificador de datos y buscas mentiras en una hoja de vida. ${DATA_RULE}
 
 Cada TEXTO cita las líneas del CV que lo prueban.

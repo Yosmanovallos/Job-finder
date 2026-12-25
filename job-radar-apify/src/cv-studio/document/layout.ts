@@ -82,20 +82,21 @@ export function layout(sheet: Sheet, scale = 1): Laid {
   const blocks: Placed[] = [];
   let page = 0;
   let y = margin.top;
+  /** Hasta dónde baja un título de columna izquierda más alto que su primer renglón. */
+  let clear = 0;
 
   const piece = (r: Run, b: Block): Piece => {
     const font = key(r.head ? sheet.head : sheet.body, r.bold);
     return { t: drawable(r.t, fontOf(font)), font, size: (r.size ?? b.size) * scale, color: r.color ?? b.color ?? sheet.ink };
   };
   /** Parte en renglones por espacios; nunca parte una palabra con guion («S7-1200»). */
-  const wrap = (runs: Piece[], width: number, first = width): Piece[][] => {
+  const wrap = (runs: Piece[], width: number): Piece[][] => {
     const lines: Piece[][] = [[]];
     let used = 0;
     for (const run of runs)
       for (const word of run.t.split(/(?<=\s)/)) {
         const w = measure(word.trimEnd(), run.font, run.size);
-        const room = lines.length === 1 ? first : width;
-        if (used + w > room && lines[lines.length - 1].length) {
+        if (used + w > width && lines[lines.length - 1].length) {
           lines.push([]);
           used = 0;
         }
@@ -116,7 +117,6 @@ export function layout(sheet: Sheet, scale = 1): Laid {
     before: number;
     after: number;
     height: number;
-    right: Piece[];
     gutter: Piece[][];
     x: number;
     width: number;
@@ -125,20 +125,21 @@ export function layout(sheet: Sheet, scale = 1): Laid {
     const side = b.gutter ? GUTTER : 0;
     const x = x0 + side + (b.indent ?? 0);
     const width = width0 - side - (b.indent ?? 0);
-    const right = (b.right ?? []).map((r) => piece(r, { ...b, size: b.size * 0.93 }));
-    const lines = wrap(b.runs.map((r) => piece(r, b)), width, right.length ? width - rowWidth(right) - 14 : width);
+    const lines = wrap(b.runs.map((r) => piece(r, b)), width);
     const step = b.size * scale * (b.lead ?? (b.tag === "H1" ? 1.16 : 1.34));
     const rule = b.rule ? 5 * scale : 0;
     const gutter = b.gutter?.length ? wrap(b.gutter.map((r) => piece(r, b)), GUTTER - 14) : [];
-    return { lines, step, right, gutter, x, width, before: (b.before ?? 0) * scale, after: (b.after ?? 0) * scale + (b.rule?.side === "below" ? rule : 0), height: Math.max(lines.length, gutter.length) * step + (b.rule?.side === "above" ? rule * 1.6 : 0) };
+    return { lines, step, gutter, x, width, before: (b.before ?? 0) * scale, after: (b.after ?? 0) * scale + (b.rule?.side === "below" ? rule : 0), height: lines.length * step + (b.rule?.side === "above" ? rule * 1.6 : 0) };
   };
   const turn = () => {
     page++;
     y = margin.top;
+    clear = 0;
   };
 
   const put = (b: Block, s: Shape, x0: number, width0: number) => {
     const atTop = y <= margin.top + 0.01;
+    if (b.gutter?.length !== 0) y = Math.max(y, clear);
     y += atTop ? 0 : s.before;
     const ops: TextOp[] = [];
     if (b.rule?.side === "above") {
@@ -166,9 +167,9 @@ export function layout(sheet: Sheet, scale = 1): Laid {
       }
       const w = rowWidth(l);
       row(l, b.align === "center" ? s.x + (s.width - w) / 2 : s.x, base(i));
-      if (i === 0 && s.right.length) row(s.right, x0 + width0 - rowWidth(s.right), base(0));
     });
-    y = Math.max(start.y + s.lines.length * s.step, start.y + s.gutter.length * s.step);
+    y = start.y + s.lines.length * s.step;
+    clear = s.gutter.length ? start.y + s.gutter.length * s.step : b.gutter ? clear : 0;
     if (b.rule?.side === "below") shapes.push({ page, kind: "rect", x: x0, y: y + 1.6 * scale, w: width0, h: b.rule.width, color: b.rule.color });
     y += s.after;
     blocks.push({ tag: b.tag, id: b.id, ops });
@@ -182,7 +183,7 @@ export function layout(sheet: Sheet, scale = 1): Laid {
       for (let k = i; k < list.length; k++) {
         const s = shape(list[k], x0, width0);
         const some = Math.min(s.lines.length, list[k].keep ? 99 : 3);
-        need += s.before + s.step * some + (s.height - s.step * Math.max(s.lines.length, s.gutter.length));
+        need += s.before + s.step * some + (s.height - s.step * s.lines.length);
         if (!list[k].keep) break;
         need += s.after;
       }
@@ -213,22 +214,6 @@ export function layout(sheet: Sheet, scale = 1): Laid {
       shapes.splice(at, 0, { page, kind: "rect", x: 0, y: 0, w: PAGE.width, h: height + node.pad * 2 * scale, color: node.fill });
       node.band.forEach((b, i) => put(i ? b : { ...b, before: 0 }, shape(i ? b : { ...b, before: 0 }, margin.x, inner), margin.x, inner));
       y = Math.max(top, height + node.pad * 2 * scale);
-    } else if ("cols" in node) {
-      y += node.before * scale;
-      const wide = inner - node.gap;
-      const w = node.widths.map((f) => f * wide);
-      const high = node.cols.map((c, i) => c.reduce((n, b) => {
-        const s = shape(b, 0, w[i]);
-        return n + s.before + s.height + s.after;
-      }, 0));
-      if (y + Math.max(...high) > bottom && Math.max(...high) < bottom - margin.top) turn();
-      const from = { page, y };
-      flow(node.cols[0], margin.x, w[0]);
-      const end = { page, y };
-      page = from.page;
-      y = from.y;
-      flow(node.cols[1], margin.x + w[0] + node.gap, w[1]);
-      if (end.page > page || (end.page === page && end.y > y)) [page, y] = [end.page, end.y];
     } else {
       const x = margin.x + 16;
       const spans = new Map<number, [number, number]>();
@@ -260,10 +245,16 @@ export function layout(sheet: Sheet, scale = 1): Laid {
   return { pages: page + 1, shapes, blocks };
 }
 
-/** Evita una última hoja con dos renglones: aprieta un poco la letra si con eso cabe. */
+/** Evita una última hoja con dos renglones (aprieta un poco la letra) y una hoja medio vacía (la agranda un poco). */
 export function fitted(sheet: Sheet): Laid {
   const normal = layout(sheet);
-  if (normal.pages === 1) return normal;
+  if (normal.pages === 1) {
+    for (const scale of [1.12, 1.08, 1.04]) {
+      const wide = layout(sheet, scale);
+      if (wide.pages === 1 && Math.max(...wide.blocks.flatMap((b) => b.ops.map((o) => o.y))) < PAGE.height * 0.86) return wide;
+    }
+    return normal;
+  }
   const last = Math.max(...normal.blocks.flatMap((b) => b.ops.filter((o) => o.page === normal.pages - 1).map((o) => o.y)));
   if (last > PAGE.height * 0.36) return normal;
   for (const scale of [0.97, 0.94, 0.91]) {

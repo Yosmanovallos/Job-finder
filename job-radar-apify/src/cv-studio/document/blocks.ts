@@ -19,8 +19,6 @@ export interface Block {
   tag: "H1" | "H2" | "H3" | "P" | "LI";
   runs: Run[];
   size: number;
-  /** Texto a la derecha de la primera línea (fechas). */
-  right?: Run[];
   /** Título a la izquierda, en su propia columna. */
   gutter?: Run[];
   align?: "center";
@@ -39,7 +37,7 @@ export interface Block {
   id?: string;
 }
 
-export type Node = Block | { band: Block[]; fill: string; pad: number } | { cols: [Block[], Block[]]; widths: [number, number]; gap: number; before: number } | { rail: Block[]; color: string };
+export type Node = Block | { band: Block[]; fill: string; pad: number } | { rail: Block[]; color: string };
 
 export interface Sheet {
   /** Puntos; tamaño carta. */
@@ -55,8 +53,8 @@ export interface Sheet {
 export const PAGE = { width: 612, height: 792 };
 
 export const LABELS = {
-  es: { summary: "Perfil", experience: "Experiencia", projects: "Proyectos", education: "Educación", credentials: "Cursos y certificaciones", skills: "Habilidades", languages: "Idiomas", extra: "Información adicional", highlights: "Logros", more: "Más experiencia", training: "Formación" },
-  en: { summary: "Summary", experience: "Experience", projects: "Projects", education: "Education", credentials: "Courses and certifications", skills: "Skills", languages: "Languages", extra: "Additional information", highlights: "Key results", more: "Other experience", training: "Training" }
+  es: { summary: "Perfil", experience: "Experiencia", projects: "Proyectos", education: "Educación", credentials: "Cursos y certificaciones", skills: "Habilidades", languages: "Idiomas", extra: "Información adicional", highlights: "Logros", more: "Más experiencia", training: "Formación", courses: "Cursos" },
+  en: { summary: "Summary", experience: "Experience", projects: "Projects", education: "Education", credentials: "Courses and certifications", skills: "Skills", languages: "Languages", extra: "Additional information", highlights: "Key results", more: "Other experience", training: "Training", courses: "Certificates" }
 };
 
 /** Cada texto del CV con su identificador, igual al que usa el motor en `trace`. */
