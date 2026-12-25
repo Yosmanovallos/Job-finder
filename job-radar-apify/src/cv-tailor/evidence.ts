@@ -1,5 +1,5 @@
 import { claimIssues, movedNumbers, type Issue } from "./checks.js";
-import { contentWords, norm, numbersIn } from "./text.js";
+import { contentWords, norm, NUMBER_WORDS, numbersIn } from "./text.js";
 
 // La prueba palabra por palabra. Cada palabra con contenido que sale en el CV
 // nuevo tiene que venir de las líneas que cita o de un término ya comprobado.
@@ -13,7 +13,9 @@ const NEUTRAL = new Set(
     "realic realiz hice hago hacer efectu trabaj labor durant ademas tambien cada diari incluy inclui mediant segun acuerd relaci tareas activid funcio respon proces general nuevo nueva nuevos nuevas propio propia mismo misma varios varias difere distin parte " +
     "experi anos meses aplic utilic utiliz emple usand usado usada usar uso empres area areas cargo puesto person " +
     "perfor carried work worked working during also including include using used use task tasks duties each across within various several multip role year years month experi handle handled compan team based both per " +
-    "actual presen ejecut elabor efectu manten mantuv logr alcanz asi ademas mientra while via atend alist emit complet through"
+    "actual presen ejecut elabor efectu manten mantuv logr alcanz asi ademas mientra while via atend alist emit complet through " +
+    // Hacer algo con las manos o el teclado. Si la línea no lo dice, el juez lo ve igual.
+    "built build creat create made make wrote write devel redac escrib"
   ).split(" ").map((w) => w.slice(0, 5))
 );
 
@@ -53,6 +55,8 @@ export function newWords(text: string, evidence: string): string[] {
   for (const w of new Set(contentWords(text))) {
     // Las cifras se comprueban aparte, con lo que cuentan al lado.
     if (/^[\d.,%/+-]+$/.test(w) || w.length < 3) continue;
+    // «tres técnicos» por «3 técnicos»: la cifra ya se comprobó.
+    if (NUMBER_WORDS[w]) continue;
     if (NEUTRAL.has(stem(w)) || NEUTRAL.has(w)) continue;
     if (known.some((k) => sameWord(w, k))) continue;
     // «cargue/descargue», «on-line»: se mira por partes.

@@ -415,6 +415,19 @@ const oneAccent = (t: string) => t.replace(/\p{L}+/gu, (w) => {
 const trim = (t: string) => oneAccent(t).replace(/(?<=\p{L})zé(?=\s|$|,)/gu, "cé").replace(/^I (?=[a-z])/, "").replace(/^[\s•·*–—-]+/, "").replace(/^(funciones|responsabilidades|logros|functions|duties|responsibilities)\s*:\s*/i, "").replace(/[\s.;,]+$/, "").replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 
 /** Un requisito debe estar escrito en la vacante; si el modelo lo agregó, sale. */
+const COUNT = ["cero", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
+/** «6 meses» no son 6 años: el número vale solo si la vacante lo dice en años; en meses, se convierte; si no lo dice, no hay mínimo. */
+export function statedYears(years: number, said: string): number {
+  const n = `(?:${years}|${COUNT[years] ?? years}${years === 1 ? "|uno|one" : ""}|${["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][years] ?? years})`;
+  if (new RegExp(`\\b${n}\\)?\\s*\\+?\\s*(?:o mas |or more |(?:a|-|to|y|o) \\d+ )?(?:anos?|years?|yrs?)\\b`).test(said)) return years;
+  return new RegExp(`\\b${n}\\)?\\s*(?:mes|meses|months?)\\b`).test(said) ? years / 12 : 0;
+}
+
+/** «Gestión de compras» es más que «hacer órdenes de compra»: sin una palabra de mando en su línea, es solo parecido. */
+const COMMAND = /^(?:gestion|administracion|direccion|gerencia|coordinacion|supervision|liderazgo|management|leadership)\b/;
+const COMMANDS = /\b(?:gesti|admin|manej|dirig|direcc|geren|coordin|supervis|lider|encarg|respons|control|llev|a cargo|jef|manag|lead|led|own|run|ran|head|oversaw|overs)/;
+export const outranks = (term: string, line: string) => COMMAND.test(norm(term)) && !COMMANDS.test(norm(line));
+
 function settleNeeds(needs: JobNeeds, job: { title: string; text: string }): JobNeeds {
   const said = `${job.title}\n${job.text}`;
   const seen = new Set<string>();
@@ -423,7 +436,7 @@ function settleNeeds(needs: JobNeeds, job: { title: string; text: string }): Job
     if (seen.has(key) || !mentions(said, r.term)) return false;
     seen.add(key);
     return true;
-  });
+  }).map((r) => (r.years ? { ...r, years: statedYears(r.years, norm(said)) } : r));
   return { title: needs.title && mentions(said, needs.title) ? needs.title : job.title, company: norm(said).includes(norm(needs.company)) ? needs.company : "", requirements };
 }
 
@@ -592,8 +605,8 @@ async function settleMatch(needs: JobNeeds, match: Match, s: Structure, source: 
     if (kind === "anos") {
       const jobs = s.jobs.filter((j) => [...j.head, ...j.body].some((id) => src.includes(id)));
       const claimed = Math.max(0, ...src.flatMap((id) => (norm(line.get(id)!).match(/\d+(?= anos| years)/g) ?? []).map(Number)));
-      const label = `${r.years ? `${r.years} años: ` : ""}${term}`;
-      if (m?.status === "si" && (Math.floor(monthsIn(jobs, now) / 12) >= r.years || claimed >= r.years)) covered.push({ term, kind, must, src, quote: m.quote });
+      const label = `${r.years >= 1 ? `${r.years} ${r.years === 1 ? "año" : "años"}: ` : r.years ? `${Math.round(r.years * 12)} meses: ` : ""}${term}`;
+      if (m?.status === "si" && ((r.years < 1 ? monthsIn(jobs, now) / 12 : Math.floor(monthsIn(jobs, now) / 12)) >= r.years || claimed >= r.years)) covered.push({ term, kind, must, src, quote: m.quote });
       else if (m && m.status !== "no" && (jobs.length || claimed)) near.push({ term: label, must, quote: m.quote });
       else missing.push({ term: label, must });
       return;
@@ -610,7 +623,7 @@ async function settleMatch(needs: JobNeeds, match: Match, s: Structure, source: 
     // Dicho igual en cualquier línea del CV: no hay nada que dudar.
     const same = [at, ...line.keys()].find((id) => ` ${flat(line.get(id)!)} `.includes(` ${flat(term)} `));
     if (same !== undefined) covered.push(same === at ? found : { ...found, src: [same], quote: term });
-    else doubt.push({ id: `r${i}`, term, quote: m.quote, line: line.get(at)!, to: { ...found, src: [at] }, near: m.status === "cerca" });
+    else doubt.push({ id: `r${i}`, term, quote: m.quote, line: line.get(at)!, to: { ...found, src: [at] }, near: m.status === "cerca" || outranks(term, line.get(at)!) });
   });
   if (doubt.length) {
     // De a tres y a la vez: con menos que pensar, cada respuesta llega antes.

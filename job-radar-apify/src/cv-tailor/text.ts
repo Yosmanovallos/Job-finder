@@ -22,7 +22,7 @@ export function contentWords(text: string): string[] {
   return words(text).filter((w) => w.length > 2 && !STOP.has(w));
 }
 
-const NUMBER_WORDS: Record<string, string> = {
+export const NUMBER_WORDS: Record<string, string> = {
   dos: "2", tres: "3", cuatro: "4", cinco: "5", seis: "6", siete: "7", ocho: "8", nueve: "9", diez: "10", once: "11", doce: "12", quince: "15", veinte: "20",
   treinta: "30", cuarenta: "40", cincuenta: "50", cien: "100", mil: "1000", cero: "0",
   two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", eleven: "11", twelve: "12", fifteen: "15", twenty: "20",

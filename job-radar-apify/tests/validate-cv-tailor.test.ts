@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { claimIssues, movedNumbers, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
-import { oncePerLine, tailorCv, type TailorEvent, type TailorOptions } from "../src/cv-tailor/pipeline.js";
+import { oncePerLine, outranks, statedYears, tailorCv, type TailorEvent, type TailorOptions } from "../src/cv-tailor/pipeline.js";
 import { firstPerson, plainVerbs } from "../src/cv-tailor/first-person.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
@@ -29,6 +29,9 @@ test("un hecho real con el término de la vacante pasa; un hecho nuevo no", () =
 test("una cifra cierta no puede cambiar de cosa", () => {
   const cv = "dejarlos listos para el despacho (unos 80 pedidos diarios)";
   assert.deepEqual(movedNumbers("Alisté 80 pedidos diarios", cv), []);
+  assert.deepEqual(movedNumbers("Used by 300 users", "Around 300 people in operations use it"), []);
+  assert.deepEqual(movedNumbers("Wrote 120 test questions", "a set of 120 example questions we run"), []);
+  assert.equal(movedNumbers("Alisté 80 unidades diarias", cv).length, 1);
   assert.equal(movedNumbers("Alisté 80 unidades diarias", cv).length, 1);
   assert.deepEqual(movedNumbers("Reduje el cierre de 12 a 5 días hábiles", "Cierre contable en 5 días hábiles; antes tomaba 12."), []);
   assert.deepEqual(movedNumbers("Bajé de 900 ms a 210 ms la respuesta", "de 900 ms a 210 ms ajustando consultas"), []);
@@ -196,10 +199,24 @@ test("una línea que queda con las palabras de la persona habla en primera perso
   assert.equal(firstPerson("Entrega 3 semanas antes de lo programado", false), "Entregué 3 semanas antes de lo programado");
   assert.equal(plainVerbs("Manages TikTok accounts for 6 brands; plans monthly content."), "Manage TikTok accounts for 6 brands; plan monthly content.");
   assert.equal(plainVerbs("Sales reports for 3 stores. Business process design."), "Sales reports for 3 stores. Business process design.");
+  assert.equal(firstPerson("Lectura de planos eléctricos", true), "Leo planos eléctricos");
+  assert.equal(firstPerson("Atención de emergencias en turno de noche", true), "Atiendo emergencias en turno de noche");
   assert.equal(firstPerson("Tablero eléctrico de 220 V", false), "Tablero eléctrico de 220 V");
 });
 
 test("una vacante en inglés se lee en inglés", () => {
   assert.match(requirementsPrompt({ title: "Data Engineer", text: "x" }, "en").system, /está en INGLÉS/);
   assert.doesNotMatch(requirementsPrompt({ title: "Bodega", text: "x" }, "es").system, /está en INGLÉS/);
+});
+
+test("los años pedidos son los que dice la vacante y un término no sube el mando", () => {
+  const said = (n: number, text: string) => statedYears(n, text.toLowerCase());
+  assert.equal(said(6, "Experiencia minima de 6 meses"), 0.5);
+  assert.equal(said(3, "3+ years in customer success"), 3);
+  assert.equal(said(2, "Minimo dos (2) anos de experiencia"), 2);
+  assert.equal(said(5, "experiencia de 5 a 7 anos"), 5);
+  assert.equal(said(4, "con experiencia"), 0);
+  assert.equal(outranks("gestión de compras", "Hacía órdenes de compra de insumos"), true);
+  assert.equal(outranks("gestión de compras", "Encargada de las compras"), false);
+  assert.equal(outranks("picking", "sacar pedidos"), false);
 });

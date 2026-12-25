@@ -137,6 +137,9 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
   return issues;
 }
 
+/** Cada cuánto, no qué. */
+const WHEN = /^(diari|mensu|seman|anual|daily|month|week|per|dia|dias|day|days|hora|horas|hours|mes|meses|ano|anos|year)/;
+
 /** «80 unidades» cuando el CV dice «80 pedidos»: la cifra es cierta y el dato no. */
 export function movedNumbers(text: string, evidence: string): string[] {
   const tokens = (t: string) => norm(t).split(/\s+/);
@@ -158,9 +161,11 @@ export function movedNumbers(text: string, evidence: string): string[] {
     if (!n || /^(19|20)\d{2}$/.test(n)) return;
     // «de 210 a 60»: la cosa contada viene después del rango.
     if (/^(a|to|y|and|o|or|hasta|-|–)$/.test(all[i + 1] ?? "") && /^\d/.test(all[i + 2] ?? "")) return;
-    const [noun] = following(all, i, 4);
-    const places = said.flatMap((w, j) => (value(w) === n ? [following(said, j, 6)] : []));
-    if (noun && places.length && places.every((p) => p.length > 0 && !p.includes(noun))) out.push(`${token} ${all[i + 1] ?? ""}`.trim());
+    // «120 test questions» por «120 example questions», «300 users» por «300 people use it»: la cosa contada es la misma.
+    const nouns = following(all, i, 4).filter((w) => !WHEN.test(w)).slice(0, 2);
+    const places = said.flatMap((w, j) => (value(w) === n ? [following(said, j, 6).filter((x) => !WHEN.test(x))] : []));
+    const same = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a)));
+    if (nouns.length && places.length && places.every((p) => p.length > 0 && !p.some((x) => nouns.some((noun) => same(x, noun))))) out.push(`${token} ${all[i + 1] ?? ""}`.trim());
   });
   return out;
 }
