@@ -1,4 +1,4 @@
-import { assemble, capital, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads } from "./assemble.js";
+import { assemble, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads } from "./assemble.js";
 import { mentions, supportedDate } from "./checks.js";
 import { checkClaim, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
 import { firstPerson } from "./first-person.js";
@@ -342,7 +342,9 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const name = withAccents(t.name, both(t.src));
     if (!translate && !skills.some((x) => mentions(x, name))) skills.push(capital(calm(name)));
   }
-  const cv = assemble({ source, structure, heads, headline: headline.text, summary: profile, bullets, terms: usable, skills, lang, extra: extraLines(structure, source, clean) });
+  // «Conozco muy bien las rutas»: es una frase, no una habilidad. No se pierde: va aparte.
+  const phrases = structure.skills.flatMap((id) => (clean.get(id) ?? line.get(id) ?? "").split(/[,;|]\s*/)).map(trim).filter((x) => SKILL_PHRASE.test(norm(x)) && contentWords(x).length > 2);
+  const cv = assemble({ source, structure, heads, headline: headline.text, summary: profile, bullets, terms: usable, skills, lang, extra: [...phrases, ...extraLines(structure, source, clean)] });
   const trace: Trace[] = [
     { id: "headline", text: headline.text, from: cite(headline.src), terms: headline.terms, how: "computed" },
     ...profile, ...bullets.flat(),
@@ -368,6 +370,9 @@ function clumsy(text: string, lang: Lang): string {
   const raw = /^\p{L}+/u.exec(text)?.[0].toLowerCase() ?? "";
   const verb = /[éí]$/.test(raw) || /^(hice|puse|tuve|mantuve|estuve|obtuve|traje|di|fui|vi|supe|pude|conduje|reduje|produje|traduje|introduje|dije|propuse|dispuse|compuse|repuse|contuve|sostuve|soy|doy|voy|estoy|mantengo|hago|pongo)$/.test(raw) || (/[a-z]o$/.test(raw) && !/(miento|cio|rio|ado|ido|to|ajo|ipo)$/.test(raw)) || /^(atiendo|vendo|surto|remito|emito|visito|audito|edito|gestiono|tramito|inserto|ejecuto|oriento|presento|levanto|monto|pinto|corto|trabajo|redacto|facturo|completo|reparto|imparto|dicto|limito|solicito|recluto|contacto|capacito|ajusto|asisto|registro|administro|suministro)$/.test(raw);
   if (lang === "es" && !verb) return `Empieza con el verbo en primera persona, no con «${first}».`;
+  const long = contentWords(text).filter((w) => w.length > 5);
+  const twice = long.find((w, i) => long.indexOf(w) !== i);
+  if (twice) return `Repite «${twice}». Dilo una sola vez, como lo diría una persona.`;
   if (/^(realice|ejecute|efectue|realizo|ejecuto) ?/.test(first) && /^(el|la|los|las)?$/.test(second) === false && /^(manejo|uso|gestion)$/.test(second)) return `«${first} ${second}» suena a formulario. Usa un verbo propio de la tarea.`;
   if (/, (realizando|ejecutando|gestionando|aplicando|efectuando|performing|managing) /.test(norm(text))) return "Repite la idea con un gerundio. Di cada cosa una sola vez.";
   return "";
@@ -404,7 +409,7 @@ const oneAccent = (t: string) => t.replace(/\p{L}+/gu, (w) => {
   const last = marks[marks.length - 1].index;
   return [...w].map((c, i) => (i === last ? c : "áéíóúÁÉÍÓÚ".includes(c) ? c.normalize("NFD")[0] : c)).join("");
 });
-const trim = (t: string) => oneAccent(t).replace(/^[\s•·*–—-]+/, "").replace(/^(funciones|responsabilidades|logros|functions|duties|responsibilities)\s*:\s*/i, "").replace(/[\s.;,]+$/, "").replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+const trim = (t: string) => oneAccent(t).replace(/(?<=\p{L})zé(?=\s|$|,)/gu, "cé").replace(/^I (?=[a-z])/, "").replace(/^[\s•·*–—-]+/, "").replace(/^(funciones|responsabilidades|logros|functions|duties|responsibilities)\s*:\s*/i, "").replace(/[\s.;,]+$/, "").replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 
 /** Un requisito debe estar escrito en la vacante; si el modelo lo agregó, sale. */
 function settleNeeds(needs: JobNeeds, job: { title: string; text: string }): JobNeeds {
@@ -617,10 +622,11 @@ async function settleMatch(needs: JobNeeds, match: Match, s: Structure, source: 
   const order = new Map(needs.requirements.map((r, i) => [r.term, i + (r.must ? 0 : 20)]));
   covered.sort((a, b) => order.get(a.term)! - order.get(b.term)!);
   // El encaje sale de lo que se comprobó, no de la impresión del modelo.
-  const weight = (list: { must: boolean }[]) => list.reduce((n, x) => n + (x.must ? 2 : 1), 0);
-  const total = weight(covered) + weight(near) + weight(missing);
-  const share = total ? (weight(covered) + weight(near) * 0.4) / total : 0;
-  const fit: Fit = match.trade === "otro" ? (share >= 0.35 ? "partial" : "no") : share >= (match.trade === "mismo" ? 0.45 : 0.65) ? "yes" : share >= 0.2 || match.trade === "mismo" ? "partial" : "no";
+  const weight = (list: { must: boolean }[], nice = 1) => list.reduce((n, x) => n + (x.must ? 2 : nice), 0);
+  // Lo deseable que falta pesa poco: no tenerlo no descarta a nadie.
+  const total = weight(covered) + weight(near) + weight(missing, 0.5);
+  const share = total ? (weight(covered) + weight(near) * 0.5) / total : 0;
+  const fit: Fit = match.trade === "otro" ? (share >= 0.2 ? "partial" : "no") : share >= (match.trade === "mismo" ? 0.47 : 0.65) ? "yes" : share >= 0.12 || match.trade === "mismo" ? "partial" : "no";
   return { covered, near, missing, confirm, fit };
 }
 

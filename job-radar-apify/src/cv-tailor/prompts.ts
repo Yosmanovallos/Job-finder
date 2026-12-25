@@ -145,7 +145,7 @@ const VOICE: Record<Lang, string> = {
 export function bulletsPrompt(input: { header: string; current: boolean; lines: SourceLine[]; terms: TermForJob[]; max: number; lang: Lang }): Prompt<typeof bulletsSchema> {
   const { header, current, lines, terms, max, lang } = input;
   return {
-    id: "cv_bullets", version: 2, maxInputTokens: 5000, maxOutputTokens: 1600, schema: bulletsSchema,
+    id: "cv_bullets", version: 3, maxInputTokens: 5000, maxOutputTokens: 1600, schema: bulletsSchema,
     system: `Eres redactor de hojas de vida. ${DATA_RULE}
 
 Escribes las viñetas de UN trabajo, en ${LANGUAGE[lang]}, solo con lo que dicen sus líneas.
@@ -160,6 +160,7 @@ TÉRMINOS COMPROBADOS
 Son hechos de esta persona, con el nombre que usa la vacante. Usa cada uno una vez, en la viñeta de sus líneas, REEMPLAZANDO las palabras que ya decían lo mismo. No digas lo mismo dos veces ni lo pegues al final con un gerundio.
 Mal: «Recibí la mercancía y revisé contra la factura, realizando recepción y verificación de mercancía contra documento». Bien: «Hice la recepción y verificación de mercancía contra documento, comparando cada entrega con la factura» solo si la línea dice eso; si no: «Hice la recepción y verificación de mercancía contra la factura».
 Mal: «Emito facturas en Profit Plus, gestionando la facturación». Bien: «Llevo la facturación en Profit Plus: facturas y notas de entrega».
+Mal: «Efectué cargue y descargue de vehículos en camiones», «Built an LLM in production assistant». Bien: «Cargué y descargué camiones» o «Hice el cargue y descargue de vehículos»; «Built an assistant that runs on an LLM in production». Si con el término la frase suena forzada, manda la frase natural.
 Cámbialos de número o conjúgalos si la frase lo pide. No los pongas en otra viñeta ni los listes sueltos.
 
 FORMA

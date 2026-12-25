@@ -92,6 +92,9 @@ export const capital = (t: string) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase
 const TRAIT = /\b(responsab\w+|honest\w+|puntual\w*|proactiv\w+|dinamic\w+|trabajo en equipo|trabajo bajo presion|liderazgo|comunicacion( asertiva| efectiva)?|adapta\w+|compromis\w+|comprometid\w+|empatia|creativ\w+|organizad\w+|actitud|iniciativa|resolucion de (problemas|conflictos)|teamwork|leadership|proactive|punctual|responsible|hard ?working|ganas de|aprendizaje rapido|tolerancia|amable\w*|amabilidad|rapid[oa]\w* con|carismatic\w+|buena presentacion|buen trato)\b/;
 const LANGUAGE_WORD = /^(espanol|spanish|ingles|english|frances|french|portugues|portuguese|italiano|italian|aleman|german)\b/;
 
+export const SKILL_PHRASE = /^(conozco|se|tengo|cuento con|soy|i know|i have)\b/;
+const VERB_LED = /^(manejo(?! de)|domino|uso(?! de))\s+/i;
+
 /** Las habilidades que la persona escribió, una por una y sin cualidades. */
 export function splitSkills(lines: string[]): string[] {
   const out: string[] = [];
@@ -99,10 +102,15 @@ export function splitSkills(lines: string[]): string[] {
     const body = line.replace(/^[^:,;]{0,45}:\s*/, "");
     for (const part of body.split(/[,;|·•]\s*(?![^(]*\))|\.\s+/)) {
       const cut = part.replace(/^[\s*–—-]+|[\s.]+$/g, "").trim();
-      const item = cut.includes("(") && !cut.includes(")") ? `${cut})` : cut;
-      const n = norm(item);
-      if (item.length < 2 || item.length > 60 || contentWords(item).length > 7 || TRAIT.test(n) || LANGUAGE_WORD.test(n) || /^(habilidades|skills|herramientas|conocimientos|sistemas|tools)\b.{0,20}$/.test(n)) continue;
-      if (!out.some((x) => norm(x) === n)) out.push(capital(item));
+      const whole = cut.includes("(") && !cut.includes(")") ? `${cut})` : cut;
+      if (SKILL_PHRASE.test(norm(whole)) && contentWords(whole).length > 2) continue;
+      // «Manejo waze y planillas» son dos: Waze y planillas.
+      const short = whole.replace(VERB_LED, "");
+      for (const item of short !== whole && contentWords(short).length <= 3 ? short.split(/\s+y\s+|\s+and\s+/) : [whole]) {
+        const n = norm(item);
+        if (item.length < 2 || item.length > 60 || contentWords(item).length > 7 || TRAIT.test(n) || LANGUAGE_WORD.test(n) || /^(habilidades|skills|herramientas|conocimientos|sistemas|tools)\b.{0,20}$/.test(n)) continue;
+        if (!out.some((x) => norm(x) === n)) out.push(capital(item));
+      }
     }
   }
   return out;

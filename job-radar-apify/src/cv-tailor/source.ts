@@ -98,14 +98,17 @@ export function readCv(original: string): CvSource {
       }
     }
     if (!phone) phone = (line.match(PHONE) ?? [""])[0].trim();
-    line = line.replace(EMAIL, "").replace(URL_RE, "").replace(PHONE, "");
+    const bare = line.replace(EMAIL, "").replace(URL_RE, "").replace(PHONE, "");
+    // «Celular» es una etiqueta si había un número o lleva dos puntos; en «la aplicación del celular» es parte del dato.
+    const label = bare !== line ? /\b(?:cel(?:ular)?|tel(?:[ée]fono)?|correo|e-?mail|datos personales)\b\s*[:.]?(?=\s*(?:$|[|·/,-]))/gi : /\b(?:cel(?:ular)?|tel(?:[ée]fono)?|correo|e-?mail|datos personales)\b\s*:(?=\s*(?:$|[|·/,-]))/gi;
+    line = bare;
     for (const s of SENSITIVE) {
       const next = line.replace(s.re, "");
       if (next !== line) removed.add(s.label);
       line = next;
     }
     line = line
-      .replace(/\b(?:cel(?:ular)?|tel(?:[ée]fono)?|correo|e-?mail|datos personales)\b\s*[:.]?(?=\s*(?:$|[|·/,-]))/gi, "")
+      .replace(label, "")
       .replace(/(?:\s*[|·/]\s*){2,}/g, " | ")
       .replace(/^[\s|·/,-]+(?=\p{L})|[\s|·/,–—-]+$/gu, "")
       .trim();
