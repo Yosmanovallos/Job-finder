@@ -62,7 +62,16 @@ export function firstPerson(text: string, current: boolean): string {
     return upper(`${conjugate(verb, current)} ${contracted}${text.slice(after[0].length)}`);
   }
   if (noun === "atencion" && /^\p{L}+\s+(al?|a)\s/u.test(text)) return upper(`${current ? "atiendo" : "atendí"} ${text.slice(first.length).trimStart()}`);
-  if (noun === "entrega" && /^\p{L}+\s+(\d|antes|a tiempo)/u.test(text)) return `${current ? "Entrego" : "Entregué"}${text.slice(first.length)}`;
+  if (noun === "entrega" && /^\p{L}+\s+(\d|antes|a tiempo)/u.test(text)) return `Entregué${text.slice(first.length)}`;
   if (HICE.test(bare(text))) return `${current ? "Hago" : "Hice"} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   return text;
+}
+
+const THIRD = /^(manage|lead|write|build|run|plan|support|maintain|develop|create|design|provide|coordinate|work|deliver|track|report|teach|sell|handle|conduct|oversee|perform|assist|use|hold|speak|resolve|prepare|serve|train|own|drive|monitor|process|answer|operate|install|repair|clean|cook|drive|keep|organize|present|review|test|deploy|publish|schedule|record)s$|^(manage|teach|coach|process|dispatch)es$|^(carr|suppl|appl)ies$/i;
+/** «Manages 6 accounts; plans content» → «Manage 6 accounts; plan content»: un CV en inglés no habla de «él» o «ella». */
+export function plainVerbs(text: string): string {
+  return text.replace(/(^|[.;] )(\p{L}+)/gu, (all, by: string, word: string) => {
+    if (!THIRD.test(word)) return all;
+    return by + (/ies$/i.test(word) ? `${word.slice(0, -3)}y` : /(ch|ss)es$/i.test(word) ? word.slice(0, -2) : word.slice(0, -1));
+  });
 }

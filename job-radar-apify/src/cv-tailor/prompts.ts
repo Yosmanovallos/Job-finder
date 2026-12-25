@@ -81,10 +81,10 @@ JSON: {"title":{"text":"","src":[1]},"jobs":[{"kind":"job","role":"","company":"
 
 export function cleanPrompt(lines: SourceLine[], lang: Lang, translate: boolean): Prompt<typeof cleanSchema> {
   return {
-    id: "cv_clean", version: 1, maxInputTokens: 7000, maxOutputTokens: 4000, schema: cleanSchema,
+    id: "cv_clean", version: 2, maxInputTokens: 7000, maxOutputTokens: 4000, schema: cleanSchema,
     system: `Eres corrector de textos${translate ? " y traductor" : ""}. ${DATA_RULE}
 
-Devuelve cada línea del CV, con su número, ${translate ? `traducida al ${LANGUAGE[lang]}, fiel, palabra por palabra en lo que dice` : `en ${LANGUAGE[lang]}, con la ortografía, las tildes y las mayúsculas corregidas`}.
+Devuelve cada línea del CV, con su número, ${translate ? `traducida al ${LANGUAGE[lang]}, fiel, palabra por palabra en lo que dice; las tareas, en primera persona («Escalated to level 2» → «Escalé a nivel 2»; «Atiendo clientes» → «Serve customers»), nunca en tercera` : `en ${LANGUAGE[lang]}, con la ortografía, las tildes y las mayúsculas corregidas`}.
 No agregues, no quites, no resumas y no mejores nada: mismos hechos, mismas cifras, mismos nombres. No conviertas una palabra común en un término técnico. Las abreviaturas claras se completan («aux» → «auxiliar»). Los nombres de empresas, instituciones y programas quedan igual.
 
 JSON: {"lines":[{"id":1,"text":""}]}`,

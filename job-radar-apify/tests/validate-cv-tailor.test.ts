@@ -4,7 +4,7 @@ import { claimIssues, movedNumbers, supportedDate } from "../src/cv-tailor/check
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
 import { oncePerLine, tailorCv, type TailorEvent, type TailorOptions } from "../src/cv-tailor/pipeline.js";
-import { firstPerson } from "../src/cv-tailor/first-person.js";
+import { firstPerson, plainVerbs } from "../src/cv-tailor/first-person.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
 import { numbersIn } from "../src/cv-tailor/text.js";
@@ -194,6 +194,8 @@ test("el matiz y el «se» de la persona no se pierden", () => {
 test("una línea que queda con las palabras de la persona habla en primera persona", () => {
   assert.equal(firstPerson("Recibir la mercancía y revisar contra la factura", false), "Recibí la mercancía y revisé contra la factura");
   assert.equal(firstPerson("Entrega 3 semanas antes de lo programado", false), "Entregué 3 semanas antes de lo programado");
+  assert.equal(plainVerbs("Manages TikTok accounts for 6 brands; plans monthly content."), "Manage TikTok accounts for 6 brands; plan monthly content.");
+  assert.equal(plainVerbs("Sales reports for 3 stores. Business process design."), "Sales reports for 3 stores. Business process design.");
   assert.equal(firstPerson("Tablero eléctrico de 220 V", false), "Tablero eléctrico de 220 V");
 });
 

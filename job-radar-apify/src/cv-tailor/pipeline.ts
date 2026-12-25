@@ -1,7 +1,7 @@
 import { assemble, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads } from "./assemble.js";
 import { mentions, supportedDate } from "./checks.js";
 import { checkClaim, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
-import { firstPerson } from "./first-person.js";
+import { firstPerson, plainVerbs } from "./first-person.js";
 import { ModelClient, ModelFailure, type CallRecord } from "./model.js";
 import { bulletsPrompt, cleanPrompt, matchPrompt, repairPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
 import type { Entry, Job, JobNeeds, Kind, Lang, Match, Sourced, Structure, TailoredCv } from "./schema.js";
@@ -172,7 +172,9 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     }
     if (pending.length) {
       // La segunda lectura piensa antes de responder: es la última antes de entregar.
-      const verdicts = [await client.complete({ ...verifyPrompt(given, pending, header), ...(last ? { think: 400 } : {}) }, judgeModel)];
+      const size = last ? 3 : pending.length;
+      const parts = Array.from({ length: Math.ceil(pending.length / size) }, (_, i) => pending.slice(i * size, i * size + size));
+      const verdicts = await Promise.all(parts.map((part) => client.complete({ ...verifyPrompt(given, part, header), ...(last ? { think: 400 } : {}) }, judgeModel)));
       for (const c of pending) {
         const own = terms.filter((t) => t.src.some((id) => c.src.includes(id)));
         const flagged = verdicts.flatMap((v) => v.bad.filter((b) => b.id === c.id));
@@ -289,7 +291,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const near = (ids: number[]) => usable.filter((t) => ids.some((id) => (origin.get(id) ?? []).some((x) => t.src.includes(x))));
     const evidence = (ids: number[]) => ids.map((id) => `${facts[id - 1]?.text ?? ""}\n${both(origin.get(id) ?? [])}`).join("\n");
     let n = 0;
-    const claims = (items: Sourced[]): Claim[] => items.map((s) => ({ id: `s${n++}`, text: s.text, src: s.src.filter((id) => id <= facts.length).slice(0, 2) }));
+    const claims = (items: Sourced[]): Claim[] => items.map((s) => ({ id: `s${n++}`, text: lang === "en" ? plainVerbs(s.text) : s.text, src: s.src.filter((id) => id <= facts.length).slice(0, 2) }));
     const terms: TermForJob[] = facts.flatMap((f) => near([f.id]).map((t) => ({ term: t.term, quote: t.quote, src: [f.id] })));
     const first = await client.complete(summaryPrompt({ role: opening?.text ?? headline.role, facts, terms: usable.map((t) => t.term), lang }), author);
     // La primera frase (oficio y tiempo) la arma el código: ahí es donde más se inventaba.
@@ -605,12 +607,14 @@ async function settleMatch(needs: JobNeeds, match: Match, s: Structure, source: 
       return;
     }
     const found: Term = { term, kind, must, quote: m.quote, src: [...new Set([at, ...src])] };
-    if (` ${flat(line.get(at)!)} `.includes(` ${flat(term)} `)) covered.push(found);
+    // Dicho igual en cualquier línea del CV: no hay nada que dudar.
+    const same = [at, ...line.keys()].find((id) => ` ${flat(line.get(id)!)} `.includes(` ${flat(term)} `));
+    if (same !== undefined) covered.push(same === at ? found : { ...found, src: [same], quote: term });
     else doubt.push({ id: `r${i}`, term, quote: m.quote, line: line.get(at)!, to: { ...found, src: [at] }, near: m.status === "cerca" });
   });
   if (doubt.length) {
-    // De a cuatro y a la vez: con menos que pensar, cada respuesta llega antes.
-    const parts = Array.from({ length: Math.ceil(doubt.length / 4) }, (_, i) => doubt.slice(i * 4, i * 4 + 4));
+    // De a tres y a la vez: con menos que pensar, cada respuesta llega antes.
+    const parts = Array.from({ length: Math.ceil(doubt.length / 3) }, (_, i) => doubt.slice(i * 3, i * 3 + 3));
     const results = (await Promise.all(parts.map((p) => client.complete(termCheckPrompt(p), judge)))).flatMap((r) => r.results);
     for (const d of doubt) {
       const said = results.find((x) => x.id === d.id)?.ok ?? "no";
