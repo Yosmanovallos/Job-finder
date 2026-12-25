@@ -7,7 +7,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ModelClient } from "../../src/cv-tailor/model.js";
-import { tailorCv } from "../../src/cv-tailor/pipeline.js";
+import { normalizeExtractedText } from "../../src/cv-studio/cv-file/cv-file-types.js";
+import { tailorCv, type TailorEvent } from "../../src/cv-tailor/pipeline.js";
 import { runBaseline } from "./baseline.js";
 import { arg, pairsOf, pool, OUT_DIR } from "./common.js";
 import { bridgeStatus, cachedTransport } from "./transport.js";
@@ -25,13 +26,16 @@ await pool(tasks, Number(arg("parallel", "4")), async ({ variant, pair }) => {
   mkdirSync(dir, { recursive: true });
   const save = (body: object) => writeFileSync(join(dir, `${pair.id}.json`), JSON.stringify({ pair: pair.id, variant, ...body }, null, 2));
   const began = Date.now();
+  // Cada paso con su momento real: con esto se graba el recorrido tal como pasó.
+  const events: { at: number; e: TailorEvent }[] = [];
   try {
     const result: any =
       variant === "actual"
         ? await runBaseline(pair.cv, pair.job, transport)
         : await (() => {
             const [, writer, judge, repairs, think, author, second] = variant.split(":");
-            return tailorCv({ cv: pair.cv, job: pair.job }, new ModelClient(transport, 0.4), {
+            return tailorCv({ cv: normalizeExtractedText(pair.cv).text, job: pair.job }, new ModelClient(transport, 0.4), {
+              onEvent: (e) => events.push({ at: Date.now() - began, e }),
               writer, judge, maxRepairs: Number(repairs ?? 2), ...(think ? { think: Number(think) } : {}), ...(author ? { author } : {}), ...(second ? { second } : {})
             });
           })();
@@ -39,7 +43,7 @@ await pool(tasks, Number(arg("parallel", "4")), async ({ variant, pair }) => {
     const costUsd = result.calls.reduce((n: number, c: any) => n + c.costUsd, 0);
     // Varias llamadas van a la vez: lo que espera la persona es el reloj, no la suma. Con respuestas guardadas, el reloj no sirve.
     const wall = (Date.now() - began) / 1000;
-    save({ seconds, wall, costUsd, ...result });
+    save({ seconds, wall, costUsd, ...result, events });
     console.log(`${pair.id} ${variant}: ${wall.toFixed(0)} s de reloj, USD ${costUsd.toFixed(4)}`);
   } catch (error) {
     failed++;
