@@ -58,7 +58,11 @@ function splitLong(line: string): string[] {
   // «REPARTO EN MEDELLIN, ENTREGA DE FACTURAS Y RECAUDO, …»: cada tarea se cita y se cuenta por separado. «Excel, Word, SAP» queda junto.
   if (line.length > 100 && pieces.length >= 4 && pieces.filter((p) => p.trim().split(/\s+/).length >= 3).length >= pieces.length * 0.6 && line.length / pieces.length < 60) return pieces.map((s) => s.trim()).filter(Boolean);
   if (line.length <= 170) return [line];
-  return line.split(/(?<=[.;])\s+(?=\p{Lu})/u).flatMap((s) => {
+  return line.split(/(?<=[.;])\s+(?=\p{Lu}|(?:tambi[eé]n|adem[aá]s|luego|despu[eé]s|also|then)\b)/u).flatMap((s) => {
+    // «Ayudé a mi tía en su restaurante de 2022 a 2024: tomaba los pedidos, llevaba los platos, cobraba…»: el trabajo y cada tarea, aparte.
+    const told = /^([^:]{40,}):\s+(.+)$/.exec(s);
+    const tasks = told?.[2].split(/[,;]\s+(?![^(]*\))/) ?? [];
+    if (told && tasks.length >= 3 && tasks.every((t) => t.length < 90)) return [told[1], ...tasks];
     // «cargue de camiones, recibir la mercancía, contar…»: cada función es una línea citable.
     const parts = s.split(/[,;]\s+(?![^(]*\))/);
     return s.length > 170 && parts.length >= 4 && s.length / parts.length < 90 ? parts : [s];

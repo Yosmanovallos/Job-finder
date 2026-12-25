@@ -51,7 +51,7 @@ export const structureSchema = z.object({
   education: list(entry, 12),
   credentials: list(entry, 24),
   skills: src,
-  tools: list(z.object({ name: text(40), src }).refine((t) => t.name.length > 1), 20),
+  tools: list(z.object({ name: text(70), src }).refine((t) => t.name.length > 1), 20),
   languages: list(z.object({ name: text(30), level: text(40), src }).refine((l) => l.name.length > 0), 6),
   about: src
 });

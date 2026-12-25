@@ -13,7 +13,7 @@ const NEUTRAL = new Set(
     "realic realiz hice hago hacer efectu trabaj labor durant ademas tambien cada diari incluy inclui mediant segun acuerd relaci tareas activid funcio respon proces general nuevo nueva nuevos nuevas propio propia mismo misma varios varias difere distin parte " +
     "experi anos meses aplic utilic utiliz emple usand usado usada usar uso empres area areas cargo puesto person " +
     "perfor carried work worked working during also including include using used use task tasks duties each across within various several multip role year years month experi handle handled compan team based both per " +
-    "actual presen ejecut elabor efectu manten mantuv logr alcanz asi ademas mientra while via atend alist emit complet through " +
+    "actual presen ejecut elabor efectu manten mantuv logr alcanz asi ademas mientra while via atend brind alist emit complet through " +
     // Hacer algo con las manos o el teclado. Si la línea no lo dice, el juez lo ve igual.
     "built build creat create made make wrote write devel redac escrib"
   ).split(" ").map((w) => w.slice(0, 5))
@@ -41,6 +41,9 @@ export function sameWord(a: string, b: string): boolean {
   // «aux» → «auxiliar», «bach» → «bachiller»: abreviatura de 3 o más letras.
   if (short.length >= 3 && short.length <= 4 && long.startsWith(short) && /^[a-z]+$/.test(short)) return true;
   if (short.length >= 5 && stem(a) === stem(b)) return true;
+  // «saqué» y «sacar», «cargué» y «cargar», «alcancé» y «alcanzar»: cambia la letra, no el verbo.
+  const root = (w: string) => w.replace(/que$/, "c").replace(/gue$/, "g").replace(/ce$/, "z").replace(/([cgz])(?:ar|o|a|aba|amos|ando)$/, "$1");
+  if (short.length >= 5 && /[cgz]$/.test(root(a)) && root(a) === root(b)) return true;
   if (short.length === 4 && long.length <= 6 && long.startsWith(short)) return true;
   // «roté» y «rotar», «ayudé» y «ayudante»: conjugaciones de un verbo corto.
   if (short.length >= 4 && short.length <= 6 && VERB.test(long) && /[aeo]$/.test(short) && long.startsWith(short.slice(0, -1)) && long.length - short.length <= 4) return true;

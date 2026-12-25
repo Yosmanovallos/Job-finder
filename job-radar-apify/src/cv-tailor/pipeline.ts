@@ -1,7 +1,7 @@
 import { assemble, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads } from "./assemble.js";
 import { mentions, supportedDate } from "./checks.js";
 import { checkClaim, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
-import { firstPerson, plainVerbs } from "./first-person.js";
+import { firstPerson, pastYear, plainVerbs, spell } from "./first-person.js";
 import { ModelClient, ModelFailure, type CallRecord } from "./model.js";
 import { bulletsPrompt, cleanPrompt, matchPrompt, repairPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
 import type { Entry, Job, JobNeeds, Kind, Lang, Match, Sourced, Structure, TailoredCv } from "./schema.js";
@@ -210,7 +210,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const named = heads.jobs[index].role;
     /** «Buscador de notas: separa…» debajo del título «Buscador de notas» repite el nombre. */
     const body = (t: string) => trim(named && norm(t).startsWith(`${norm(named)}:`) ? t.slice(t.indexOf(":") + 1) : t);
-    const claims = (items: Sourced[]): Claim[] => items.map((b) => ({ id: `b${n++}`, text: body(b.text), src: b.src.filter((id) => ids.includes(id)).slice(0, 3) }));
+    const voice = (t: string) => (lang === "es" ? pastYear(firstPerson(spell(t), e.end === "actual"), now.getFullYear()) : t);
+    const claims = (items: Sourced[]): Claim[] => items.map((b) => ({ id: `b${n++}`, text: voice(body(b.text)), src: b.src.filter((id) => ids.includes(id)).slice(0, 3) }));
     const first = await client.complete(bulletsPrompt({ header, current: e.end === "actual", lines: tidy(ids), terms, max: most, lang }), author, (d) => (d.bullets.length ? [] : ["bullets"]));
     let { pass, wrong } = await judge(claims(first.bullets), both, shown(ids), terms, header);
 
@@ -258,7 +259,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const out: Trace[] = written.map((p) => ({ id: "", text: p.text, from: cite(p.src), how: "adapted", terms: terms.filter((t) => t.src.some((id) => p.src.includes(id)) && mentions(p.text, t.term)).map((t) => t.term) }));
     // Lo que sigue sin contarse vuelve con las palabras de la persona, solo corregidas.
     const back = gaps().filter((g) => !g.message.startsWith("Falta el término"));
-    const literal = [...new Set(back.map((g) => g.id))].map((id) => ({ id: `o${id}`, text: lang === "es" ? firstPerson(body(clean.get(id) ?? line.get(id)!), e.end === "actual") : body(clean.get(id) ?? line.get(id)!), src: [id] }));
+    const literal = [...new Set(back.map((g) => g.id))].map((id) => ({ id: `o${id}`, text: voice(body(clean.get(id) ?? line.get(id)!)), src: [id] }));
     const safe = translate && literal.length ? (await judge(literal, both, shown(ids), [], header)).pass : literal;
     for (const s of safe) out.push({ id: "", text: s.text, from: cite(s.src), how: "original", terms: [] });
     // Si la línea completa volvió, sobra la versión que perdió una cifra.
@@ -291,7 +292,11 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const near = (ids: number[]) => usable.filter((t) => ids.some((id) => (origin.get(id) ?? []).some((x) => t.src.includes(x))));
     const evidence = (ids: number[]) => ids.map((id) => `${facts[id - 1]?.text ?? ""}\n${both(origin.get(id) ?? [])}`).join("\n");
     let n = 0;
-    const claims = (items: Sourced[]): Claim[] => items.map((s) => ({ id: `s${n++}`, text: lang === "en" ? plainVerbs(s.text) : s.text, src: s.src.filter((id) => id <= facts.length).slice(0, 2) }));
+    const voice = (t: string, src: number[]) => {
+      const from = src.flatMap((id) => origin.get(id) ?? []);
+      return pastYear(firstPerson(spell(t), from.length > 0 && from.every((id) => structure.jobs.some((e) => e.end === "actual" && e.body.includes(id)))), now.getFullYear());
+    };
+    const claims = (items: Sourced[]): Claim[] => items.map((s) => ({ id: `s${n++}`, text: lang === "en" ? plainVerbs(s.text) : voice(s.text, s.src), src: s.src.filter((id) => id <= facts.length).slice(0, 2) }));
     const terms: TermForJob[] = facts.flatMap((f) => near([f.id]).map((t) => ({ term: t.term, quote: t.quote, src: [f.id] })));
     const first = await client.complete(summaryPrompt({ role: opening?.text ?? headline.role, facts, terms: usable.map((t) => t.term), lang }), author);
     // La primera frase (oficio y tiempo) la arma el código: ahí es donde más se inventaba.
@@ -450,6 +455,19 @@ export function structureGaps(s: Structure, source: CvSource): string[] {
   return gaps;
 }
 
+const DATE_WORDS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre january february march april june july august september october november december empresa cargo tiempo periodo fecha presente actualidad";
+
+/** Lo más reciente primero, solo cuando todas las fechas se conocen; en un mismo año sin mes, queda el orden de la persona. */
+export function newestFirst<T extends { kind: string; start: string; end: string }>(jobs: T[]): T[] {
+  const work = jobs.filter((j) => j.kind === "job");
+  if (work.some((j) => !j.end)) return jobs;
+  const key = (d: string) => (d === "actual" ? "9999" : d);
+  const older = (a: string, b: string) => (key(a).startsWith(key(b)) || key(b).startsWith(key(a)) ? 0 : key(a) < key(b) ? 1 : -1);
+  const sorted = [...work].sort((a, b) => older(a.end, b.end) || older(a.start, b.start));
+  let at = 0;
+  return jobs.map((j) => (j.kind === "job" ? sorted[at++] : j));
+}
+
 /** Fechas, empresa y ciudad solo si están en las líneas de ese trabajo; las líneas sueltas vuelven a su trabajo. */
 export function settleStructure(s: Structure, source: CvSource): Structure {
   const valid = new Set(source.lines.map((l) => l.id));
@@ -471,8 +489,10 @@ export function settleStructure(s: Structure, source: CvSource): Structure {
     const owner = jobs.find((j) => Math.min(...j.head, ...j.body) < l.id && l.id < Math.max(...j.head, ...j.body));
     if (owner && !jobs.some((j) => j !== owner && Math.min(...j.head) > Math.min(...owner.head) && Math.min(...j.head) < l.id)) owner.body = [...owner.body, l.id].sort((a, b) => a - b);
   }
+  // «Buscador de notas: separa y busca…» puede ser título y tarea a la vez: si cuenta algo, también es cuerpo.
+  for (const j of jobs) for (const id of j.head) if (!j.body.includes(id) && newWords(text([id]), `${j.role} ${j.company} ${j.city} ${DATE_WORDS}`).length >= 4) j.body = [...j.body, id].sort((a, b) => a - b);
   // Una línea que solo es cargo, empresa o fecha no es una tarea.
-  for (const j of jobs) j.body = j.body.filter((id) => !j.head.includes(id) || newWords(text([id]), `${j.role} ${j.company} ${j.city} enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre january february march april june july august september october november december empresa cargo tiempo periodo fecha presente actualidad`).length >= 3);
+  for (const j of jobs) j.body = j.body.filter((id) => !j.head.includes(id) || newWords(text([id]), `${j.role} ${j.company} ${j.city} ${DATE_WORDS}`).length >= 3);
   const entry = (e: Entry): Entry => {
     const ids = only(e.src);
     const own = text(ids);
@@ -482,7 +502,7 @@ export function settleStructure(s: Structure, source: CvSource): Structure {
   const keep = (e: Entry) => e.src.length > 0;
   return {
     title: { text: s.title.text, src: only(s.title.src) },
-    jobs, education: s.education.map(entry).filter(keep), credentials: s.credentials.map(entry).filter(keep),
+    jobs: newestFirst(jobs), education: s.education.map(entry).filter(keep), credentials: s.credentials.map(entry).filter(keep),
     tools: s.tools.filter((t) => t.src.some((id) => inside(t.name, text([id])))),
     skills: only(s.skills), about: only(s.about), languages: s.languages.flatMap((l) => languageLabel(l, whole)).map((l) => ({ ...l, src: only(l.src) }))
   };

@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { claimIssues, movedNumbers, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
-import { oncePerLine, outranks, statedYears, tailorCv, type TailorEvent, type TailorOptions } from "../src/cv-tailor/pipeline.js";
-import { firstPerson, plainVerbs } from "../src/cv-tailor/first-person.js";
+import { newestFirst, oncePerLine, outranks, statedYears, tailorCv, type TailorEvent, type TailorOptions } from "../src/cv-tailor/pipeline.js";
+import { firstPerson, pastYear, plainVerbs, spell } from "../src/cv-tailor/first-person.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
 import { numbersIn } from "../src/cv-tailor/text.js";
@@ -220,4 +220,22 @@ test("los años pedidos son los que dice la vacante y un término no sube el man
   assert.equal(outranks("gestión de compras", "Hacía órdenes de compra de insumos"), true);
   assert.equal(outranks("gestión de compras", "Encargada de las compras"), false);
   assert.equal(outranks("picking", "sacar pedidos"), false);
+});
+
+test("ortografía, tiempo y orden: arreglos de forma que no cambian ningún dato", () => {
+  assert.equal(spell("Automatizé el informe, reducí el tiempo y cargé pedidos"), "Automaticé el informe, reduje el tiempo y cargué pedidos");
+  assert.equal(spell("Organicé, conocí y definí"), "Organicé, conocí y definí");
+  assert.equal(pastYear("Mantengo la satisfacción en 92% durante 2024", 2026), "Mantuve la satisfacción en 92% durante 2024");
+  assert.equal(pastYear("Mantengo el inventario desde 2024", 2026), "Mantengo el inventario desde 2024");
+  assert.equal(firstPerson("Escala a nivel 2 con el paso a paso", true), "Escalo a nivel 2 con el paso a paso");
+  const job = (kind: string, start: string, end: string) => ({ kind, start, end });
+  const jobs = [job("job", "2023-12", "2023-12"), job("project", "", ""), job("job", "2022", "2024"), job("job", "2024-05", "actual")];
+  assert.deepEqual(newestFirst(jobs).map((j) => j.end), ["actual", "", "2024", "2023-12"]);
+  assert.deepEqual(newestFirst([job("job", "2020", ""), job("job", "2023", "actual")]).map((j) => j.end), ["", "actual"]);
+});
+
+test("un CV contado en un párrafo se cita tarea por tarea", () => {
+  const lines = readCv("Ana Ruiz\nayude a mi tia en su restaurante los fines de semana desde 2022 hasta 2024: tomaba los pedidos, llevaba los platos, cobraba y cuadraba la caja al final del dia. tambien contestaba los domicilios por whatsapp.").lines.map((l) => l.text);
+  assert.equal(lines.length, 5);
+  assert.equal(lines[2], "llevaba los platos");
 });

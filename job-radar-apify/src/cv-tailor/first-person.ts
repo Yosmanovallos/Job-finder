@@ -17,11 +17,13 @@ const NOW: Record<string, string> = {
 /** Sustantivos de tarea con un verbo claro. Lleva la preposición que pide el verbo. */
 const NOUNS: Record<string, string> = {
   manejo: "manejar", control: "controlar", elaboracion: "elaborar", preparacion: "preparar", revision: "revisar", recepcion: "recibir", registro: "registrar", organizacion: "organizar", limpieza: "limpiar", instalacion: "instalar", mantenimiento: "", reparacion: "reparar",
-  venta: "vender", entrega: "entregar", alistamiento: "alistar", verificacion: "verificar", coordinacion: "coordinar", supervision: "supervisar", digitacion: "digitar", facturacion: "facturar", clasificacion: "clasificar", archivo: "archivar", implementacion: "implementar", seleccion: "seleccionar", creacion: "crear", diseno: "diseñar", ejecucion: "ejecutar", programacion: "programar", negociacion: "negociar", capacitacion: "capacitar", planeacion: "planear", analisis: "analizar", conciliacion: "conciliar", reduccion: "reducir", liquidacion: "liquidar", seguimiento: "", apoyo: "", atencion: "atender", lectura: "leer"
+  venta: "vender", entrega: "entregar", alistamiento: "alistar", verificacion: "verificar", coordinacion: "coordinar", supervision: "supervisar", digitacion: "digitar", facturacion: "facturar", clasificacion: "clasificar", archivo: "archivar", implementacion: "implementar", seleccion: "seleccionar", creacion: "crear", diseno: "diseñar", ejecucion: "ejecutar", programacion: "programar", negociacion: "negociar", capacitacion: "capacitar", planeacion: "planear", analisis: "analizar", conciliacion: "conciliar", reduccion: "reducir", liquidacion: "liquidar", seguimiento: "", apoyo: "", atencion: "atender", lectura: "leer", recaudo: "recaudar", diagnostico: "diagnosticar"
 };
-const HICE: RegExp = /^(programacion|seleccion|capacitacion|instalacion|revision|verificacion|aseo|cargue|cargue y descargue|descargue|mantenimiento|seguimiento|inventarios?|arqueos?|turnos?|domicilios|notas|reportes|informes|visitas|conteos?|cierres?|cobros?|pedidos|trabajos?|labores|curaciones|encuestas|llamadas|empalmes?|acabados?|mezcla)\b/;
+const HICE: RegExp = /^(causacion|programacion|seleccion|capacitacion|instalacion|revision|verificacion|aseo|cargue|cargue y descargue|descargue|mantenimiento|seguimiento|inventarios?|arqueos?|turnos?|domicilios|notas|reportes|informes|visitas|conteos?|cierres?|cobros?|pedidos|trabajos?|labores|curaciones|encuestas|llamadas|empalmes?|acabados?|mezcla)\b/;
 
 const bare = (w: string) => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+const upper = (t: string) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 
 export function conjugate(infinitive: string, current: boolean): string | null {
   const verb = bare(infinitive);
@@ -40,12 +42,39 @@ export function conjugate(infinitive: string, current: boolean): string | null {
   return `${stem}í`;
 }
 
-const upper = (t: string) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+
+/** «Escala a nivel 2», «Atiende llamadas»: la línea habla de la persona en tercera. Solo verbos que no son también sustantivos. */
+const THIRD_ES: Record<string, string> = {
+  escala: "escalar", maneja: "manejar", realiza: "realizar", atiende: "atender", elabora: "elaborar", supervisa: "supervisar", registra: "registrar", apoya: "apoyar", hace: "hacer", presenta: "presentar",
+  revisa: "revisar", prepara: "preparar", coordina: "coordinar", organiza: "organizar", instala: "instalar", controla: "controlar", desarrolla: "desarrollar", gestiona: "gestionar"
+};
+const DONE_YEAR = /\b(?:en|durante|del?)\s+(?:el\s+)?(?:ano\s+)?((?:19|20)\d{2})\b/;
+
+/** Un logro con año cerrado va en pasado aunque siga en ese trabajo: «Mantengo … durante 2024» → «Mantuve». */
+export function pastYear(text: string, year: number): string {
+  const said = DONE_YEAR.exec(bare(text));
+  const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
+  if (!said || Number(said[1]) >= year || /\b(desde|hasta|a partir)\b/.test(bare(text))) return text;
+  const verb = Object.keys(NOW).find((v) => NOW[v] === first.toLowerCase()) ?? ["lograr", "alcanzar", "superar", "cumplir", "liderar", "realizar", "aumentar", "bajar", "implementar", "manejar"].find((v) => conjugate(v, true) === first.toLowerCase());
+  const past = verb && conjugate(verb, false);
+  return past ? upper(past) + text.slice(first.length) : text;
+}
+
+const IRREGULAR: Record<string, string> = { reducí: "reduje", conducí: "conduje", producí: "produje", traducí: "traduje", introducí: "introduje", hací: "hice", poní: "puse", obtení: "obtuve", mantení: "mantuve" };
+/** Faltas de conjugación que dejan los modelos: «automatizé», «reducí», «cargé». */
+export function spell(text: string): string {
+  return text.normalize("NFC")
+    .replace(/(\p{L})zé(?!\p{L})/gu, "$1cé").replace(/(\p{L})gé(?!\p{L})/gu, "$1gué")
+    .replace(/\p{L}+cí(?!\p{L})|\p{L}+ní(?!\p{L})/giu, (w) => {
+      const right = IRREGULAR[w.toLowerCase()];
+      return !right ? w : /^\p{Lu}/u.test(w) ? right[0].toUpperCase() + right.slice(1) : right;
+    });
+}
 
 /** «Recibir la mercancía y revisar» → «Recibí la mercancía y revisé»; «Aseo del punto» → «Hice aseo del punto». */
 export function firstPerson(text: string, current: boolean): string {
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
-  const lead = conjugate(first, current);
+  const lead = conjugate(first, current) ?? (THIRD_ES[bare(first)] ? conjugate(THIRD_ES[bare(first)], current) : null);
   if (lead) {
     // Los verbos unidos («, revisar», «y archivar») cambian igual; «para revisar» queda como está.
     // Con pronombre, el verbo se da vuelta: «y dejarlos listos» es «y los dejé listos».
