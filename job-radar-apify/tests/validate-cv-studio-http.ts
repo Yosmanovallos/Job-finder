@@ -263,6 +263,22 @@ async function main() {
   assert.equal((await ana.call("GET", "")).body.balance.pass, null);
   ok("el pase pasa a otro celular con un código de un solo uso");
 
+  // ---------- La vacante de otro portal, buscada en nuestra base ----------
+  const { findAlike, findJobIdByPosting } = await import("../src/cv-studio/job-link/repository.js");
+  const sql = `INSERT INTO jobs (url_hash, title, company, location, country, url, source, sources, published_at, description, is_active)
+    VALUES ($1, $2, $3, 'Medellín, Colombia', 'CO', $4, $5::text, jsonb_build_array($5::text), NOW() - $6::int * INTERVAL '1 day', repeat('Funciones y horario. ', 20), TRUE)`;
+  await pool.query(sql, ["cv-link-1", "Auxiliar de Nómina", "Empresa Ejemplo SAS", "https://co.linkedin.com/jobs/view/auxiliar-de-nomina-4100000001", "LinkedIn", 2]);
+  await pool.query(sql, ["cv-link-2", "Auxiliar de Nómina", "Empresa Vieja", "https://co.linkedin.com/jobs/view/auxiliar-de-nomina-4100000002", "LinkedIn", 45]);
+  await pool.query(sql, ["cv-link-3", "Conductor", "Empresa Ejemplo SAS", "https://otra.invalid/4100000003", "Otra", 2]);
+  assert.ok(await findJobIdByPosting("www.linkedin.com", "4100000001"), "el mismo número, en otro país del portal");
+  assert.equal(await findJobIdByPosting("www.linkedin.com", "4100000002"), null, "una vacante vencida no se ofrece");
+  assert.equal(await findJobIdByPosting("otra.invalid", "4100000003"), null, "solo portales conocidos");
+  assert.equal(await findJobIdByPosting("www.linkedin.com", "41%"), null);
+  const alike = await findAlike({ title: "auxiliar de nomina", company: "empresa ejemplo" } as never);
+  assert.deepEqual(alike.map((j) => [j.title, j.company]), [["Auxiliar de Nómina", "Empresa Ejemplo SAS"]], "sin tildes también, y solo la vigente");
+  assert.deepEqual(await findAlike({ title: "conductor", company: null } as never), [], "un cargo suelto no identifica nada");
+  ok("un link de otro portal encuentra la misma vacante en nuestra base, si sigue vigente");
+
   // ---------- Borrar ----------
   assert.equal((await ana.call("DELETE", `/runs/${id}`)).status, 200);
   assert.equal((await ana.call("GET", `/runs/${id}`)).status, 404);
