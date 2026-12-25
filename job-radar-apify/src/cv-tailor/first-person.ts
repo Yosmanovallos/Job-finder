@@ -61,6 +61,9 @@ const DONE_YEAR = /\b(?:en|durante|del?)\s+(?:el\s+)?(?:ano\s+)?((?:19|20)\d{2})
 export function pastYear(text: string, year: number): string {
   const said = DONE_YEAR.exec(bare(text));
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
+  // «Reduzco el tiempo de 900 ms a 210 ms»: el cambio ya pasó.
+  const change = ({ reduzco: "Reduje", bajo: "Bajé", subo: "Subí", aumento: "Aumenté", mejoro: "Mejoré", incremento: "Incrementé", disminuyo: "Disminuí", reduce: "Reduced", cut: "Cut", increase: "Increased", raise: "Raised", improve: "Improved" } as Record<string, string>)[first.toLowerCase()];
+  if (change && /\b(?:de|from) [\d.,]+.{0,20} (?:a|to) [\d.,]+/i.test(text)) return change + text.slice(first.length);
   if (!said || Number(said[1]) >= year || /\b(desde|hasta|a partir)\b/.test(bare(text))) return text;
   const verb = Object.keys(NOW).find((v) => NOW[v] === first.toLowerCase()) ?? ["lograr", "alcanzar", "superar", "cumplir", "liderar", "realizar", "aumentar", "bajar", "implementar", "manejar"].find((v) => conjugate(v, true) === first.toLowerCase());
   const past = verb && conjugate(verb, false);

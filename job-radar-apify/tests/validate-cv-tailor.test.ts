@@ -313,6 +313,8 @@ test("small readings a person would notice", () => {
   assert.equal(firstPerson("Entrega de facturas y recaudo", false), "Entregué facturas y recaudé");
   assert.equal(unsaid("Tuve cero accidentes en 8 años como conductor de camión turbo en Transportes La Montañera.", "Conductor de camión turbo con 8 años de experiencia en Transportes La Montañera"), "Tuve cero accidentes en 8 años.");
   assert.equal(unsaid("Trabajé como cajera en Farmacia Sol.", "Conductor con 8 años de experiencia"), "Trabajé como cajera en Farmacia Sol.");
+  assert.equal(pastYear("Reduzco el tiempo de respuesta de 900 ms a 210 ms", 2026), "Reduje el tiempo de respuesta de 900 ms a 210 ms");
+  assert.equal(pastYear("Bajo 4 pisos a pie", 2026), "Bajo 4 pisos a pie");
   assert.deepEqual(options("ingeniero civil o arquitecto"), ["ingeniero civil", "arquitecto"]);
   assert.deepEqual(options("contaduría pública o carreras afines"), ["contaduría pública"]);
   assert.ok(claimIssues("s", "Managed purchase orders", "Practicante administrativo. Hice las órdenes de compra", "Practicante administrativo. Hice las órdenes de compra").some((i) => i.code === "level"));

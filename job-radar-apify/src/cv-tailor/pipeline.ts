@@ -391,7 +391,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   return {
     cv, fit: verdict.fit, fitReason: reasonOf(verdict, headline.role), covered: verdict.covered, near: verdict.near, missing: verdict.missing, confirm: verdict.confirm,
     trace, caught, fallbacks, removedFromCv: source.removed, job: { title: needs.title || job.title, company: needs.company },
-    leftOut: source.lines.filter((l) => !placed.has(l.id) && !/^(?:[\p{L} ]{2,20}:\s*[\p{L} ]{0,20}){1,3}$/u.test(l.text.trim()) && !HEADING.test(norm(l.text)) && !(source.city && norm(l.text).startsWith(norm(source.city).slice(0, 6)) && l.text.length < 45) && !cv.extra?.some((x) => norm(x) === norm(trim(clean.get(l.id) ?? "")))).map((l) => l.text),
+    leftOut: source.lines.filter((l) => !placed.has(l.id) && !/^(?:tools|software|skills|stack|herramientas|sistemas|programas|habilidades)\s*:/i.test(l.text.trim()) && !/^(?:[\p{L} ]{2,20}:\s*[\p{L} ]{0,20}){1,3}$/u.test(l.text.trim()) && !HEADING.test(norm(l.text)) && !(source.city && norm(l.text).startsWith(norm(source.city).slice(0, 6)) && l.text.length < 45) && !cv.extra?.some((x) => norm(x) === norm(trim(clean.get(l.id) ?? "")))).map((l) => l.text),
     calls: client.calls
   };
 }
