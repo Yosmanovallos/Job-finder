@@ -26,6 +26,8 @@ export interface RunState {
   result: Finished | null;
   template: TemplateId | null;
   chat: { from: "you" | "agent"; text: string }[];
+  /** Lo primero que decía el CV original. */
+  opening: string;
   canUndo: boolean;
 }
 
@@ -69,7 +71,7 @@ export const api = {
   run: (id: string) => call<RunState>(`/runs/${id}`),
   page: (id: string, template: TemplateId) => call<Laid>(`/runs/${id}/page?template=${template}`),
   fileUrl: (id: string, format: "pdf" | "docx", template: TemplateId) => `/api/cv/runs/${id}/file?format=${format}&template=${template}`,
-  edit: (id: string, change: { id: string; text: string } | { template: TemplateId } | { undo: true }) => call<RunState>(`/runs/${id}`, send("PATCH", change)),
+  edit: (id: string, change: { id: string; text: string; term?: string } | { confirm: string; yes: boolean } | { template: TemplateId } | { undo: true }) => call<RunState>(`/runs/${id}`, send("PATCH", change)),
   adjust: (id: string, message: string) => call<RunState>(`/runs/${id}/adjust`, send("POST", { message }, 60_000)),
   remove: (id?: string) => call<{ ok: true }>(id ? `/runs/${id}` : "/runs", send("DELETE")),
   checkout: () => call<{ publicKey: string; reference: string; amountInCents: number; currency: string; signature: string; test: boolean }>("/checkout", send("POST", {})),

@@ -102,6 +102,8 @@ export function toNow(text: string): string {
   return upper(lead + text.slice(first.length).replace(/( y | e )(\p{L}+[éí]|hice|sostuve|mantuve|tuve|puse|reduje)(?!\p{L})/gu, (all, by: string, w: string) => (one(w) ? `${by}${one(w)}` : all)));
 }
 
+/** Sustantivos que, después de «Hice», suenan a formulario porque su verbo dice lo mismo. */
+const DIRECT: Record<string, string> = { toma: "tomar", manejo: "manejar", apoyo: "apoyar", mejoramiento: "mejorar", elaboracion: "elaborar", organizacion: "organizar", control: "controlar", administracion: "administrar", preparacion: "preparar", limpieza: "limpiar", digitacion: "digitar", registro: "registrar", coordinacion: "coordinar", supervision: "supervisar", implementacion: "implementar", diseno: "diseñar", conteo: "contar", recepcion: "recibir", instalacion: "instalar", reparacion: "reparar" };
 /** Verbos de formulario por el que usaría la persona: «Realicé la limpieza» → «Hice la limpieza». */
 export function plainer(text: string): string {
   return text
@@ -110,6 +112,13 @@ export function plainer(text: string): string {
     .replace(/^((?:\p{L}+[éí]|Hice|Tuve|Puse|Di) .*? y (?:l[oae]s?|les?) )(\p{L}{2,}(?:aba|ía))(?= (?:en|a|al|con|de|para|por|cada|junto) | (?:el|la|los|las) \p{L}+ (?:a|al|en) |$)/u, (all, by: string, w: string) => (usedTo(w) ? `${by}${conjugate(usedTo(w)!, false)}` : all))
     .replace(/^(?:Realicé|Efectué|Llevé a cabo)(?= )/u, "Hice").replace(/^(?:Realizo|Efectúo|Llevo a cabo)(?= )/u, "Hago")
     .replace(/^((?:Atiendo|Atendí) .{3,60}) y respuesta a (?=\p{L}|\d)/u, "$1 y respondí ")
+    // «Hice toma de signos», «Ejecuté el manejo de comunidades»: la tarea ya tiene su verbo.
+    .replace(/^(Hice|Ejecuté|Realicé|Hago|Ejecuto|Realizo) (?:(?:la|el|las|los) )?(\p{L}+) (de|del|en|a) (?=\p{L}|\d)/u, (all, by: string, noun: string, link: string) => {
+      const verb = DIRECT[bare(noun)];
+      const said = verb && conjugate(verb, /o$/.test(by));
+      return !said || (link === "en" && verb !== "apoyar") || link === "a" ? all : `${upper(said)}${link === "del" ? " el" : ""} `;
+    })
+    .replace(/^Ejecuté (?=(?:curaciones|cambios?|turnos?|aseo) )/u, "Hice ").replace(/^Ejecuto (?=(?:curaciones|cambios?|turnos?|aseo) )/u, "Hago ")
     .replace(/^(Cumpl[íi]\p{L}*)(?: con)? el ([\d.,]+ ?%) del presupuesto promedio/u, "$1 en promedio el $2 del presupuesto")
     .replace(/ y realicé(?= )/gu, " e hice").replace(/ y realizo(?= )/gu, " y hago")
     .replace(/ (?:correspondientes?|respectiv[oa]s?)(?=[.,;]|$)/gu, "").replace(/ que present(?:an|aban) /gu, " con ");
@@ -118,12 +127,18 @@ export function plainer(text: string): string {
 /** «Mensajería entre servicios con Kafka»: una tarea sin verbo entre frases que sí lo llevan. */
 export function verbFor(text: string, current: boolean): string {
   const first = bare(/^\p{L}+/u.exec(text)?.[0] ?? "");
+  const does = current ? "Hago" : "Hice";
+  const fixed = fixedPhrase(text, current);
+  if (fixed) return fixed;
+  // «Presupuestos y análisis de precios», «25 entregas diarias», «Baño, alimentación y acompañamiento de adultos mayores».
+  if (/^presupuestos (?:y|de) /i.test(text) || /^\d[\d.]* (?:entregas|pedidos|visitas|llamadas|domicilios|viajes|ventas) (?:diari|semanal|mensual|al |por )/i.test(text)) return `${does} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+  if (/^baño, /i.test(text)) return `${current ? "Ayudo" : "Ayudé"} con el ${text.charAt(0).toLowerCase()}${text.slice(1).replace(/, alimentación/, ", la alimentación").replace(/ y (acompañamiento|vestido|aseo)/, " y el $1")}`;
   if (!/(?:cion|sion|eria|aje|miento|despliegue|soporte|empaque|ensamble|auditorias|conciliaciones|medios)$/.test(first) || /^\p{L}+(?:é|í|o)(?!\p{L})/u.test(text) || /\b(?:del|de) [\d.,]+ ?%/.test(text)) return text;
   return `${current ? "Trabajo" : "Trabajé"} en ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 }
 
 /** Verbos que en primera persona no se confunden con un sustantivo. Lo que no está aquí («baño», «desayuno», «empaque») no se conjuga si le sigue un nombre. */
-const VERBS = new Set("alistar preparar organizar revisar verificar elaborar digitar archivar instalar reparar limpiar cocinar programar publicar aplicar entrevistar negociar coordinar supervisar capacitar atender vender recibir emitir visitar conciliar causar liquidar manejar administrar desarrollar implementar ejecutar gestionar realizar documentar escalar resolver reportar redactar escribir crear editar facturar cobrar recaudar surtir repartir entregar conducir operar cortar soldar pintar coser diseñar planear planificar tomar llevar usar utilizar mantener hacer dictar enseñar acompañar apoyar registrar controlar analizar presentar filtrar seleccionar reclutar contactar llamar responder contestar cotizar comprar despachar descargar cargar automatizar probar integrar configurar desplegar migrar optimizar construir reducir producir medir pesar empacar clasificar inspeccionar lavar desinfectar tramitar radicar auditar evaluar orientar asesorar abrir cerrar cuadrar contar ayudar colaborar participar armar anotar mirar mandar buscar pasar sacar pagar ofrecer dirigir marcar ordenar separar trasladar pegar enchapar calificar explicar reforzar informar avisar actualizar confirmar agendar alquilar cambiar comparar completar comunicar corregir costear decorar ensamblar etiquetar firmar guardar hablar investigar levantar montar notificar pactar parquear pesar picar plantar procesar promocionar rotar trapear tratar validar vigilar".split(" ").map(bare));
+const VERBS = new Set("saludar explicar alistar preparar organizar revisar verificar elaborar digitar archivar instalar reparar limpiar cocinar programar publicar aplicar entrevistar negociar coordinar supervisar capacitar atender vender recibir emitir visitar conciliar causar liquidar manejar administrar desarrollar implementar ejecutar gestionar realizar documentar escalar resolver reportar redactar escribir crear editar facturar cobrar recaudar surtir repartir entregar conducir operar cortar soldar pintar coser diseñar planear planificar tomar llevar usar utilizar mantener hacer dictar enseñar acompañar apoyar registrar controlar analizar presentar filtrar seleccionar reclutar contactar llamar responder contestar cotizar comprar despachar descargar cargar automatizar probar integrar configurar desplegar migrar optimizar construir reducir producir medir pesar empacar clasificar inspeccionar lavar desinfectar tramitar radicar auditar evaluar orientar asesorar abrir cerrar cuadrar contar ayudar colaborar participar armar anotar mirar mandar buscar pasar sacar pagar ofrecer dirigir marcar ordenar separar trasladar pegar enchapar calificar explicar reforzar informar avisar actualizar confirmar agendar alquilar cambiar comparar completar comunicar corregir costear decorar ensamblar etiquetar firmar guardar hablar investigar levantar montar notificar pactar parquear pesar picar plantar procesar promocionar rotar trapear tratar validar vigilar".split(" ").map(bare));
 export const isVerb = (word: string) => {
   const w = bare(word);
   return Boolean(fromPresent(w)) || [`${w.slice(0, -1)}ar`, `${w.slice(0, -1)}er`, `${w.slice(0, -1)}ir`].some((v) => VERBS.has(v));
@@ -163,15 +178,25 @@ const IRREGULAR: Record<string, string> = { reducí: "reduje", conducí: "conduj
 /** Faltas de conjugación que dejan los modelos: «automatizé», «reducí», «cargé». */
 export function spell(text: string): string {
   return text.normalize("NFC")
-    .replace(/(\p{L})zé(?!\p{L})/gu, "$1cé").replace(/(\p{L})gé(?!\p{L})/gu, "$1gué")
+    .replace(/(?<!\p{L})panet(e|é|o|ar|ando)(?!\p{L})/gu, (_, end: string) => `pañet${end === "e" ? "é" : end}`).replace(/(\p{L})zé(?!\p{L})/gu, "$1cé").replace(/(\p{L})gé(?!\p{L})/gu, "$1gué")
     .replace(/\p{L}+cí(?!\p{L})|\p{L}+ní(?!\p{L})/giu, (w) => {
       const right = IRREGULAR[w.toLowerCase()];
       return !right ? w : /^\p{Lu}/u.test(w) ? right[0].toUpperCase() + right.slice(1) : right;
     });
 }
 
+/** Frases que en primera persona suenan mal con la regla general. */
+function fixedPhrase(text: string, current: boolean): string | null {
+  if (/^entrega de turnos?\b/i.test(text)) return `${current ? "Hago" : "Hice"} la e${text.slice(1)}`;
+  // «Cero accidentes en 8 años» se dice «8 años sin accidentes».
+  const clean = /^cero accidentes en (\d+) años\.?$/i.exec(text)?.[1];
+  return clean ? `${current ? "Llevo" : "Completé"} ${clean} años sin accidentes` : null;
+}
+
 /** «Recibir la mercancía y revisar» → «Recibí la mercancía y revisé»; «Aseo del punto» → «Hice aseo del punto». */
 export function firstPerson(text: string, current: boolean): string {
+  const fixed = fixedPhrase(text.trim(), current);
+  if (fixed) return fixed;
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   if (usedTo(first)) {
     const told = text.replace(/(^|,\s+(?:y |e )?| y | e )((?:l[oae]s? |les? |me |se l[oae]s? )?)(\p{L}+(?:aba|ía))(?=\s|$|,|\.)/gu, (all, by: string, who: string, verb: string) => {
@@ -231,7 +256,21 @@ export function plainVerbs(text: string): string {
 const ENGLISH_PAST: Record<string, string> = { run: "ran", keep: "kept", build: "built", write: "wrote", lead: "led", teach: "taught", make: "made", take: "took", sell: "sold", hold: "held", send: "sent", give: "gave", drive: "drove", grow: "grew", meet: "met", pay: "paid", set: "set", cut: "cut", do: "did", find: "found", speak: "spoke", bring: "brought", win: "won", oversee: "oversaw", buy: "bought", get: "got", plan: "planned", ship: "shipped", tag: "tagged", refer: "referred", handle: "handled" };
 const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hold|send|give|drive|grow|meet|pay|set|cut|do|find|speak|bring|win|oversee|buy|get|plan|ship|tag|refer|handle|answer|book|check|clean|close|coordinate|cover|create|deliver|design|develop|draft|edit|file|fix|help|maintain|move|organize|own|post|prepare|process|publish|reconcile|record|reply|report|resolve|review|schedule|serve|support|test|track|train|translate|update|use|work)(?= )/i;
 /** El primer verbo en presente, en pasado. Solo verbos conocidos: lo demás queda igual. */
+const past = (w: string) => ENGLISH_PAST[w] ?? (/e$/.test(w) ? `${w}d` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ied` : `${w}ed`);
 export function englishPast(text: string): string {
-  const past = (w: string) => ENGLISH_PAST[w] ?? (/e$/.test(w) ? `${w}d` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ied` : `${w}ed`);
   return text.replace(ENGLISH_NOW, (w) => upper(past(w.toLowerCase()))).replace(/( and )(\p{Ll}+)(?= )/gu, (all, by: string, w: string) => (ENGLISH_NOW.test(`${w} `) && !/^(?:report|review|support|design|plan|test|record|update|post|book|file|process|work|cover|use|track|train|lead|cut|set)$/.test(w) ? `${by}${past(w)}` : all));
+}
+
+/** «Conducted calls» en un trabajo que sigue y cuya línea está en presente: vuelve al presente. */
+export function englishNow(text: string, line: string): string {
+  const verb = /^\p{L}+/u.exec(text)?.[0].toLowerCase() ?? "";
+  // «Presented monthly findings» en el trabajo de hoy sigue siendo «Presented», no «Present».
+  if (verb.length > 2 && past(verb) === /^[^\p{L}]*(\p{L}+)/u.exec(line)?.[1].toLowerCase()) {
+    // «Fixed bugs and attended meetings»: los demás verbos van con el primero.
+    return upper(past(verb)) + text.slice(verb.length).replace(/(?<= and )\p{Ll}{3,}(?= )/gu, (w) => (new RegExp(`\\b${past(w)}\\b`, "i").test(line) ? past(w) : w));
+  }
+  if (!ENGLISH_NOW.test(line.trim())) return text;
+  const irregular = Object.keys(ENGLISH_PAST).find((v) => ENGLISH_PAST[v] === verb);
+  const bare = irregular ?? ["work", "conduct", "perform", "manage", "support", "answer", "deliver", "assist", "provide", "maintain", "refund", "train", "track", "process", "review", "use", "share", "handle", "resolve", "report", "create"].find((v) => (/e$/.test(v) ? `${v}d` : `${v}ed`) === verb);
+  return bare && bare !== verb ? upper(bare) + text.slice(verb.length) : text;
 }

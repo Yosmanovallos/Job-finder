@@ -32,7 +32,7 @@ export interface Vaulted {
   result?: Finished;
   template?: TemplateId;
   /** Versiones anteriores a cada cambio, para deshacer. */
-  past?: { cv: Finished["cv"]; trace: EditedTrace[] }[];
+  past?: (Pick<Finished, "cv" | "trace"> & Partial<Pick<Finished, "covered" | "near" | "missing" | "confirm">>)[];
   chat?: { from: "you" | "agent"; text: string }[];
 }
 

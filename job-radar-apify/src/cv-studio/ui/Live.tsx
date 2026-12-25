@@ -4,7 +4,7 @@ import type { Step } from "../service/runner.js";
 import { listen, type JobDraft, type RunState } from "./api.js";
 import { markTerms } from "./marks.js";
 import { Paper } from "./Paper.js";
-import { beatsOf, opening, pace, STEPS, type Beat, type Dock, type Scene } from "./scene.js";
+import { beatsOf, opening, pace, STEPS, waiting, type Beat, type Dock, type Scene } from "./scene.js";
 
 const settle = (steps: Step[]) => steps.flatMap((s) => beatsOf(s.e)).reduce((s, b) => b.apply(s), opening);
 
@@ -14,18 +14,29 @@ function useScene(run: RunState, on: { ready: () => void; gone: () => void }) {
   const [linked, setLinked] = useState(true);
   const handlers = useRef(on);
   handlers.current = on;
+  const shown = useRef(scene);
+  shown.current = scene;
   useEffect(() => {
     const line: Beat[] = [];
     let timer = 0;
     let finished = false;
     let live = true;
+    let idle = false;
+    let turn = 0;
     const next = () => {
       const beat = line.shift();
       if (!beat) {
         timer = 0;
-        if (finished) handlers.current.ready();
+        const wait = finished ? null : waiting(shown.current, turn);
+        idle = wait !== null;
+        if (wait) {
+          turn += 1;
+          setScene((s) => wait.apply(s));
+          timer = window.setTimeout(next, wait.ms);
+        } else if (finished) handlers.current.ready();
         return;
       }
+      idle = false;
       // Con la pestaña oculta no hay a quién mostrarle: se pone al día.
       const speed = document.hidden ? 0 : pace([beat, ...line], finished);
       setScene((s) => beat.apply(s));
@@ -36,6 +47,12 @@ function useScene(run: RunState, on: { ready: () => void; gone: () => void }) {
         if (!live) return;
         line.push(...beatsOf(s.e));
         if (s.e.type === "done") finished = true;
+        // Una noticia de verdad no espera a que termine el relleno.
+        if (idle) {
+          window.clearTimeout(timer);
+          idle = false;
+          timer = 0;
+        }
         if (!timer) next();
       },
       restart: () => {
@@ -45,6 +62,8 @@ function useScene(run: RunState, on: { ready: () => void; gone: () => void }) {
       link: setLinked,
       gone: () => handlers.current.gone()
     });
+    // Al recargar a mitad de la comparación también se ve movimiento.
+    if (!timer) next();
     return () => {
       live = false;
       stop();
@@ -102,7 +121,7 @@ function DockCard({ dock, scene, seconds, linked }: { dock: Dock; scene: Scene; 
       <div className="mt-2.5 min-h-[104px]" key={dock.title + (dock.quote ?? "")}>
         <div className="cvs-dock-line flex items-start gap-3">
           <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full ${dock.tone === "stop" ? "cvs-stamp bg-destructive text-white" : dock.tone === "done" ? "bg-primary text-white" : "bg-accent text-accent-foreground"}`}><Icon size={16} strokeWidth={2.5} aria-hidden="true" /></span>
-          <p className="font-heading text-[19px] font-bold leading-tight" aria-live="polite">{dock.title}</p>
+          <p className="font-heading text-[19px] font-bold leading-tight" aria-live={dock.filler ? "off" : "polite"}>{dock.title}</p>
         </div>
         {dock.quote && (
           <div className="cvs-dock-line mt-2 border-l-[3px] border-accent pl-3 lg:ml-10" style={{ animationDelay: "90ms" }}>
@@ -116,7 +135,7 @@ function DockCard({ dock, scene, seconds, linked }: { dock: Dock; scene: Scene; 
   );
 }
 
-const STATE = { new: "por revisar", yes: "lo tienes", near: "lo tienes en parte", no: "no está en tu CV", ask: "confírmalo tú" };
+const STATE = { new: "por revisar", yes: "está en tu CV", near: "hay algo cercano", no: "no está en tu CV", ask: "confírmalo tú" };
 export function Needs({ needs }: { needs: Scene["needs"] }) {
   const rail = useRef<HTMLUListElement>(null);
   const last = needs.filter((n) => n.state !== "new").length;
@@ -130,8 +149,8 @@ export function Needs({ needs }: { needs: Scene["needs"] }) {
   return (
     <ul ref={rail} tabIndex={0} aria-label="Lo que pide la vacante" className="cvs-rail relative flex gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible lg:px-0">
       {needs.map((n, i) => (
-        <li key={n.term} data-state={n.state} data-last={n === order[order.length - 1] || undefined} style={{ animationDelay: `${i * 55}ms` }} className={`cvs-need flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-semibold ${n.state === "yes" || n.state === "near" ? "cvs-pop" : ""}`}>
-          {n.state === "yes" && <Check size={13} strokeWidth={3} aria-hidden="true" />}
+        <li key={n.term} data-state={n.state} data-last={n === order[order.length - 1] || undefined} style={{ animationDelay: `${i * 55}ms` }} className={`cvs-need flex shrink-0 items-center lg:max-w-full lg:shrink gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-semibold ${n.state === "yes" || n.state === "near" ? "cvs-pop" : ""}`}>
+          {n.state === "yes" && <Check size={13} strokeWidth={3} className="shrink-0" aria-hidden="true" />}
           <span className="inline-block first-letter:uppercase">{n.term}</span>
           <span className="sr-only">: {STATE[n.state]}</span>
         </li>

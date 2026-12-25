@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ClipboardPaste, ExternalLink, FileText, Link2, Loader2, Upload } from "lucide-react";
 import { api, ApiError, type Home, type JobDraft } from "./api.js";
 import { Demo } from "./Demo.js";
-import { field, Notice, primary, quiet } from "./Sheet.js";
+import { field, Notice, primary, quiet, secondary } from "./Sheet.js";
 
 export interface Draft {
   job: JobDraft | null;
@@ -105,8 +105,9 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
     } catch (e) {
       if (mine !== fileTurn.current) return;
       setArmed(false);
-      setFile({ at: "empty" });
-      setSay({ where: "cv", text: (e as ApiError).message });
+      // La salida queda abierta: pegar el texto, o subir otro archivo.
+      setFile({ at: "paste" });
+      setSay({ where: "cv", text: `${(e as ApiError).message} El archivo era «${f.name}».` });
     } finally {
       if (picker.current) picker.current.value = "";
     }
@@ -218,8 +219,8 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
             <Tile done={false} icon={Loader2} title="Leo tu CV" detail={file.name ?? ""} action="Cancelar" onAction={() => { fileTurn.current++; setArmed(false); setFile({ at: "empty" }); }} />
           ) : file.at === "paste" ? (
             <div className="cvs-in">
-              <textarea ref={cvBox} autoFocus aria-labelledby="cvs-cv" value={cvText} onChange={(e) => { setCvText(e.target.value); setSay(null); }} rows={7} placeholder="Pega aquí todo tu CV" className={field} />
-              <button type="button" className={quiet} onClick={() => { setFile({ at: "empty" }); setSay(null); }}>Subir un archivo</button>
+              <textarea ref={cvBox} autoFocus aria-labelledby="cvs-cv" value={cvText} onChange={(e) => { setCvText(e.target.value); setSay(null); }} rows={7} placeholder="O pega aquí todo tu CV" className={field} />
+              <button type="button" className={`${secondary} mt-2 w-full`} onClick={() => { setSay(null); picker.current?.click(); }}><Upload size={18} aria-hidden="true" />Subir otro archivo</button>
             </div>
           ) : (
             <div>

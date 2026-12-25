@@ -58,6 +58,8 @@ export function sameWord(a: string, b: string): boolean {
   // «roté» y «rotar», «ayudé» y «ayudante»: conjugaciones de un verbo corto.
   if (short.length >= 4 && short.length <= 6 && VERB.test(long) && /[aeo]$/.test(short) && long.startsWith(short.slice(0, -1)) && long.length - short.length <= 4) return true;
   if (/\d/.test(a + b)) return false;
+  // «Director» no es «rector» con dos letras de más.
+  if (long.length - short.length === 2 && long.endsWith(short)) return false;
   return long.length >= 8 ? distance(a, b) <= 2 : long.length >= 6 && distance(a, b) <= 1;
 }
 

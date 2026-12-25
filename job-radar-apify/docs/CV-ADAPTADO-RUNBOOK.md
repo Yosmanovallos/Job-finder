@@ -15,6 +15,14 @@ del resto del sitio cambia.
 4. `src/cv-studio/service/` guarda el avance cifrado y lo cuenta en vivo.
 5. `src/cv-studio/document/` dibuja las seis plantillas en pantalla, PDF y Word.
 
+### Qué portales se leen
+
+Medido el 24 de diciembre de 2026, con una sola visita por vacante: Elempleo 12
+de 12, Magneto 12 de 12 y páginas de empresas 12 de 13. Computrabajo rechaza la
+lectura (0 de 12) y LinkedIn no se lee: para esas dos se busca la vacante en
+nuestra base y, si no está, la página pide pegar el texto y lo explica. No se
+intenta saltar ningún bloqueo. Para repetirlo: `scripts/cv-quality/links.ts`.
+
 ## Encenderlo (lo hace el dueño, en este orden)
 
 1. Revisar y unir el PR. Unirlo no enciende nada.
@@ -28,6 +36,7 @@ del resto del sitio cambia.
 | `CV_STUDIO_ENABLED` | `true` para encender |
 | `CV_STUDIO_SECRET` | 32 caracteres o más, al azar. Si cambia, los CV guardados dejan de abrirse |
 | `CV_AI_API_KEY`, `CV_AI_WORKSPACE_ID` | Llave de Qwen, región de EE. UU. |
+| `CV_MODEL_WRITER`, `CV_MODEL_JUDGE`, `CV_MODEL_SECOND` | Solo para cambiar de modelo. Sin definir, se usan los que se midieron |
 | `CV_FREE_RUNS` | CV gratis por persona (1) |
 | `CV_FREE_PER_IP_DAY` | Gratis por conexión y día (8) |
 | `CV_DAILY_BUDGET_USD` | Tope diario de gasto en IA (1). Al llegar, se avisa y no se cobra |
@@ -71,4 +80,8 @@ Quitar `CV_STUDIO_ENABLED`. Para dejar de vender y seguir entregando, quitar
 - `npx tsx scripts/run-isolated-tests.ts cv-studio-http`: cupos, pagos de prueba,
   cifrado, borrado y reinicios, con una base desechable.
 - `scripts/cv-quality/`: medición con IA real, por un puente que abre el dueño con
-  tope de gasto.
+  tope de gasto. El puente también acepta Gemini, OpenAI y Anthropic si el dueño
+  tiene esas claves en su archivo, solo para comparar modelos con los mismos
+  casos: el producto sigue con Qwen. Cambiarlo en el producto exige ganar esa
+  comparación, sumar el proveedor a `src/cv-studio/service/ai.ts` y al aviso de
+  privacidad, y no usar una cuenta gratuita que entrene con los datos.

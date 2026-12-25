@@ -27,7 +27,7 @@ function JobBlock({ job, index, scene }: { job: PaperJob; index: number; scene: 
   const left = job.state === "done" ? [] : job.lines.filter((l) => !used.has(l.id) && (!job.uses || job.uses.includes(l.id)));
   const started = job.bullets.length > 0 || job.state === "done";
   return (
-    <section className={`mt-5 ${job.state === "writing" ? "cvs-writing" : ""}`} data-job={index} aria-label={job.role || job.company}>
+    <section className={`mt-5 ${job.state === "writing" ? "cvs-writing" : ""}`} data-job={index} aria-label={[job.role, job.company].filter(Boolean).join(", ")}>
       {started && (
         <div className="cvs-in mb-1.5">
           <h3 className="text-[17px] font-bold leading-tight">{job.role || job.company}</h3>
@@ -55,7 +55,6 @@ export function Paper({ scene, reading }: { scene: Scene; reading: boolean }) {
     if (box.current) box.current.style.setProperty("--cvs-tall", `${Math.min(box.current.offsetHeight, window.innerHeight * 0.7) - 90}px`);
   }, [reading]);
   const profile = scene.sentences.length > 0 || Boolean(scene.headline);
-  const about = new Set(scene.sentences.flatMap((s) => s.from.map((f) => f.line)));
   return (
     <div ref={box} className="cvs-paper ink-card cvs-in overflow-hidden rounded-md px-5 py-6 sm:px-10 sm:py-10">
       {reading && <div className="cvs-sweep" aria-hidden="true" />}
@@ -66,7 +65,7 @@ export function Paper({ scene, reading }: { scene: Scene; reading: boolean }) {
           <p className="mt-3 text-[15px] leading-snug">{scene.sentences.map((s, i) => <span key={s.id}><Written t={s} fresh={scene.fresh === "headline"} caret={scene.fresh === "headline" && i === scene.sentences.length - 1} />{/[.!?]$/.test(s.text) ? " " : ". "}</span>)}</p>
         </div>
       )}
-      <div className="mt-2">{scene.top.filter((l) => !(profile && about.has(l.id))).map((l) => <Raw key={l.id} l={l} on={scene.line === l.id} />)}</div>
+      <div className="mt-2">{(profile ? [] : scene.top.filter((l) => !/:\s*$/.test(l.text))).map((l) => <Raw key={l.id} l={l} on={scene.line === l.id} />)}</div>
       {scene.jobs.map((j, i) => <JobBlock key={i} job={j} index={i} scene={scene} />)}
       {scene.rest.length > 0 && <div className="mt-5">{scene.rest.map((l) => <Raw key={l.id} l={l} on={scene.line === l.id} />)}</div>}
     </div>

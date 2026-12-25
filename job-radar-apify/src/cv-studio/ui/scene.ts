@@ -21,6 +21,8 @@ export interface Dock {
   title: string;
   quote?: string;
   note?: string;
+  /** Se repite mientras llega una noticia: no se lee en voz alta. */
+  filler?: boolean;
 }
 export interface Scene {
   /** 0 vacante, 1 tu CV, 2 comparar, 3 escribir, 4 revisar, 5 listo. */
@@ -58,6 +60,13 @@ const short = (text: string, max = 130) => (text.length > max ? `${text.slice(0,
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const setNeed = (s: Scene, term: string, state: NeedState) => s.needs.map((n) => (n.term === term ? { ...n, state } : n));
 
+/** Mientras se compara la vacante con el CV (lo más largo sin noticias), se ve qué punto se busca. */
+export function waiting(s: Scene, turn: number): Beat | null {
+  if (!s.name || !s.needs.length || s.phase > 2 || s.needs.some((n) => n.state !== "new")) return null;
+  const { term } = s.needs[turn % s.needs.length];
+  return { ms: 1700, apply: (now) => ({ ...now, phase: 2, dock: { tone: "find", title: `Busco en tu CV: ${short(term, 60)}`, filler: true } }) };
+}
+
 export function beatsOf(e: RunEvent): Beat[] {
   const one = (ms: number, apply: Beat["apply"]): Beat[] => [{ ms, apply }];
   switch (e.type) {
@@ -68,7 +77,7 @@ export function beatsOf(e: RunEvent): Beat[] {
     case "job":
       return one(1500, (s) => ({
         ...s, phase: 1, title: e.title, company: e.company, needs: e.needs.map((n) => ({ ...n, state: "new" as const })),
-        dock: { tone: "read", title: `La vacante pide ${plural(e.needs.length, "cosa", "cosas")}`, note: s.name ? undefined : "Ahora leo tu CV, línea por línea." }
+        dock: { tone: "read", title: "Ya sé qué pide la vacante", note: s.name ? undefined : "Ahora leo tu CV, línea por línea." }
       }));
     case "cv":
       return one(1500, (s) => {
@@ -85,13 +94,12 @@ export function beatsOf(e: RunEvent): Beat[] {
         };
       });
     case "match": {
-      const total = e.covered.length + e.near.length + e.missing.length;
       return [
         ...e.covered.slice(0, 7).map((c): Beat => ({
-          ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "yes"), line: c.line, dock: { tone: "find", title: `«${c.term}»: sí lo tienes`, quote: short(bare(c.quote)) } })
+          ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "yes"), line: c.line, dock: { tone: "find", title: `«${c.term}»: mira esta línea`, quote: short(bare(c.quote)) } })
         })),
         ...e.near.slice(0, 2).map((c): Beat => ({
-          ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "near"), line: null, dock: { tone: "find", title: `«${c.term}»: lo tienes en parte`, quote: c.note ? undefined : short(bare(c.quote)), note: c.note }  })
+          ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "near"), line: null, dock: { tone: "find", title: `«${c.term}»: compáralo con esta línea`, quote: c.note ? undefined : short(bare(c.quote)), note: c.note }  })
         })),
         {
           ms: 1500,
@@ -102,7 +110,7 @@ export function beatsOf(e: RunEvent): Beat[] {
             return {
               ...s, phase: 3, line: null,
               needs: s.needs.map((n) => ({ ...n, state: yes.has(n.term) ? "yes" : near.has(n.term) ? "near" : no.has(n.term) ? "no" : "ask" })),
-              dock: { tone: "find", title: total ? `Tu CV respalda ${e.covered.length} de ${total}` : "Ya comparé tu CV con la vacante", note: e.fit === "no" ? "Esta vacante pide otra experiencia. Igual ordeno lo tuyo, sin inventar." : e.missing.length ? "Lo que no está en tu CV no lo voy a escribir." : "Ahora lo escribo con las palabras de la vacante." }
+              dock: { tone: "find", title: "Ya comparé tu CV con la vacante", note: e.fit === "no" ? "Esta vacante pide otra experiencia. Igual ordeno lo tuyo, sin inventar." : e.missing.length ? "Lo que no está en tu CV no lo voy a escribir." : "Ahora lo escribo con las palabras de la vacante." }
             };
           }
         }

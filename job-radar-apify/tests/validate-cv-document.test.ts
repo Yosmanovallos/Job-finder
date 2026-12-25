@@ -6,7 +6,7 @@ import { docxOf } from "../src/cv-studio/document/docx.js";
 import { fitted } from "../src/cv-studio/document/layout.js";
 import { pdfOf } from "../src/cv-studio/document/pdf.js";
 import { sheetFor, suggestTemplate, TEMPLATES } from "../src/cv-studio/document/templates.js";
-import { beatsOf, opening, pace, type Scene } from "../src/cv-studio/ui/scene.js";
+import { beatsOf, opening, pace, waiting, type Scene } from "../src/cv-studio/ui/scene.js";
 import { markTerms } from "../src/cv-studio/ui/marks.js";
 import { adjustCv, canEdit, setText, type EditableCv } from "../src/cv-tailor/edit.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
@@ -22,14 +22,13 @@ const jobs = (n: number, lines: number) => Array.from({ length: n }, (_, i) => (
 const cvOf = (n: number, lines: number): TailoredCv => ({
   lang: "es", name: "Ñusta Muñoz Güiza", contact: ["Ibagué", "300 000 00 00", "nusta.munoz@ejemplo.test"], headline: "Técnica de mantenimiento | Neumática, PLC",
   summary: "Técnica con experiencia en plantas de alimentos. Reparé equipos K0x0 y K0x1 en turnos de noche.",
-  strengths: [{ text: "Neumática y soldadura", where: "Empresa 0 & Cía <Sur>" }],
   experience: jobs(n, lines),
   education: [{ name: "Tecnología en electromecánica", place: "SENA", date: "2009" }], credentials: [{ name: "Trabajo en alturas avanzado", place: "SENA", date: "2023" }],
   skills: ["Neumática", "PLC Siemens S7-1200", "Soldadura MIG"], languages: ["Inglés B1"], extra: ["Moto propia"]
 });
 const squash = (t: string) => t.normalize("NFC").replace(/[\s\u00ad]+/g, "");
 const piecesOf = (cv: TailoredCv) => [
-  cv.name, ...cv.contact, cv.summary, ...(cv.strengths ?? []).map((x) => `${x.text}: ${x.where}`), ...cv.experience.flatMap((j) => [j.role, j.company, j.dates, ...j.bullets]),
+  cv.name, ...cv.contact, cv.summary, ...cv.experience.flatMap((j) => [j.role, j.company, j.dates, ...j.bullets]),
   ...cv.education.flatMap((e) => [e.name, e.place]), ...cv.credentials.map((c) => c.name), ...cv.skills, ...cv.languages, ...(cv.extra ?? [])
 ];
 
@@ -74,9 +73,6 @@ test("editar a mano cambia solo esa pieza y borrar no mueve las demás", () => {
   const before = doc();
   const gone = setText(before, "b0.0", "")!;
   assert.deepEqual(gone.cv.experience[0].bullets, ["", "Alisté 80 pedidos diarios"]);
-  const key = { cv: before.cv, trace: [...before.trace, { id: "q0", text: "Neumática y soldadura: Empresa 0", from: [], terms: [], how: "adapted" as const }] };
-  assert.deepEqual(setText(key, "q0", "Soldadura: Empresa 0")!.cv.strengths, [{ text: "Soldadura", where: "Empresa 0" }]);
-  assert.ok(!JSON.stringify(sheetFor(setText(key, "q0", "")!.cv, "clasica")).includes("Experiencia clave"));
   assert.equal(gone.trace[1].id, "b0.1");
   const mine = setText(gone, "b0.1", "  Alisté 90\npedidos ")!;
   assert.equal(mine.cv.experience[0].bullets[1], "Alisté 90 pedidos");
@@ -128,4 +124,12 @@ test("resaltar un término no cambia ni una letra", () => {
   const marks = markTerms(text, ["verificacion", "verificación de mercancía"]);
   assert.equal(marks.map((m) => m.t).join(""), text);
   assert.deepEqual(marks.filter((m) => m.term).map((m) => m.t), ["Verificación de mercancía", "verificación"]);
+});
+
+test("mientras se compara, la pantalla dice qué punto busca, y calla cuando ya hay respuesta", () => {
+  const needs = [{ term: "RETHUS", must: true, state: "new" as const }, { term: "Curaciones", must: true, state: "new" as const }];
+  assert.equal(waiting(opening, 0), null);
+  const ready: Scene = { ...opening, name: "Ana Prueba", needs };
+  assert.deepEqual([0, 1, 2].map((n) => waiting(ready, n)!.apply(ready).dock.title), ["Busco en tu CV: RETHUS", "Busco en tu CV: Curaciones", "Busco en tu CV: RETHUS"]);
+  assert.equal(waiting({ ...ready, needs: [{ ...needs[0], state: "yes" }, needs[1]] }, 0), null);
 });

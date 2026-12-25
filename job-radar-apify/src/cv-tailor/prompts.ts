@@ -40,15 +40,15 @@ export function requirementsPrompt(job: { title: string; text: string }, lang: L
   // Sin decirlo, el modelo traducía los requisitos de una vacante en inglés y se perdían.
   const own = lang === "en" ? "La vacante está en INGLÉS: cada \"term\" va en inglés, con sus palabras («onboarding», «strong SQL» → «SQL», «handle escalations» → «escalations», «lead product training» → «product training»). Nunca lo traduzcas." : "Cada \"term\" va en el idioma en que la vacante lo escribe: no traduzcas ninguno.";
   return {
-    id: "cv_requirements", version: 4, maxInputTokens: 6000, maxOutputTokens: 1900, schema: requirementsSchema,
+    id: "cv_requirements", version: 5, maxInputTokens: 6000, maxOutputTokens: 1900, schema: requirementsSchema,
     system: `Eres reclutador en Colombia y Venezuela. ${DATA_RULE}
 
 Lee la vacante y saca lo que pide de verdad.
 "title": el cargo, limpio, sin ciudad, códigos ni salario. "company": la empresa, o vacío.
-"requirements": de 6 a 16, de lo más a lo menos importante. Sin beneficios, salario ni frases de la empresa. Cada uno:
+"requirements": de 6 a 18. Primero lo que esta persona haría en el cargo: lo que nombra el título («Analista de Cuentas por Cobrar» → «cuentas por cobrar») y cada función principal, una por una, aunque sean técnicas («construir agentes con LLM», «RAG», «evals» son tres). Después lo que piden saber, tener o haber hecho. No gastes lugares en repetir una función como conocimiento. Sin beneficios, salario ni frases de la empresa. Cada uno:
   "term": con las palabras de la vacante, en su idioma, como SUSTANTIVO de 1 a 5 palabras que se pueda poner en una lista de habilidades: «Crear tableros en Power BI» → «tableros en Power BI»; «Own our Instagram channel» → «Instagram»; «Liderar la brigada» → «brigada». Nada de verbos en infinitivo, artículos ni frases sobre la empresa («SaaS company», «portfolio of brands» no son habilidades). Si una frase pide varias cosas, sepáralas: «Excel, SAP y Siigo» son tres; «picking y packing de pedidos» son dos; «recepción y verificación de mercancía» puede quedar en uno. ${own}
   "ask": lo mismo que pide la vacante, completo y corto, como se lo dirías a la persona: con su nivel, sus años y sus alternativas («Excel avanzado», «Inglés B2 o superior», «2 años en compras», «React o Vue», «liderar la brigada de cocina»). Si son varias opciones y basta una, cada una va en su propio "term", pero todas con el MISMO "ask".
-  "kind": "tarea" (algo que se hace), "herramienta" (programa, máquina, equipo), "conocimiento" (tema, método, norma, sector), "estudio" (título), "licencia" (licencia, tarjeta, matrícula o certificado obligatorio), "idioma", "anos" (años de experiencia: en "term" di en qué, y en "years" el número mínimo), "condicion" (horario, viaje, ciudad, moto propia, disponibilidad) o "personal" (cualidades: liderazgo, actitud, orden).
+  "kind": "tarea" (algo que se hace), "herramienta" (programa, máquina, equipo), "conocimiento" (tema, método, norma, sector), "estudio" (título), "licencia" (licencia, tarjeta, matrícula o certificado obligatorio), "idioma", "anos" (años de experiencia: en "term" di en qué, y en "years" el número mínimo), "condicion" (horario, viaje, moto propia, disponibilidad; y si el trabajo es presencial o híbrido en una ciudad, «trabajar en Bucaramanga») o "personal" (cualidades: liderazgo, actitud, orden).
   "must": true si es obligatorio.
 Si pide años y un tema («3 años en ventas B2B»), usa kind "anos" con "term":"ventas B2B", "years":3 y "ask":"3 años en ventas B2B".
 No dejes por fuera ningún requisito con nivel, años, título, licencia o idioma.
@@ -96,9 +96,10 @@ JSON: {"lines":[{"id":1,"text":""}]}`,
   };
 }
 
-export function matchPrompt(needs: JobNeeds, lines: SourceLine[], jobs: string): Prompt<typeof matchSchema> {
+/** "only": los requisitos de esta parte; conservan su número. */
+export function matchPrompt(needs: JobNeeds, lines: SourceLine[], jobs: string, only?: number[]): Prompt<typeof matchSchema> {
   return {
-    id: "cv_match", version: 2, maxInputTokens: 11000, maxOutputTokens: 2200, schema: matchSchema,
+    id: "cv_match", version: 3, maxInputTokens: 11000, maxOutputTokens: 2200, schema: matchSchema,
     system: `Eres reclutador y comparas un CV con lo que pide una vacante. ${DATA_RULE}
 
 Para cada requisito (r0, r1…) busca en TODO el CV, línea por línea, si la persona ya lo hizo, lo sabe o lo tiene, aunque lo diga con otras palabras o en otro idioma.
@@ -111,7 +112,7 @@ Un requisito de años está en "si" cuando hay trabajos en ese tema: cita la lí
 "trade": "mismo" si ya trabajó en este oficio; "cercano" si parte de su experiencia sirve de verdad; "otro" si es otro oficio y casi nada le sirve. Sé honesto.
 
 JSON: {"trade":"mismo","matches":[{"id":"r0","status":"si","src":[1],"quote":""}]}`,
-    user: `${fence("REQUISITOS", needs.requirements.map((r, i) => `r${i} (${r.kind}): ${r.term}${r.years ? ` — ${r.years} años` : ""}`).join("\n"))}\n\n${fence("TRABAJOS", jobs || "sin trabajos")}\n\n${fence("CV", numbered(lines))}`
+    user: `${fence("REQUISITOS", needs.requirements.flatMap((r, i) => (only && !only.includes(i) ? [] : [`r${i} (${r.kind}): ${r.term}${r.years ? ` — ${r.years} años` : ""}`])).join("\n"))}\n\n${fence("TRABAJOS", jobs || "sin trabajos")}\n\n${fence("CV", numbered(lines))}`
   };
 }
 
@@ -200,14 +201,14 @@ export interface TermForJob {
 }
 
 const VOICE: Record<Lang, string> = {
-  es: "Empieza cada viñeta con un verbo en primera persona, sin «yo»: en pasado si ya terminó («Alisté», «Registré») y en presente si sigue en ese trabajo («Alisto», «Registro»). Lo que tiene un año pasado va en pasado.",
-  en: 'Start each bullet with a verb, no pronoun: past tense if the job ended ("Built", "Tracked"), present if it is current ("Build", "Track"). Anything dated in a past year goes in past tense.'
+  es: "Empieza cada viñeta con un verbo en primera persona, sin «yo»: en pasado si ya terminó («Alisté», «Registré») y en presente si sigue en ese trabajo («Alisto», «Registro»). Lo que tiene un año pasado va en pasado. Si el trabajo ya terminó, TODOS los verbos de la frase van en pasado: «y el dueño las aprobaba», «a los que iban perdiendo».",
+  en: 'Start each bullet with a verb, no pronoun: past tense if the job ended ("Built", "Tracked"), present if it is current ("Build", "Track"). Anything dated in a past year goes in past tense. If the job ended, EVERY verb is past: "when they clashed", "when a task was done".'
 };
 
 export function bulletsPrompt(input: { header: string; current: boolean; lines: SourceLine[]; terms: TermForJob[]; max: number; lang: Lang }): Prompt<typeof bulletsSchema> {
   const { header, current, lines, terms, max, lang } = input;
   return {
-    id: "cv_bullets", version: 3, maxInputTokens: 5000, maxOutputTokens: 1600, schema: bulletsSchema,
+    id: "cv_bullets", version: 4, maxInputTokens: 5000, maxOutputTokens: 1600, schema: bulletsSchema,
     system: `Eres redactor de hojas de vida. ${DATA_RULE}
 
 Escribes las viñetas de UN trabajo, en ${LANGUAGE[lang]}, solo con lo que dicen sus líneas.

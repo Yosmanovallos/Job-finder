@@ -21,7 +21,12 @@ export const PRICES: Record<string, { input: number; output: number }> = {
   "qwen3.8-flash": { input: 0.15, output: 0.47 },
   "qwen3.7-plus": { input: 0.4, output: 1.6 },
   "qwen3.8-max": { input: 2, output: 6 },
-  "qwen3.7-max": { input: 2.5, output: 7.5 }
+  "qwen3.7-max": { input: 2.5, output: 7.5 },
+  // Solo para comparar en la medición; precios oficiales leídos el 2026-12-25.
+  "gemini-2.5-flash-lite": { input: 0.1, output: 0.4 },
+  "gemini-3.1-flash-lite": { input: 0.25, output: 1.5 },
+  "gpt-6-luna": { input: 0.1, output: 0.5 },
+  "claude-haiku-5-5": { input: 0.1, output: 0.5 }
 };
 
 export const usd = (model: string, input: number, output: number) => (input * PRICES[model].input + output * PRICES[model].output) / 1e6;

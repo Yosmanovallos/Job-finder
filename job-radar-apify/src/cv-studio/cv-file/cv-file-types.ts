@@ -55,17 +55,17 @@ export interface CvFileText {
 export const CV_FILE_MESSAGES: Record<CvFileRejection, string> = {
   too_large: "El archivo pesa más de 5 MB. Sube uno más liviano o pega el texto.",
   unsupported_type: "Solo aceptamos PDF o Word (.docx). También puedes pegar el texto.",
-  encrypted: "El PDF tiene contraseña. Quítala o pega el texto de tu hoja de vida.",
+  encrypted: "El PDF tiene contraseña. Quítala o pega el texto de tu CV.",
   active_content: "El PDF trae contenido activo (JavaScript, acciones o adjuntos) y no lo abrimos. Exporta uno nuevo o pega el texto.",
   macros: "El Word trae macros y no lo abrimos. Guárdalo como .docx normal o pega el texto.",
   embedded_objects: "El Word trae objetos incrustados y no lo abrimos. Quítalos o pega el texto.",
-  external_relations: "El Word enlaza contenido externo y no lo abrimos. Pega el texto de tu hoja de vida.",
+  external_relations: "El Word enlaza contenido externo y no lo abrimos. Pega el texto de tu CV.",
   xml_entities: "El Word tiene una estructura no permitida. Guárdalo de nuevo o pega el texto.",
-  too_many_pages: "La hoja de vida tiene más de 4 páginas. Resúmela o pega el texto.",
-  zip_bomb: "El archivo está dañado o es demasiado grande al abrirlo. Pega el texto de tu hoja de vida.",
-  no_text: "No encontramos texto: parece un documento escaneado. Pega el texto de tu hoja de vida.",
-  malformed: "No pudimos leer el archivo. Pega el texto de tu hoja de vida.",
-  timeout: "El archivo tardó demasiado en leerse. Pega el texto de tu hoja de vida.",
+  too_many_pages: "Tu CV tiene más de 4 páginas. Resúmela o pega el texto.",
+  zip_bomb: "El archivo está dañado o es demasiado grande al abrirlo. Pega el texto de tu CV.",
+  no_text: "No encontramos texto: parece un documento escaneado. Pega el texto de tu CV.",
+  malformed: "No pudimos abrir el archivo: puede estar dañado. Prueba con otro PDF o Word, o pega el texto.",
+  timeout: "El archivo tardó demasiado en leerse. Pega el texto de tu CV.",
   busy: "Estamos leyendo otro archivo. Intenta de nuevo en unos segundos."
 };
 

@@ -9,5 +9,5 @@
 - [x] Lectura de los CV reservados por Claude
 - [ ] Lectura humana de los CV reservados
 - [x] Página privada
-- [ ] Cero datos sin respaldo en pares reservados (no se cumplió)
+- [ ] Cero datos sin respaldo en pares reservados (no se cumplió en los H01–H10; hay 30 pares nuevos sin abrir)
 - [ ] Decisión del dueño
