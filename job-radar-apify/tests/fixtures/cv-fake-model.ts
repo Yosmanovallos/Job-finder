@@ -37,6 +37,7 @@ const REPLIES: Record<string, unknown> = {
     ]
   },
   cv_term_check: { results: [{ id: "r0", ok: "si" }, { id: "r1", ok: "si" }, { id: "r3", ok: "cerca" }] },
+  cv_term_doubt: { results: [{ id: "r0", ok: "si" }, { id: "r1", ok: "si" }, { id: "r3", ok: "cerca" }] },
   cv_summary: { sentences: [{ text: "Alisté unos 80 pedidos diarios (picking) para despacho.", src: [6] }] },
   cv_verify: { words: [], bad: [] },
   cv_repair: { bullets: [] },

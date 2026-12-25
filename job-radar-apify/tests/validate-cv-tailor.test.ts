@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { claimIssues, movedNumbers, supportedDate } from "../src/cv-tailor/checks.js";
+import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
-import { newestFirst, oncePerLine, outranks, statedYears, tailorCv, type TailorEvent, type TailorOptions } from "../src/cv-tailor/pipeline.js";
+import { newestFirst, oncePerLine, outranks, reasonOf, statedYears, tailorCv, type TailorEvent, type TailorOptions } from "../src/cv-tailor/pipeline.js";
+import { checkClaim } from "../src/cv-tailor/evidence.js";
 import { firstPerson, pastYear, plainVerbs, spell } from "../src/cv-tailor/first-person.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
@@ -238,4 +239,41 @@ test("un CV contado en un párrafo se cita tarea por tarea", () => {
   const lines = readCv("Ana Ruiz\nayude a mi tia en su restaurante los fines de semana desde 2022 hasta 2024: tomaba los pedidos, llevaba los platos, cobraba y cuadraba la caja al final del dia. tambien contestaba los domicilios por whatsapp.").lines.map((l) => l.text);
   assert.equal(lines.length, 5);
   assert.equal(lines[2], "llevaba los platos");
+});
+
+test("nombrar algo no es tenerlo: negaciones y cosas por aprender", () => {
+  for (const line of ["No manejo SAP", "No he usado SAP", "Sin experiencia en SAP", "SAP: no", "Excel intermedio, no manejo Word ni SAP", "I don't know SAP", "Never used SAP"]) assert.equal(standing(line, "SAP"), "lacks", line);
+  for (const line of ["Aprendiendo SAP por mi cuenta", "Me gustaría trabajar con SAP"]) assert.equal(standing(line, "SAP"), "learning", line);
+  for (const line of ["Manejo SAP sin problema", "Reporté no conformidades en SAP", "No manejo Oracle pero sí SAP", "SAP (nivel básico)", "Tomo notas en SAP", "Cierre sin errores en SAP"]) assert.equal(standing(line, "SAP"), "has", line);
+});
+
+test("un CV que niega el término no lo muestra en ningún lado", async () => {
+  const { transport } = fakeModel();
+  const cv = pair("D01").cv + "\nNo manejo WMS";
+  const r = await tailorCv({ cv, job: pair("D01").job }, new ModelClient(transport, 1), { writer: "m", judge: "m" });
+  assert.ok(r.missing.some((m) => m.term === "WMS"));
+  assert.ok(!r.cv.skills.some((s) => /WMS/.test(s)));
+});
+
+test("un término que agrega un grupo o un mando, o que uno de los dos lectores duda, no se escribe", async () => {
+  assert.equal(outranks("brigada de cocina caliente", "Preparo platos calientes y mariscos"), true);
+  assert.equal(outranks("brigada de emergencia", "Fui parte de la brigada de emergencia"), false);
+  const { transport } = fakeModel({ cv_term_doubt: { results: [{ id: "r0", ok: "si" }, { id: "r1", ok: "cerca" }, { id: "r3", ok: "cerca" }] } });
+  const r = await run(transport);
+  assert.ok(r.near.some((n) => n.term === "Picking"));
+  assert.ok(!r.covered.some((c) => c.term === "Picking"));
+});
+
+test("dos hechos aparte no se vuelven uno con un gerundio", () => {
+  const lines = "Coordiné 34 personas en 3 turnos\nImplementé el WMS en 2021";
+  const codes = (text: string, src: number[]) => checkClaim({ id: "s0", text, src }, lines, [], lines).facts.map((f) => f.code);
+  assert.ok(codes("Coordiné 34 personas, implementando el WMS", [1, 2]).includes("joined"));
+  assert.ok(!codes("Coordiné 34 personas e implementé el WMS", [1, 2]).includes("joined"));
+});
+
+test("la explicación del encaje sale de lo comprobado", () => {
+  const t = (term: string, must = true) => ({ term, must, kind: "tarea" as const, src: [1], quote: "" });
+  const text = reasonOf({ fit: "partial", covered: [t("picking")], near: [t("inventarios cíclicos")], missing: [t("WMS")] }, "Auxiliar de bodega");
+  assert.equal(text, "Tu CV demuestra «picking». No vi pruebas de «WMS» y «inventarios cíclicos».");
+  assert.match(reasonOf({ fit: "no", covered: [], near: [], missing: [t("React")] }, "Contadora"), /^Vienes de «Contadora» y esta vacante pide «React»\.$/);
 });

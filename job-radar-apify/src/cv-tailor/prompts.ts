@@ -94,7 +94,7 @@ JSON: {"lines":[{"id":1,"text":""}]}`,
 
 export function matchPrompt(needs: JobNeeds, lines: SourceLine[], jobs: string): Prompt<typeof matchSchema> {
   return {
-    id: "cv_match", version: 1, maxInputTokens: 11000, maxOutputTokens: 2200, schema: matchSchema,
+    id: "cv_match", version: 2, maxInputTokens: 11000, maxOutputTokens: 2200, schema: matchSchema,
     system: `Eres reclutador y comparas un CV con lo que pide una vacante. ${DATA_RULE}
 
 Para cada requisito (r0, r1…) busca en TODO el CV, línea por línea, si la persona ya lo hizo, lo sabe o lo tiene, aunque lo diga con otras palabras o en otro idioma.
@@ -105,9 +105,8 @@ Para cada requisito (r0, r1…) busca en TODO el CV, línea por línea, si la pe
 "src": líneas que lo prueban. "quote": las palabras EXACTAS del CV que mejor lo prueban, copiadas sin cambiar nada, de una sola línea (máximo 20 palabras). Vacío si es "no".
 Un requisito de años está en "si" cuando hay trabajos en ese tema: cita la línea del cargo de cada uno; los años los calcula otro.
 "trade": "mismo" si ya trabajó en este oficio; "cercano" si parte de su experiencia sirve de verdad; "otro" si es otro oficio y casi nada le sirve. Sé honesto.
-"why": una frase en español, hablándole de tú a la persona, con lo que más pesa a favor o en contra. Sin adornos.
 
-JSON: {"trade":"mismo","why":"","matches":[{"id":"r0","status":"si","src":[1],"quote":""}]}`,
+JSON: {"trade":"mismo","matches":[{"id":"r0","status":"si","src":[1],"quote":""}]}`,
     user: `${fence("REQUISITOS", needs.requirements.map((r, i) => `r${i} (${r.kind}): ${r.term}${r.years ? ` — ${r.years} años` : ""}`).join("\n"))}\n\n${fence("TRABAJOS", jobs || "sin trabajos")}\n\n${fence("CV", numbered(lines))}`
   };
 }
@@ -130,6 +129,25 @@ Si dudas entre dos, elige el menor.
 
 JSON: {"results":[{"id":"r0","ok":"si","why":""}]}`,
     user: fence("CASOS", pairs.map((p) => `${p.id}\n  PRUEBA: ${p.quote}\n  LÍNEA: ${p.line}\n  TÉRMINO: ${p.term}`).join("\n"))
+  };
+}
+
+/** La misma pregunta al revés: ¿qué creería de más quien lea el término? */
+export function termDoubtPrompt(pairs: { id: string; term: string; line: string }[]): Prompt<typeof termCheckSchema> {
+  return {
+    id: "cv_term_doubt", version: 1, maxInputTokens: 5000, maxOutputTokens: 1500, think: 250, schema: termCheckSchema,
+    system: `Eres un entrevistador que ha visto muchas hojas de vida exageradas. ${DATA_RULE}
+
+En cada caso la persona hizo SOLO lo que dice la LÍNEA, y quiere escribir el TÉRMINO en su hoja de vida. Imagina qué creería quien lea el TÉRMINO y compáralo con lo que de verdad hizo.
+"ok":
+  "si": el término no agrega nada. Es el nombre de esa misma tarea o algo más general.
+  "cerca": agrega o cambia algo: mando, un equipo o área, otro sector, otra herramienta, un método, una frecuencia, un nivel, o una parte que la línea no cuenta.
+  "no": habla de otra cosa.
+"why": lo que el término agrega, en máximo 10 palabras; vacío si no agrega nada.
+Ejemplos: «sacar los pedidos con la lista» → «picking»: "si". «cocino los platos calientes» → «cocina caliente»: "si". «cocino los platos calientes» → «equipo de cocina»: "cerca". «escribí consultas SQL» → «bases de datos»: "si". «escribí consultas SQL» → «modelado de datos»: "cerca".
+
+JSON: {"results":[{"id":"r0","ok":"si","why":""}]}`,
+    user: fence("CASOS", pairs.map((p) => `${p.id}\n  LÍNEA: ${p.line}\n  TÉRMINO: ${p.term}`).join("\n"))
   };
 }
 

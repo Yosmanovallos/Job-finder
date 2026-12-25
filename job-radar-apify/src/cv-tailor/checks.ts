@@ -180,6 +180,26 @@ export function mentions(text: string, term: string): boolean {
   return stems.every((s) => words.some((w) => w.startsWith(s)));
 }
 
+const DENIED = /(?:\b(?:no|nunca|tampoco)\s+(?:(?:lo|la|los|las|me|he|se|tengo|tuve|cuento|muy|mucho|bien|con|todavia|aun)\s+)*(?:manej|se\b|tengo|conozc|conoci|trabaj|us|domin|hablo|cuento|poseo|he\b|aplic|aprend|experien|certific)|\bsin\s+(?:experiencia|conocimient|manejo|certific|licencia|curso|titulo|saber)|\b(?:do not|don't|dont|never|haven't|have not|no)\s+(?:have|use|used|know|work|worked|experience|knowledge|speak)|\bme falta|\bni\b)[^.;:]*$/;
+const LEARNING = /\b(?:aprendiendo|estoy estudiando|quiero aprender|quisiera aprender|me gustaria|me interesa|interes(?:ad[oa])? (?:en|por)|por aprender|learning|want to learn|interested in|currently studying)\b[^.;:]*$/;
+
+/** «No manejo SAP», «sin experiencia en ventas», «SAP: no», «aprendiendo SAP»: nombrarlo no es tenerlo. */
+export function standing(line: string, term: string): "has" | "learning" | "lacks" {
+  const t = norm(line);
+  const want = norm(term);
+  let at = t.indexOf(want);
+  if (at < 0) return DENIED.test(t) ? "lacks" : LEARNING.test(t) ? "learning" : "has";
+  let worst: "has" | "learning" | "lacks" = "lacks";
+  // Basta una mención que sí lo afirme («No manejo SAP B1, pero sí SAP R3»).
+  for (; at >= 0; at = t.indexOf(want, at + want.length)) {
+    const before = t.slice(0, at).split(/,?\s+(?:pero|but|aunque)\s+/).pop()!;
+    const lacks = DENIED.test(before) || /^\s*[:(–-]\s*(?:no|ningun[oa]?|nada|none|nulo)\b/.test(t.slice(at + want.length));
+    if (!lacks && !LEARNING.test(before)) return "has";
+    if (!lacks) worst = "learning";
+  }
+  return worst;
+}
+
 const MONTHS: Record<string, string[]> = {
   "01": ["ene", "jan"], "02": ["feb"], "03": ["mar"], "04": ["abr", "apr"], "05": ["may"], "06": ["jun"],
   "07": ["jul"], "08": ["ago", "aug"], "09": ["sep", "set"], "10": ["oct"], "11": ["nov"], "12": ["dic", "dec"]

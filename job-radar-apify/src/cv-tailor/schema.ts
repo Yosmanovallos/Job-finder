@@ -64,7 +64,6 @@ export const cleanSchema = z.object({ lines: list(z.object({ id: z.coerce.number
 
 export const matchSchema = z.object({
   trade: z.enum(["mismo", "cercano", "otro"]).catch("cercano"),
-  why: text(300),
   matches: list(z.object({ id: text(6), status: z.enum(["si", "cerca", "no"]).catch("no"), src, quote: text(240) }), 20)
 });
 export type Match = z.output<typeof matchSchema>;
