@@ -62,6 +62,7 @@ export function firstPerson(text: string, current: boolean): string {
     return upper(`${conjugate(verb, current)} ${contracted}${text.slice(after[0].length)}`);
   }
   if (noun === "atencion" && /^\p{L}+\s+(al?|a)\s/u.test(text)) return upper(`${current ? "atiendo" : "atendí"} ${text.slice(first.length).trimStart()}`);
+  if (noun === "entrega" && /^\p{L}+\s+(\d|antes|a tiempo)/u.test(text)) return `${current ? "Entrego" : "Entregué"}${text.slice(first.length)}`;
   if (HICE.test(bare(text))) return `${current ? "Hago" : "Hice"} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   return text;
 }

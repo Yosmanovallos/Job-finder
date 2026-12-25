@@ -123,10 +123,12 @@ const LEVELS: [RegExp, string, string][] = [[/nativ/, "nativo", "native"], [/bas
 /** Un idioma y su nivel solo si el CV los escribe juntos en alguna línea. */
 export function languageLabel<T extends { name: string; level: string }>(l: T, whole: string): T[] {
   const names = NAMES.find((x) => x.some((n) => norm(l.name).slice(0, 5) === n.slice(0, 5)));
-  const line = whole.split("\n").map(norm).find((t) => names?.some((n) => t.includes(n)));
-  if (!names || !line) return [];
   const own = norm(l.level);
   const code = /\b[abc][12]\b/.exec(own)?.[0];
+  // «Calls in Spanish and English» también nombra el idioma: manda la línea que trae el nivel.
+  const lines = whole.split("\n").map(norm).filter((t) => names?.some((n) => t.includes(n)));
+  const line = lines.find((t) => code && t.includes(code)) ?? lines.find((t) => LEVELS.some(([re]) => re.test(own) && re.test(t))) ?? lines[0];
+  if (!names || !line) return [];
   const near = line.slice(line.search(new RegExp(names.join("|"))));
   const words = LEVELS.filter(([re]) => re.test(own) && re.test(near)).map(([re]) => re.source);
   return [{ ...l, name: names[0], level: code && near.includes(code) ? code : words.join("+") }];

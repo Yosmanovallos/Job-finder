@@ -112,7 +112,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
 
   // 1. Leer. Tres lecturas que no dependen una de otra.
   const [needs, structure, clean] = await Promise.all([
-    client.complete(requirementsPrompt(job), options.writer, (d) => (d.requirements.length ? [] : ["requirements"])).then((n) => {
+    client.complete(requirementsPrompt(job, detectLanguage(job.text) ?? "es"), options.writer, (d) => (d.requirements.length ? [] : ["requirements"])).then((n) => {
       const settled = settleNeeds(n, job);
       emit({ type: "job", title: settled.title, company: settled.company, needs: settled.requirements.map((r) => ({ term: r.term, must: r.must })) });
       return settled;
@@ -370,6 +370,7 @@ function clumsy(text: string, lang: Lang): string {
   const raw = /^\p{L}+/u.exec(text)?.[0].toLowerCase() ?? "";
   const verb = /[éí]$/.test(raw) || /^(hice|puse|tuve|mantuve|estuve|obtuve|traje|di|fui|vi|supe|pude|conduje|reduje|produje|traduje|introduje|dije|propuse|dispuse|compuse|repuse|contuve|sostuve|soy|doy|voy|estoy|mantengo|hago|pongo)$/.test(raw) || (/[a-z]o$/.test(raw) && !/(miento|cio|rio|ado|ido|to|ajo|ipo)$/.test(raw)) || /^(atiendo|vendo|surto|remito|emito|visito|audito|edito|gestiono|tramito|inserto|ejecuto|oriento|presento|levanto|monto|pinto|corto|trabajo|redacto|facturo|completo|reparto|imparto|dicto|limito|solicito|recluto|contacto|capacito|ajusto|asisto|registro|administro|suministro)$/.test(raw);
   if (lang === "es" && !verb) return `Empieza con el verbo en primera persona, no con «${first}».`;
+  if (lang === "es" && /^(posicione|posiciono|destaque|destaco|ubique) en /.test(norm(text))) return "Le falta el «me». Di «Quedé en…» o «Estuve en…», según lo que dice la línea.";
   const long = contentWords(text).filter((w) => w.length > 5);
   const twice = long.find((w, i) => long.indexOf(w) !== i);
   if (twice) return `Repite «${twice}». Dilo una sola vez, como lo diría una persona.`;

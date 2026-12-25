@@ -124,8 +124,13 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
     if (words.length && !words.some((x) => said.includes(x))) add("fact", "purpose", `«${purpose[0].trim()}» agrega un propósito que las líneas citadas no dicen. Quítalo.`);
   }
   // «algo de JavaScript» no es «JavaScript»: el matiz de la persona se respeta.
-  for (const m of e.matchAll(/\b(?:algo de|un poco de|nociones (?:basicas )?de|some|a little|basic knowledge of) ([a-z0-9+#.]{2,})/g)) {
+  for (const m of e.matchAll(/\b(?:algo de|un poco de|nociones (?:basicas )?de|some|a little|basic knowledge of) ([a-z0-9+#.]*[a-z0-9+#])/g)) {
     if (t.includes(m[1]) && !/\b(algo|poco|nociones|basic\w*|some|little)\b/.test(t)) add("fact", "level", `El CV dice «${m[0]}». Conserva ese matiz.`);
+  }
+  // «Se redujeron las paradas» no dice quién lo logró: no pasa a «Reduje».
+  for (const m of e.matchAll(/(?<!\b(?:no|me) )\bse (reduj|logr|aument|disminuy|increment|mejor|ahorr|super|alcanz|baj|elev|recuper)[a-z]{1,5}\b/g)) {
+    const own = new RegExp(`(?<!\\bse )\\b${m[1].slice(0, 5)}[a-z]{0,3}[ei]\\b`).exec(t);
+    if (own) add("fact", "agency", `El CV dice «${m[0]}», sin decir que lo hizo la persona. Conserva «${m[0]}».`);
   }
   const fluff = FLUFF.exec(t);
   if (fluff) add("quality", "fluff", `«${fluff[0]}» es relleno. Cámbialo por un hecho o quítalo.`);

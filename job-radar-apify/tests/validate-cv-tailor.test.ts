@@ -4,7 +4,8 @@ import { claimIssues, movedNumbers, supportedDate } from "../src/cv-tailor/check
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
 import { oncePerLine, tailorCv, type TailorEvent, type TailorOptions } from "../src/cv-tailor/pipeline.js";
-import { fence } from "../src/cv-tailor/prompts.js";
+import { firstPerson } from "../src/cv-tailor/first-person.js";
+import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
 import { numbersIn } from "../src/cv-tailor/text.js";
 import { agree, fakeModel, fakeReply } from "./fixtures/cv-fake-model.js";
@@ -181,4 +182,22 @@ test("los exportadores escapan el texto y llevan todo el contenido", async () =>
   const docx = cvDocx(cv).toString("utf8");
   assert.match(docx, /A &amp; B &lt;script&gt;/);
   assert.match(docx, /Distribuciones El Roble Andino SAS/);
+});
+
+test("el matiz y el «se» de la persona no se pierden", () => {
+  assert.deepEqual(facts("Mantuve pantallas en JSP y JavaScript", "Mantuve pantallas en JSP y algo de JavaScript."), ["level"]);
+  assert.deepEqual(facts("Mantuve pantallas en JSP y algo de JavaScript", "Mantuve pantallas en JSP y algo de JavaScript."), []);
+  assert.deepEqual(facts("Reduje las paradas de 9 a 3 por mes", "Se redujeron las paradas de 9 a 3 por mes."), ["agency"]);
+  assert.deepEqual(facts("Realicé el inventario mensual", "Se realizó el inventario mensual"), []);
+});
+
+test("una línea que queda con las palabras de la persona habla en primera persona", () => {
+  assert.equal(firstPerson("Recibir la mercancía y revisar contra la factura", false), "Recibí la mercancía y revisé contra la factura");
+  assert.equal(firstPerson("Entrega 3 semanas antes de lo programado", false), "Entregué 3 semanas antes de lo programado");
+  assert.equal(firstPerson("Tablero eléctrico de 220 V", false), "Tablero eléctrico de 220 V");
+});
+
+test("una vacante en inglés se lee en inglés", () => {
+  assert.match(requirementsPrompt({ title: "Data Engineer", text: "x" }, "en").system, /está en INGLÉS/);
+  assert.doesNotMatch(requirementsPrompt({ title: "Bodega", text: "x" }, "es").system, /está en INGLÉS/);
 });

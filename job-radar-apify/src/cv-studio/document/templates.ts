@@ -39,9 +39,9 @@ function clasica(v: CvView, t: Text): Sheet {
   return {
     margin: { x: 54, top: 50, bottom: 48 }, body: "source-serif-4", head: "source-serif-4", word: { body: "Georgia", head: "Georgia" }, ink: "#161616",
     nodes: [
-      { tag: "H1", runs: [p(v.name, { bold: true })], size: 23, align: "center" },
+      { tag: "H1", runs: [p(v.name, { bold: true })], id: "name", size: 23, align: "center" },
       ...line(v.headline.text, 11.6, { align: "center", before: 3, id: "headline" }),
-      ...line(v.contact.join("  ·  "), 9.8, { align: "center", before: 4, color: soft }),
+      ...line(v.contact.join("  ·  "), 9.8, { id: "contact", align: "center", before: 4, color: soft }),
       ...section(h(t.summary), line(v.summary, 10.4, { id: "summary" })),
       ...section(h(t.experience), v.jobs.flatMap(job)),
       ...section(h(t.projects), v.projects.flatMap(job)),
@@ -67,9 +67,9 @@ function tiempo(v: CvView, t: Text): Sheet {
   return {
     margin: { x: 52, top: 46, bottom: 46 }, body: "inter", head: "space-grotesk", word: { body: "Calibri", head: "Calibri" }, ink: "#17201C",
     nodes: [
-      { tag: "H1", runs: [p(v.name, { bold: true, head: true })], size: 27 },
+      { tag: "H1", runs: [p(v.name, { bold: true, head: true })], id: "name", size: 27 },
       ...line(v.headline.text, 11.4, { color: green, before: 2, id: "headline" }),
-      ...line(v.contact.join("   "), 9.4, { before: 5, color: soft, after: 4 }),
+      ...line(v.contact.join("   "), 9.4, { id: "contact", before: 5, color: soft, after: 4 }),
       ...line(v.summary, 10.2, { before: 9, id: "summary" }),
       ...(v.jobs.length ? [h(t.experience), { rail: v.jobs.flatMap(job), color: green }] : []),
       ...(v.projects.length ? [h(t.projects), { rail: v.projects.flatMap(job), color: green }] : []),
@@ -96,9 +96,9 @@ function habilidades(v: CvView, t: Text): Sheet {
   return {
     margin: { x: 50, top: 48, bottom: 46 }, body: "archivo", head: "archivo", word: { body: "Arial", head: "Arial" }, ink: "#1B1B1A",
     nodes: [
-      { tag: "H1", runs: [p(v.name, { bold: true })], size: 25 },
+      { tag: "H1", runs: [p(v.name, { bold: true })], id: "name", size: 25 },
       ...line(v.headline.text, 11.6, { before: 2, id: "headline" }),
-      ...line(v.contact.join("  |  "), 9.5, { before: 4, color: soft, after: 9 }),
+      ...line(v.contact.join("  |  "), 9.5, { id: "contact", before: 4, color: soft, after: 9 }),
       ...row(t.summary, line(v.summary, 10.1, { id: "summary" })),
       ...row(t.skills, known),
       ...row(t.courses, courses(v, 10)),
@@ -130,9 +130,9 @@ function banda(v: CvView, t: Text): Sheet {
     margin: { x: 48, top: 40, bottom: 46 }, body: "inter", head: "archivo", word: { body: "Calibri", head: "Calibri" }, ink: "#1C242B",
     nodes: [
       { band: [
-        { tag: "H1", runs: [p(v.name, { bold: true, head: true, color: "#FFFFFF" })], size: 26 },
+        { tag: "H1", runs: [p(v.name, { bold: true, head: true, color: "#FFFFFF" })], id: "name", size: 26 },
         ...line(v.headline.text, 11.6, { color: "#FFFFFF", before: 3, id: "headline" }),
-        ...line(v.contact.join("   |   "), 9.4, { color: "#DCE6EE", before: 6 })
+        ...line(v.contact.join("   |   "), 9.4, { id: "contact", color: "#DCE6EE", before: 6 })
       ], fill: navy, pad: 26 },
       ...line(v.summary, 10.4, { before: 14, id: "summary" }),
       ...(card.length ? [{ ...card[0], before: 13 }, ...card.slice(1)] : []),
@@ -174,9 +174,9 @@ function logros(v: CvView, t: Text): Sheet {
   return {
     margin: { x: 56, top: 52, bottom: 48 }, body: "source-serif-4", head: "archivo", word: { body: "Cambria", head: "Arial" }, ink: "#1D1917",
     nodes: [
-      { tag: "H1", runs: [p(v.name, { bold: true, head: true })], size: 30 },
+      { tag: "H1", runs: [p(v.name, { bold: true, head: true })], id: "name", size: 30 },
       ...line(v.headline.text, 12, { before: 1, id: "headline" }),
-      ...line(v.contact.join("  /  "), 9.6, { before: 5, color: soft }),
+      ...line(v.contact.join("  /  "), 9.6, { id: "contact", before: 5, color: soft }),
       ...line(v.summary, 10.6, { before: 12, id: "summary" }),
       ...(best.length ? [h(t.highlights), { rail: best, color: red }] : []),
       ...section(h(t.experience), v.jobs.flatMap(job)),
@@ -207,9 +207,9 @@ function compacta(v: CvView, t: Text): Sheet {
   return {
     margin: { x: 44, top: 36, bottom: 34 }, body: "ibm-plex-sans-condensed", head: "ibm-plex-sans-condensed", word: { body: "Arial Narrow", head: "Arial Narrow" }, ink: "#111111",
     nodes: [
-      { tag: "H1", runs: [p(v.name, { bold: true })], size: 18 },
+      { tag: "H1", runs: [p(v.name, { bold: true })], id: "name", size: 18 },
       ...line(v.headline.text, 10.2, { id: "headline" }),
-      ...line(v.contact.join("  |  "), 9.2, { before: 1, color: soft }),
+      ...line(v.contact.join("  |  "), 9.2, { id: "contact", before: 1, color: soft }),
       ...section(h(t.summary), line(v.summary, 9.6, { id: "summary" })),
       ...section(h(t.experience), v.jobs.flatMap(job)),
       ...section(h(t.projects), v.projects.flatMap(job)),
