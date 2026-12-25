@@ -123,6 +123,13 @@ Se añadió otra pregunta: ¿lo preferiría un reclutador al original? Sí en 14
 palabras» significa que no entró ningún término nuevo de la vacante, y aun así 5 de esos 8 CV se leen mejor que el original.
 La respuesta es de Claude, que sabía cuál era el original: no reemplaza una comparación a ciegas.
 
+## Sexta tanda con IA real (2026-12-25, versión 60a4253, 25 CV que nadie había visto)
+
+Leídos completos. 20 encajaban: 4 claramente mejor, 4 algo mejor, 9 casi solo cambian las palabras y 3 con algún
+fallo, uno serio (B0197: el perfil dice «Cosí 139 uniformes en diciembre, junto, en Servicios Punta Cardón»).
+Frente al original, lo preferiría un reclutador en 14, da igual en 5 (B0200, B0204, B0207, B0209, B0211) y no en 1
+(B0197): igual que en la quinta tanda. Términos nuevos escritos: 15 de 32, antes 16 de 27.
+
 ## Qué no prueba
 
 - La simulación no dice nada de la calidad de un modelo real. Prueba el código.
