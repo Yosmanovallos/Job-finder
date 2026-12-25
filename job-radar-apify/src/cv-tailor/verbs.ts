@@ -21,7 +21,8 @@ const SAME = [
   "recib recep recib receiv", "instal mont arm install mount assembl", "seg sig segu track follow monitor", "diagnost diagnos", "carg cargu load", "descarg descargu unload",
   "public post", "filtr preselec seleccion screen", "entrevist interview", "encontr identific detect hall found find identif spot", "ejecut realiz hice hago aplic hizo run ran perform execut conduct",
   "concili cuadr reconcil", "caus caus", "liquid liquid", "visit recorr", "cumpl alcanc meet met", "lider dirig dirij direcc encabez lead led", "supervis supervis", "coordin coordinat",
-  "desplieg despleg desplieg deploy", "ajust optimiz tun adjust", "limpi un clean join", "resum sintetiz summar", "marc senal flag", "bana ban", "mezcl mix", "cubr cobert cover", "own manag handl run ran", "prepar cocin desayun almuerz comid"
+  "desplieg despleg desplieg deploy", "ajust optimiz tun adjust", "limpi un clean join", "resum sintetiz summar", "marc senal flag", "bana ban", "mezcl mix", "cubr cobert cover", "own manag handl run ran", "prepar cocin desayun almuerz comid",
+  "mand envi remit send sent", "ped pid solicit", "llen dilig", "junt reun recop", "avis inform report notific", "reemplaz cubr cubri", "llev transport", "propon propus ofrec", "digit registr ingres", "dict ensen", "pas entreg remit"
 ].map((c) => c.split(" "));
 
 /** Verbos que solo dicen que se trabajó en algo. */
@@ -57,6 +58,7 @@ export function lostActions(text: string, line: string): string[] {
   return [...now, ...line.normalize("NFC").split(/[.;:,•()]+|\s+(?:y|e|and)\s+/u).flatMap((part) => /^\s*(\p{L}{4,}(?:aba|ía|é|í))(?!\p{L})/iu.exec(part)?.[1] ?? []).filter((v) => !PLAIN.test(norm(v)) && !said.some((w) => same(norm(v), w)))];
 }
 
+const NOT_VERB = /^(?:el|la|los|las|un|una|unos|unas|en|entre|de|del|con|por|para|mi|mis|su|sus|casi|cada|le|les|me|se|the|a|an|my|in|on|at|for|with|some|about)$/;
 /** «Python scripts to classify…», «Notes search tool: …»: una cosa hecha, contada sin verbo. Decir que la hizo no agrega nada. */
 const MADE = /^[^a-z0-9]*(?:(?!(?:to|for|que|para|the|an?|our|el|la|los|las|mi) |[a-z]+(?:ed|ing) )[a-z0-9+#.]+ ){0,3}(?:scripts?|tool|app|bot|website|dashboards?|macros?|herramienta|aplicacion|buscador|pagina web|tableros?)\b(?! (?:de trabajo|support))/;
 const MAKE = /^(?:built|build|developed|develop|created|create|wrote|write|cre[eo]|desarroll[eo]|constru\w+|program[eo]|escrib\w+|hice)$/;
@@ -71,6 +73,8 @@ export function strangeVerb(text: string, lines: string): string | null {
   const joined = [...text.matchAll(/(?:,| y| e) (\p{L}{3,}[éí])(?![\p{L}])/gu)].map((m) => m[1]);
   for (const raw of [first, ...joined]) {
     const verb = norm(raw);
+    // «El recaudo subió…», «My score went…»: no empieza con un verbo, así que aquí no hay acción que comparar.
+    if (raw === first && NOT_VERB.test(verb)) continue;
     if (raw === first && MAKE.test(verb) && lines.split("\n").some((l) => MADE.test(norm(l)))) continue;
     if (!verb || PLAIN.test(verb) || source.some((w) => same(verb, w))) continue;
     return raw;

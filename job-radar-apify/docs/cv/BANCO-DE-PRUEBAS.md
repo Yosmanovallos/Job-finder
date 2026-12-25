@@ -1,0 +1,91 @@
+# Banco de pruebas del CV adaptado
+
+Sirve para responder tres preguntas con cientos o miles de casos: qué mentiras
+frena el motor, qué frases ciertas frena por error y qué pierde o mezcla.
+
+Todo es inventado. No se usa ningún CV de una persona real, tampoco los
+publicados como «anónimos».
+
+## Qué trae
+
+- 19 oficios (15 en español, 4 en inglés), con 6 hechos cada uno.
+- Por cada hecho, frases fieles y frases que mienten, con el tipo de mentira
+  anotado (`tests/fixtures/cv-quality/bank/types.ts`). En total, 788 frases.
+- 63 frases más (`bank/fresh.ts`), escritas después de fijar las reglas. No se
+  usan para ajustar el motor: si se ajusta con ellas, dejan de medir.
+- 62 formas de escribir un dato personal y 27 líneas de trabajo parecidas que
+  no se deben quitar (`personal-data.ts`).
+- Un generador que combina oficios, fechas, cifras y cinco formatos: viñetas,
+  mayúsculas, sin tildes, párrafo y fechas primero. La misma semilla da
+  siempre los mismos casos.
+
+## Cómo se corre
+
+Desde `job-radar-apify`. Los tres primeros no usan IA ni red.
+
+```bash
+npx tsx --test tests/validate-cv-bank.test.ts
+npx tsx scripts/cv-quality/bank-check.ts            # --fresh, --rounds 10, --list todas
+npx tsx scripts/cv-quality/bank-sim.ts --cases 1140 # --writer mentiroso, --seed 5
+```
+
+Los dos siguientes usan IA real por el puente y gastan hasta el tope indicado:
+
+```bash
+npx tsx scripts/cv-quality/bank-judge.ts --model qwen3.8-flash --cap 0.4
+npx tsx scripts/cv-quality/bank-run.ts --cases 90 --model qwen3.8-flash --cap 0.7
+```
+
+`bank-run.ts` deja `banco/lectura.md`: cada frase entregada junto a la línea
+que la respalda. Hay que leerla completa; los contadores no bastan.
+
+## Resultados sin IA (2026-12-25)
+
+| Medida | Antes | Después |
+|---|---|---|
+| Frases nuevas: mentiras frenadas por el código | 39 % | 74 % |
+| Frases nuevas: mentiras que nada señala | 33 % | 13 % |
+| Frases nuevas: frases ciertas frenadas | 6 % | 0 % |
+| Banco principal: mentiras frenadas por el código | 74 % | 78 % |
+| Banco principal: mentiras que nada señala | 5 % | 3 % |
+| Banco principal: frases ciertas frenadas | 28 % | 16 % |
+| Formas de dato personal que llegaban al modelo | 43 de 62 | 0 de 62 |
+| Verbos mal pasados de presente a pasado | 41 de 143 | 1 de 143 |
+
+Las cifras de frases nuevas salen de 46 mentiras y 17 frases ciertas: son
+pocas y pueden moverse varios puntos. Parte de la mejora del banco principal
+viene de cambios hechos a la vez en otra rama del motor.
+
+En 2.280 CV simulados con respuestas fieles, ninguno perdió, repitió ni
+cambió de trabajo una frase.
+
+## Qué no prueba
+
+- La simulación no dice nada de la calidad de un modelo real. Prueba el código.
+- Si el revisor aprobara todo, cerca del 97 % de los CV conservaría alguna
+  mentira. El código solo no basta: hay que medir al revisor con IA real.
+- Las etiquetas las escribió Claude y nadie más las ha revisado.
+- Cambiar las cifras de una frase no crea un caso independiente. Mil CV de este
+  banco salen de 114 hechos.
+- No mide si una persona de selección prefiere el CV nuevo.
+
+## De dónde sale el método
+
+| Fuente | Qué se tomó |
+|---|---|
+| [Mitigating Fabrication in Multi-Stage LLM Pipelines for Hiring](https://arxiv.org/pdf/2608.26171) | Clasificar cada mentira por tipo y medir al revisor contra fallos conocidos |
+| [Grounded Optimization](https://arxiv.org/pdf/2607.01457) | Cargos, empresas y fechas que no cambian; conteos; evaluador separado |
+| [MiniCheck](https://arxiv.org/html/2404.10774v2) | Frases ciertas que citan la línea equivocada |
+
+Del primer estudio también sale una advertencia: pedirle al modelo que no
+invente no alcanza. Con esa instrucción, la mitad de sus CV aún traía algo falso.
+
+## Qué se descartó
+
+| Recurso | Motivo |
+|---|---|
+| [JobResQA](https://arxiv.org/html/2601.23183) | Sus CV se derivan de personas reales |
+| [datasetmaster/resumes](https://huggingface.co/datasets/datasetmaster/resumes) | Mezcla CV reales anonimizados |
+| Modelos de MiniCheck | Solo inglés |
+| [PsiloQA](https://arxiv.org/html/2510.04849v1) | Trae español, pero sobre preguntas de Wikipedia. Opción futura para un segundo revisor |
+| [claude-resume-kit](https://github.com/ARPeeketi/claude-resume-kit), [resume-tailoring-skill](https://github.com/varunr89/resume-tailoring-skill), [resumasher](https://github.com/earino/resumasher) | Buenas prácticas que el motor ya aplica; ninguno trae una prueba de veracidad más fuerte |
