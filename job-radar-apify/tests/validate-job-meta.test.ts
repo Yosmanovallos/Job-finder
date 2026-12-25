@@ -93,8 +93,12 @@ test("JMT-001 visible body, JobPosting, payload, canonical, robots verdict, site
     assert.equal(actual, UNCHANGED[job.jobId], job.jobId);
     assert.equal(buildJobMeta(job).canonicalUrl, buildJobUrl(job));
   }
+  // 2026-12-25: "/adaptar-cv" is new (noindex, behind CV_STUDIO_ENABLED). It is checked on its own
+  // and left out here, so the hash of every existing page stays the one above.
+  const { "/adaptar-cv": studio, ...existing } = ROUTE_META;
+  assert.equal(studio.noindex, true);
   const other = sha({
-    ROUTE_META,
+    ROUTE_META: existing,
     dir: companiesDirectoryMeta("Colombia"),
     dash: dashboardDescription("CO", "Colombia"),
     company: buildCompanyMeta("Accenture Colombia", 12, "CO")
