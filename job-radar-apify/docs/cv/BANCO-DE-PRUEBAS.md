@@ -130,6 +130,14 @@ fallo, uno serio (B0197: el perfil dice «Cosí 139 uniformes en diciembre, junt
 Frente al original, lo preferiría un reclutador en 14, da igual en 5 (B0200, B0204, B0207, B0209, B0211) y no en 1
 (B0197): igual que en la quinta tanda. Términos nuevos escritos: 15 de 32, antes 16 de 27.
 
+## Séptima tanda con IA real (2026-12-25, versión 10df4ff, 25 CV que nadie había visto)
+
+Leídos completos. 19 encajaban: 6 claramente mejor, 4 algo mejor, 4 casi solo cambian las palabras y 5 con algún
+fallo, ninguno serio. Frente al original, lo preferiría un reclutador en 15 y da igual en 4 (B0219, B0226, B0228, B0230).
+Términos nuevos escritos: 20 de 29, antes 15 de 32.
+El perfil ya no repite viñetas, pero ninguno de los 25 muestra un resultado (antes 23 de 25): 7 son una sola frase
+y 11 terminan con «Con habilidades en…», que repite la lista de habilidades.
+
 ## Qué no prueba
 
 - La simulación no dice nada de la calidad de un modelo real. Prueba el código.
