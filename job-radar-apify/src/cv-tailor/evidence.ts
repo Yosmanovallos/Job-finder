@@ -1,4 +1,5 @@
 import { claimIssues, movedNumbers, type Issue } from "./checks.js";
+import { limitIssues } from "./limits.js";
 import { contentWords, norm, NUMBER_WORDS, numbersIn } from "./text.js";
 
 // La prueba palabra por palabra. Cada palabra con contenido que sale en el CV
@@ -142,6 +143,7 @@ export function checkClaim(claim: Claim, lines: string, terms: string[], whole: 
   if (shifted && claim.src.length === 1) facts.push({ id: claim.id, kind: "fact", code: "moved_frequency", message: `El CV dice «por ${shifted}» de otra cifra. Déjalo junto a la misma.` });
   const owner = movedOwner(claim.text, lines);
   if (owner) facts.push({ id: claim.id, kind: "fact", code: "moved_owner", message: `El CV no dice «${owner}». Deja cada cosa con la suya.` });
+  if (claim.src.length === 1) facts.push(...limitIssues(claim.id, claim.text, lines));
   return { facts, words: newWords(claim.text, evidence) };
 }
 

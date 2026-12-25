@@ -1,0 +1,82 @@
+import type { Issue } from "./checks.js";
+import { sameWord } from "./evidence.js";
+import { contentWords, norm, numbersIn } from "./text.js";
+
+// Mentiras hechas solo con palabras del CV: ninguna palabra nueva las delata.
+// Salieron del banco grande (scripts/cv-quality/bank-check.ts). Cada regla mira
+// una sola línea citada; si duda, frena, y el texto se repara o vuelve al original.
+
+const HELP = /\b(?:ayud\w+|apoy\w+|colabor\w+|acompan\w+|particip\w+|asist\w+|contribu\w+|help\w*|assist\w*|support\w*|together|junto|equipo|team)\b/;
+const HELPED = /^[^a-z]*(?:(?:le|les) )?(?:ayud(?:e|o|aba|ar|ando|amos)|apoy(?:e|o|aba|ar|ando)|colabor(?:e|o|aba|ar)|helped|help|assisted|assist(?:ing)?)\b/;
+/** Lo que achica un dato: sin esa palabra, el dato crece. */
+const SMALL = /\b([a-z]{4,}) (sencill[oa]s?|pequen[oa]s?|basic[oa]s?|menores|simples?)\b|\b(small|simple|basic|minor) ([a-z]{4,})\b/g;
+const SMALLER = /\b(?:sencill|pequen|basic|menor|simpl|small|minor|algo|poco|nocion|little|some)/;
+
+const ACTORS = [
+  /\b(?:que|l[oa]s?) (?<verb>[a-z]{4,}(?:aba|ia|a|e)) (?:el|la|los|las|mi|un|una) (?<who>[a-z]{4,})\b/g,
+  /\b(?:el|la|mi|un|una) (?<who>[a-z]{4,}) l[oa]s? (?<verb>[a-z]{4,}(?:aba|ia|a|e))\b/g,
+  /\bthat (?:my |the |a )?(?<who>[a-z]{4,}) (?<verb>[a-z]{3,}ed)\b/g
+];
+/** Quién hizo qué, cuando no fue la persona. Se buscan también los que se cruzan: «la caja la cuadraba la administradora». */
+function otherPeople(line: string): [string, string, string][] {
+  const out: [string, string, string][] = [];
+  for (const re of ACTORS) {
+    re.lastIndex = 0;
+    for (let m = re.exec(line); m; m = re.exec(line)) {
+      out.push([m.groups!.verb, m.groups!.who, m[0]]);
+      re.lastIndex = m.index + 1;
+    }
+  }
+  return out;
+}
+
+export function limitIssues(id: string, text: string, lines: string): Issue[] {
+  const out: Issue[] = [];
+  const add = (code: string, message: string) => out.push({ id, kind: "fact", code, message });
+  const t = norm(text);
+  const e = norm(lines);
+  const own = norm(lines.split("\n")[0]);
+
+  // «Ayudé a armar 3 tableros» no es «Armé 3 tableros».
+  if (HELPED.test(own) && !HELP.test(t)) add("helped", "La línea dice que la persona ayudó. Conserva «Ayudé» o «Apoyé».");
+
+  // «La caja la cuadraba la administradora», «la declaración que hacía la contadora»: eso lo hizo otra persona.
+  for (const [verb, who, said] of otherPeople(e)) {
+    // Una forma en primera persona de ese verbo, sin nombrar a quien de verdad lo hizo.
+    const mine = t.split(/[^a-z]+/).some((w) => w.length > 3 && /(?:e|i|o|ed)$/.test(w) && w.slice(0, 4) === verb.slice(0, 4) && !contentWords(own.replace(said, " ")).some((x) => sameWord(x, w)));
+    if (mine && !new RegExp(`\\b(?:el|la|mi|my|the|by) (?:\\w+ )?${who}`).test(t)) add("not_mine", `Eso lo hacía otra persona («${said}»). Quítalo o di quién.`);
+  }
+
+  // «Un evento» no son «eventos»; «una jornada» no son «jornadas».
+  for (const m of e.matchAll(/\b(?:un|una|one) ([a-z]{4,})\b/g)) {
+    const plural = new RegExp(`\\b${m[1].replace(/z$/, "")}(?:s|es|ces)\\b`);
+    if (plural.test(t) && !plural.test(e)) add("plural", `La línea habla de uno solo («${m[0]}»). Dilo en singular.`);
+  }
+
+  // «Unas 30» no es «más de 30».
+  const more = /\b(mas de|al menos|minimo|por lo menos|more than|over|at least) \$?\d/.exec(t);
+  if (more && !new RegExp(`\\b(?:mas de|al menos|minimo|por lo menos|more than|over|at least|\\+)`).test(e) && !/\d\+/.test(e)) add("more_than", `La línea no dice «${more[1]}». Deja la cifra como está.`);
+
+  // «… sin errores», «… sin faltantes»: un resultado que nadie escribió.
+  const without = /\b(sin|without|zero|cero) ([a-z]{4,})/.exec(t);
+  if (without && !/\b(?:sin|without|no|ningun\w*|zero|cero|nunca|never)\b/.test(e)) add("without", `«${without[0]}» no está en la línea. Quítalo.`);
+
+  // «Siempre», «todos los clientes». «Todos los días» es una frecuencia y se mira aparte.
+  const all = /\b(siempre|always|(?:tod[oa]s|all) (?:los |las |of )?(?:the )?(?!dias?\b|days?\b)[a-z]{4,})/.exec(t);
+  if (all && !/\b(?:siempre|always|tod[oa]s?|all|every|cada|each)\b/.test(e)) add("all", `«${all[0]}» dice más que la línea. Quítalo.`);
+
+  // «Planos sencillos» no son «planos».
+  for (const m of e.matchAll(SMALL)) {
+    const noun = m[1] ?? m[4];
+    if (t.split(/[^a-z]+/).some((w) => sameWord(w, noun)) && !SMALLER.test(t)) add("smaller", `La línea dice «${m[0]}». Conserva ese matiz.`);
+  }
+  // «En promedio 28 al mes» no es «28 al mes».
+  if (/\b(?:en promedio|on average)\b/.test(own) && numbersIn(t).some((n) => numbersIn(own).includes(n)) && !/\b(?:promedio|average|unos|unas|cerca|casi|alrededor|about|around|some)\b/.test(t)) add("average", "La línea dice que es un promedio. Dilo también.");
+
+  // «De 9 a 4» no es «de 4 a 9».
+  for (const m of e.matchAll(/\b(?:de|del|from) (\d[\d.,]*) ?%? (?:a|al|to) (\d[\d.,]*)/g)) {
+    const [x, y] = [m[1], m[2]].map((n) => n.replace(/[.,]$/, "").replace(/\./g, "\\."));
+    if (x !== y && new RegExp(`\\b(?:de|del|from) ${y} ?%? (?:a|al|to) ${x}(?!\\d)`).test(t)) add("inverted", `La línea dice «${m[0]}», no al revés.`);
+  }
+  return out;
+}
