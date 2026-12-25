@@ -1,4 +1,6 @@
 import {
+  findAlike,
+  findJobIdByPosting,
   findJobIdByUrl,
   findSameJob,
   getCachedSnapshot,
@@ -14,6 +16,8 @@ export function jobLinkDeps(): ResolverDeps {
   return {
     ourJobDraft,
     findJobIdByUrl,
+    findJobIdByPosting,
+    findAlike,
     findSameJob,
     getCached: (key) => getCachedSnapshot(key),
     putCached: (key, snapshot) => putCachedSnapshot(key, snapshot),

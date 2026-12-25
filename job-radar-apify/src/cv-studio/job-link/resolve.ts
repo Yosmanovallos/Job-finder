@@ -3,7 +3,7 @@ import { jobPostingFromPageText } from "./page-text.js";
 import type { AtsRead } from "./ats.js";
 import { jobPostingFromHtml } from "./jsonld.js";
 import { buildSnapshot, cleanExternalText, SNAPSHOT_TEXT_MAX, SNAPSHOT_TITLE_MAX, type JobSnapshot, type SnapshotDraft, type SnapshotVia } from "./job-snapshot.js";
-import { canonicalizeJobUrl, classifyLink, urlKey, type AtsPostingRef } from "./link-kind.js";
+import { canonicalizeJobUrl, classifyLink, hintFromUrl, urlKey, type AtsPostingRef, type UrlHint } from "./link-kind.js";
 import { SafeFetchError, type SafeFetchResult } from "./safe-fetch.js";
 
 // link → JobSnapshot, in the fixed order of doc 11
@@ -23,12 +23,22 @@ export type PasteReason =
 
 export type JobLinkResult =
   | { status: "resolved"; snapshot: JobSnapshot; cached: boolean }
-  | { status: "paste_required"; reason: PasteReason; sourceUrl: string; canonicalUrl: string | null }
+  | { status: "paste_required"; reason: PasteReason; sourceUrl: string; canonicalUrl: string | null; alike?: AlikeJob[] }
   | { status: "invalid"; reason: "invalid_url" | "not_public" };
+
+/** Una vacante nuestra que podría ser la del link: la persona dice si es. */
+export interface AlikeJob {
+  id: string;
+  title: string;
+  company: string | null;
+  location: string | null;
+}
 
 export interface ResolverDeps {
   ourJobDraft(jobId: string): Promise<Partial<SnapshotDraft> | null>;
   findJobIdByUrl(url: string): Promise<string | null>;
+  findJobIdByPosting(host: string, postingId: string): Promise<string | null>;
+  findAlike(hint: UrlHint): Promise<AlikeJob[]>;
   findSameJob(company: string, title: string): Promise<string | null>;
   getCached(key: string): Promise<JobSnapshot | null>;
   putCached(key: string, snapshot: JobSnapshot): Promise<void>;
@@ -53,8 +63,19 @@ export async function resolveJobLink(rawUrl: string, deps: ResolverDeps): Promis
   const snapshotOf = (draft: Partial<SnapshotDraft> | null, via: SnapshotVia) =>
     draft ? buildSnapshot(draft, { via, sourceUrl, canonicalUrl, now }) : null;
 
-  // 4. LinkedIn and login/anti-bot sites: nothing is downloaded.
-  if (kind.kind === "paste_only") return pasteRequired(kind.reason, sourceUrl, canonicalUrl);
+  const hint = hintFromUrl(sourceUrl);
+  /** Sin poder leer la página: lo que se parezca en nuestra base (que incluye las webs de las empresas), o pegar el texto. */
+  const blocked = async (reason: PasteReason): Promise<JobLinkResult> => {
+    const alike = hint?.title ? await deps.findAlike(hint) : [];
+    return { ...pasteRequired(reason, sourceUrl, canonicalUrl), ...(alike.length ? { alike } : {}) } as JobLinkResult;
+  };
+
+  // 4. LinkedIn and login/anti-bot sites: nothing is downloaded, only our own base is asked.
+  if (kind.kind === "paste_only") {
+    const id = (await deps.findJobIdByUrl(sourceUrl)) ?? (hint?.postingId ? await deps.findJobIdByPosting(new URL(canonicalUrl).hostname, hint.postingId) : null);
+    const snapshot = id ? snapshotOf(await deps.ourJobDraft(id), "our_index") : null;
+    return snapshot ? { status: "resolved", snapshot, cached: false } : blocked(kind.reason);
+  }
 
   // 1. Our own vacancy page: our base, same masking as the public page. Not cached (always fresh).
   if (kind.kind === "buscotrabajo") {
@@ -72,7 +93,7 @@ export async function resolveJobLink(rawUrl: string, deps: ResolverDeps): Promis
   };
 
   // 1b. A page we already stored (Computrabajo, Elempleo, Magneto, ATS…): no request to the site.
-  const knownId = (await deps.findJobIdByUrl(sourceUrl)) ?? (canonicalUrl !== sourceUrl ? await deps.findJobIdByUrl(canonicalUrl) : null);
+  const knownId = (await deps.findJobIdByUrl(sourceUrl)) ?? (canonicalUrl !== sourceUrl ? await deps.findJobIdByUrl(canonicalUrl) : null) ?? (hint?.postingId ? await deps.findJobIdByPosting(new URL(canonicalUrl).hostname, hint.postingId) : null);
   if (knownId) {
     const snapshot = snapshotOf(await deps.ourJobDraft(knownId), "our_index");
     if (snapshot) return done(snapshot);
@@ -103,7 +124,7 @@ export async function resolveJobLink(rawUrl: string, deps: ResolverDeps): Promis
     }
     return pasteRequired("fetch_failed", sourceUrl, canonicalUrl);
   }
-  if (page.status === 401 || page.status === 403 || page.status === 407) return pasteRequired("login_wall", sourceUrl, canonicalUrl);
+  if (page.status === 401 || page.status === 403 || page.status === 407) return blocked("login_wall");
   if (page.status === 404 || page.status === 410) return pasteRequired("not_found", sourceUrl, canonicalUrl);
   if (page.status < 200 || page.status >= 300) return pasteRequired("fetch_failed", sourceUrl, canonicalUrl);
   if (LOGIN_PATH.test(new URL(page.finalUrl).pathname)) return pasteRequired("login_wall", sourceUrl, canonicalUrl);

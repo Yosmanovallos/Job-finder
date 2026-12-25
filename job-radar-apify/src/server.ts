@@ -3502,7 +3502,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   // etc.) — those must serve index.html so React Router can mount and take
   // over, otherwise a refresh or direct link on any non-"/" route 404s.
   const hasFileExtension = path.extname(pathname) !== "";
-  if (!hasFileExtension && !SPA_ROUTES.has(pathname)) {
+  const cvStudioPage = pathname === "/adaptar-cv" && cvStudioConfig() !== null;
+  if (!hasFileExtension && !SPA_ROUTES.has(pathname) && !cvStudioPage) {
     const markdown = wantsMarkdown(req.headers.accept);
     await sendBody(
       req,

@@ -105,7 +105,7 @@ function liveDeps(): ResolverDeps {
     // No database: the worst case, every link goes live.
     ourJobDraft: async () => null,
     findJobIdByUrl: async () => null,
-    findSameJob: async () => null,
+    findJobIdByPosting: async () => null, findAlike: async () => [], findSameJob: async () => null,
     getCached: async () => null,
     putCached: async () => undefined,
     readAts: async (ref) => {

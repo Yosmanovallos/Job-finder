@@ -1,0 +1,66 @@
+/* Movimiento del CV adaptado. Solo opacidad y transform (y el alto de una
+   línea que se cierra): va fluido en un celular sencillo. */
+.cvs { --cvs-ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
+.cvs-in { animation: cvs-in 0.42s var(--cvs-ease) both; }
+@keyframes cvs-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* Requisitos de la vacante: sellos que se resuelven uno por uno. */
+.cvs-need { border: 2px solid hsl(var(--foreground)); background: hsl(var(--card)); transition: background-color 0.25s, color 0.25s, border-color 0.25s; animation: cvs-in 0.35s var(--cvs-ease) both; }
+.cvs-need[data-state="yes"] { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.cvs-need[data-state="near"] { background: hsl(var(--gold-1)); }
+.cvs-need[data-state="no"] { border-style: dashed; border-color: hsl(var(--ink-faint)); color: hsl(var(--muted-foreground)); }
+.cvs-need[data-state="ask"] { border-color: hsl(var(--border-strong)); color: hsl(var(--muted-foreground)); }
+.cvs-pop { animation: cvs-pop 0.4s var(--cvs-ease); }
+@keyframes cvs-pop { 35% { transform: scale(1.09); } }
+
+/* La hoja. */
+.cvs-paper { position: relative; background: hsl(var(--card)); }
+.cvs-sweep { position: absolute; inset: 0 0 auto; height: 88px; pointer-events: none; background: linear-gradient(to bottom, transparent, hsl(var(--green-soft) / 0.9) 92%, hsl(var(--primary)) 92%, hsl(var(--primary)) 94%, transparent 94%); mix-blend-mode: multiply; animation: cvs-sweep 2.6s ease-in-out infinite alternate; }
+@keyframes cvs-sweep { from { transform: translateY(-60px); } to { transform: translateY(var(--cvs-tall, 320px)); } }
+.cvs-raw { color: hsl(var(--muted-foreground)); transition: opacity 0.3s, background-color 0.3s, color 0.3s; }
+.cvs-raw[data-on] { background: hsl(var(--gold-1)); color: hsl(var(--foreground)); box-shadow: -4px 0 0 hsl(var(--gold-1)), 4px 0 0 hsl(var(--gold-1)); }
+.cvs-writing .cvs-raw { opacity: 0.55; }
+
+/* Lo viejo se tacha y se cierra; lo nuevo entra palabra por palabra. */
+.cvs-was { display: grid; grid-template-rows: 1fr; animation: cvs-shut 0.34s 0.42s ease-in forwards; }
+.cvs-was > span { overflow: hidden; min-height: 0; }
+.cvs-was > span > s { text-decoration: none; background: linear-gradient(hsl(var(--destructive)), hsl(var(--destructive))) no-repeat 0 55% / 0 2px; animation: cvs-strike 0.36s ease-out forwards; color: hsl(var(--muted-foreground)); box-decoration-break: clone; }
+@keyframes cvs-strike { to { background-size: 100% 2px; } }
+@keyframes cvs-shut { to { grid-template-rows: 0fr; opacity: 0; } }
+.cvs-word { animation: cvs-word 0.24s ease-out both; animation-delay: calc(0.3s + var(--i) * 26ms); }
+@keyframes cvs-word { from { opacity: 0; } }
+.cvs-term { background: linear-gradient(hsl(var(--gold-1)), hsl(var(--gold-1))) no-repeat 0 90% / 100% 46%; color: inherit; }
+.cvs-fresh .cvs-term { animation: cvs-term 0.45s 0.75s ease-out both; }
+@keyframes cvs-term { from { background-size: 0 46%; } }
+.cvs-caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.16em; background: hsl(var(--primary)); opacity: 0; animation: cvs-blink 0.9s 0.5s steps(1) infinite; }
+@keyframes cvs-blink { 0% { opacity: 1; } 50% { opacity: 0; } }
+
+/* Lo que el agente dice. */
+.cvs-dock { background: hsl(var(--foreground)); color: hsl(var(--background)); }
+.cvs-dock-line { animation: cvs-in 0.3s var(--cvs-ease) both; }
+.cvs-stamp { animation: cvs-stamp 0.34s var(--cvs-ease) both; }
+@keyframes cvs-stamp { from { opacity: 0; transform: scale(1.5) rotate(-9deg); } to { transform: rotate(-3deg); } }
+.cvs-seg > i { transform-origin: left; transition: transform 0.5s var(--cvs-ease); }
+.cvs-seg[data-now] > i { animation: cvs-seg 1.6s ease-in-out infinite alternate; }
+@keyframes cvs-seg { from { transform: scaleX(0.16); } to { transform: scaleX(0.82); } }
+
+/* La hoja terminada. */
+.cvs-land { animation: cvs-land 0.7s var(--cvs-ease) both; }
+@keyframes cvs-land { from { opacity: 0; transform: translateY(26px) rotate(-1.2deg) scale(0.97); } }
+.cvs-page text { font-feature-settings: "liga" 0, "clig" 0, "calt" 0; white-space: pre; }
+.cvs-piece { cursor: pointer; outline: none; }
+.cvs-piece > rect { fill: transparent; transition: fill 0.15s; }
+.cvs-piece:hover > rect { fill: hsl(var(--gold-1) / 0.55); }
+.cvs-piece:focus-visible > rect { fill: hsl(var(--gold-1) / 0.7); stroke: hsl(var(--foreground)); stroke-width: 1; }
+
+.cvs-dialog { border: 0; padding: 0; background: transparent; max-width: none; max-height: none; }
+.cvs-dialog::backdrop { background: hsl(var(--foreground) / 0.55); }
+.cvs-sheet { width: 100%; margin: auto 0 0; }
+.cvs-sheet[open] > * { animation: cvs-sheet 0.3s var(--cvs-ease) both; }
+@keyframes cvs-sheet { from { transform: translateY(40px); opacity: 0; } }
+@media (min-width: 640px) { .cvs-sheet { width: min(560px, 92vw); margin: auto; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cvs *, .cvs *::before, .cvs *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .cvs-sweep, .cvs-caret { display: none; }
+}

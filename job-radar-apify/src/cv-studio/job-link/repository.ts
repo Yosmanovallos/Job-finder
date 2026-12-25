@@ -1,6 +1,8 @@
 import { pool } from "../../db/client.js";
 import { computeUrlHash, getJobById, getSupersedingTarget, maskLockedFields } from "../../db/job-repository.js";
 import { liveJobSql } from "../../lib/job-freshness.js";
+import type { AlikeJob } from "./resolve.js";
+import type { UrlHint } from "./link-kind.js";
 import { jobSnapshotSchema, type JobSnapshot, type SnapshotDraft } from "./job-snapshot.js";
 
 // database side of the link resolver (doc 11 §5.3):
@@ -56,6 +58,41 @@ export async function findJobIdByUrl(url: string): Promise<string | null> {
     [computeUrlHash(url)]
   );
   return result.rows[0]?.id ?? null;
+}
+
+const PORTALS: Record<string, string> = { "linkedin.com": "linkedin.com/jobs/view/", "computrabajo.com": "computrabajo.com/" };
+
+/** La vacante guardada con ese número de portal: www, co y m son la misma. */
+export async function findJobIdByPosting(host: string, postingId: string): Promise<string | null> {
+  const portal = Object.entries(PORTALS).find(([domain]) => host === domain || host.endsWith(`.${domain}`))?.[1];
+  if (!portal || !/^[0-9A-Fa-f]{8,32}$/.test(postingId)) return null;
+  const result = await pool.query<{ id: string }>(
+    `SELECT id FROM jobs j WHERE j.url LIKE $1 AND j.is_active = TRUE AND ${liveJobSql("j")} ORDER BY j.published_at DESC NULLS LAST LIMIT 1`,
+    [`%${portal}%${postingId}%`]
+  );
+  return result.rows[0]?.id ?? null;
+}
+
+const like = (word: string) => `%${word.replace(/[%_\\]/g, "").replace(/[aeioun]/g, "_")}%`;
+
+/**
+ * Hasta tres vacantes vigentes con todas las palabras del cargo (y de la
+ * empresa, si el link la trae). Nunca se elige sola: la persona confirma.
+ */
+export async function findAlike(hint: UrlHint): Promise<AlikeJob[]> {
+  const main = (text: string | null) => [...new Set((text ?? "").split(" ").filter((w) => w.length > 3))].slice(0, 6);
+  const title = main(hint.title);
+  const company = main(hint.company).slice(0, 3);
+  // Un cargo de una sola palabra sin empresa («vendedor») no identifica nada.
+  if (title.length + company.length < 2) return [];
+  const result = await pool.query<AlikeJob>(
+    `SELECT j.id, j.title, j.company, j.location FROM jobs j
+     WHERE j.is_active = TRUE AND ${liveJobSql("j")} AND length(COALESCE(j.description, '')) > 200
+       AND j.title ILIKE ALL($1::text[]) AND COALESCE(j.company, '') ILIKE ALL($2::text[])
+     ORDER BY length(j.title), j.published_at DESC NULLS LAST LIMIT 3`,
+    [title.map(like), company.length ? company.map(like) : ["%"]]
+  );
+  return result.rows;
 }
 
 /**

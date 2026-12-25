@@ -45,7 +45,7 @@ const REFUSED: Record<store.Refusal, [number, string]> = {
 
 /** Qué hacer cuando un link no se puede leer: siempre hay una salida. */
 const PASTE: Record<string, string> = {
-  linkedin: "LinkedIn no nos deja leer sus vacantes. Abre la vacante, copia el texto y pégalo aquí.",
+  linkedin: "LinkedIn no permite leer sus vacantes y no la encontré en otro lado. Abre la vacante, copia el texto y pégalo aquí.",
   login_wall: "Este portal no nos deja leer la vacante. Ábrela, copia el texto y pégalo aquí.",
   anti_bot: "Este portal no nos deja leer la vacante. Ábrela, copia el texto y pégalo aquí.",
   robots: "Este portal pide no leer sus páginas. Abre la vacante, copia el texto y pégalo aquí.",
@@ -126,7 +126,7 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
       return json(200, { ok: true, job: { title: s.title, company: s.company, location: s.location, text: s.description, url: s.sourceUrl } });
     }
     if (result.status === "invalid") return no(422, result.reason === "invalid_url" ? "Ese link no está completo. Cópialo otra vez desde el navegador." : "Ese link no abre una página pública.", "bad_link");
-    return json(200, { ok: false, reason: result.reason, message: PASTE[result.reason] });
+    return json(200, { ok: false, reason: result.reason, message: PASTE[result.reason], alike: result.alike ?? [] });
   }
 
   // POST /api/cv/file — saca el texto de un PDF o Word. El archivo no se guarda.

@@ -107,3 +107,40 @@ export function classifyLink(raw: string): LinkKind | null {
   // the page's JSON-LD.
   return { kind: "web" };
 }
+
+export interface UrlHint {
+  /** Número de la vacante dentro de su portal: sirve para hallarla aunque el link cambie de forma. */
+  postingId: string | null;
+  title: string | null;
+  company: string | null;
+}
+
+const words = (slug: string) => slug.replace(/[-_+]+/g, " ").trim();
+
+/** Lo que el propio link dice de la vacante, sin abrirlo: para buscarla en nuestra base. */
+export function hintFromUrl(raw: string): UrlHint | null {
+  let url: URL;
+  let path: string;
+  try {
+    url = new URL(raw.trim());
+    path = decodeURIComponent(url.pathname).toLowerCase();
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if (hostIs(host, "linkedin.com")) {
+    // /jobs/view/4100000000 · /jobs/view/cargo-at-empresa-4100000000 · /jobs/search/?currentJobId=4100000000
+    const slug = /\/jobs\/view\/([^/]+)/.exec(path)?.[1] ?? "";
+    const id = /(\d{8,12})$/.exec(slug)?.[1] ?? /^\d{8,12}$/.exec(url.searchParams.get("currentJobId") ?? "")?.[0] ?? null;
+    const [title, company] = slug.replace(/-?\d{8,12}$/, "").split(/-(?:at|en)-(?=[^/]*$)/);
+    if (!id && !company) return null;
+    return { postingId: id, title: title && company ? words(title) : null, company: company ? words(company) : null };
+  }
+  if (/(^|\.)computrabajo\.[a-z.]+$/.test(host)) {
+    const slug = /oferta-de-trabajo-de-([^/]+)/.exec(path)?.[1] ?? "";
+    const id = /-([0-9a-f]{32})$/.exec(slug)?.[1] ?? null;
+    const title = words(slug.replace(/-[0-9a-f]{32}$/, "").replace(/-en-[^/]*$/, ""));
+    return id || title ? { postingId: id ? id.toUpperCase() : null, title: title || null, company: null } : null;
+  }
+  return null;
+}

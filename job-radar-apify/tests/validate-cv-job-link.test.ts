@@ -3,7 +3,7 @@ import test from "node:test";
 import { readAtsPosting, type JsonGet } from "../src/cv-studio/job-link/ats.js";
 import { jobSnapshotSchema, type JobSnapshot, type SnapshotDraft } from "../src/cv-studio/job-link/job-snapshot.js";
 import { jobPostingFromHtml } from "../src/cv-studio/job-link/jsonld.js";
-import { canonicalizeJobUrl, classifyLink, urlKey } from "../src/cv-studio/job-link/link-kind.js";
+import { canonicalizeJobUrl, classifyLink, hintFromUrl, urlKey } from "../src/cv-studio/job-link/link-kind.js";
 import { resolveJobLink, resolvePastedJob, type ResolverDeps } from "../src/cv-studio/job-link/resolve.js";
 import { SafeFetchError, type SafeFetchResult } from "../src/cv-studio/job-link/safe-fetch.js";
 
@@ -98,6 +98,8 @@ function deps(overrides: Partial<ResolverDeps> = {}) {
       calls.push(`byUrl:${url}`);
       return null;
     },
+    findJobIdByPosting: async () => null,
+    findAlike: async () => [],
     findSameJob: async () => {
       calls.push("same");
       return null;
@@ -125,7 +127,14 @@ test("RS2-LINK-4 order: LinkedIn never fetched; our page from our base; known UR
   const linkedin = deps();
   const result = await resolveJobLink("https://www.linkedin.com/jobs/view/4100000000/", linkedin.deps);
   assert.deepEqual(result, { status: "paste_required", reason: "linkedin", sourceUrl: "https://www.linkedin.com/jobs/view/4100000000/", canonicalUrl: "https://www.linkedin.com/jobs/view/4100000000/" });
-  assert.deepEqual(linkedin.calls, [], "no lookup, no fetch");
+  assert.ok(!linkedin.calls.some((c) => c.startsWith("fetch") || c === "ats"), "only our own base is asked: LinkedIn is never fetched");
+  const stored = deps({ findJobIdByPosting: async (host, id) => (host.endsWith("linkedin.com") && id === "4100000000" ? "j9" : null) });
+  const found = await resolveJobLink("https://co.linkedin.com/jobs/view/auxiliar-contable-at-empresa-ejemplo-4100000000?trk=x", stored.deps);
+  assert.equal(found.status === "resolved" && found.snapshot.title, "Auxiliar contable");
+  assert.ok(!stored.calls.some((c) => c.startsWith("fetch")));
+  const alike = deps({ findAlike: async (h) => (h.title === "auxiliar contable" && h.company === "empresa ejemplo" ? [{ id: "j1", title: "Auxiliar contable", company: "Empresa Ejemplo", location: null }] : []) });
+  const maybe = await resolveJobLink("https://www.linkedin.com/jobs/view/auxiliar-contable-at-empresa-ejemplo-4100000000", alike.deps);
+  assert.equal(maybe.status === "paste_required" && maybe.alike?.length, 1, "a likely match is offered, never chosen");
 
   const ours = deps();
   const id = "3f2b8c1e-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
@@ -237,4 +246,12 @@ test("RS2-LINK-8 ATS reads reuse the pipeline parsers and only call the three fi
   assert.equal(ashby.kind === "found" && ashby.draft.title, "PM");
   assert.equal((await readAtsPosting({ ats: "greenhouse", board: "acme", id: "9" }, http({}))).kind, "not_found");
   assert.ok(asked.every((url) => /^https:\/\/(boards-api\.greenhouse\.io|api\.lever\.co|api\.ashbyhq\.com)\//.test(url)));
+});
+
+test("RS2-LINK-H what a link says about its vacancy, without opening it", () => {
+  assert.deepEqual(hintFromUrl("https://www.linkedin.com/jobs/view/4100000000/"), { postingId: "4100000000", title: null, company: null });
+  assert.deepEqual(hintFromUrl("https://www.linkedin.com/jobs/collections/recommended/?currentJobId=4100000000"), { postingId: "4100000000", title: null, company: null });
+  assert.deepEqual(hintFromUrl("https://co.linkedin.com/jobs/view/analista-de-datos-at-acme-colombia-4100000000"), { postingId: "4100000000", title: "analista de datos", company: "acme colombia" });
+  assert.deepEqual(hintFromUrl("https://co.computrabajo.com/ofertas-de-trabajo/oferta-de-trabajo-de-auxiliar-de-bodega-en-funza-0A1B2C3D4E5F60718293A4B5C6D7E8F9"), { postingId: "0A1B2C3D4E5F60718293A4B5C6D7E8F9", title: "auxiliar de bodega", company: null });
+  assert.equal(hintFromUrl("https://empresa.example/vacantes/1"), null);
 });
