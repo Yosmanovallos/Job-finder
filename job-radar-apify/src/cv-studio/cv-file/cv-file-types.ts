@@ -1,7 +1,7 @@
 // shared types and limits for CV file import
 // (doc 06 §5, doc 08 «Archivo malicioso», doc 09 F1–F8). Server only.
 
-export const CV_FILE_MAX_BYTES = 2 * 1024 * 1024;
+export const CV_FILE_MAX_BYTES = 5 * 1024 * 1024;
 export const CV_FILE_MAX_PAGES = 4;
 export const CV_PARSE_TIMEOUT_MS = 5_000;
 /** Longest text returned to the client; a 4-page CV is far below this. */
@@ -53,7 +53,7 @@ export interface CvFileText {
 
 /** Messages shown to the user: clear, no internals, always offering «pegar texto». */
 export const CV_FILE_MESSAGES: Record<CvFileRejection, string> = {
-  too_large: "El archivo pesa más de 2 MB. Sube uno más liviano o pega el texto.",
+  too_large: "El archivo pesa más de 5 MB. Sube uno más liviano o pega el texto.",
   unsupported_type: "Solo aceptamos PDF o Word (.docx). También puedes pegar el texto.",
   encrypted: "El PDF tiene contraseña. Quítala o pega el texto de tu hoja de vida.",
   active_content: "El PDF trae contenido activo (JavaScript, acciones o adjuntos) y no lo abrimos. Exporta uno nuevo o pega el texto.",

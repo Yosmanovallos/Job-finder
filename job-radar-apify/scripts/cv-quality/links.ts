@@ -10,18 +10,19 @@
  *   npx tsx scripts/cv-quality/links.ts                        (solo muestra el plan)
  *   npx tsx scripts/cv-quality/links.ts --allow-live-sources   (en vivo)
  *   … --only "Portal oficial"                                  (una sola fuente)
+ *   … --urls archivo.txt                                       (un link por línea, sin consultar la API)
  *
  * Deja en BT_CV_OUT/links.json el resultado y el texto leído, para revisarlo.
  */
 import { createHash } from "node:crypto";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { boundedGet } from "../../src/direct/http.js";
 import { readAtsPosting } from "../../src/cv-studio/job-link/ats.js";
 import type { JobSnapshot } from "../../src/cv-studio/job-link/job-snapshot.js";
 import { classifyLink } from "../../src/cv-studio/job-link/link-kind.js";
 import { resolveJobLink, type JobLinkResult, type ResolverDeps } from "../../src/cv-studio/job-link/resolve.js";
-import { OUT_DIR } from "./common.js";
+import { arg, OUT_DIR } from "./common.js";
 import { safeFetchHtml } from "../../src/cv-studio/job-link/safe-fetch.js";
 
 const API = "https://buscotrabajo.co/api/v1/jobs";
@@ -34,7 +35,7 @@ const PLAN: { source: string; take: number }[] = [
 ].filter((p) => !only || p.source === only);
 const PAUSE_MS = 2_000;
 const live = process.argv.includes("--allow-live-sources");
-const outFile = join(OUT_DIR, only ? `links-${only.toLowerCase().replace(/\W+/g, "-")}.json` : "links.json");
+const outFile = join(OUT_DIR, arg("urls") ? "links-lista.json" : only ? `links-${only.toLowerCase().replace(/\W+/g, "-")}.json` : "links.json");
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -67,9 +68,12 @@ async function candidates(): Promise<Candidate[]> {
       try {
         response = await boundedGet(`${API}?${query}`);
       } catch (error) {
+        // Nuestra API tiene un cupo diario: al primer «espera» se deja de pedir.
+        if (/429/.test((error as Error).message)) return picked;
         console.warn(`[links] API ${source}/${search || "-"}: ${(error as Error).message}`);
         continue;
       }
+      if (response.status === 429) return picked;
       if (response.status !== 200) {
         console.warn(`[links] API ${source}/${search || "-"}: HTTP ${response.status}`);
         continue;
@@ -82,6 +86,7 @@ async function candidates(): Promise<Candidate[]> {
         if (!kind || kind.kind === "paste_only") continue; // never LinkedIn or login sites
         const host = new URL(url).hostname;
         // Spread "Portal oficial" across employers: at most 2 links per host.
+        if (source === "Portal oficial" && /(^|\.)(magneto365|elempleo|computrabajo)\.com/.test(host)) continue;
         if (source === "Portal oficial" && (seenHosts.get(host) ?? 0) >= 2) continue;
         seenHosts.set(host, (seenHosts.get(host) ?? 0) + 1);
         seenUrls.add(url);
@@ -150,8 +155,9 @@ async function main() {
     console.log("[links] Nada se descarga sin --allow-live-sources.");
     return;
   }
-  const picked = await candidates();
-  console.log(`[links] ${picked.length} links elegidos de la API pública de BuscoTrabajo.`);
+  const list = arg("urls");
+  const picked = list ? (await readFile(list, "utf8")).split(/\s+/).filter((u) => /^https:/.test(u) && !["paste_only", undefined].includes(classifyLink(u)?.kind)).map((u) => ({ source: "Portal oficial", url: u })) : await candidates();
+  console.log(`[links] ${picked.length} links elegidos.`);
   const rows: Record<string, unknown>[] = [];
   for (const candidate of picked) {
     const started = Date.now();

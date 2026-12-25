@@ -54,6 +54,7 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
   const [armed, setArmed] = useState(false);
   const [over, setOver] = useState(false);
   const turn = useRef(0);
+  const fileTurn = useRef(0);
   const linkBox = useRef<HTMLInputElement>(null);
   const jobBox = useRef<HTMLTextAreaElement>(null);
   const cvBox = useRef<HTMLTextAreaElement>(null);
@@ -93,13 +94,16 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
   const readFile = async (f: File | undefined) => {
     if (!f) return;
     setSay(null);
-    if (f.size > MAX_FILE) return setSay({ where: "cv", text: "El archivo pesa más de 5 MB. Prueba con uno más liviano o pega el texto." });
+    if (f.size > MAX_FILE) return setSay({ where: "cv", text: "El archivo pesa más de 5 MB. Sube uno más liviano o pega el texto." });
+    const mine = ++fileTurn.current;
     setFile({ at: "reading", name: f.name });
     try {
       const r = await api.readFile(f);
+      if (mine !== fileTurn.current) return;
       setDraft((d) => ({ ...d, cv: r.text, file: f.name }));
       setFile({ at: "empty" });
     } catch (e) {
+      if (mine !== fileTurn.current) return;
       setArmed(false);
       setFile({ at: "empty" });
       setSay({ where: "cv", text: (e as ApiError).message });
@@ -211,7 +215,7 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
           {draft.cv ? (
             <Tile done icon={FileText} title={draft.file || "Tu CV"} detail="Leído completo" action="Cambiar" onAction={() => { setDraft((d) => ({ ...d, cv: "", file: "" })); setFile({ at: "empty" }); setCvText(""); }} />
           ) : file.at === "reading" ? (
-            <Tile done={false} icon={Loader2} title="Leo tu CV" detail={file.name ?? ""} action="Cancelar" onAction={() => setFile({ at: "empty" })} />
+            <Tile done={false} icon={Loader2} title="Leo tu CV" detail={file.name ?? ""} action="Cancelar" onAction={() => { fileTurn.current++; setArmed(false); setFile({ at: "empty" }); }} />
           ) : file.at === "paste" ? (
             <div className="cvs-in">
               <textarea ref={cvBox} autoFocus aria-labelledby="cvs-cv" value={cvText} onChange={(e) => { setCvText(e.target.value); setSay(null); }} rows={7} placeholder="Pega aquí todo tu CV" className={field} />

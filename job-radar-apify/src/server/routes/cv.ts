@@ -31,6 +31,21 @@ interface Deps {
   verifySession: (req: IncomingMessage) => Promise<{ id: string } | null>;
 }
 
+/** Los archivos se leen de a uno para cuidar la memoria. Quien llega al tiempo espera su turno en vez de recibir un error. */
+let line: Promise<unknown> = Promise.resolve();
+let inLine = 0;
+async function inTurn<T>(read: () => Promise<T>): Promise<T> {
+  if (inLine >= 6) throw new CvFileError("busy");
+  inLine++;
+  const mine = line.then(read, read);
+  line = mine.catch(() => undefined);
+  try {
+    return await mine;
+  } finally {
+    inLine--;
+  }
+}
+
 const COOKIE = "cv_owner";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const JOB_TEXT_MIN = 80;
@@ -139,7 +154,7 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
     const file = extractFilePart(read.body, boundary);
     if (!file?.length) return no(400, CV_FILE_MESSAGES.malformed, "malformed");
     try {
-      const { text, pages, truncated } = await parseCvFile(file);
+      const { text, pages, truncated } = await inTurn(() => parseCvFile(file));
       return json(200, { text, pages, truncated });
     } catch (error) {
       const code = error instanceof CvFileError ? error.code : "malformed";

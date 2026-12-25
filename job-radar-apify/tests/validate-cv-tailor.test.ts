@@ -274,6 +274,6 @@ test("dos hechos aparte no se vuelven uno con un gerundio", () => {
 test("la explicación del encaje sale de lo comprobado", () => {
   const t = (term: string, must = true) => ({ term, must, kind: "tarea" as const, src: [1], quote: "" });
   const text = reasonOf({ fit: "partial", covered: [t("picking")], near: [t("inventarios cíclicos")], missing: [t("WMS")] }, "Auxiliar de bodega");
-  assert.equal(text, "Tu CV demuestra «picking». No vi pruebas de «WMS» y «inventarios cíclicos».");
+  assert.equal(text, "No vi pruebas de «WMS» y «inventarios cíclicos».");
   assert.match(reasonOf({ fit: "no", covered: [], near: [], missing: [t("React")] }, "Contadora"), /^Vienes de «Contadora» y esta vacante pide «React»\.$/);
 });

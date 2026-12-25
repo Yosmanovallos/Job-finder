@@ -450,7 +450,8 @@ export function reasonOf(v: Pick<TailorResult, "covered" | "near" | "missing"> &
   const names = (from: { term: string; must: boolean }[], n: number) => list([...from.filter((x) => x.must), ...from.filter((x) => !x.must)].slice(0, n).map((x) => `«${x.term}»`));
   const [has, lacks] = [names(v.covered, 3), names([...v.missing, ...v.near], 3)];
   if (v.fit === "no") return `Vienes de ${trade ? `«${trade}»` : "otro oficio"} y esta vacante pide ${lacks || "otra experiencia"}.`;
-  return [has && `Tu CV demuestra ${has}.`, lacks && (v.fit === "partial" ? `No vi pruebas de ${lacks}.` : "")].filter(Boolean).join(" ");
+  if (v.fit === "partial" && lacks) return `No vi pruebas de ${lacks}.`;
+  return has ? `Tu CV demuestra ${has}.` : "";
 }
 
 function settleNeeds(needs: JobNeeds, job: { title: string; text: string }): JobNeeds {
