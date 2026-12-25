@@ -121,6 +121,16 @@ export function lostDetail(text: string, line: string): string[] {
   return [...new Set(out)];
 }
 
+/** «40 embarques mensuales» no es «seguimiento mensual a 40 embarques»: el ritmo es de la cifra, no de la tarea. */
+export function movedPace(text: string, line: string): string {
+  for (const m of norm(line).matchAll(/\b(\d[\d.,]*) (?:\p{L}+ ){1,2}((?:diari|semanal|mensual|anual|daily|weekly|monthly|yearly)\p{L}*)/gu)) {
+    const root = m[2].slice(0, 5);
+    const figure = m[1].replace(/[.,]+$/, "").replace(/[.]/g, "\\.");
+    if (new RegExp(`\\b${root}\\p{L}* .*\\b${figure}\\b`, "u").test(norm(text)) && !new RegExp(`\\b${figure}\\b.*\\b${root}`, "u").test(norm(text))) return `Son «${m[0]}»: «${m[2]}» va con la cifra, no con la tarea.`;
+  }
+  return "";
+}
+
 /** «La app móvil de pagos» no son «mobile apps», y «5 grupos de 39 estudiantes» no son 39 estudiantes en total. */
 export function rescaled(text: string, line: string): string {
   const one = /\b(?:la|el|una?|the|an?) (?:\p{L}+ )?(app|aplicaci[oó]n|application|plataforma|platform|p[aá]gina|website|tienda|store|sede|bodega|restaurante|planta|equipo|team|marca|brand|proyecto|project)(?!\p{L})/iu.exec(line)?.[1];

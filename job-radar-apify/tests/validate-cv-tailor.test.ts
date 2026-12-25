@@ -7,14 +7,14 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
-import { halfMissing, lostActions, lostDetail, lostItems, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
+import { halfMissing, lostActions, lostDetail, lostItems, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
-import { cleanSchema } from "../src/cv-tailor/schema.js";
+import { cleanSchema, type JobNeeds, type Structure } from "../src/cv-tailor/schema.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
 import { numbersIn } from "../src/cv-tailor/text.js";
 import { agree, fakeModel, fakeReply } from "./fixtures/cv-fake-model.js";
@@ -530,10 +530,40 @@ test("el informe para la persona: cada punto de la vacante, con su prueba y sin 
   assert.deepEqual(r.missing.map((c) => c.term), ["SAP"]);
 });
 
+test("el ritmo se queda con su cifra y una frase torpe no pasa", () => {
+  assert.match(movedPace("Hice seguimiento mensual a 40 embarques", "Seguimiento a 40 embarques mensuales con agencias de aduana"), /va con la cifra/);
+  assert.equal(movedPace("Hice seguimiento a 40 embarques mensuales", "Seguimiento a 40 embarques mensuales con agencias de aduana"), "");
+  assert.equal(firstPerson("Archivo físico y digital de comprobantes", false), "Llevé el archivo físico y digital de comprobantes");
+});
+
+test("el informe no acorta lo que piden: ni los años en otro oficio, ni un curso como práctica, ni media tarea", () => {
+  const source = readCv(["Ana Gómez", "EXPERIENCIA", "Conductor de camión turbo, Rutas del Sol, 2016 - 2024", "- Entregas diarias en Bogotá", "- Aplico pruebas a los candidatos", "CURSOS", "Curso de retenciones de IVA, 2021"].join("\n"));
+  const id = (t: string) => source.lines.find((l) => l.text.includes(t))!.id;
+  const structure: Structure = { title: { text: "", src: [] }, jobs: [{ kind: "job", role: "Conductor de camión turbo", company: "Rutas del Sol", city: "", start: "2016", end: "2024", head: [id("Conductor")], body: [id("Entregas"), id("Aplico")] }], education: [], credentials: [{ name: "Curso de retenciones de IVA", place: "", date: "2021", detail: "", src: [id("Curso de")] }], tools: [], skills: [], about: [], languages: [] };
+  const point = (n: string, ask: string, kind: string) => ({ id: n, ask, must: true, terms: [ask], kind });
+  const points = [point("p0", "2 años de experiencia", "anos"), point("p1", "gestionar retenciones de IVA", "tarea"), point("p2", "Aplicar e interpretar pruebas", "tarea")];
+  const quotes = ["Conductor de camión turbo", "Curso de retenciones de IVA, 2021", "Aplico pruebas a los candidatos"];
+  const said = points.map((p, i) => ({ id: p.id, state: "cumple", quote: quotes[i], note: "" }));
+  const ask = (job: string) => settleReport(points, said, { covered: [], near: [], missing: [], confirm: [] }, job, source, structure, new Date("2026-12-25"));
+  const r = ask("Analista de mercadeo. 2 años de experiencia, gestionar retenciones de IVA, aplicar e interpretar pruebas");
+  assert.deepEqual(r.covered, []);
+  assert.deepEqual(r.missing.map((m) => m.term), ["2 años de experiencia"]);
+  assert.deepEqual(r.near.map((n) => n.term), ["gestionar retenciones de IVA", "Aplicar e interpretar pruebas"]);
+  assert.deepEqual(ask("Conductor de camión. 2 años de experiencia").covered.map((c) => c.term), ["2 años de experiencia"]);
+});
+
+test("lo que la vacante pide llega completo: su nivel, sus opciones y los años que nadie leyó", () => {
+  const need = (term: string, ask: string, kind: string, years = 0) => ({ term, ask, kind: kind as JobNeeds["requirements"][number]["kind"], must: true, years });
+  const asks = (text: string, requirements: JobNeeds["requirements"]) => settleNeeds({ title: "", company: "", requirements }, { title: "Cargo", text }).requirements.map((r) => r.ask);
+  assert.deepEqual(asks("Requisitos: ingeniero civil o arquitecto con matrícula, 10 años de experiencia y 3 como director de obra.", [need("ingeniero civil", "Ser ingeniero civil", "estudio"), need("arquitecto", "O ser arquitecto", "estudio")]), ["Ser ingeniero civil o arquitecto", "Ser ingeniero civil o arquitecto", "10 años de experiencia"]);
+  assert.deepEqual(asks("The candidate will manage purchase orders and track deliveries. Requirements: advanced Excel and a strong record with suppliers.", [need("Excel", "Nivel avanzado de Excel", "herramienta")]), ["Nivel avanzado de Excel"]);
+  assert.deepEqual(asks("Requisitos: bachiller, manejo de Excel avanzado y disponibilidad para trabajar.", [need("bachiller", "Ser bachiller académico", "estudio"), need("Excel", "Manejo de Excel", "herramienta")]), ["Ser bachiller", "Manejo de Excel avanzado"]);
+});
+
 test("lo que la línea y la vacante escriben igual se conserva", () => {
   assert.deepEqual(shared("Hago el control de cuentas por cobrar de 60 clientes", "Analista de Cuentas por Cobrar"), ["cuentas por cobrar"]);
   assert.deepEqual(shared("Lavé platos", "Analista de datos"), []);
-  assert.equal(verbFor("Mensajería entre servicios con Kafka", true), "Trabajo en mensajería entre servicios con Kafka");
+  assert.equal(verbFor("Mensajería entre servicios con Kafka", true), "Mensajería entre servicios con Kafka");
   assert.equal(verbFor("Diseño y mantengo 9 microservicios", true), "Diseño y mantengo 9 microservicios");
 });
 
@@ -695,6 +725,14 @@ test("una etapa con sus fechas dentro de un trabajo no se vuelve otro trabajo", 
   ], education: [], credentials: [], tools: [], skills: [], about: [], languages: [] }, source);
   assert.deepEqual(settled.jobs.map((j) => j.role), ["Auxiliar contable", "Auxiliar contable"]);
   assert.deepEqual(settled.jobs[0].body, [id("Practicante"), id("Apoyé")]);
+  // El modelo a veces le pone la empresa de encima: sigue sin ser suya, y las tareas no se mudan.
+  const copied = settleStructure({ title: { text: "", src: [] }, jobs: [
+    job("Auxiliar contable", "Comercial Faro", "2019-05", "2026-08", "Comercial Faro", []),
+    job("Practicante de cartera", "Comercial Faro", "2021-01", "2021-06", "Practicante", ["Apoyé"]),
+    job("Auxiliar contable", "Casa Luna", "2016-01", "2019-01", "Casa Luna", ["Conciliación"])
+  ], education: [], credentials: [], tools: [], skills: [], about: [], languages: [] }, source);
+  assert.deepEqual(copied.jobs.map((j) => j.company), ["Comercial Faro", "Casa Luna"]);
+  assert.deepEqual(copied.jobs[0].body, [id("Practicante"), id("Apoyé")]);
 });
 
 test("lo que se vio en la tanda 28 no vuelve a pasar", () => {

@@ -1,7 +1,7 @@
 /**
  * Cientos de CV inventados por el motor completo, con IA real. Necesita el puente abierto.
  *   npx tsx scripts/cv-quality/bank-run.ts --cases 120 --model qwen3.8-flash --cap 0.6
- * Deja `banco/lectura.md`: cada frase entregada junto a su línea, para leerla entera.
+ * Deja `revision/banco/` con la lectura de verdad y la comparación a ciegas, y `banco/lectura.md`: cada frase entregada junto a su línea, para leerla entera.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,6 +12,7 @@ import { norm } from "../../src/cv-tailor/text.js";
 import { bankCase, STRETCH, type BankCase } from "./bank.js";
 import { inspect, slips, type Problem } from "./bank-sim.js";
 import { arg, OUT_DIR, pool } from "./common.js";
+import { writeReview } from "./review.js";
 import { scoreCv } from "./score.js";
 import { cachedTransport } from "./transport.js";
 
@@ -65,3 +66,7 @@ writeFileSync(join(dir, "lectura.md"), reading.join("\n"));
 writeFileSync(join(dir, "resultados.json"), JSON.stringify(done.map((d) => ({ id: d.c.pair.id, cv: d.c.pair.cv, job: d.c.pair.job, texto: plainText(d.out.cv), problems: d.problems, wall: d.wall, cv_nuevo: d.out.cv, trace: d.out.trace, leftOut: d.out.leftOut, fit: d.out.fit, covered: d.out.covered })), null, 1));
 writeFileSync(join(dir, "problemas.json"), JSON.stringify({ problems, failed }, null, 1));
 console.log(`Lectura: ${join(dir, "lectura.md")}`);
+// Los mismos casos para quien compara a ciegas y para quien busca mentiras, sin conocer el motor.
+const review = join(OUT_DIR, "revision", "banco", arg("label", `desde-${from}`));
+writeReview(review, done.map((d) => ({ pair: d.c.pair, result: d.out })));
+console.log(`Para revisar: ${review}`);

@@ -134,6 +134,9 @@ export function verbFor(text: string, current: boolean): string {
   if (/^presupuestos (?:y|de) /i.test(text) || /^\d[\d.]* (?:entregas|pedidos|visitas|llamadas|domicilios|viajes|ventas) (?:diari|semanal|mensual|al |por )/i.test(text)) return `${does} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   if (/^baño, /i.test(text)) return `${current ? "Ayudo" : "Ayudé"} con el ${text.charAt(0).toLowerCase()}${text.slice(1).replace(/, alimentación/, ", la alimentación").replace(/ y (acompañamiento|vestido|aseo)/, " y el $1")}`;
   if (!/(?:cion|sion|eria|aje|miento|despliegue|soporte|empaque|ensamble|auditorias|conciliaciones|medios)$/.test(first) || /^\p{L}+(?:é|í|o)(?!\p{L})/u.test(text) || /\b(?:del|de) [\d.,]+ ?%/.test(text)) return text;
+  // «Mensajería entre servicios», «Auditorías de…»: «Trabajo en…» no dice más que la línea.
+  if (/^(?:mensajeria|auditorias|conciliaciones|medios)$/.test(first)) return text;
+  if (first === "despliegue") return `${does} el ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   return `${current ? "Trabajo" : "Trabajé"} en ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 }
 
@@ -226,6 +229,8 @@ export function firstPerson(text: string, current: boolean): string {
   const noun = bare(first);
   // «Entregas a tiempo del 88% al 96%» es una medida, no algo que se entregó.
   if (/^\p{L}+s (?:a tiempo|perfectas|completas)\b/iu.test(text)) return text;
+  // «Archivo físico y digital de comprobantes»: con un adjetivo en medio, «Archivé físico…» no se dice.
+  if (/^archivo (?:fisico|digital)/.test(bare(text))) return text.replace(/^archivo (.+?) (de(?:l)? )/iu, (_, how: string, link: string) => `${current ? "Llevo" : "Llevé"} el archivo ${how} ${link}`);
   const verb = NOUNS[noun];
   const after = /^\p{L}+\s+(?:de|del)\s+(la |las |los |el )?/u.exec(text);
   if (verb && after && !/^\p{L}+ y /u.test(text)) {
@@ -240,7 +245,7 @@ export function firstPerson(text: string, current: boolean): string {
   if (noun === "entrega" && /^\p{L}+\s+(\d|antes|a tiempo)/u.test(text)) return `Entregué${text.slice(first.length)}`;
   if (/^cero \p{L}/iu.test(text)) return `${current ? "Tengo" : "Tuve"} cero${text.slice(4)}`;
   if (/^tiempo (?:de|promedio)/.test(bare(text))) return `${current ? "Tengo" : "Tuve"} un ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
-  if (!/[éíó]$/.test(first) && HICE.test(bare(text))) return `${current ? "Hago" : "Hice"} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+  if (!/[éíó]$/.test(first) && HICE.test(bare(text))) return `${current ? "Hago" : "Hice"} ${/^cierre /i.test(text) ? "el " : ""}${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   return text;
 }
 
