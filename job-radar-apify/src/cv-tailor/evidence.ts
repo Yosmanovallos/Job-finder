@@ -34,9 +34,18 @@ function distance(a: string, b: string): number {
 
 const VERB = /(ar|er|ir|ando|iendo|ante|aba|aban|amos|ado|ada|ido|ida|ing|ed|es)$/;
 
+/** Verbos irregulares del inglés: «wrote» y «written» son el mismo hecho. */
+const ENGLISH = "write wrote written writing|run ran running|keep kept keeping|build built building|lead led leading|teach taught teaching|make made making|take took taken taking|sell sold selling|hold held holding|send sent sending|give gave given giving|find found finding|drive drove driven driving|grow grew grown growing|speak spoke spoken speaking|buy bought buying|bring brought bringing|win won winning|cut cutting|feed fed feeding|see saw seen seeing|go went gone going|do did done doing|get got getting|meet met meeting|pay paid paying|begin began begun|choose chose chosen choosing|know knew known"
+  .split("|").reduce((all, set, i) => { for (const w of set.split(" ")) all.set(w, i); return all; }, new Map<string, number>());
+/** «joining» y «joined», «files» y «filing»: la raíz sin la terminación regular. */
+const regular = (w: string) => /^[a-z]{3,}(?:ed|ing|es|s)$/.exec(w) ? w.replace(/(?:ed|ing|es|s)$/, "").replace(/e$/, "").replace(/([bdglmnprt])\1$/, "$1") : w.replace(/e$/, "");
+
 /** ¿La misma palabra, contando plural, conjugación, abreviatura y error de escritura? */
 export function sameWord(a: string, b: string): boolean {
   if (a === b) return true;
+  if (ENGLISH.has(a) && ENGLISH.get(a) === ENGLISH.get(b)) return true;
+  if (/(?:ed|ing)$/.test(a) && regular(a).length >= (/(?:ed|ing)$/.test(b) ? 3 : 4) && regular(a) === regular(b)) return true;
+  if (/(?:ed|ing)$/.test(b) && regular(b).length >= 4 && regular(a) === regular(b)) return true;
   const [short, long] = a.length <= b.length ? [a, b] : [b, a];
   // «aux» → «auxiliar», «bach» → «bachiller»: abreviatura de 3 o más letras.
   if (short.length >= 3 && short.length <= 4 && long.startsWith(short) && /^[a-z]+$/.test(short)) return true;

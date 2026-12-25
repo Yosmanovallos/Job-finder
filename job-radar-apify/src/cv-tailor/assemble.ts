@@ -27,10 +27,10 @@ const relevant = (s: Structure, terms: Term[]) => s.jobs.map((job, index) => ({ 
 
 const alike = (a: string, b: string) => contentWords(a).some((w) => contentWords(b).some((x) => sameWord(w, x)));
 /** Términos ciertos que no dicen nada en un encabezado. */
-const WEAK = /^(vehiculos?|conocimientos?|manejo|experiencia|apoyo|labores|actividades|normas?|rutas?|knowledge|experience|cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
+export const WEAK = /^(vehiculos?|conocimientos?|manejo|experiencia|apoyo|labores|actividades|normas?|rutas?|knowledge|experience|cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
 
 /** Un curso va en su sección; «SaaS company» no es una habilidad. */
-const COURSE = /^(cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
+export const COURSE = /^(cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
 
 /** Su oficio real y hasta tres cosas comprobadas que pide la vacante. */
 export function chooseHeadline(heads: Heads, terms: Term[], s: Structure): { text: string; role: string; src: number[]; terms: string[] } {

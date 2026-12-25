@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
-import { newestFirst, newInitials, oncePerLine, options, outranks, reasonOf, statedYears, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
-import { checkClaim } from "../src/cv-tailor/evidence.js";
+import { newestFirst, newInitials, oncePerLine, options, outranks, reasonOf, statedYears, tailorCv, type TailorEvent, type TailorOptions, unsaid, labelled } from "../src/cv-tailor/pipeline.js";
+import { checkClaim, sameWord } from "../src/cv-tailor/evidence.js";
 import { firstPerson, pastYear, plainVerbs, spell, toPast } from "../src/cv-tailor/first-person.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
@@ -318,4 +318,12 @@ test("small readings a person would notice", () => {
   assert.deepEqual(options("ingeniero civil o arquitecto"), ["ingeniero civil", "arquitecto"]);
   assert.deepEqual(options("contaduría pública o carreras afines"), ["contaduría pública"]);
   assert.ok(claimIssues("s", "Managed purchase orders", "Practicante administrativo. Hice las órdenes de compra", "Practicante administrativo. Hice las órdenes de compra").some((i) => i.code === "level"));
+});
+
+test("English verb forms are one word, and only short task names become labels", () => {
+  for (const [a, b] of [["joining", "joined"], ["written", "wrote"], ["filing", "filed"], ["planning", "planned"], ["tracked", "tracking"], ["running", "run"]]) assert.ok(sameWord(a, b), `${a}/${b}`);
+  for (const [a, b] of [["trained", "trusted"], ["posting", "pasted"], ["sales", "salted"]]) assert.ok(!sameWord(a, b), `${a}/${b}`);
+  assert.ok(labelled({ term: "retention", kind: "tarea" }));
+  assert.ok(!labelled({ term: "Ingeniería Industrial", kind: "estudio" }));
+  assert.ok(!labelled({ term: "elaborar informes", kind: "tarea" }));
 });

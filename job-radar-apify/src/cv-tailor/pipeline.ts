@@ -1,4 +1,4 @@
-import { assemble, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads } from "./assemble.js";
+import { assemble, COURSE, WEAK, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads } from "./assemble.js";
 import { mentions, supportedDate, standing } from "./checks.js";
 import { checkClaim, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
 import { firstPerson, pastYear, plainVerbs, spell, toPast } from "./first-person.js";
@@ -278,6 +278,16 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     // Si la línea completa volvió, sobra la versión que perdió una cifra.
     const final = out.filter((o) => o.how === "original" || !safe.some((s) => o.from.length === 1 && o.from[0].line === s.src[0]));
     for (const l of literal) fallbacks.push({ id: `${index}:L${l.src[0]}`, action: safe.some((s) => s.id === l.id) ? "original" : "removed", reason: back.find((g) => g.id === l.src[0])!.message });
+    // Un término comprobado que no quedó dicho se pone de rótulo sobre la tarea que lo prueba: «Retention: renewal rate went from…».
+    for (const t of usable.filter((x) => terms.some((y) => y.term === x.term) && !revoked.has(x.term) && labelled(x) && !final.some((o) => mentions(o.text, x.term)))) {
+      const home = final.find((o) => o.from[0]?.line === t.src[0] && !/^[^.]{3,40}:/.test(o.text));
+      if (!home) continue;
+      // Un nombre propio o una sigla al comienzo conserva su mayúscula.
+      const rest = /^\p{Lu}\p{Ll}/u.test(home.text) ? home.text[0].toLowerCase() + home.text.slice(1) : home.text;
+      home.text = `${capital(t.term)}: ${rest}`;
+      home.terms = [...home.terms, t.term];
+      home.how = "adapted";
+    }
     // Lo que se acerca a lo que piden va antes que lo que no tiene que ver.
     const close = (t: Trace) => verdict.near.some((n) => t.from.some((f) => norm(f.text).includes(norm(n.quote)) || norm(n.quote).includes(norm(f.text))));
     const rank = (t: Trace) => Math.min(...t.terms.map((x) => usable.findIndex((u) => u.term === x)), close(t) ? 40 : 50) - (numbersIn(t.text).length ? 0.5 : 0) + (t.how === "original" ? 60 : 0);
@@ -395,6 +405,9 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     calls: client.calls
   };
 }
+
+/** Nombres de tarea cortos sirven de rótulo; estudios, idiomas, años y frases con verbo, no. */
+export const labelled = (t: Pick<Term, "term" | "kind">) => (t.kind === "tarea" || t.kind === "conocimiento") && t.term.length <= 34 && contentWords(t.term).length <= 3 && !/^\p{L}{2,}(?:ar|er|ir)\s/iu.test(t.term) && !COURSE.test(norm(t.term)) && !WEAK.test(norm(t.term));
 
 /** «…como conductor en Transportes X» sobra cuando la primera frase ya lo dijo. */
 export function unsaid(text: string, opening: string): string {
