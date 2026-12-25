@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { CASUAL, ownOpening } from "../src/cv-tailor/assemble.js";
+import { alternatives, languageNeeds } from "../src/cv-tailor/gaps.js";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
@@ -411,4 +413,75 @@ test("an action is what a line starts with, and none of them is dropped", () => 
   assert.equal(firstPerson("Control de signos vitales y administración de medicamentos", false), "Controlé signos vitales y administré medicamentos");
   assert.equal(firstPerson("Desayuno buffet para 200 huéspedes", false), "Preparé desayuno buffet para 200 huéspedes");
   assert.equal(plainer("Hice el manejo de agenda y programaba las citas"), "Hice el manejo de agenda y programé las citas");
+});
+
+test("no line of any tuning CV disappears, even when every check rejects every text", async () => {
+  const bare = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  for (const p of [...DEV_PAIRS, ...HELD_PAIRS]) {
+    const lines = readCv(p.cv).lines;
+    const ids = lines.map((l) => l.id);
+    // Dos formas de fallar: el lector no reclama casi ninguna línea, o las reclama todas; y el verificador siempre dice que no.
+    for (const body of [[2], ids.slice(1)]) {
+      const structure = { title: { text: "", src: [] }, jobs: [{ kind: "job", role: "Oficio", company: "", city: "", start: "", end: "", head: [1], body }], education: [{ name: "Estudio", place: "", date: "", detail: "", src: [ids.length] }], credentials: [], skills: [], tools: [], languages: [], about: [] };
+      const transport: Transport = async ({ promptId, user }) => {
+        const wrong = [...user.matchAll(/^([bsov]\w*) \[/gm)].map((m) => ({ id: m[1], fragment: "todo", problem: "sin prueba" }));
+        const reply = promptId === "cv_structure" ? structure
+          : promptId === "cv_requirements" ? { title: p.job.title, company: "", requirements: [{ term: p.job.title, kind: "tarea", must: true, years: 0 }] }
+          : promptId === "cv_match" || promptId === "cv_second_look" ? { trade: "cercano", matches: [{ id: "r0", status: "no", src: [], quote: "" }] }
+          : promptId === "cv_verify" ? { words: [], bad: wrong }
+          : promptId === "cv_bullets" ? { bullets: [{ text: "Lideré 999 proyectos", src: [2] }] } : { bullets: [], sentences: [], lines: [], results: [] };
+        return { content: JSON.stringify(reply), inputTokens: 1, outputTokens: 1, costUsd: 0, latencyMs: 1 };
+      };
+      const r = await tailorCv(p, new ModelClient(transport, 1), { writer: "a", judge: "b", second: "c", now: new Date("2026-12-25") });
+      const all = bare([JSON.stringify(r.cv), ...r.leftOut].join("\n"));
+      for (const l of lines) {
+        // Los títulos de sección los pone el CV nuevo.
+        if (l.text.split(/\s+/).length <= 3 && /^(perfil|experiencia|formacion|educacion|estudios|sobre|trayectoria|work|side)/.test(bare(l.text))) continue;
+        const words = bare(l.text).split(/[^a-z0-9]+/).filter((w) => w.length >= 5);
+        const there = words.filter((w) => all.includes(w.slice(0, 5)));
+        if (words.length >= 2) assert.ok(there.length >= words.length * 0.5, `${p.id} L${l.id} se perdió: ${l.text}`);
+      }
+      assert.doesNotMatch(JSON.stringify(r.cv), /999/);
+    }
+  }
+});
+
+test("a gap is said only when it is one", () => {
+  const job = "Requisitos: profesional en ingeniería industrial, estadística o afines, 2 años de experiencia, SQL. REST APIs, SQL databases and cloud deployment (AWS, GCP or Azure). Docker and Kubernetes.";
+  assert.ok(alternatives(job, "estadística", "ingeniería industrial"));
+  assert.ok(alternatives(job, "GCP", "AWS"));
+  assert.ok(alternatives(job, "Azure", "AWS"));
+  assert.ok(!alternatives(job, "Kubernetes", "Docker"));
+  assert.ok(!alternatives(job, "SQL", "ingeniería industrial"));
+  const need = (posting: string, cv: string) => languageNeeds(posting, [{ id: 1, text: cv }], "en").map((l) => `${l.term}: ${l.state}`);
+  assert.deepEqual(need("Strong English communication (C1).", "Español nativo. Inglés B2"), ["English C1: near"]);
+  assert.deepEqual(need("English B2 or higher", "Inglés B1"), ["English B2: near"]);
+  assert.deepEqual(need("English B2", "Bilingual, English C1"), ["English B2: covered"]);
+  assert.deepEqual(need("English B2", "Word y Excel"), ["English B2: missing"]);
+});
+
+test("readings of the 25th, second round: what is not the person's is not written", () => {
+  const codes = (text: string, line: string) => checkClaim({ id: "x", text, src: [1] }, line, [], line).facts.map((f) => f.code);
+  assert.ok(codes("Preparé 80 pedidos con lista de clientes", "sacar los pedidos de los clientes con la lista (80 pedidos)").includes("moved_owner"));
+  assert.deepEqual(codes("Saqué los pedidos de los clientes con la lista", "sacar los pedidos de los clientes con la lista"), []);
+  assert.ok(codes("Entregué la torre con un ahorro del 2%", "Entrega 3 semanas antes de lo programado y 2% por debajo del presupuesto").includes("result"));
+  assert.ok(codes("Audité las Buenas Prácticas con INVIMA", "Auditorías de Buenas Prácticas con INVIMA").includes("agency"));
+  assert.ok(codes("Run Meta Ads with 4 million budgets", "Pauta en Meta Ads hasta 4 millones").includes("approx"));
+  assert.ok(codes("Cumplí un presupuesto promedio de 104%", "Cumplimiento de presupuesto promedio de 104% en 2024").includes("result"));
+  assert.equal(firstPerson("Cumplimiento de presupuesto promedio de 104% en 2024", true), "Cumplí en promedio el 104% del presupuesto en 2024");
+  assert.equal(toPast("Empaque productos"), "Empaque productos");
+  assert.equal(toPast("Refuerzo escolar"), "Refuerzo escolar");
+  assert.equal(strangeVerb("Registré entregas a tiempo del 88% al 96%", "Entregas a tiempo del 88% al 96% en dos años"), "Registré");
+  assert.deepEqual(lostActions("Seleccioné personal", "Selección de personal: publico vacantes, filtro hojas de vida, entrevisto y aplico pruebas"), ["publico", "entrevisto", "aplico"]);
+  assert.deepEqual(lostActions("Summarized results from a survey", "Ran a survey and summarized the results"), ["Ran"]);
+  assert.ok(outranks("selección masiva", "18 contrataciones al mes en temporada") && outranks("onboarding de agentes nuevos", "Acompañé a 6 compañeros nuevos") && outranks("evaluation suites", "a set of 120 questions"));
+});
+
+test("the opening line is the person's own, and helping a relative is not a job title", () => {
+  const own = (text: string, title = "") => ownOpening([{ id: 1, text }], title, "es")?.text;
+  assert.equal(own("Contadora Pública con 12 años de experiencia en manufactura y comercio. He tenido a cargo la contabilidad."), "Contadora Pública con 12 años de experiencia en manufactura y comercio");
+  assert.equal(own("10 años vendiendo en la calle.", "Asesor comercial"), "Asesor comercial con 10 años vendiendo en la calle");
+  assert.equal(own("Profesional proactivo con 5 años de experiencia en ventas y mercadeo"), undefined);
+  assert.equal(own("Tengo 21 años de edad y soy bachiller"), undefined);
+  assert.ok(CASUAL.test("ayude a mi tia en su restaurante los fines de semana"));
 });

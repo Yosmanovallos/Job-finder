@@ -88,7 +88,7 @@ function DockCard({ dock, scene, seconds, linked }: { dock: Dock; scene: Scene; 
   const Icon = ICON[dock.tone];
   return (
     <aside className="cvs-dock rounded-t-2xl px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 lg:rounded-lg lg:p-6" aria-label="Lo que hace el agente">
-      <div className="flex items-center gap-1.5" role="progressbar" aria-valuemin={0} aria-valuemax={5} aria-valuenow={scene.phase} aria-valuetext={STEPS[Math.min(scene.phase, 4)]}>
+      <div className="flex items-center gap-1.5" role="progressbar" aria-label="Avance de tu CV" aria-valuemin={0} aria-valuemax={5} aria-valuenow={scene.phase} aria-valuetext={STEPS[Math.min(scene.phase, 4)]}>
         {STEPS.map((name, i) => (
           <span key={name} className="cvs-seg h-1.5 flex-1 overflow-hidden rounded-full bg-white/20" data-now={i === scene.phase || undefined}>
             <i className={`block h-full rounded-full ${i <= scene.phase ? "bg-accent" : ""}`} style={{ transform: `scaleX(${i < scene.phase ? 1 : 0})` }} />
@@ -128,7 +128,7 @@ export function Needs({ needs }: { needs: Scene["needs"] }) {
   }, [last]);
   const order = needs.filter((n) => n.state !== "new");
   return (
-    <ul ref={rail} aria-label="Lo que pide la vacante" className="relative flex gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible lg:px-0">
+    <ul ref={rail} tabIndex={0} aria-label="Lo que pide la vacante" className="cvs-rail relative flex gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible lg:px-0">
       {needs.map((n, i) => (
         <li key={n.term} data-state={n.state} data-last={n === order[order.length - 1] || undefined} style={{ animationDelay: `${i * 55}ms` }} className={`cvs-need flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-semibold ${n.state === "yes" || n.state === "near" ? "cvs-pop" : ""}`}>
           {n.state === "yes" && <Check size={13} strokeWidth={3} aria-hidden="true" />}

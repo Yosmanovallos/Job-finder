@@ -134,6 +134,10 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
     if (/\d[\d.,%]*\s*$/.test(e.slice(0, m.index))) continue;
     if (!/\b(?:hasta|casi|unos|unas|alrededor|cerca|aproximadamente|maximo|max|around|about|up to|nearly|almost|approximately|some|roughly|as many as)\b/.test(t)) add("fact", "approx", `El CV dice «${m[0]}». Conserva «${m[1]}».`);
   }
+  // «Auditorías con INVIMA» no dice quién auditó; «una serie de preguntas» no son «suites»; cambiar de posición no es reubicar.
+  if (/\baudit(?:e|o|ando|ed|ing)\b/.test(t) && !/\baudit(?:e|o|ar|ando|ed|ing|or|ora)\b/.test(e)) add("fact", "agency", "La línea habla de auditorías sin decir que la persona las hiciera. Di «Atendí auditorías» o usa sus palabras.");
+  if (/\bsuites\b/.test(t) && !/\b(?:suites|sets)\b/.test(e)) add("fact", "level", "La línea habla de una sola serie. Dilo en singular.");
+  if (/\breubic\w+/.test(t) && !/\breubic\w+/.test(e)) add("fact", "level", "Reubicar no es lo que dice la línea. Usa sus palabras.");
   // «Cumplí un presupuesto de 104%»: el porcentaje es el cumplimiento, no el presupuesto.
   if (/\bcumpl\w+ (?:un|el|con|con el|con un)? ?presupuesto\b.{0,20}\bde (?:un )?[\d.,]+ ?%/.test(t)) add("fact", "result", "El porcentaje es el cumplimiento, no el presupuesto. Di «Cumplí el N% del presupuesto».");
   // «…para garantizar la continuidad del cuidado»: un propósito que nadie escribió.

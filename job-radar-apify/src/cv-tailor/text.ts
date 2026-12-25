@@ -97,6 +97,7 @@ export const shouting = (text: string) => {
   return letters.length > 9 && /\s/.test(text.trim()) && letters.replace(/[^\p{Lu}]/gu, "").length > letters.length * 0.85;
 };
 
+const PLACES = new Set("bogota medellin cali barranquilla cartagena cucuta bucaramanga pereira manizales ibague villavicencio monteria popayan valledupar itagui envigado caracas maracaibo colombia venezuela antioquia tolima".split(" "));
 /** «CONOZCO LAS RUTAS» → «Conozco las rutas»; con `title`, como un nombre: «Transportes La Montañera». Las siglas quedan igual. */
 export function calm(text: string, title = false): string {
   if (!shouting(text)) return text;
@@ -105,7 +106,7 @@ export function calm(text: string, title = false): string {
     .map((w, i) => {
       if (KEEP_UPPER.test(w.replace(/[^\p{L}\d.]/gu, "")) || (!/[aeiouáéíóú]/i.test(w) && !SMALL.test(w))) return w;
       const low = w.toLowerCase();
-      return i === 0 || (title && !SMALL.test(w)) ? low.replace(/\p{Ll}/u, (c) => c.toUpperCase()) : low;
+      return i === 0 || (title && !SMALL.test(w)) || PLACES.has(norm(w).replace(/[^a-z]/g, "")) ? low.replace(/\p{Ll}/u, (c) => c.toUpperCase()) : low;
     })
     .join("");
 }

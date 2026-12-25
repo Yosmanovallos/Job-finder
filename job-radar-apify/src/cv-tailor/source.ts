@@ -52,7 +52,11 @@ function looksLikeName(line: string): boolean {
 }
 
 /** Una línea larga se parte por frases, para que cada cita sea precisa. */
+/** «Ingeniero civil con 14 años de experiencia en obras…»: la presentación de la persona se lee completa. */
+const INTRO = /\b\d{1,2} (?:años|years) (?:de|of) (?:experiencia|experience)\b/i;
+
 function splitLong(line: string): string[] {
+  if (INTRO.test(line) && line.length > 100) return line.split(/(?<=[.;])\s+(?=\p{Lu})/u).flatMap((s) => (INTRO.test(s) && s.length <= 260 ? [s] : splitLong(s)));
   const label = /^[^:,;]{3,24}:\s+/.exec(line)?.[0] ?? "";
   const pieces = line.slice(label.length).split(/[,;]\s+(?![^(]*\))/);
   // «REPARTO EN MEDELLIN, ENTREGA DE FACTURAS Y RECAUDO, …»: cada tarea se cita y se cuenta por separado. «Excel, Word, SAP» queda junto.

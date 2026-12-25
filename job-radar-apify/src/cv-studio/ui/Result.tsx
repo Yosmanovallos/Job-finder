@@ -104,7 +104,7 @@ function Changes({ run, onPiece }: { run: RunState; onPiece: (id: string) => voi
 function Honest({ run }: { run: RunState }) {
   const r = run.result!;
   const missing = r.missing.map((m) => m.term);
-  if (!missing.length && !r.near.length && !r.confirm.length && !r.caught.length) return null;
+  if (!missing.length && !r.near.length && !r.confirm.length && !r.caught.length && !r.leftOut?.length) return null;
   return (
     <section aria-labelledby="cvs-honest">
       <h2 id="cvs-honest" className="text-[24px] font-bold tracking-tight">Lo que no escribí</h2>
@@ -121,6 +121,13 @@ function Honest({ run }: { run: RunState }) {
         </div>
       )}
       {r.confirm.length > 0 && <p className="mt-4 text-[15px] leading-snug"><span className="font-bold">Mira si cumples: </span>{r.confirm.join(", ")}.</p>}
+      {r.leftOut?.length > 0 && (
+        <details className="mt-4 text-[14px]">
+          <summary className="min-h-11 cursor-pointer content-center font-semibold">Dejé por fuera {r.leftOut.length === 1 ? "una parte" : `${r.leftOut.length} partes`} de tu CV original</summary>
+          <p className="leading-snug text-muted-foreground">No les encontré lugar en esta versión. Si quieres alguna, agrégala a una línea.</p>
+          <ul className="mt-2 space-y-2 border-l-[3px] border-border pl-3">{r.leftOut.map((t) => <li key={t} className="leading-snug">{t}</li>)}</ul>
+        </details>
+      )}
       {r.caught.length > 0 && (
         <details className="mt-4 text-[14px]">
           <summary className="min-h-11 cursor-pointer content-center font-semibold">Frené {r.caught.length === 1 ? "una frase" : `${r.caught.length} frases`} sin pruebas</summary>

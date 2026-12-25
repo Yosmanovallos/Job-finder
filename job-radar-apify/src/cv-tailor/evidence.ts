@@ -140,6 +140,8 @@ export function checkClaim(claim: Claim, lines: string, terms: string[], whole: 
   for (const f of newFrequencies(claim.text, lines)) facts.push({ id: claim.id, kind: "fact", code: "frequency", message: `La línea no dice que sea por ${f}. Quítalo.` });
   const shifted = movedFrequency(claim.text, lines);
   if (shifted && claim.src.length === 1) facts.push({ id: claim.id, kind: "fact", code: "moved_frequency", message: `El CV dice «por ${shifted}» de otra cifra. Déjalo junto a la misma.` });
+  const owner = movedOwner(claim.text, lines);
+  if (owner) facts.push({ id: claim.id, kind: "fact", code: "moved_owner", message: `El CV no dice «${owner}». Deja cada cosa con la suya.` });
   return { facts, words: newWords(claim.text, evidence) };
 }
 
@@ -157,4 +159,22 @@ export function unproven(words: string[], proofs: { word: string; quote: string 
 export function lostNumbers(text: string, line: string): string[] {
   const kept = new Set(numbersIn(text));
   return [...new Set(numbersIn(line))].filter((n) => !kept.has(n) && !/^(19|20)\d{2}$/.test(n));
+}
+
+/**
+ * «Alisté pedidos con lista de clientes» cuando el CV dice «los pedidos de los clientes con la lista»:
+ * todas las palabras están y el dato cambió. Si el CV dice «A de B» y el texto le pone ese B a otra cosa, se devuelve.
+ */
+export function movedOwner(text: string, evidence: string): string | null {
+  const link = /([a-z]{4,}) (?:de|del) (?:(?:la|las|los|el|sus?|unos|unas) )?([a-z]{4,})/g;
+  const pairs = (t: string) => { const out: [string, string][] = []; const n = norm(t); link.lastIndex = 0; for (let m = link.exec(n); m; m = link.exec(n)) { out.push([m[1], m[2]]); link.lastIndex = m.index + m[1].length; } return out; };
+  const said = pairs(evidence);
+  const words = contentWords(evidence);
+  for (const [a, b] of pairs(text)) {
+    const owners = said.filter(([, y]) => sameWord(y, b));
+    if (!owners.length || owners.some(([x]) => sameWord(x, a))) continue;
+    // La otra cosa también está en la línea: se cambió de dueño, no es un sinónimo.
+    if (words.some((w) => sameWord(w, a)) && !new RegExp(`${a.slice(0, 5)}[a-z]*(?: [a-z]+){0,2} ${b.slice(0, 5)}`).test(norm(evidence))) return `${a} de ${b}`;
+  }
+  return null;
 }
