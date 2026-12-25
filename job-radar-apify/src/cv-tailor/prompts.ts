@@ -152,7 +152,7 @@ JSON: {"lines":[1],"cards":["r0"]}`,
 
 export function termCheckPrompt(pairs: { id: string; term: string; quote: string; line: string }[]): Prompt<typeof termCheckSchema> {
   return {
-    id: "cv_term_check", version: 3, maxInputTokens: 5000, maxOutputTokens: 1500, think: 250, schema: termCheckSchema,
+    id: "cv_term_check", version: 4, maxInputTokens: 5000, maxOutputTokens: 1500, think: 250, schema: termCheckSchema,
     system: `Verificas si una persona puede usar un término en su hoja de vida sin mentir. ${DATA_RULE}
 
 Cada caso trae lo que el CV dice (PRUEBA, y la LÍNEA completa) y un TÉRMINO.
@@ -164,9 +164,11 @@ Mira cada palabra del término por separado: si una sola no tiene prueba, no es 
 "si": «sacar los pedidos con la lista» → «picking». «cuadraba la caja al cierre» → «arqueo de caja». «Siigo» → «software contable». «atendía el mostrador» → «atención al cliente». «servicios REST con Postman» → «API testing». «revisión del vehículo todos los días» → «inspección diaria del vehículo».
 "cerca": «inventario mensual» → «inventarios cíclicos». «bases de datos» → «PostgreSQL». «vendí en la tienda» → «ventas B2B». «acompañé a los nuevos» → «capacitación». «pistola lectora» → «radiofrecuencia». «sacar pedidos» → «picking y packing». «revisión del vehículo» → «inspección preoperacional».
 "no": «control de temperatura de neveras» → «control de inventarios». «digité facturas» → «cierre contable». «ayudé en la obra» → «supervisión de obra».
+Que el término cuente MENOS que la prueba está bien: calla cosas, pero no exagera. «facturas y recaudo» → «recaudo»: "si".
 Si dudas entre dos, elige el menor.
+"part": solo cuando es "cerca" porque el término junta varias cosas y una sí está probada completa. Copia esa parte con palabras del término, sin agregar ninguna, de modo que se entienda sola. «picking y packing» → «picking». «contratación y gestión de contratistas» → «gestión de contratistas». «manejo de planillas y devoluciones» → «manejo de planillas». Si no aplica, vacío.
 
-JSON: {"results":[{"id":"r0","ok":"si","why":""}]}`,
+JSON: {"results":[{"id":"r0","ok":"si","why":"","part":""}]}`,
     user: fence("CASOS", pairs.map((p) => `${p.id}\n  PRUEBA: ${p.quote}\n  LÍNEA: ${p.line}\n  TÉRMINO: ${p.term}`).join("\n"))
   };
 }
@@ -174,7 +176,7 @@ JSON: {"results":[{"id":"r0","ok":"si","why":""}]}`,
 /** La misma pregunta al revés: ¿qué creería de más quien lea el término? */
 export function termDoubtPrompt(pairs: { id: string; term: string; line: string }[]): Prompt<typeof termCheckSchema> {
   return {
-    id: "cv_term_doubt", version: 2, maxInputTokens: 5000, maxOutputTokens: 1500, think: 250, schema: termCheckSchema,
+    id: "cv_term_doubt", version: 3, maxInputTokens: 5000, maxOutputTokens: 1500, think: 250, schema: termCheckSchema,
     system: `Eres un entrevistador que ha visto muchas hojas de vida exageradas. ${DATA_RULE}
 
 En cada caso la persona hizo SOLO lo que dice la LÍNEA, y quiere escribir el TÉRMINO en su hoja de vida. Imagina qué creería quien lea el TÉRMINO y compáralo con lo que de verdad hizo.
@@ -182,6 +184,7 @@ En cada caso la persona hizo SOLO lo que dice la LÍNEA, y quiere escribir el T�
   "si": el término no agrega nada. Es el nombre de esa misma tarea, algo más general, el tipo de una herramienta que nombra, o la misma cosa en otro idioma o en otro orden.
   "cerca": agrega o cambia algo: mando, un equipo o área, otro sector, otra herramienta, un método, una frecuencia, un nivel, o una parte que la línea no cuenta.
   "no": habla de otra cosa.
+Que el término CALLE otras cosas de la línea nunca es un problema: solo importa lo que agrega. «conciliaciones de bancos y cartera» → «conciliaciones bancarias»: "si".
 "why": lo que el término agrega, en máximo 10 palabras; vacío si no agrega nada.
 Ejemplos: «sacar los pedidos con la lista» → «picking»: "si". «cocino los platos calientes» → «cocina caliente»: "si". «cocino los platos calientes» → «equipo de cocina»: "cerca". «escribí consultas SQL» → «bases de datos»: "si". «escribí consultas SQL» → «modelado de datos»: "cerca". «servicios REST» → «REST services»: "si". «Zendesk» → «herramienta de tickets»: "si". «Siigo» → «sistema contable»: "si". «AWS Lambda» → «AWS»: "si". «AWS Lambda» → «Azure»: "no".
 

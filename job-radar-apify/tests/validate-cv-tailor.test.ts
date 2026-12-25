@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CASUAL, ownOpening } from "../src/cv-tailor/assemble.js";
+import { CASUAL, ownOpening, strengthsOf } from "../src/cv-tailor/assemble.js";
 import { alternatives, languageNeeds } from "../src/cv-tailor/gaps.js";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
-import { newestFirst, newInitials, oncePerLine, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
-import { firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
+import { englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
 import { lostActions, lostItems, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
@@ -604,4 +604,43 @@ test("una respuesta pegada se pide otra vez y vale la primera que llegue", async
   await new Promise((r) => setTimeout(r, 150));
   assert.equal(sent, 2);
   assert.equal(client.calls.length, 2, "las dos se cuentan en el gasto");
+});
+
+test("lo que calla el término no lo descarta, y la parte probada se puede decir", () => {
+  assert.ok(onlyOmits("No incluye cuentas por cobrar", "conciliaciones bancarias"));
+  assert.ok(onlyOmits("omite revisoría fiscal", "requerimientos DIAN"));
+  assert.ok(!onlyOmits("no menciona exhibición de producto", "surtido y exhibición de producto en góndola"));
+  assert.ok(!onlyOmits("agrega devoluciones, no mencionadas", "manejo de planillas y devoluciones"));
+  assert.equal(provenPart("gestión de contratistas", "contratación y gestión de contratistas"), "gestión de contratistas");
+  assert.equal(provenPart("gestión de personal", "contratación y gestión de contratistas"), "");
+  assert.equal(provenPart("manejo", "manejo de planillas y devoluciones"), "");
+});
+
+test("dos hechos de líneas distintas no se funden en uno", () => {
+  const lines = ["Trabajé en un evento de 347 personas con otros auxiliares", "Lavaba y guardaba los alimentos con la fecha pegada"];
+  assert.ok(fused("Guardé alimentos durante un evento para 347 personas", lines));
+  assert.ok(!fused("Trabajé en un evento de 347 personas y guardé los alimentos con fecha", lines));
+  assert.ok(!fused("Visito 45 tiendas al día y tomo el pedido en la aplicación", ["Visito 45 tiendas al día en una ruta", "Tomo el pedido en la aplicación del celular"]));
+});
+
+test("corregir la escritura no cambia la palabra, y el año y el nivel no se pierden", () => {
+  assert.ok(swapped("panete 21 casas", "panele 21 casas"));
+  assert.ok(!swapped("resivi mercancia en vodega", "recibi mercancia en bodega"));
+  assert.deepEqual(lostFrequencies("Transporté productos refrigerados", "En 2022 llevé productos refrigerados"), ["en 2022"]);
+  assert.deepEqual(lostFrequencies("Transporté productos refrigerados en 2022", "En 2022 llevé productos refrigerados"), []);
+  assert.equal(levelled("Canva", "Posters in basic Canva and Word"), "basic Canva");
+  assert.equal(levelled("Canva", "Canva, Figma"), "Canva");
+  assert.equal(englishPast("Manage calendars of 2 founders and move meetings when they clash"), "Managed calendars of 2 founders and moved meetings when they clash");
+  assert.equal(englishPast("Grew an account from 1 to 2"), "Grew an account from 1 to 2");
+});
+
+test("lo clave para el cargo dice dónde se hizo, sin lo que solo fue ayuda ni lo que está suelto en una lista", () => {
+  const source = readCv("ANA PRUEBA\nExperiencia\nAuxiliar de enfermería, Clínica Uno, 2020 - 2022\nToma de signos vitales y curaciones\nApoyé la facturación\nHabilidades\nExcel");
+  const id = (t: string) => source.lines.find((l) => l.text.includes(t))!.id;
+  const job = { kind: "job" as const, role: "Auxiliar de enfermería", company: "Clínica Uno", city: "", start: "2020", end: "2022", head: [id("Clínica Uno")], body: [id("Toma"), id("Apoyé")] };
+  const term = (name: string, line: string, more = {}) => ({ term: name, kind: "tarea" as const, must: true, src: [id(line)], quote: "", ...more });
+  const s = { title: { text: "", src: [] }, jobs: [job], education: [], credentials: [], tools: [], skills: [id("Excel")], about: [], languages: [] };
+  const heads = { title: "", titleSrc: [], jobs: [{ role: job.role }], education: [], credentials: [] };
+  const out = strengthsOf([term("toma de signos vitales", "Toma"), term("curaciones", "Toma"), term("facturación", "Apoyé", { modest: true }), term("Excel", "Excel", { kind: "herramienta" })], s, source, heads, "es");
+  assert.deepEqual(out.map(({ text, where }) => ({ text, where })), [{ text: "Toma de signos vitales y curaciones", where: "Clínica Uno" }]);
 });

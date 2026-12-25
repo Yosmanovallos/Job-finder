@@ -116,7 +116,9 @@ export function movedFrequency(text: string, evidence: string): string | null {
 export function lostFrequencies(text: string, line: string): string[] {
   const [t, e] = [norm(text), norm(line)];
   const average = /\b(en promedio|promedio de|promedio|on average|average)\b/;
-  return [...FREQUENCY.map(([, re]) => re), average].filter((re) => re.test(e) && !re.test(t)).map((re) => re.exec(e)![0]);
+  // «En 2022 llevé productos refrigerados»: sin el año, parece que lo hizo siempre.
+  const years = [...e.matchAll(/\b(?:en|durante|in|during) ((?:19|20)\d\d)\b(?! (?:a|y|to|and) (?:19|20)?\d)/g)].filter((m) => !t.includes(m[1])).map((m) => m[0]);
+  return [...FREQUENCY.map(([, re]) => re), average].filter((re) => re.test(e) && !re.test(t)).map((re) => re.exec(e)![0]).concat(years);
 }
 
 export interface Claim {

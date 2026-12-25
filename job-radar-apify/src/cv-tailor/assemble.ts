@@ -1,4 +1,4 @@
-import { mentions } from "./checks.js";
+import { mentions, standing } from "./checks.js";
 import { sameWord } from "./evidence.js";
 import { monthsIn, type Term, type Trace } from "./pipeline.js";
 import type { Entry, Job, Lang, Structure, TailoredCv } from "./schema.js";
@@ -190,7 +190,37 @@ export function formatDate(value: string, lang: Lang): string {
   return m ? `${MONTHS[lang][Number(m) - 1]} ${y}` : y;
 }
 
-export function assemble(input: { source: CvSource; structure: Structure; heads: Heads; headline: string; summary: Trace[]; bullets: Trace[][]; terms: Term[]; skills: string[]; lang: Lang; extra: string[] }): TailoredCv {
+export interface Strength {
+  text: string;
+  where: string;
+  terms: Term[];
+}
+
+/** Lo que pide la vacante y la persona ya hizo, junto al lugar donde lo hizo: lo primero que busca quien recibe el CV. */
+export function strengthsOf(terms: Term[], s: Structure, source: CvSource, heads: Heads, lang: Lang): Strength[] {
+  const line = new Map(source.lines.map((l) => [l.id, l.text]));
+  const at = (t: Term) => {
+    // Un programa de la lista de habilidades va aquí solo si algún trabajo lo nombra.
+    const home = (id: number) => s.jobs.findIndex((j) => j.kind === "job" && j.body.includes(id));
+    const own = t.src.map(home).find((i) => i >= 0);
+    if (own !== undefined || t.kind !== "herramienta") return own ?? -1;
+    return s.jobs.findIndex((j) => j.kind === "job" && j.body.some((id) => mentions(line.get(id) ?? "", t.term) && standing(line.get(id) ?? "", t.term) === "has"));
+  };
+  const covers = (a: string, b: string) => contentWords(a).every((w) => contentWords(b).some((x) => sameWord(w, x)));
+  const groups = new Map<number, Term[]>();
+  const kept: Term[] = [];
+  for (const t of terms) {
+    if (t.modest || t.term.length > 60 || !["tarea", "herramienta", "conocimiento"].includes(t.kind) || COURSE.test(norm(t.term))) continue;
+    const job = at(t);
+    if (job < 0 || !(s.jobs[job].company || heads.jobs[job].role) || kept.some((k) => covers(t.term, k.term))) continue;
+    kept.push(t);
+    groups.set(job, [...(groups.get(job) ?? []), t]);
+  }
+  if (kept.length < 2) return [];
+  return [...groups].slice(0, 3).map(([job, list]) => ({ text: capital(list.slice(0, 5).some((t) => / (?:y|e|and) /.test(t.term)) ? list.slice(0, 5).map((t) => t.term).join(", ") : listed(list.slice(0, 5).map((t) => t.term), lang)), where: calm(s.jobs[job].company, true) || heads.jobs[job].role, terms: list.slice(0, 5) }));
+}
+
+export function assemble(input: { source: CvSource; structure: Structure; heads: Heads; headline: string; summary: Trace[]; bullets: Trace[][]; terms: Term[]; skills: string[]; lang: Lang; extra: string[]; strengths?: Strength[] }): TailoredCv {
   const { source, structure, heads, headline, summary, bullets, terms, lang } = input;
   // «TOOLS: Intercom, Notion» que quedó suelta es la lista de habilidades, no un dato aparte.
   const loose = input.extra.filter((x) => /^(tools|software|skills|stack|herramientas|sistemas|programas|habilidades)\s*:/i.test(x));
@@ -198,7 +228,8 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
   const extra = input.extra.filter((x) => !loose.includes(x));
   const range = (a: string, b: string) => [a, a === b ? "" : b].filter(Boolean).map((d) => formatDate(d, lang)).join(" – ");
   // Una frase larga de tarea se cuenta en su trabajo, no en la lista de habilidades.
-  const wanted = terms.filter((t) => !t.modest && t.term.length <= 45 && !COURSE.test(norm(t.term)) && !(contentWords(t.term).length > 3 && /^\p{L}+(ar|er|ir)\s/iu.test(t.term))).map((t) => capital(t.term));
+  const above = new Set((input.strengths ?? []).flatMap((x) => x.terms.filter((t) => t.kind !== "herramienta").map((t) => norm(t.term))));
+  const wanted = terms.filter((t) => !above.has(norm(t.term)) && !t.modest && t.term.length <= 45 && !COURSE.test(norm(t.term)) && !(contentWords(t.term).length > 3 && /^\p{L}+(ar|er|ir)\s/iu.test(t.term))).map((t) => capital(t.term));
   const all: string[] = [];
   // «Scrum» sobra si ya está «Agile/Scrum»: queda la forma que más dice.
   const tokens = (t: string) => norm(t).split(/[^a-z0-9+#.]+/).filter(Boolean).map((w) => (/^[a-z]{5,}s$/.test(w) ? w.replace(/s$/, "") : w));
@@ -219,6 +250,7 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
     contact: [source.city && capital(source.city), source.phone, source.email, ...source.links].filter(Boolean),
     headline,
     summary: summary.map((s) => (/[.!?]$/.test(s.text) ? s.text : `${s.text}.`)).join(" "),
+    ...(input.strengths?.length ? { strengths: input.strengths.map(({ text, where }) => ({ text, where })) } : {}),
     experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: capital(heads.jobs[i].role), company: calm(e.company, true), city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),
     education: heads.education.map(({ name, place, date, detail }) => ({ name: capital(name.replace(/,\s*(?:licenciatura|bachelor(?:'s)?(?: degree)?)$/i, "")), place, date, detail })),
     credentials: heads.credentials.map(({ name, place, date, detail }) => ({ name: capital(detail && !mentions(name, detail) ? `${name} (${detail})` : name), place, date })),

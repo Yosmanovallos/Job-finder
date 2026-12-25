@@ -14,7 +14,7 @@ export interface EditableCv {
   trace: EditedTrace[];
 }
 
-const EDITABLE = /^(headline|s\d+|summary|name|contact|skills|b\d+\.\d+|r\d+)$/;
+const EDITABLE = /^(headline|s\d+|summary|name|contact|skills|q\d+|b\d+\.\d+|r\d+)$/;
 export const canEdit = (id: string) => EDITABLE.test(id);
 
 /** Devuelve otro CV con ese texto cambiado; vacío lo quita. null si la pieza no existe. */
@@ -44,6 +44,12 @@ export function setText(doc: EditableCv, id: string, value: string, how: "yours"
   } else if (/^s\d/.test(id)) {
     if (!doc.trace.some((t) => t.id === id)) return null;
     cv.summary = trace.filter((t) => /^s\d/.test(t.id) && t.text).map((s) => (/[.!?]$/.test(s.text) ? s.text : `${s.text}.`)).join(" ");
+  } else if (/^q\d/.test(id)) {
+    const at = Number(id.slice(1));
+    if (!cv.strengths?.[at]) return null;
+    // «Término: lugar». Vacío la quita; la posición no se mueve para que los demás identificadores sigan valiendo.
+    const cut = text.lastIndexOf(": ");
+    cv.strengths = cv.strengths.map((x, i) => (i === at ? (cut > 0 ? { text: text.slice(0, cut), where: text.slice(cut + 2) } : { text, where: "" }) : x));
   } else if (/^r\d/.test(id)) {
     const job = cv.experience[Number(id.slice(1))];
     if (!job || !text) return null;

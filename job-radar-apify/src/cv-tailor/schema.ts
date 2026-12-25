@@ -74,7 +74,7 @@ export const focusSchema = z.object({ lines: src, cards: z.preprocess((v) => (Ar
 export type Focus = z.output<typeof focusSchema>;
 export type Match = z.output<typeof matchSchema>;
 
-export const termCheckSchema = z.object({ results: list(z.object({ id: text(6), ok: z.preprocess((v) => (v === true ? "si" : v === false ? "no" : v), z.enum(["si", "cerca", "no"])).catch("no"), why: text(200) }), 24) });
+export const termCheckSchema = z.object({ results: list(z.object({ id: text(6), ok: z.preprocess((v) => (v === true ? "si" : v === false ? "no" : v), z.enum(["si", "cerca", "no"])).catch("no"), why: text(200), part: text(90) }), 24) });
 
 const sourced = z.object({ text: text(420), src }).refine((o) => o.text.length > 0);
 export type Sourced = z.output<typeof sourced>;
@@ -99,6 +99,8 @@ export interface TailoredCv {
   contact: string[];
   headline: string;
   summary: string;
+  /** Lo que pide la vacante y la persona ya hizo, con el lugar donde lo hizo. */
+  strengths?: { text: string; where: string }[];
   experience: { kind?: "job" | "project"; role: string; company: string; city: string; dates: string; bullets: string[] }[];
   education: { name: string; place: string; date: string; detail?: string }[];
   credentials: { name: string; place: string; date: string }[];
