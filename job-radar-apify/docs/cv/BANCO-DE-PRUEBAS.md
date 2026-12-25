@@ -97,6 +97,13 @@ uno más o uno menos mueve cinco puntos. La primera columna se recontó con los 
 corregidos y con frases copiadas que la primera lectura no mostraba.
 La lectura la hizo Claude y no es una comparación a ciegas con personas.
 
+## Tercera tanda con IA real (2026-12-25, versión intermedia 34b93ee, otros 25 CV nuevos)
+
+Leídos completos con la misma escala. 20 encajaban: 5 claramente mejor, 4 algo mejor, 5 casi solo cambian
+las palabras y 6 con algún fallo, uno de ellos serio (B0125: tareas de todo el trabajo puestas dentro de una práctica
+de seis meses). Frente a la segunda tanda, los mejores son los mismos 9 de 20 y los que tienen fallo pasan de 7 a 6:
+con tan pocos casos, no hay diferencia. Términos nuevos escritos: 22 de 32. El informe exagera menos: en 2 CV, antes en 5.
+
 ## Qué no prueba
 
 - La simulación no dice nada de la calidad de un modelo real. Prueba el código.
