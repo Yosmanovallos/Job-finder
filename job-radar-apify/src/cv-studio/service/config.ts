@@ -8,10 +8,21 @@ const whole = (value: string | undefined, fallback: number, min: number, max: nu
   return value?.trim() && Number.isInteger(n) && n >= min && n <= max ? n : fallback;
 };
 
+/** Texto de una variable, en un solo renglón y con tope. */
+const line = (value: string | undefined, max: number) => (value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
 export interface PassOffer {
   amountInCents: number;
   days: number;
   runs: number;
+}
+
+/** Lo que decide quien vende. Sin definirlo, la pantalla dice solo lo que es cierto. */
+export interface SaleTerms {
+  seller: string;
+  methods: string[];
+  refund: string;
+  support: string;
 }
 
 export interface CvStudioConfig {
@@ -19,6 +30,7 @@ export interface CvStudioConfig {
   freeRuns: number;
   /** null: no hay venta (falta el precio o las llaves). */
   pass: PassOffer | null;
+  terms: SaleTerms;
   dailyBudgetUsd: number;
   freePerIpDay: number;
   hours: number;
@@ -36,6 +48,10 @@ export function cvStudioConfig(env: Env = process.env): CvStudioConfig | null {
     secret,
     freeRuns: whole(env.CV_FREE_RUNS, 1, 0, 50),
     pass: pesos && wompiKeys(env) ? { amountInCents: pesos * 100, days: whole(env.CV_PASS_DAYS, 30, 1, 366), runs: whole(env.CV_PASS_RUNS, 20, 1, 500) } : null,
+    terms: {
+      seller: line(env.CV_SELLER_NAME, 80), methods: (env.CV_PASS_METHODS ?? "").split(",").map((m) => line(m, 30)).filter(Boolean).slice(0, 8),
+      refund: line(env.CV_PASS_REFUND, 240), support: /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(env.CV_SUPPORT_EMAIL?.trim() ?? "") ? env.CV_SUPPORT_EMAIL!.trim() : ""
+    },
     dailyBudgetUsd: Math.min(Number(env.CV_DAILY_BUDGET_USD) || 1, 50),
     freePerIpDay: whole(env.CV_FREE_PER_IP_DAY, 8, 1, 1000),
     hours: whole(env.CV_KEEP_HOURS, 24, 1, 168),

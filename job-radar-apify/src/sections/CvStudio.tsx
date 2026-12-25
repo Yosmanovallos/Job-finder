@@ -172,7 +172,7 @@ export default function CvStudio() {
       {view.at !== "live" && (
         <header className="flex h-16 items-center justify-between border-b border-border bg-card px-5 lg:px-8">
           <a href="/" aria-label="BuscoTrabajo, inicio" className="flex min-h-11 items-center"><img src="/BT.png" alt="" width={482} height={59} className="h-6 w-auto" /></a>
-          {pass ? <button type="button" onClick={() => setSheet("pass")} className="min-h-11 rounded-md bg-gold-1 px-3 text-[14px] font-bold text-gold-ink">Te quedan {pass.left} CV</button> : home && view.at === "start" && <button type="button" onClick={() => setSheet("offer")} className="min-h-11 text-[14px] font-semibold underline underline-offset-4">Ver el pase</button>}
+          {pass ? <button type="button" onClick={() => setSheet("pass")} className="min-h-11 rounded-md bg-gold-1 px-3 text-[14px] font-bold text-gold-ink">Te quedan {pass.left} CV</button> : home && view.at === "start" && <button type="button" onClick={() => setSheet("offer")} className="min-h-11 text-[14px] font-semibold underline underline-offset-4">Precio</button>}
         </header>
       )}
       {pay && view.at !== "live" && (

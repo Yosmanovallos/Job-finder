@@ -12,6 +12,7 @@ export function PassOffer({ home, onBalance }: { home: Home; onBalance: (b: Home
   const [error, setError] = useState("");
   const [code, setCode] = useState<string | null>(null);
   const offer = home.offer;
+  const mail = offer?.terms.support || CONTACT_EMAIL;
   const pay = async () => {
     setBusy(true);
     setError("");
@@ -45,25 +46,26 @@ export function PassOffer({ home, onBalance }: { home: Home; onBalance: (b: Home
             <p className="font-heading text-[34px] font-bold leading-none tracking-tight">{pesos(offer.amountInCents)}</p>
             <p className="mt-2 text-[16px] font-semibold">{offer.runs} CV adaptados durante {offer.days} días</p>
             <p className="mt-1 text-[14px] text-muted-foreground">Pagas una sola vez. No se renueva ni guardamos tu tarjeta.</p>
-            <p className="mt-1 text-[14px] text-muted-foreground">No gastan pase los cambios que le hagas a un CV, ni las vacantes que no encajan contigo.</p>
+            <p className="mt-1 text-[14px] text-muted-foreground">No te descontamos los cambios que le hagas a un CV, ni las vacantes que no encajan contigo.</p>
           </div>
           <button type="button" disabled={busy} onClick={() => void pay()} className={`${primary} mt-4 w-full`}>{busy && code === null ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}Pagar con Wompi</button>
-          <p className="mt-2.5 text-center text-[13px] text-muted-foreground">{offer.test ? "Modo de prueba: no se cobra dinero real." : "Eliges cómo pagar en la página segura de Wompi."}</p>
+          <p className="mt-2.5 text-center text-[13px] text-muted-foreground">{offer.test ? "Modo de prueba: no se cobra dinero real." : offer.terms.methods.length ? `Puedes pagar con ${new Intl.ListFormat("es", { type: "disjunction" }).format(offer.terms.methods)}, en la página segura de Wompi.` : "Los medios de pago los ves en la página segura de Wompi, antes de pagar."}</p>
           <dl className="mt-4 space-y-2.5 border-t border-border pt-3 text-[14px] leading-snug">
             {[
-              ["Tus CV", `Cada uno se borra solo a las ${home.hours} horas, por tu privacidad. Descárgalo apenas esté. El pase sigue.`],
-              ["Si cambias de celular", "En «Tu pase» sacas un código y lo escribes en el otro. No necesitas cuenta."],
-              ["Si algo falla con el pago", <>Escríbenos a <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline underline-offset-2">{CONTACT_EMAIL}</a> con la referencia que te da Wompi.</>]
+              ["Tus CV", `Cada CV adaptado se borra solo a las ${home.hours} horas, por tu privacidad. Descárgalo apenas esté. El pase sigue.`],
+              ["Si cambias o pierdes el celular", "Escribe en el nuevo la referencia de tu pago y el pase vuelve. Está en el recibo de Wompi y en «Tu pase». No necesitas cuenta."],
+              ["Si algo falla con el pago", <>Escríbenos a <a href={`mailto:${mail}`} className="font-semibold underline underline-offset-2">{mail}</a> con esa referencia. {offer.terms.refund}</>],
+              ...(offer.terms.seller ? [["Quién vende", offer.terms.seller]] : [])
             ].map(([title, text], i) => <div key={i}><dt className="font-bold">{title}</dt><dd className="text-muted-foreground">{text}</dd></div>)}
           </dl>
         </>
       ) : <p className="text-[15px] leading-snug">Por ahora no estamos vendiendo pases. Puedes seguir descargando los CV que ya hiciste.</p>}
       {error && <Notice>{error}</Notice>}
       {code === null ? (
-        <button type="button" onClick={() => setCode("")} className={`${quiet} mt-2`}>Ya tengo un pase en otro celular</button>
+        <button type="button" onClick={() => setCode("")} className={`${quiet} mt-2`}>Ya tengo un pase</button>
       ) : (
-        <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); void redeem(); }}>
-          <label className="min-w-0 flex-1"><span className="sr-only">Código de tu pase</span><input autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="Código de tu pase" autoComplete="off" autoCapitalize="characters" className={`${field} font-mono`} /></label>
+        <form className="mt-4 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void redeem(); }}>
+          <label className="min-w-0 flex-1"><span className="mb-1 block text-[14px] font-semibold">Código o referencia de tu pago</span><input autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="cvpase_…" autoComplete="off" autoCapitalize="none" spellCheck={false} className={`${field} font-mono`} /></label>
           <button disabled={busy || code.length < 16} className={secondary}>Usar</button>
         </form>
       )}
@@ -80,6 +82,11 @@ export function MyPass({ balance }: { balance: Home["balance"] }) {
     <div>
       <p className="text-[16px] font-semibold">Te quedan {pass.left} de {pass.total} CV</p>
       <p className="mt-1 text-[14px] text-muted-foreground">Vence el {new Date(pass.expiresAt).toLocaleDateString("es-CO", { day: "numeric", month: "long" })}. No se renueva solo.</p>
+      <div className="mt-4 border-t border-border pt-3 text-[14px] leading-snug">
+        <p className="font-bold">Guarda la referencia de tu pago</p>
+        <p className="mt-1 select-all break-all font-mono text-[13px]">{pass.reference}</p>
+        <p className="mt-1 text-muted-foreground">Si pierdes el celular, con ella recuperas el pase en otro. No la compartas: quien la tenga puede llevárselo.</p>
+      </div>
       {code ? (
         <div className="mt-4 rounded-lg border-2 border-foreground bg-background p-4">
           <p className="select-all font-mono text-[20px] font-semibold tracking-wide">{code.match(/.{1,4}/g)?.join(" ")}</p>

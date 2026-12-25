@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Check, Download, FileText, Loader2, Maximize2, Pencil, Plus, SendHorizontal, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, Download, FileText, Loader2, Maximize2, Pencil, Plus, SendHorizontal, Trash2, Undo2, X } from "lucide-react";
 import type { EditedTrace } from "../../cv-tailor/edit.js";
 import type { Laid } from "../document/layout.js";
 import type { TemplateId } from "../document/templates.js";
@@ -59,7 +59,7 @@ function PieceSheet({ run, id, onSaved, onClose }: { run: RunState; id: string; 
         <textarea aria-label={piece.title} value={text} onChange={(e) => setText(e.target.value)} rows={Math.min(8, Math.max(2, Math.ceil(piece.text.length / 42)))} className={field} />
         {error && <Notice>{error}</Notice>}
         <div className="mt-3 flex flex-wrap gap-2.5">
-          <button disabled={busy || text.trim() === piece.text.trim() || !text.trim()} className={`${primary} flex-1`}>Guardar</button>
+          <button disabled={busy || text.trim() === piece.text.trim() || !text.trim()} className={`${primary} flex-1`}>{text.trim() === piece.text.trim() ? "Cambia el texto para guardar" : "Guardar"}</button>
           {/^[bs]\d/.test(id) && <button type="button" disabled={busy} onClick={() => void save("")} className={secondary}><Trash2 size={17} aria-hidden="true" />Quitar</button>}
         </div>
       </form>
@@ -90,13 +90,13 @@ function HaveIt({ run, term, onSaved, onClose }: { run: RunState; term: string; 
       <p className="text-[15px] leading-snug">Cuenta qué hiciste, con tus palabras. Escríbelo solo si es cierto: te lo pueden preguntar en la entrevista.</p>
       <form className="mt-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <label className="block text-[14px] font-semibold">Dónde lo hiciste
-          <select value={job} onChange={(e) => setJob(Number(e.target.value))} className={`${field} mt-1 font-normal`}>{jobs.map((j, i) => <option key={i} value={i}>{[j.company, j.role].filter(Boolean).join(", ")}</option>)}</select>
+          <select value={job} onChange={(e) => setJob(Number(e.target.value))} className={`${field} mt-1 font-normal`}>{jobs.map((j, i) => <option key={i} value={i}>{[j.company || j.role, j.dates].filter(Boolean).join(", ")}</option>)}</select>
         </label>
         <label className="mt-3 block text-[14px] font-semibold">Qué hiciste
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={400} className={`${field} mt-1 font-normal`} />
         </label>
         {error && <Notice>{error}</Notice>}
-        <button disabled={busy || text.trim().length < 8} className={`${primary} mt-3 w-full`}>Agregarlo a mi CV</button>
+        <button disabled={busy || text.trim().length < 8} className={`${primary} mt-3 w-full`}>{text.trim().length < 8 ? "Cuenta qué hiciste para agregarlo" : "Agregarlo a mi CV"}</button>
       </form>
     </Dialog>
   );
@@ -145,7 +145,7 @@ function Highlights({ run }: { run: RunState }) {
 }
 
 /** Lo que solo la persona sabe: dos toques y su CV queda al día. */
-function Confirm({ run, items, onRun }: { run: RunState; items: string[]; onRun: (r: RunState) => void }) {
+function Confirm({ run, items, onRun }: { run: RunState; items: { term: string; quote?: string }[]; onRun: (r: RunState) => void }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const answer = async (term: string, yes: boolean) => {
@@ -162,16 +162,16 @@ function Confirm({ run, items, onRun }: { run: RunState; items: string[]; onRun:
   if (!items.length) return null;
   return (
     <section aria-label="Antes de enviarlo" className="cvs-in mt-3 rounded-lg border-2 border-foreground bg-gold-1 px-4 py-3 text-gold-ink">
-      <p className="text-[15px] font-bold">Antes de enviarlo, ¿cumples esto?</p>
+      <p className="text-[15px] font-bold">{items.every((x) => x.quote) ? "Antes de enviarlo" : "Antes de enviarlo, ¿cumples esto?"}</p>
       <ul className="mt-1.5 space-y-2.5">
-        {items.map((d) => (
+        {items.map(({ term: d, quote }) => (
           <li key={d} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <span className="min-w-[180px] flex-1 text-[15px] leading-snug first-letter:uppercase">{d}</span>
-            <span className="flex gap-2">{([["Sí", true], ["No", false]] as const).map(([name, yes]) => <button key={name} type="button" disabled={busy !== ""} aria-label={`${name}: ${d}`} onClick={() => void answer(d, yes)} className="min-h-11 min-w-[56px] rounded-lg border-2 border-foreground bg-card px-3 text-[15px] font-bold text-foreground hover:bg-muted disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">{name}</button>)}</span>
+            <span className="min-w-[180px] flex-1 text-[15px] leading-snug first-letter:uppercase">{quote ? `Tu CV dice «${bare(quote)}». ¿Sigue vigente?` : d}</span>
+            <span className="flex gap-2">{([["Sí", true], [quote ? "No o no sé" : "No", false]] as const).map(([name, yes]) => <button key={name} type="button" disabled={busy !== ""} aria-label={`${name}: ${d}`} onClick={() => void answer(d, yes)} className="min-h-11 min-w-[56px] rounded-lg border-2 border-foreground bg-card px-3 text-[15px] font-bold text-foreground hover:bg-muted disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">{name}</button>)}</span>
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[13px] leading-snug">Si dices que sí, lo agrego a tu CV.</p>
+      <p className="mt-2 text-[13px] leading-snug">Si dices que sí, lo agrego a tu CV. Si dices que no, tu CV queda igual.</p>
       {error && <Notice>{error}</Notice>}
     </section>
   );
@@ -185,7 +185,7 @@ function Tally({ run }: { run: RunState }) {
     { n: r.near.length + r.confirm.length, say: "por confirmar", state: "near" },
     { n: r.missing.length, say: r.missing.length === 1 ? "no lo vi" : "no los vi", state: "no" }
   ].filter((x) => x.n > 0);
-  return <a href="#cvs-honest" aria-label={`Lo que pide la vacante: ${rows.map((x) => `${x.n} ${x.say}`).join(", ")}. Ver el detalle`} className="mt-3 flex flex-wrap gap-2 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">{rows.map((x) => <span key={x.state} data-state={x.state} className="cvs-need inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-[14px] font-semibold"><span className="text-[18px] font-bold">{x.n}</span>{x.say}</span>)}</a>;
+  return <a href="#cvs-honest" aria-label={`Lo que pide la vacante: ${rows.map((x) => `${x.n} ${x.say}`).join(", ")}. Ver el detalle`} className="mt-3 flex flex-wrap gap-2 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">{rows.map((x) => <span key={x.state} data-state={x.state} className="cvs-need inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-[14px] font-semibold"><span className="text-[18px] font-bold">{x.n}</span>{x.say}</span>)}<span className="inline-flex min-h-11 items-center gap-1 text-[14px] font-semibold underline underline-offset-4" aria-hidden="true">Ver detalle<ArrowDown size={15} /></span></a>;
 }
 
 function Changes({ run, onPiece }: { run: RunState; onPiece: (id: string) => void }) {
@@ -210,7 +210,7 @@ function Changes({ run, onPiece }: { run: RunState; onPiece: (id: string) => voi
         <span className="min-w-0 flex-1">
           {source(t) && !same(t) && <span className="block text-[13px] leading-snug text-muted-foreground"><span className="font-semibold">{t.how === "computed" || (/^s/.test(t.id) && !t.terms.length) ? "Sale de: " : "Antes: "}</span>{source(t)}</span>}
           <span className="mt-0.5 block text-[15px] leading-snug"><Marked text={t.text} terms={t.terms} /></span>
-          {same(t) && <span className="mt-0.5 block text-[12.5px] text-muted-foreground">Con tus palabras</span>}
+          {same(t) && <span className="mt-0.5 block text-[12.5px] text-muted-foreground">{!source(t) || bare(source(t)).replace(/\.$/, "") === t.text.replace(/\.$/, "") ? "Con tus palabras" : "Casi igual a tu CV"}</span>}
           {t.how === "yours" && <span className="mt-0.5 block text-[12.5px] font-semibold text-primary">Lo escribiste tú</span>}
         </span>
         <Pencil size={15} className="mt-1 shrink-0 text-muted-foreground group-hover:text-foreground" aria-hidden="true" />
@@ -264,9 +264,16 @@ function Honest({ run, onHave }: { run: RunState; onHave: (term: string) => void
           <ul className="mt-1 space-y-2">{r.covered.map((c) => <li key={c.term} className="leading-snug"><span data-state="yes" className="cvs-need mr-2 inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold first-letter:uppercase">{c.term}</span>{c.quote && <span className="text-muted-foreground">Tu CV dice «{bare(c.quote)}»</span>}</li>)}</ul>
         </details>
       )}
-      {missing.length > 0 && (
+      {missing.length > 0 && r.fit === "no" && (
+        <details className="mt-1 text-[14px]">
+          <summary className="min-h-11 cursor-pointer content-center text-[15px] font-semibold">Ver lo que pide la vacante y no vi en tu CV</summary>
+          <p className="leading-snug text-muted-foreground">Si tienes algo de esto, tócalo y cuéntalo.</p>
+          {lacks(missing)}
+        </details>
+      )}
+      {missing.length > 0 && r.fit !== "no" && (
         <div className="mt-3">
-          <p className="text-[15px] leading-snug">{r.fit === "no" ? "Esto pide la vacante y no lo vi en tu CV. ¿Tienes algo? Tócalo y cuéntalo." : "La vacante lo pide y no lo vi en tu CV. Si lo tienes, tócalo y cuéntalo."}</p>
+          <p className="text-[15px] leading-snug">La vacante lo pide y no lo vi en tu CV. Si lo tienes, tócalo y cuéntalo.</p>
           {lacks(missing.slice(0, 5))}
           {missing.length > 5 && <details className="mt-1 text-[14px]"><summary className="min-h-11 cursor-pointer content-center font-semibold">{missing.length === 6 ? "Ver el otro" : `Ver los otros ${missing.length - 5}`}</summary>{lacks(missing.slice(5))}</details>}
         </div>
@@ -287,7 +294,7 @@ function Honest({ run, onHave }: { run: RunState; onHave: (term: string) => void
       )}
       {r.caught.length > 0 && (
         <details className="mt-4 text-[14px]">
-          <summary className="min-h-11 cursor-pointer content-center font-semibold">{r.caught.length === 1 ? "Descarté una idea mía" : `Descarté ${r.caught.length} ideas mías`}: tu CV no {r.caught.length === 1 ? "la" : "las"} prueba</summary>
+          <summary className="min-h-11 cursor-pointer content-center font-semibold">{r.caught.length === 1 ? "No puse 1 frase porque tu CV no la respalda" : `No puse ${r.caught.length} frases porque tu CV no las respalda`}</summary>
           <p className="mb-2 leading-snug text-muted-foreground">Las pensé mientras escribía y no pasaron la revisión. No están en tu hoja.</p>
           <ul className="space-y-2 border-l-[3px] border-destructive pl-3">{r.caught.slice(0, 8).map((c, i) => <li key={i} className="leading-snug"><span className="line-through decoration-destructive">{c.text}</span><span className="block text-[13px] text-muted-foreground">{plainReason(c.problem)}</span></li>)}</ul>
         </details>
@@ -328,7 +335,7 @@ function Chat({ run, onRun }: { run: RunState; onRun: (r: RunState) => void }) {
         <label className="min-w-0 flex-1"><span className="sr-only">Qué quieres cambiar</span><input value={text} onChange={(e) => setText(e.target.value)} maxLength={400} placeholder="Ej.: acorta el perfil" className={field} /></label>
         <button aria-label="Enviar" disabled={!text.trim() || Boolean(asking)} className={`${secondary} w-[54px] !px-0`}><SendHorizontal size={19} aria-hidden="true" /></button>
       </form>
-      {!run.chat.length && !asking && <div className="mt-2 flex flex-wrap gap-2">{["Acorta el perfil", "Usa frases más sencillas"].map((s) => <button key={s} type="button" onClick={() => void ask(s)} className="min-h-11 rounded-full border border-border-strong bg-card px-3.5 text-[14px] font-medium hover:border-foreground">{s}</button>)}</div>}
+      {!run.chat.length && !asking && <div className="mt-2 flex flex-wrap gap-2">{["Acorta el perfil", "Usa frases más sencillas"].map((s) => <button key={s} type="button" onClick={() => void ask(s)} className="min-h-11 rounded-md border-2 border-foreground bg-card px-3.5 text-[14px] font-semibold hover:bg-secondary">{s}</button>)}</div>}
       {error && <Notice>{error}</Notice>}
     </section>
   );
@@ -452,14 +459,16 @@ export function Result({ run, home, onRun, onAgain, onGone, onPass }: { run: Run
   const lacksKey = r.missing.filter((m) => m.must).length >= 3 || r.missing.length + r.near.length > r.covered.length * 1.5;
   const role = r.job.title || run.job.title;
   const [head, tail] = r.fit === "no"
-    ? ["Esta vacante pide otra experiencia", `Es para ${role}. ${r.fitReason} Ordené tu CV con lo que sí has hecho, sin inventar. Este intento no te lo cuento.`]
-    : [r.fit === "yes" ? "Tu CV está listo" : lacksKey ? "Tu CV está listo, pero te faltan cosas clave" : "Tu CV está listo, y te falta algo que piden", `Quedó pensado para ${role}. ${r.fit === "partial" ? r.fitReason : "Los datos son los tuyos: cambié el orden y las palabras."}`];
+    ? ["Esta vacante pide otra experiencia", `Es para ${role}. ${r.fitReason} Ordené tu CV con lo que sí has hecho, sin inventar. ${home.balance.pass ? "Este intento no gasta tu pase." : "Este intento no gasta tu CV gratis."}`]
+    : [r.fit === "yes" ? "Tu CV está listo" : lacksKey ? "Tu CV está listo, pero no muestra cosas clave" : "Tu CV está listo, y hay algo que no muestra", `Lo adapté para ${role}. ${r.fit === "partial" ? r.fitReason : "Los datos son los tuyos: cambié el orden y las palabras."}`];
   // Lo obligatorio que el CV deja en duda va arriba, antes de descargar: enviarlo sin mirar le puede costar la entrevista.
-  const doubts = r.fit === "no" ? [] : [...r.near.filter((n) => n.must && /vigente|valid|up to date/i.test(n.term)).map((n) => n.term), ...r.confirm].slice(0, 3);
+  const doubts = r.fit === "no" ? [] : [...r.near.filter((n) => n.must && /vigente|valid|up to date/i.test(n.term)).map((n) => ({ term: n.term, quote: n.quote })), ...r.confirm.map((term) => ({ term }))].slice(0, 3);
+  // A quien encaja en parte se le pregunta arriba por lo obligatorio: contarlo es lo que más le sirve.
+  const asks = r.fit === "partial" && r.cv.experience.length ? [...r.missing.filter((m) => m.must), ...r.near.filter((n) => n.must && !doubts.some((d) => d.term === n.term))].map((x) => x.term).filter((t) => t.length <= 60 && !/\b(?:años|years)\b/i.test(t)).slice(0, 3) : [];
   const past = tradeOf(r.cv.experience.find((e) => e.kind !== "project" && e.role)?.role ?? "");
   const until = new Date(run.expiresAt).toLocaleString("es-CO", { weekday: "long", hour: "numeric", minute: "2-digit" });
   const canMore = home.balance.freeLeft > 0 || Boolean(home.balance.pass?.left);
-  const other = canMore ? "Adaptarlo a otra vacante" : home.offer ? "Ver el pase" : "Ver opciones";
+  const other = canMore ? "Adaptarlo a otra vacante" : home.offer ? "Seguir con el pase" : "Ver opciones";
   const buttons = (
     <div className="flex gap-2.5">
       <button type="button" onClick={() => void download("pdf")} disabled={bringing !== null} className={`${r.fit === "no" ? secondary : primary} flex-1`}>{bringing === "pdf" ? <Loader2 size={19} className="animate-spin" aria-hidden="true" /> : <Download size={19} aria-hidden="true" />}Descargar PDF</button>
@@ -470,19 +479,26 @@ export function Result({ run, home, onRun, onAgain, onGone, onPass }: { run: Run
   const done = saved && <div className="cvs-in mb-2.5 flex flex-wrap items-center justify-between gap-x-3 text-[14px]"><p className="min-w-0 truncate"><Check size={15} strokeWidth={3} className="mr-1.5 inline text-primary" aria-hidden="true" />Descargado</p><button type="button" className={quiet} onClick={canMore ? onAgain : onPass}>{other}</button></div>;
   return (
     <div className="mx-auto max-w-[1180px] px-5 pb-32 pt-6 lg:grid lg:grid-cols-[minmax(0,600px)_minmax(0,1fr)] lg:items-start lg:gap-16 lg:px-8 lg:pb-20 lg:pt-10">
-      <div className="lg:order-2" aria-busy={!laid}>
+      <div className="lg:col-start-2" aria-busy={!laid}>
         <h1 className="cvs-in text-[30px] font-bold leading-[1.06] tracking-tight sm:text-[40px]">{head}</h1>
         <p className="cvs-in mt-3 text-[16px] leading-snug text-muted-foreground">{tail}</p>
         {r.fit !== "no" && <Tally run={run} />}
         {r.fit !== "no" && <FirstLook run={run} />}
         <Confirm run={run} items={doubts} onRun={onRun} />
+        {asks.length > 0 && (
+          <section aria-label="Lo que más pesa" className="cvs-in mt-3 rounded-lg border-2 border-foreground bg-card px-4 py-3">
+            <p className="text-[15px] font-bold">¿Has hecho algo de esto?</p>
+            <div className="mt-2 flex flex-wrap gap-2">{asks.map((t) => <button key={t} type="button" onClick={() => setHave(t)} className="inline-flex min-h-11 items-center gap-1.5 rounded-md border-2 border-foreground bg-card px-3 text-left text-[14px] font-semibold hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"><Plus size={14} className="shrink-0" aria-hidden="true" /><span className="inline-block first-letter:uppercase">{t}</span></button>)}</div>
+            <p className="mt-2 text-[13px] leading-snug text-muted-foreground">Si sí, tócalo y cuéntalo con tus palabras. Es lo que más mejora este CV. Si no, tu CV ya muestra lo que sí coincide.</p>
+          </section>
+        )}
         {r.fit === "no" && <div className="cvs-in mt-4 flex flex-wrap gap-2.5">{past && <a href={`/dashboard?search=${encodeURIComponent(past)}`} className={`${primary} text-center`}>Ver vacantes de {past}</a>}<button type="button" onClick={canMore ? onAgain : onPass} className={secondary}>{other}<ArrowRight size={18} aria-hidden="true" /></button></div>}
         <div className="mt-6 hidden lg:block">{buttons}</div>
         <div aria-live="polite" className="hidden lg:block">{done}</div>
         {error && <Notice>{error} <button type="button" className="font-semibold underline underline-offset-2" onClick={() => void draw(template)}>Reintentar</button></Notice>}
       </div>
 
-      <div className="mt-6 lg:order-1 lg:row-span-2 lg:mt-0">
+      <div className="mt-6 lg:sticky lg:top-6 lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto lg:pb-2 lg:pr-2">
         <div className="cvs-land ink-card relative overflow-hidden rounded-sm bg-white">
           {laid && fonts ? (
             <>
@@ -493,8 +509,11 @@ export function Result({ run, home, onRun, onAgain, onGone, onPass }: { run: Run
           ) : <div className="grid aspect-[612/792] place-items-center"><Loader2 size={24} className="animate-spin text-primary" aria-label="Dibujando la hoja" /></div>}
         </div>
 
-        <h2 className="mt-7 text-[18px] font-bold">Elige el diseño</h2>
-        <ul className="mt-2.5 grid grid-cols-3 gap-2.5 pb-3 lg:grid-cols-6">
+      </div>
+
+      <div className="mt-7 lg:col-start-2">
+        <h2 className="text-[18px] font-bold">Elige el diseño</h2>
+        <ul className="mt-2.5 grid grid-cols-3 gap-2.5 pb-3">
           {home.templates.map((t) => (
             <li key={t.id}>
               <button type="button" onClick={() => pick(t.id)} aria-pressed={t.id === template} title={t.hint} className={`block w-full rounded-md border-2 p-1 text-left transition-transform active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${t.id === template ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card hover:border-foreground"}`}>
@@ -504,17 +523,17 @@ export function Result({ run, home, onRun, onAgain, onGone, onPass }: { run: Run
             </li>
           ))}
         </ul>
-        <p className="text-[14px] text-muted-foreground">{home.templates.find((t) => t.id === template)?.hint}</p>
+        <p className="text-[14px] text-muted-foreground"><span className="font-semibold text-foreground">{home.templates.find((t) => t.id === template)?.name}:</span> {(home.templates.find((t) => t.id === template)?.hint ?? "").replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase())}</p>
       </div>
 
-      <div className="mt-10 space-y-12 lg:order-3">
+      <div className="mt-10 space-y-12 lg:col-start-2">
         {run.canUndo && <button type="button" onClick={undo} className={`${quiet} -mb-8`}><Undo2 size={16} aria-hidden="true" />Deshacer el último cambio</button>}
-        <Changes run={run} onPiece={setPiece} />
         <Honest run={run} onHave={setHave} />
+        <Changes run={run} onPiece={setPiece} />
         <Chat run={run} onRun={onRun} />
         <section aria-labelledby="cvs-more" className="border-t-2 border-foreground pt-6">
           <h2 id="cvs-more" className="text-[24px] font-bold tracking-tight">¿Vas por otra vacante?</h2>
-          <p className="mt-1 text-[15px] leading-snug text-muted-foreground">{r.fit === "no" ? "Busca una que pida lo que ya sabes hacer y te lo adapto." : `Este CV quedó pensado para ${role}. Cada empresa pide algo distinto.`}</p>
+          <p className="mt-1 text-[15px] leading-snug text-muted-foreground">{r.fit === "no" ? "Busca una que pida lo que ya sabes hacer y te lo adapto." : `Este CV lo adapté para ${role}. Cada empresa pide algo distinto.`}</p>
           <button type="button" onClick={canMore ? onAgain : onPass} className={`${secondary} mt-4 w-full sm:w-auto`}>{other}<ArrowRight size={18} aria-hidden="true" /></button>
           <p className="mt-6 text-[13px] leading-snug text-muted-foreground">Descárgalo pronto: tu CV se borra solo el <span className="whitespace-nowrap">{until.replace(/(\d) ([ap])\. ?m\./, "$1\u00a0$2.\u00a0m.")}</span></p>
           <button type="button" onClick={() => setErase(true)} className={quiet}><Trash2 size={15} aria-hidden="true" />Borrar ahora</button>

@@ -37,7 +37,9 @@
 
 /* Lo que el agente dice. */
 .cvs-dock { background: hsl(var(--foreground)); color: hsl(var(--background)); }
-.cvs-dock-line { animation: cvs-in 0.3s var(--cvs-ease) both; }
+.cvs-dock-line { animation: cvs-line 0.24s var(--cvs-ease) both; }
+/* Nunca queda el panel vacío entre un mensaje y el siguiente. */
+@keyframes cvs-line { from { opacity: 0.45; transform: translateY(4px); } }
 .cvs-stamp { animation: cvs-stamp 0.34s var(--cvs-ease) both; }
 @keyframes cvs-stamp { from { opacity: 0; transform: scale(1.5) rotate(-9deg); } to { transform: rotate(-3deg); } }
 .cvs-seg > i { transform-origin: left; transition: transform 0.5s var(--cvs-ease); }

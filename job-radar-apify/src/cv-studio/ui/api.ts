@@ -11,7 +11,7 @@ export interface JobDraft {
 }
 export interface Home {
   balance: Balance;
-  offer: { amountInCents: number; days: number; runs: number; test: boolean } | null;
+  offer: { amountInCents: number; days: number; runs: number; test: boolean; terms: { seller: string; methods: string[]; refund: string; support: string } } | null;
   consent: string;
   hours: number;
   templates: { id: TemplateId; name: string; hint: string }[];

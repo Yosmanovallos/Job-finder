@@ -117,7 +117,7 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
     const runs = owner ? await store.recentRuns(owner.id) : [];
     return json(200, {
       balance: owner ? await store.balanceOf(owner.id, config) : { freeLeft: config.freeRuns, pass: null },
-      offer: config.pass ? { ...config.pass, test: keys?.test ?? true } : null,
+      offer: config.pass ? { ...config.pass, test: keys?.test ?? true, terms: config.terms } : null,
       consent: CONSENT_VERSION, hours: config.hours, templates: TEMPLATES,
       runs: runs.flatMap((r) => {
         try {
@@ -218,8 +218,13 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
   if (path[0] === "redeem" && path.length === 1 && method === "POST") {
     if (!checkRateLimit(clientIp, 5, 60_000, "cv-redeem")) return no(429, "Muchos intentos. Espera un minuto.", "slow_down");
     const input = await body(1024);
+    const paid = typeof input?.code === "string" ? input.code.trim().toLowerCase().slice(0, 60) : "";
+    if (store.ORDER.test(paid)) {
+      const who = owner ?? (await newOwner());
+      return (await store.recoverPass(who.id, paid)) ? json(200, { ok: true, balance: await store.balanceOf(who.id, config) }) : no(404, "No hay un pase activo con esa referencia. Mira que esté completa.", "bad_code");
+    }
     const code = store.cleanCode(typeof input?.code === "string" ? input.code.slice(0, 60) : "");
-    if (code.length !== 16) return no(422, "El código tiene 16 letras y números.", "bad_code");
+    if (code.length !== 16) return no(422, "Escribe el código de 16 letras y números, o la referencia completa de tu pago.", "bad_code");
     const who = owner ?? (await newOwner());
     return (await store.redeemCode(who.id, code, config)) ? json(200, { ok: true, balance: await store.balanceOf(who.id, config) }) : no(404, "Ese código no sirve o ya se usó.", "bad_code");
   }

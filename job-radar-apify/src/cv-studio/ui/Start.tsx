@@ -173,7 +173,7 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
     <div className="mx-auto max-w-[1180px] px-5 pb-16 pt-6 lg:grid lg:grid-cols-[minmax(0,480px)_minmax(0,1fr)] lg:items-center lg:gap-20 lg:px-8 lg:pt-14">
       <div>
         <h1 className="text-[34px] font-bold leading-[1.04] tracking-tight sm:text-[46px]">Tu CV, con las palabras de esta vacante</h1>
-        <p className="mt-3 text-[16px] leading-snug text-muted-foreground">Pega el link, sube tu CV y mira cómo lo reescribo con lo que ya hiciste. Sin inventar nada.</p>
+        <p className="mt-3 text-[16px] leading-snug text-muted-foreground">Pega el link, sube tu hoja de vida y mira cómo lo reescribo con lo que ya hiciste. Sin inventar nada.</p>
 
         <form className="mt-6" onSubmit={(e) => { e.preventDefault(); go(); }}>
           <label htmlFor="cvs-link" className="mb-1.5 block font-heading text-[16px] font-bold">La vacante</label>
@@ -219,8 +219,10 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
             <Tile done={false} icon={Loader2} title="Leo tu CV" detail={file.name ?? ""} action="Cancelar" onAction={() => { fileTurn.current++; setArmed(false); setFile({ at: "empty" }); }} />
           ) : file.at === "paste" ? (
             <div className="cvs-in">
-              <textarea ref={cvBox} autoFocus aria-labelledby="cvs-cv" value={cvText} onChange={(e) => { setCvText(e.target.value); setSay(null); }} rows={7} placeholder="O pega aquí todo tu CV" className={field} />
-              <button type="button" className={`${secondary} mt-2 w-full`} onClick={() => { setSay(null); picker.current?.click(); }}><Upload size={18} aria-hidden="true" />Subir otro archivo</button>
+              {say?.where === "cv" && <Notice>{say.text}</Notice>}
+              {say?.where === "cv" && <button type="button" className={`${secondary} mb-3 mt-2.5 w-full`} onClick={() => { setSay(null); picker.current?.click(); }}><Upload size={18} aria-hidden="true" />Subir otro archivo</button>}
+              <textarea ref={cvBox} autoFocus={say?.where !== "cv"} aria-labelledby="cvs-cv" value={cvText} onChange={(e) => { setCvText(e.target.value); setSay(null); }} rows={7} placeholder={say?.where === "cv" ? "O pega aquí todo tu CV" : "Pega aquí todo tu CV"} className={field} />
+              {say?.where !== "cv" && <button type="button" className={quiet} onClick={() => picker.current?.click()}>Subir un archivo</button>}
             </div>
           ) : (
             <div>
@@ -235,7 +237,7 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
               <button type="button" className={quiet} onClick={() => { setFile({ at: "paste" }); setSay(null); }}>Pegar el texto de mi CV</button>
             </div>
           )}
-          {say?.where === "cv" && <Notice>{say.text}</Notice>}
+          {say?.where === "cv" && (draft.cv || file.at !== "paste") && <Notice>{say.text}</Notice>}
 
           <button type="submit" disabled={busy || armed} className={`${primary} mt-4 w-full text-[18px]`}>
             {busy || armed ? <><Loader2 size={20} className="animate-spin" aria-hidden="true" />{armed ? "Termino de leer y empiezo" : "Empezando"}</> : <>Adaptar mi CV<ArrowRight size={20} aria-hidden="true" /></>}

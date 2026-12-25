@@ -49,18 +49,19 @@ const MINE = `p.owner_id IN (SELECT $1::uuid UNION SELECT o.id FROM cvt_owners m
 
 export interface Balance {
   freeLeft: number;
-  pass: { left: number; total: number; expiresAt: string } | null;
+  /** `reference`: la del pago más reciente; con ella se recupera el pase si se pierde el celular. */
+  pass: { left: number; total: number; expiresAt: string; reference: string } | null;
 }
 
 export async function balanceOf(ownerId: string, config: CvStudioConfig): Promise<Balance> {
   const [owner, passes] = await Promise.all([
     pool.query(`SELECT free_used FROM cvt_owners WHERE id = $1`, [ownerId]),
-    pool.query(`SELECT runs_total, runs_used, expires_at FROM cvt_passes p WHERE ${MINE} AND starts_at <= NOW() AND expires_at > NOW()`, [ownerId])
+    pool.query(`SELECT runs_total, runs_used, expires_at, reference FROM cvt_passes p WHERE ${MINE} AND starts_at <= NOW() AND expires_at > NOW() ORDER BY expires_at DESC`, [ownerId])
   ]);
   const left = passes.rows.reduce((n, p) => n + p.runs_total - p.runs_used, 0);
   return {
     freeLeft: Math.max(0, config.freeRuns - Number(owner.rows[0]?.free_used ?? 0)),
-    pass: passes.rows.length ? { left, total: passes.rows.reduce((n, p) => n + p.runs_total, 0), expiresAt: new Date(Math.max(...passes.rows.map((p) => +new Date(p.expires_at)))).toISOString() } : null
+    pass: passes.rows.length ? { left, total: passes.rows.reduce((n, p) => n + p.runs_total, 0), expiresAt: new Date(Math.max(...passes.rows.map((p) => +new Date(p.expires_at)))).toISOString(), reference: passes.rows[0].reference } : null
   };
 }
 
@@ -267,6 +268,15 @@ export async function passCode(ownerId: string, config: CvStudioConfig): Promise
     [ownerId, seal(config.secret, `code:${code}`)]
   );
   return r.rowCount ? code.replace(/(.{4})(?=.)/g, "$1-") : null;
+}
+
+/**
+ * Se perdió el celular o se borró el navegador: la referencia del pago (128 bits al azar, en el recibo de
+ * Wompi) trae el pase a este equipo y lo saca del anterior.
+ */
+export async function recoverPass(ownerId: string, reference: string): Promise<boolean> {
+  if (!ORDER.test(reference)) return false;
+  return Boolean((await pool.query(`UPDATE cvt_passes SET owner_id = $1, code_hash = NULL WHERE reference = $2 AND expires_at > NOW()`, [ownerId, reference])).rowCount);
 }
 
 /** Mueve el pase a este celular. El código se gasta al usarlo. */

@@ -272,6 +272,14 @@ async function main() {
   assert.equal((await phone.call("POST", "/redeem", { code })).status, 404, "el código se gasta");
   assert.equal((await ana.call("GET", "")).body.balance.pass, null);
   ok("el pase pasa a otro celular con un código de un solo uso");
+  // Celular perdido: la referencia del pago trae el pase, y al anterior no le queda.
+  const reference = (await phone.call("GET", "")).body.balance.pass.reference;
+  assert.match(reference, /^cvpase_[a-f0-9]{32}$/);
+  const nuevo = new Person();
+  assert.equal((await nuevo.call("POST", "/redeem", { code: `cvpase_${"0".repeat(32)}` })).status, 404, "una referencia que no existe no da nada");
+  assert.equal((await nuevo.call("POST", "/redeem", { code: ` ${reference.toUpperCase()} ` })).body.balance.pass.left, 1);
+  assert.equal((await phone.call("GET", "")).body.balance.pass, null);
+  ok("con la referencia del pago se recupera el pase si se pierde el celular");
 
   // ---------- La vacante de otro portal, buscada en nuestra base ----------
   const { findAlike, findJobIdByPosting } = await import("../src/cv-studio/job-link/repository.js");

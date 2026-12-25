@@ -140,7 +140,7 @@ export function beatsOf(e: RunEvent): Beat[] {
     case "summary":
       return one(1700, (s) => ({ ...s, headline: e.headline, sentences: e.sentences, line: null, fresh: "headline", dock: { tone: "write", title: "Tu perfil abre con lo que más pesa", quote: short(e.sentences.filter((t) => t.how === "adapted").flatMap((t) => t.from.map((f) => bare(f.text)))[0] ?? "") || undefined } }));
     case "checked":
-      return one(1500, (s) => ({ ...s, phase: 4, fresh: null, line: null, dock: { tone: "done", title: `Revisé ${plural(e.texts, "texto", "textos")} contra tu CV`, note: e.fixed ? `Frené ${plural(e.fixed, "frase", "frases")} sin pruebas.` : "Todo tiene de dónde salir." } }));
+      return one(1500, (s) => ({ ...s, phase: 4, fresh: null, line: null, dock: { tone: "done", title: `Revisé ${plural(e.texts, "texto", "textos")} contra tu CV`, note: e.fixed ? `No puse ${plural(e.fixed, "frase", "frases")}: tu CV no ${e.fixed === 1 ? "la respalda" : "las respalda"}.` : "Todo tiene de dónde salir." } }));
     case "done":
       return one(700, (s) => ({ ...s, phase: 5, dock: { tone: "done", title: "Tu CV está listo" } }));
     case "failed":

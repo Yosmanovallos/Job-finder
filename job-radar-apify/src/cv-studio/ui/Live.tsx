@@ -103,7 +103,7 @@ function useFollow(scene: Scene) {
 
 const ICON = { read: Eye, find: Search, write: PenLine, stop: Hand, done: Check };
 
-function DockCard({ dock, scene, seconds, linked }: { dock: Dock; scene: Scene; seconds: number; linked: boolean }) {
+function DockCard({ dock, scene, seconds, linked, onCancel }: { dock: Dock; scene: Scene; seconds: number; linked: boolean; onCancel: () => void }) {
   const Icon = ICON[dock.tone];
   return (
     <aside className="cvs-dock rounded-t-2xl px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 lg:rounded-lg lg:p-6" aria-label="Lo que hace el agente">
@@ -131,6 +131,7 @@ function DockCard({ dock, scene, seconds, linked }: { dock: Dock; scene: Scene; 
         )}
         {dock.note && <p className="cvs-dock-line mt-2 text-[14px] leading-snug text-white/75 lg:ml-10">{dock.note}</p>}
       </div>
+      <button type="button" onClick={onCancel} className="-mb-2 min-h-11 text-[13px] font-semibold text-white/80 underline underline-offset-4 lg:hidden">Cancelar y borrar</button>
     </aside>
   );
 }
@@ -157,6 +158,13 @@ export function Needs({ needs }: { needs: Scene["needs"] }) {
       ))}
     </ul>
   );
+}
+
+/** Al terminar de comparar, en celular la fila se resume: si no, solo se ven los últimos puntos, casi siempre los que faltan. */
+function Counts({ needs }: { needs: Scene["needs"] }) {
+  const of = (...states: string[]) => needs.filter((n) => states.includes(n.state)).length;
+  const rows = [{ n: of("yes"), say: of("yes") === 1 ? "coincide" : "coinciden", state: "yes" }, { n: of("near", "ask"), say: "por confirmar", state: "near" }, { n: of("no"), say: of("no") === 1 ? "no lo vi" : "no los vi", state: "no" }].filter((x) => x.n > 0);
+  return <p className="flex flex-wrap gap-2 px-5 py-1">{rows.map((x) => <span key={x.state} data-state={x.state} className="cvs-need rounded-md px-2.5 py-1 text-[13px] font-semibold">{x.n} {x.say}</span>)}</p>;
 }
 
 /** Mientras llega la primera lectura, se ve el texto real de la vacante. */
@@ -187,25 +195,25 @@ export function Live({ run, startedAt, onReady, onFailed, onGone, onCancel }: { 
   }, [scene.failed]);
   const terms = useMemo(() => scene.needs.map((n) => n.term), [scene.needs]);
   const title = scene.title || run.job.title;
+  const compared = scene.phase >= 3 && scene.needs.every((n) => n.state !== "new");
   return (
-    <div className="mx-auto max-w-[1240px] pb-[250px] lg:grid lg:grid-cols-[270px_minmax(0,1fr)_330px] lg:items-start lg:gap-10 lg:px-8 lg:pb-20 lg:pt-8">
+    <div className="mx-auto max-w-[1240px] pb-[290px] lg:grid lg:grid-cols-[270px_minmax(0,1fr)_330px] lg:items-start lg:gap-10 lg:px-8 lg:pb-20 lg:pt-8">
       <header className="sticky top-0 z-20 border-b-2 border-foreground bg-background pb-2.5 pt-3 lg:top-8 lg:border-0 lg:bg-transparent lg:p-0">
         <div className="px-5 lg:px-0">
           <h1 className="line-clamp-2 text-[19px] font-bold leading-tight lg:text-[24px]">{title}</h1>
           {(scene.company || run.job.company) && <p className="truncate text-[13px] text-muted-foreground">{scene.company || run.job.company}</p>}
         </div>
-        <div className="mt-2 min-h-[38px]">{scene.needs.length > 0 && <Needs needs={scene.needs} />}</div>
+        <div className="mt-2 min-h-[38px]">{scene.needs.length > 0 && (compared ? <><div className="lg:hidden"><Counts needs={scene.needs} /></div><div className="hidden lg:block"><Needs needs={scene.needs} /></div></> : <Needs needs={scene.needs} />)}</div>
         <button type="button" onClick={onCancel} className="mt-6 hidden text-[13px] font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground lg:inline">Cancelar y borrar</button>
       </header>
       <div className="px-4 pt-4 lg:p-0">
         {scene.name || scene.jobs.length ? <Paper scene={scene} reading={scene.phase < 3 && scene.line === null} /> : <JobSheet job={run.job} terms={terms} />}
-        <button type="button" onClick={onCancel} className="mx-auto mt-5 block min-h-11 text-[13px] font-semibold text-muted-foreground underline underline-offset-4 lg:hidden">Cancelar y borrar</button>
       </div>
       <div className="fixed inset-x-0 bottom-0 z-30 lg:sticky lg:top-8">
         {away && scene.phase === 3 && (
           <button type="button" onClick={back} className="cvs-in ink-card-sm mx-auto mb-3 flex min-h-11 items-center gap-1.5 rounded-full bg-card px-4 text-[13px] font-semibold"><ArrowDown size={15} aria-hidden="true" />Seguir lo que escribe</button>
         )}
-        <DockCard dock={scene.dock} scene={scene} seconds={seconds} linked={linked} />
+        <DockCard dock={scene.dock} scene={scene} seconds={seconds} linked={linked} onCancel={onCancel} />
       </div>
     </div>
   );

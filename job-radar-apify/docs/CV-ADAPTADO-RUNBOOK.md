@@ -51,6 +51,10 @@ intenta saltar ningún bloqueo. Para repetirlo: `scripts/cv-quality/links.ts`.
 |---|---|
 | `CV_PASS_PRICE_COP` | Precio en pesos. Sin precio no hay venta |
 | `CV_PASS_DAYS`, `CV_PASS_RUNS` | Duración y cantidad de CV (30 y 20) |
+| `CV_PASS_METHODS` | Medios de pago activos en Wompi, separados por comas. Sin definir, la pantalla dice que se ven en Wompi |
+| `CV_PASS_REFUND` | Regla de devolución, en una frase. Sin definir no se promete ninguna |
+| `CV_SUPPORT_EMAIL` | Correo para problemas de pago. Sin definir, el de contacto del sitio |
+| `CV_SELLER_NAME` | Quién vende. Sin definir no se muestra |
 | `WOMPI_PUBLIC_KEY`, `WOMPI_INTEGRITY_SECRET`, `WOMPI_EVENTS_SECRET` | Llaves de Wompi |
 | `CV_PAYMENTS_LIVE` | `true` solo para cobrar de verdad; sin ella, una llave `pub_prod_` no se usa |
 
