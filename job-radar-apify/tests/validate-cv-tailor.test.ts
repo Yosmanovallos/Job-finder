@@ -10,7 +10,7 @@ import { openingOf } from "../src/cv-tailor/opening.js";
 import { companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
-import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
+import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostItems, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
@@ -286,7 +286,7 @@ test("la explicación del encaje sale de lo comprobado", () => {
   const text = reasonOf({ fit: "partial", covered: [t("picking")], near: [t("inventarios cíclicos")], missing: [t("WMS")] }, "Auxiliar de bodega");
   // «No vi pruebas» solo de lo que falta del todo: lo parecido se explica aparte, con lo que sí tiene.
   assert.equal(text, "No vi pruebas de «WMS».");
-  assert.equal(reasonOf({ fit: "partial", covered: [], near: [t("Excel avanzado")], missing: [] }, "Asistente"), "Te falta nivel en «Excel avanzado».");
+  assert.equal(reasonOf({ fit: "partial", covered: [], near: [t("Excel avanzado")], missing: [] }, "Asistente"), "Tu CV se acerca, pero no muestra del todo «Excel avanzado».");
   assert.match(reasonOf({ fit: "no", covered: [], near: [], missing: [t("React")] }, "Contadora"), /^Vienes de «Contadora» y esta vacante pide «React»\.$/);
 });
 
@@ -321,7 +321,7 @@ test("en un trabajo terminado el verbo va en pasado", () => {
 
 test("small readings a person would notice", () => {
   assert.equal(firstPerson("Entregas a tiempo del 88% al 96% en dos años", false), "Entregas a tiempo del 88% al 96% en dos años");
-  assert.equal(firstPerson("Entrega de facturas y recaudo", false), "Entregué facturas y recaudé");
+  assert.equal(firstPerson("Entrega de facturas y recaudo", false), "Entregué facturas e hice el recaudo");
   assert.equal(unsaid("Tuve cero accidentes en 8 años como conductor de camión turbo en Transportes La Montañera.", "Conductor de camión turbo con 8 años de experiencia en Transportes La Montañera"), "Tuve cero accidentes en 8 años.");
   assert.equal(unsaid("Trabajé como cajera en Farmacia Sol.", "Conductor con 8 años de experiencia"), "Trabajé como cajera en Farmacia Sol.");
   assert.equal(pastYear("Reduzco el tiempo de respuesta de 900 ms a 210 ms", 2026), "Reduje el tiempo de respuesta de 900 ms a 210 ms");
@@ -418,7 +418,7 @@ test("an action is what a line starts with, and none of them is dropped", () => 
   assert.deepEqual(lostActions("Hice el arqueo de caja al final del día", "cobraba y cuadraba la caja al final del día"), ["cobraba", "cuadraba"]);
   assert.deepEqual(lostActions("Cobré y cuadré la caja", "cobraba y cuadraba la caja"), []);
   assert.equal(firstPerson("Control de signos vitales y administración de medicamentos", false), "Controlé signos vitales y administré medicamentos");
-  assert.equal(firstPerson("Desayuno buffet para 200 huéspedes", false), "Preparé desayuno buffet para 200 huéspedes");
+  assert.equal(firstPerson("Desayuno buffet para 200 huéspedes", false), "Trabajé en el desayuno buffet para 200 huéspedes");
   assert.equal(plainer("Hice el manejo de agenda y programaba las citas"), "Manejé agenda y programé las citas");
 });
 
@@ -562,6 +562,14 @@ test("lo que se hizo entre varios se cuenta con los demás, y la nota no le suma
   assert.equal(jobCity("Constructora requiere gerente en Bucaramanga, con viajes a Cúcuta."), "Bucaramanga");
   assert.equal(englishPast("Move cards in Trello when a task is done"), "Moved cards in Trello when a task was done");
   assert.equal(plainer("Fui mejor vendedora de la sede en junio"), "Fui la mejor vendedora de la sede en junio");
+});
+
+test("una línea sin verbo no dice que la persona lo hizo sola ni que lo dirigió", () => {
+  assert.equal(unowned("Hice auditorías de almacenamiento con INVIMA en 2022 y 2024", "Auditorías de almacenamiento con INVIMA en 2022 y 2024", true), "Participé en auditorías de almacenamiento con INVIMA en 2022 y 2024");
+  assert.equal(unowned("Preparé el desayuno buffet para 200 huéspedes", "Desayuno buffet para 200 huéspedes", false), "Trabajé en el desayuno buffet para 200 huéspedes");
+  assert.equal(unowned("Presenté información exógena", "Medios magnéticos (información exógena) nacionales y distritales", true), "Trabajo con medios magnéticos (información exógena) nacionales y distritales");
+  assert.equal(unowned("Revisé 40 contratos", "Revisión de 40 contratos", false), "Revisé 40 contratos");
+  assert.equal(verbFor("Entregas a tiempo del 88% al 96% en dos años", true), "Las entregas a tiempo pasaron del 88% al 96% en dos años");
 });
 
 test("el informe no le niega a la persona lo que tiene ni le suma lo que no dice", () => {
@@ -839,7 +847,7 @@ test("lo que encontró la lectura de la tanda 30 no se repite", () => {
   assert.equal(verbFor("Entrega de turno", false), "Hice la entrega de turno");
   assert.equal(verbFor("Cero accidentes en 8 años", false), "Completé 8 años sin accidentes");
   assert.equal(verbFor("25 entregas diarias", true), "Hago 25 entregas diarias");
-  assert.equal(verbFor("Baño, alimentación y acompañamiento de adultos mayores", false), "Ayudé con el baño, la alimentación y el acompañamiento de adultos mayores");
+  assert.equal(verbFor("Baño, alimentación y acompañamiento de adultos mayores", false), "Brindé baño, alimentación y acompañamiento a adultos mayores");
 });
 
 test("la persona responde por lo que solo ella sabe, y se puede ver qué cambió", () => {
@@ -897,4 +905,12 @@ test("el perfil cuenta el resultado sin el cómo; si quitarlo pierde una cifra o
   assert.equal(curtail("Subí la exactitud de inventarios de 94,1% a 99,3% mediante conteos cíclicos diarios"), "Subí la exactitud de inventarios de 94,1% a 99,3%");
   assert.equal(curtail("Cleaned 3 sources and cut report preparation from 2 days to 3 hours using Python"), "Cleaned 3 sources and cut report preparation from 2 days to 3 hours");
   assert.equal(curtail("Construí 14 tableros usados por 40 gerentes de tienda"), "Construí 14 tableros usados por 40 gerentes de tienda");
+});
+
+test("el área donde trabajó no se pierde y un «sí» necesita más funciones cumplidas que ausentes", () => {
+  assert.deepEqual(lostDetail("Tomé signos vitales a 12 pacientes por turno", "Tomaba signos vitales a 12 pacientes por turno en medicina interna"), ["en medicina interna"]);
+  assert.deepEqual(lostDetail("Tomé signos vitales a 12 pacientes en medicina interna", "Tomaba signos vitales a 12 pacientes por turno en medicina interna"), []);
+  const item = (term: string) => ({ term, must: true, src: [1], quote: term });
+  const report = { covered: [item("Mínimo 1 año de experiencia en el cargo"), item("Conciliaciones bancarias")], near: [item("Facturación"), item("Nómina"), item("Impuestos")], missing: [item("Revisoría fiscal"), item("SAP")] } as never;
+  assert.equal(fitOf("mismo", report), "partial");
 });

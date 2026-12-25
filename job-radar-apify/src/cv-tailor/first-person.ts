@@ -121,7 +121,7 @@ export function plainer(text: string): string {
     .replace(/^Ejecuté (?=(?:curaciones|cambios?|turnos?|aseo) )/u, "Hice ").replace(/^Ejecuto (?=(?:curaciones|cambios?|turnos?|aseo) )/u, "Hago ")
     .replace(/^(Cumpl[íi]\p{L}*)(?: con)? el ([\d.,]+ ?%) del presupuesto promedio/u, "$1 en promedio el $2 del presupuesto")
     .replace(/ previo a que /g, " antes de que ").replace(/^Contacto telefónicamente a/u, "Llamo a").replace(/^Contacté telefónicamente a/u, "Llamé a")
-    .replace(/ ese mismo día/gu, " el mismo día").replace(/ recambio de pañal/gu, " cambio de pañal").replace(/^Fui mejor (\p{L}+)(?= (?:de|del) )/u, (_, who: string) => `Fui ${/a$/.test(who) ? "la" : "el"} mejor ${who}`).replace(/^Practicante (?=de )/u, "Fui practicante ")
+    .replace(/ a turnos de (?=\d+ pacientes)/gu, " en turnos de ").replace(/^((?:Entregué|Entrego) facturas) y recaud[éo]$/u, (_, x: string) => `${x} ${/é/.test(x) ? "e hice" : "y hago"} el recaudo`).replace(/ ese mismo día/gu, " el mismo día").replace(/ recambio de pañal/gu, " cambio de pañal").replace(/^Fui mejor (\p{L}+)(?= (?:de|del) )/u, (_, who: string) => `Fui ${/a$/.test(who) ? "la" : "el"} mejor ${who}`).replace(/^Practicante (?=de )/u, "Fui practicante ")
     .replace(/^(Hice .+?) y apoyo (?=(?:en|a|al|con) )/u, "$1 y apoyé ").replace(/^(Hice|Hago) el cierre de ([^,;]+?) (?:diario|a diario)$/u, "$1 el cierre diario de $2")
     .replace(/ y realicé(?= )/gu, " e hice").replace(/ y realizo(?= )/gu, " y hago")
     .replace(/ (?:correspondientes?|respectiv[oa]s?)(?=[.,;]|$)/gu, "").replace(/ que present(?:an|aban) /gu, " con ");
@@ -133,14 +133,19 @@ export function verbFor(text: string, current: boolean): string {
   const does = current ? "Hago" : "Hice";
   const fixed = fixedPhrase(text, current);
   if (fixed) return fixed;
+  // «Entregas a tiempo del 88% al 96%»: una medida, contada sin decir quién la movió.
+  const moved = /^(entregas|devoluciones|ventas|quejas) (.*?)(?:del?|desde) ([\d.,]+ ?%?) (?:al?|hasta) ([\d.,]+ ?%)/i.exec(text);
+  if (moved) return `Las ${text.charAt(0).toLowerCase()}${text.slice(1, moved[1].length + 1)}${moved[2]}pasaron del ${moved[3]} al ${moved[4]}${text.slice(moved[0].length)}`;
+  if (first === "mejoramiento") return `${current ? "Trabajo" : "Trabajé"} en el ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   // «Presupuestos y análisis de precios», «25 entregas diarias», «Baño, alimentación y acompañamiento de adultos mayores».
   if (/^presupuestos (?:y|de) /i.test(text) || /^\d[\d.]* (?:entregas|pedidos|visitas|llamadas|domicilios|viajes|ventas) (?:diari|semanal|mensual|al |por )/i.test(text)) return `${does} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
-  if (/^baño, /i.test(text)) return `${current ? "Ayudo" : "Ayudé"} con el ${text.charAt(0).toLowerCase()}${text.slice(1).replace(/, alimentación/, ", la alimentación").replace(/ y (acompañamiento|vestido|aseo)/, " y el $1")}`;
+  if (/^baño, /i.test(text)) return `${current ? "Brindo" : "Brindé"} ${text.charAt(0).toLowerCase()}${text.slice(1).replace(/ (acompañamiento|aseo|vestido) de (?=adultos|pacientes|niñ|personas)/, " $1 a ")}`;
   if (!/(?:cion|sion|eria|aje|miento|despliegue|soporte|empaque|ensamble|auditorias|conciliaciones|medios)$/.test(first) || /^\p{L}+(?:é|í|o)(?!\p{L})/u.test(text) || /\b(?:del|de) [\d.,]+ ?%/.test(text)) return text;
   const wired = /^(mensajería .+?) con (\p{Lu}[\p{L}\d]*)$/iu.exec(text);
   if (wired) return `${current ? "Trabajo" : "Trabajé"} con ${wired[2]} en la ${wired[1].charAt(0).toLowerCase()}${wired[1].slice(1)}`;
   // «Mensajería entre servicios», «Auditorías de…»: «Trabajo en…» no dice más que la línea.
-  if (/^(?:mensajeria|auditorias|conciliaciones|medios)$/.test(first)) return text;
+  if (first === "auditorias") return `${current && !/\b(?:19|20)\d\d\b/.test(text) ? "Participo" : "Participé"} en ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+  if (/^(?:mensajeria|conciliaciones|medios)$/.test(first)) return text;
   if (first === "despliegue") return `${does} el ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   return `${current ? "Trabajo" : "Trabajé"} en ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 }
@@ -201,6 +206,17 @@ function fixedPhrase(text: string, current: boolean): string | null {
   return clean ? `${current ? "Llevo" : "Completé"} ${clean} años sin accidentes` : null;
 }
 
+const meal = (own: string, current: boolean) => `${current ? "Trabajo" : "Trabajé"} en ${/^cenas/i.test(own) ? "las" : /^cena/i.test(own) ? "la" : /^\p{L}+s\b/iu.test(own) ? "los" : "el"} ${own.charAt(0).toLowerCase()}${own.slice(1)}`;
+/** Una línea sin verbo no dice cuánto hizo la persona: «Auditorías con INVIMA» no es «Hice auditorías», ni «Medios magnéticos» es «Presenté…». */
+export function unowned(text: string, own: string, current: boolean): string {
+  const line = bare(own);
+  const dated = /\b(?:19|20)\d\d\b/.test(own);
+  if (/^auditorias? /.test(line)) return text.replace(/^(?:Hice|Hago|Realicé|Realizo|Ejecuté|Ejecuto|Efectué|Llevé a cabo|Lideré|Atendí) (?:las? )?(?=auditor[ií]as? )/u, current && !dated ? "Participo en " : "Participé en ");
+  if (/^(?:desayuno|almuerzo|cena|refrigerio)s? /.test(line) && /^\p{L}+(?:é|o) /u.test(text) && !/^Ayud|^Apoy/.test(text)) return meal(own, current);
+  if (/^medios magneticos/.test(line)) return `${current ? "Trabajo" : "Trabajé"} con m${own.slice(1)}`;
+  return text;
+}
+
 /** «Recibir la mercancía y revisar» → «Recibí la mercancía y revisé»; «Aseo del punto» → «Hice aseo del punto». */
 export function firstPerson(text: string, current: boolean): string {
   const fixed = fixedPhrase(text.trim(), current);
@@ -216,7 +232,8 @@ export function firstPerson(text: string, current: boolean): string {
   // «Cumplimiento de presupuesto promedio de 104%»: el 104% es el cumplimiento, no el presupuesto.
   const met = /^cumplimiento (?:promedio )?(?:de|del) (?:el |la )?(presupuesto|metas?|cuota)( de ventas)?( promedio)? (?:de|del|en|al) (?:un )?([\d.,]+ ?%)/iu.exec(text);
   if (met) return `${current && !DONE_YEAR.test(bare(text)) ? "Cumplo" : "Cumplí"}${/promedio/i.test(met[0]) ? " en promedio" : ""} el ${met[4]} de${/^metas$/i.test(met[1]) ? " las" : /^presupuesto$/i.test(met[1]) ? "l" : " la"} ${met[1].toLowerCase()}${met[2] ?? ""}${text.slice(met[0].length)}`;
-  if (/^(desayuno|almuerzo|cena|refrigerio)s?$/.test(bare(first))) return `${current ? "Preparo" : "Preparé"} ${text[0].toLowerCase()}${text.slice(1)}`;
+  // «Desayuno buffet para 200»: la línea no dice que lo hiciera la persona sola.
+  if (/^(desayuno|almuerzo|cena|refrigerio)s?$/.test(bare(first))) return meal(text, current);
   const lead = conjugate(first, current) ?? (THIRD_ES[bare(first)] ? conjugate(THIRD_ES[bare(first)], current) : null);
   if (lead) {
     // Los verbos unidos («, revisar», «y archivar») cambian igual; «para revisar» queda como está.
@@ -241,7 +258,7 @@ export function firstPerson(text: string, current: boolean): string {
   if (verb && after && !/^\p{L}+ y /u.test(text)) {
     const contracted = /^\p{L}+\s+del\s/u.test(text) ? "el " : (after[1] ?? "");
     // «Entrega de facturas y recaudo»: lo segundo es otra tarea, no algo que se entrega.
-    const rest = text.slice(after[0].length).replace(/ y (recaudo|cargue|descargue|reparto|aseo|limpieza|cobro|inventarios?)(?=[.,;]|$)/iu, (_, w: string) => /^recaudo$/i.test(w) ? (current ? " y recaudo" : " y recaudé") : current ? ` y hago ${w}` : ` e hice ${w}`);
+    const rest = text.slice(after[0].length).replace(/ y (recaudo|cargue|descargue|reparto|aseo|limpieza|cobro|inventarios?)(?=[.,;]|$)/iu, (_, w: string) => /^recaudo$/i.test(w) ? (current ? " y hago el recaudo" : " e hice el recaudo") : current ? ` y hago ${w}` : ` e hice ${w}`);
     // «Control de signos y administración de medicamentos» → «Controlé signos y administré medicamentos».
     const whole = rest.replace(/ y (\p{L}+) de(l)? (?:(la|las|los|el) )?/gu, (all, w: string, l?: string, art?: string) => (NOUNS[bare(w)] ? ` y ${conjugate(NOUNS[bare(w)], current)} ${l ? "el " : art ? `${art} ` : ""}` : all));
     return upper(`${conjugate(verb, current)} ${contracted}${whole}`);

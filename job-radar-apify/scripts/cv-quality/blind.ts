@@ -30,4 +30,11 @@ const same = (text: string) =>
 
 /** Los títulos van en el idioma del CV: «Experiencia» encima de un texto en inglés parecía un descuido suyo. */
 const TITLES: Record<string, string> = { "[Experiencia]": "[Experience]", "[Estudios]": "[Education]", "[Cursos, licencias y certificados]": "[Courses, licences and certificates]", "[Habilidades]": "[Skills]", "[Idiomas]": "[Languages]", "[Otros]": "[Other]" };
-export const even = (text: string) => (detectLanguage(text, 8) === "en" ? same(text).split("\n").map((l) => TITLES[l] ?? l.replace(/(\d{4}) - actual$/, "$1 - present")).join("\n") : same(text));
+/** Mayúscula al comenzar un renglón, un nombre o una habilidad: en minúsculas solo estaba el original. */
+const started = (text: string) => text.split("\n").map((l, i, all) => {
+  const up = (t: string) => t.replace(/^\p{Ll}/u, (c) => (/^\S*[@/]/.test(t) ? c : c.toUpperCase())).replace(/^- \p{Ll}/u, (c) => c.toUpperCase());
+  if (i === 0 && l === l.toLowerCase() && !/[\d@:]/.test(l)) return l.replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
+  return all[i - 1] === "[Habilidades]" ? l.split(", ").map(up).join(", ") : l.split(" | ").map(up).join(" | ");
+}).join("\n");
+export const even = (text: string) => started(leveled(text)).split("\n").map((l) => (detectLanguage(text, 8) === "en" ? (TITLES[l] ?? l) : l)).join("\n");
+const leveled = (text: string) => (detectLanguage(text, 8) === "en" ? same(text).split("\n").map((l) => l.replace(/(\d{4}) - actual(?= \||$)/, "$1 - present")).join("\n") : same(text));

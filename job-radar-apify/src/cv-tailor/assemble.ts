@@ -264,7 +264,8 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
     experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: capital(heads.jobs[i].role), company: e.company && /^\W*(?:voluntari|volunteer)/.test(norm(e.role)) && mentions(heads.jobs[i].role, e.company) ? "" : calm(e.company, true), city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),
     education: heads.education.map(({ name, place, date, detail }) => ({ name: capital(name.replace(/,\s*(?:licenciatura|bachelor(?:'s)?(?: degree)?)$/i, "")), place, date, detail })),
     credentials: heads.credentials.map(({ name, place, date, detail }) => ({ name: courseOf(capital(detail && !mentions(name, detail) ? `${name} (${detail})` : name)), place, date })),
-    skills: all.slice(0, 22),
+    // «Transportadoras» suelto no dice qué sabe hacer: se ve copiado de la vacante.
+    skills: all.filter((x) => !/^(?:transportadoras?|entidades|contratistas|clientes|proveedores)$/i.test(x) || input.source.lines.some((l) => input.structure.skills.includes(l.id) && l.text.toLowerCase().includes(x.toLowerCase()))).slice(0, 22),
     languages: structure.languages.map((l) => {
       const i = NAMES.findIndex((x) => x[0] === l.name);
       const words = LEVELS.filter(([re]) => l.level.split("+").includes(re.source)).map((x) => x[lang === "es" ? 1 : 2]);

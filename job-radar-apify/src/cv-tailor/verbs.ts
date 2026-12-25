@@ -118,6 +118,9 @@ export function lostDetail(text: string, line: string): string[] {
     const whose = /^(?:clientes?|usuarios?|customers?|clients?|users?)\b/i.test(m[2]) ? / (?:de|del|of|from) (?:(?:un|una|el|la|los|las|a|an|the) )?(\p{L}{4,}(?: \p{L}{4,})?)/iu.exec(line.slice(m.index + m[0].length - m[2].length))?.[1] : m[2];
     if (whose && !contentWords(whose).some(kept)) out.push(whose === m[2] ? m[0].trim() : `clientes de ${whose}`);
   }
+  // «…por turno en medicina interna»: el servicio o el área donde lo hizo.
+  const where = / en (\p{Ll}{4,}(?: \p{Ll}{4,})?)\.?$/u.exec(line.trim());
+  if (where && line.split(/\s+/).length > 5 && !contentWords(where[1]).some((w) => kept(w) || VAGUE.test(w))) out.push(where[0].trim());
   return [...new Set(out)];
 }
 
