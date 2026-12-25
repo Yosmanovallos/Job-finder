@@ -44,7 +44,7 @@ export function requirementsPrompt(job: { title: string; text: string }): Prompt
 Lee la vacante y saca lo que pide de verdad.
 "title": el cargo, limpio, sin ciudad, códigos ni salario. "company": la empresa, o vacío.
 "requirements": de 6 a 16, de lo más a lo menos importante. Sin beneficios, salario ni frases de la empresa. Cada uno:
-  "term": con las palabras de la vacante, en su idioma, como SUSTANTIVO de 1 a 5 palabras que se pueda poner en una lista de habilidades: «Crear tableros en Power BI» → «tableros en Power BI»; «Own our Instagram channel» → «Instagram»; «Liderar la brigada» → «brigada». Nada de verbos en infinitivo, artículos ni frases sobre la empresa («SaaS company», «portfolio of brands» no son habilidades). Si una frase pide varias cosas, sepáralas: «Excel, SAP y Siigo» son tres; «recepción y verificación de mercancía» puede quedar en uno.
+  "term": con las palabras de la vacante, en su idioma, como SUSTANTIVO de 1 a 5 palabras que se pueda poner en una lista de habilidades: «Crear tableros en Power BI» → «tableros en Power BI»; «Own our Instagram channel» → «Instagram»; «Liderar la brigada» → «brigada». Nada de verbos en infinitivo, artículos ni frases sobre la empresa («SaaS company», «portfolio of brands» no son habilidades). Si una frase pide varias cosas, sepáralas: «Excel, SAP y Siigo» son tres; «picking y packing de pedidos» son dos; «recepción y verificación de mercancía» puede quedar en uno.
   "kind": "tarea" (algo que se hace), "herramienta" (programa, máquina, equipo), "conocimiento" (tema, método, norma, sector), "estudio" (título), "licencia" (licencia, tarjeta, matrícula o certificado obligatorio), "idioma", "anos" (años de experiencia: en "term" di en qué, y en "years" el número mínimo), "condicion" (horario, viaje, ciudad, moto propia, disponibilidad) o "personal" (cualidades: liderazgo, actitud, orden).
   "must": true si es obligatorio.
 Si pide años y un tema («3 años en ventas B2B»), usa kind "anos" con "term":"ventas B2B" y "years":3.
@@ -68,11 +68,11 @@ Di qué es cada línea del CV. No resumas, no completes y no adivines: si un dat
   "start" y "end": "AAAA-MM" o "AAAA"; "actual" si el CV dice que sigue ahí; vacío si no se sabe. No calcules fechas.
   "head": líneas con el cargo, la empresa y las fechas. "body": TODAS las líneas que cuentan qué hizo ahí. Una línea que trae las dos cosas va en las dos listas.
 "education": títulos de colegio, técnicos, tecnólogos y universidad. "credentials": cursos, diplomados, certificados, licencias, tarjetas y matrículas profesionales, también si están en otra sección o en el perfil. "name", "place" (institución), "date" (como está escrita), "detail" (promedio, mención, vigencia, horas o categoría, si las dice).
-"skills": líneas con listas de habilidades, programas o herramientas. "languages": "name" y "level" solo como los da el CV. "about": líneas de perfil o presentación.
+"skills": líneas con listas de habilidades, programas o herramientas. "tools": programas, equipos, máquinas y métodos con nombre que aparecen en CUALQUIER línea («SIIGO», «pistola lectora», «Kafka»), uno por uno, con las palabras del CV. "languages": "name" y "level" solo como los da el CV. "about": líneas de perfil o presentación.
 Cada línea con información debe quedar en algún lado.
 Escribe "role", "name", "title" y "detail" con tildes y mayúsculas correctas y en ${LANGUAGE[lang]}; deja igual los nombres de empresas, instituciones y programas.
 
-JSON: {"title":{"text":"","src":[1]},"jobs":[{"kind":"job","role":"","company":"","city":"","start":"","end":"","head":[1],"body":[2]}],"education":[{"name":"","place":"","date":"","detail":"","src":[1]}],"credentials":[{"name":"","place":"","date":"","detail":"","src":[1]}],"skills":[1],"languages":[{"name":"","level":"","src":[1]}],"about":[1]}`,
+JSON: {"title":{"text":"","src":[1]},"jobs":[{"kind":"job","role":"","company":"","city":"","start":"","end":"","head":[1],"body":[2]}],"education":[{"name":"","place":"","date":"","detail":"","src":[1]}],"credentials":[{"name":"","place":"","date":"","detail":"","src":[1]}],"skills":[1],"tools":[{"name":"","src":[1]}],"languages":[{"name":"","level":"","src":[1]}],"about":[1]}`,
     user: fence("CV", clip(numbered(lines), 18000))
   };
 }

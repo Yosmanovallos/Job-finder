@@ -1,4 +1,4 @@
-import { assemble, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads } from "./assemble.js";
+import { assemble, capital, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads } from "./assemble.js";
 import { mentions, supportedDate } from "./checks.js";
 import { checkClaim, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
 import { ModelClient, ModelFailure, type CallRecord } from "./model.js";
@@ -26,7 +26,7 @@ export interface TailorOptions {
   judge: string;
   /** Modelo que redacta viñetas y perfil; si falta, `writer`. */
   author?: string;
-  /** Segundo juez de cada texto; basta que uno de los dos lo rechace. */
+  /** Segundo juez, distinto: relee solo lo que va a salir. Lo que rechace vuelve al texto original. */
   second?: string;
   /** Tokens de razonamiento del juez; si falta, los que trae cada prompt. */
   think?: number;
@@ -154,7 +154,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   let usable = verdict.covered.filter((t) => ["tarea", "herramienta", "conocimiento"].includes(t.kind));
 
   /** Comprueba textos: primero el código, luego el verificador. Devuelve los que pasan y los que no. */
-  const judge = async (claims: Claim[], evidence: (ids: number[]) => string, given: SourceLine[], terms: TermForJob[], header: string) => {
+  const judge = async (claims: Claim[], evidence: (ids: number[]) => string, given: SourceLine[], terms: TermForJob[], header: string, judgeModel = options.judge) => {
     const pass: Claim[] = [];
     const wrong: (Claim & { problems: string[] })[] = [];
     const pending: (Claim & { words: string[] })[] = [];
@@ -167,7 +167,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       else pending.push({ ...c, words });
     }
     if (pending.length) {
-      const verdicts = await Promise.all([options.judge, options.second].filter((m) => m !== undefined).map((m) => client.complete(verifyPrompt(given, pending, header), m)));
+      const verdicts = [await client.complete(verifyPrompt(given, pending, header), judgeModel)];
       for (const c of pending) {
         const own = terms.filter((t) => t.src.some((id) => c.src.includes(id)));
         const flagged = verdicts.flatMap((v) => v.bad.filter((b) => b.id === c.id));
@@ -238,7 +238,13 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       wrong = again.wrong;
     }
     pass = pass.filter((p) => !terms.some((t) => revoked.has(t.term) && mentions(p.text, t.term) && !mentions(both(p.src), t.term)));
-    const written = distinct(oncePerLine(pass, both, (p) => terms.filter((t) => mentions(p.text, t.term)).length));
+    let written = distinct(oncePerLine(pass, both, (p) => terms.filter((t) => mentions(p.text, t.term)).length));
+    // Una segunda lectura, de otro modelo, antes de salir.
+    if (options.second && written.length) {
+      const again = await judge(written, both, shown(ids), terms, header, options.second);
+      written = again.pass;
+      pass = again.pass;
+    }
     const out: Trace[] = written.map((p) => ({ id: "", text: p.text, from: cite(p.src), how: "adapted", terms: terms.filter((t) => t.src.some((id) => p.src.includes(id)) && mentions(p.text, t.term)).map((t) => t.term) }));
     // Lo que sigue sin contarse vuelve con las palabras de la persona, solo corregidas.
     const back = gaps().filter((g) => !g.message.startsWith("Falta el término"));
@@ -285,7 +291,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const fix = await client.complete(repairPrompt({ lines: facts, wrong, missing: [], terms, lang, kind: "summary" }), author);
       pass = [...pass, ...(await judge(claims(fix.bullets), evidence, facts, terms, "")).pass];
     }
-    const fresh = distinct(oncePerLine(pass, evidence, () => 0)).filter((p) => !clumsy(p.text, lang));
+    let fresh = distinct(oncePerLine(pass, evidence, () => 0)).filter((p) => !clumsy(p.text, lang) && !/\b(con|with) \d+ (años|meses|years?|months?)/i.test(p.text));
+    if (options.second && fresh.length) fresh = (await judge(fresh, evidence, facts, terms, "", options.second)).pass;
     const rest = fresh.slice(0, 2).map((p, i): Trace => ({ id: `s${i + 1}`, text: p.text, how: "adapted", terms: near(p.src).filter((t) => mentions(p.text, t.term)).map((t) => t.term), from: cite(p.src.flatMap((id) => origin.get(id) ?? [])) }));
     return opening ? [opening, ...rest] : rest;
   };
@@ -321,13 +328,18 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   // 4. Armar. Todo lo que no es prosa sale del CV o del código.
   heads.credentials.push(...licences(structure, source, clean, heads));
   const skills = splitSkills(structure.skills.map((id) => clean.get(id) ?? line.get(id) ?? ""));
+  // Programas y equipos nombrados dentro de un trabajo: también son habilidades suyas.
+  for (const t of structure.tools) {
+    const name = withAccents(t.name, both(t.src));
+    if (!translate && !skills.some((x) => mentions(x, name))) skills.push(capital(calm(name)));
+  }
   const cv = assemble({ source, structure, heads, headline: headline.text, summary: profile, bullets, terms: usable, skills, lang, extra: extraLines(structure, source, clean) });
   const trace: Trace[] = [
     { id: "headline", text: headline.text, from: cite(headline.src), terms: headline.terms, how: "computed" },
     ...profile, ...bullets.flat(),
     ...cv.skills.map((s, i): Trace => {
       const t = usable.find((u) => norm(u.term) === norm(s));
-      const from = t ? t.src : structure.skills.filter((id) => norm(both([id])).includes(norm(s)));
+      const from = t ? t.src : [...structure.skills.filter((id) => norm(both([id])).includes(norm(s))), ...structure.tools.filter((x) => norm(x.name) === norm(s)).flatMap((x) => x.src.slice(0, 1))];
       return { id: `k${i}`, text: s, from: cite(from), terms: t ? [t.term] : [], how: t ? "adapted" : "original" };
     })
   ];
@@ -344,7 +356,9 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
 /** Forma, no verdad: el verificador ya lo aprobó, pero no se lee como un CV. */
 function clumsy(text: string, lang: Lang): string {
   const [first = "", second = ""] = norm(text).split(/[^a-z]+/);
-  if (lang === "es" && /^[a-z]{3,}(ar|er|ir)$/.test(first) && !/^(militar|bachiller|auxiliar|escolar|taller|celular|similar)$/.test(first)) return `Empieza con el verbo en primera persona, no con «${first}».`;
+  const raw = /^\p{L}+/u.exec(text)?.[0].toLowerCase() ?? "";
+  const verb = /[éí]$/.test(raw) || /^(hice|puse|tuve|mantuve|estuve|obtuve|traje|di|fui|vi|supe|pude|conduje|reduje|produje|traduje|introduje|dije|propuse|dispuse|compuse|repuse|contuve|sostuve|soy|doy|voy|estoy|mantengo|hago|pongo)$/.test(raw) || (/[a-z]o$/.test(raw) && !/(miento|cio|rio|ado|ido|to|ajo|ipo)$/.test(raw)) || /^(atiendo|vendo|surto|remito|emito|visito|audito|edito|gestiono|tramito|inserto|ejecuto|oriento|presento|levanto|monto|pinto|corto|trabajo|redacto|facturo|completo|reparto|imparto|dicto|limito|solicito|recluto|contacto|capacito|ajusto|asisto|registro|administro|suministro)$/.test(raw);
+  if (lang === "es" && !verb) return `Empieza con el verbo en primera persona, no con «${first}».`;
   if (/^(realice|ejecute|efectue|realizo|ejecuto) ?/.test(first) && /^(el|la|los|las)?$/.test(second) === false && /^(manejo|uso|gestion)$/.test(second)) return `«${first} ${second}» suena a formulario. Usa un verbo propio de la tarea.`;
   if (/, (realizando|ejecutando|gestionando|aplicando|efectuando|performing|managing) /.test(norm(text))) return "Repite la idea con un gerundio. Di cada cosa una sola vez.";
   return "";
@@ -432,6 +446,7 @@ export function settleStructure(s: Structure, source: CvSource): Structure {
   return {
     title: { text: s.title.text, src: only(s.title.src) },
     jobs, education: s.education.map(entry).filter(keep), credentials: s.credentials.map(entry).filter(keep),
+    tools: s.tools.filter((t) => t.src.some((id) => inside(t.name, text([id])))),
     skills: only(s.skills), about: only(s.about), languages: s.languages.flatMap((l) => languageLabel(l, whole)).map((l) => ({ ...l, src: only(l.src) }))
   };
 }
@@ -571,7 +586,7 @@ async function settleMatch(needs: JobNeeds, match: Match, s: Structure, source: 
   // El encaje sale de lo que se comprobó, no de la impresión del modelo.
   const weight = (list: { must: boolean }[]) => list.reduce((n, x) => n + (x.must ? 2 : 1), 0);
   const total = weight(covered) + weight(near) + weight(missing);
-  const share = total ? (weight(covered) + weight(near) * 0.5) / total : 0;
+  const share = total ? (weight(covered) + weight(near) * 0.4) / total : 0;
   const fit: Fit = match.trade === "otro" ? (share >= 0.35 ? "partial" : "no") : share >= (match.trade === "mismo" ? 0.45 : 0.65) ? "yes" : share >= 0.2 || match.trade === "mismo" ? "partial" : "no";
   return { covered, near, missing, confirm, fit };
 }

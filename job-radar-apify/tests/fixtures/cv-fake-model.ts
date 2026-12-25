@@ -23,7 +23,7 @@ const REPLIES: Record<string, unknown> = {
     ],
     education: [e("Bachiller academico", "Colegio Distrital Los Cerezos", "2011", [8])],
     credentials: [e("Curso de manipulación de alimentos", "", "2022", [9]), e("Curso de trabajo en alturas nivel avanzado", "SENA", "2023", [10], "vigente")],
-    skills: [], languages: [], about: [2, 3, 4, 5, 6]
+    skills: [], tools: [{ name: "pistola lectora", src: [19] }, { name: "SIIGO", src: [19] }, { name: "Kubernetes", src: [19] }], languages: [], about: [2, 3, 4, 5, 6]
   },
   cv_clean: { lines: [{ id: 8, text: "Bachiller académico - Colegio Distrital Los Cerezos 2011" }, { id: 16, text: "Recibir la mercancía y revisar contra la factura" }] },
   cv_match: {
