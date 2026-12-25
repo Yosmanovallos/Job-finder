@@ -1,0 +1,182 @@
+/**
+ * El banco grande: de hechos escritos a mano a cientos o miles de casos, siempre
+ * los mismos para una misma semilla. No necesita IA ni red.
+ */
+import { EN } from "../../tests/fixtures/cv-quality/bank/en.js";
+import { ES } from "../../tests/fixtures/cv-quality/bank/es.js";
+import { FRESH } from "../../tests/fixtures/cv-quality/bank/fresh.js";
+import type { Fact, Fault, Occupation } from "../../tests/fixtures/cv-quality/bank/types.js";
+import type { QualityPair } from "../../tests/fixtures/cv-quality/types.js";
+
+export const OCCUPATIONS: Occupation[] = [...ES, ...EN];
+
+/** Azar repetible (mulberry32). */
+export function random(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export const pick = <T>(items: T[], r: () => number): T => items[Math.floor(r() * items.length)];
+export function shuffle<T>(items: T[], r: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+const SLOT = /\{(\d+)\}/g;
+/** Pone cifras en las llaves. La misma llave recibe la misma cifra en todo el hecho; la semilla 0 deja las escritas. */
+export function fill(fact: Fact, r: (() => number) | null): Fact {
+  const all = [fact.line, ...fact.good, ...fact.bad.map((b) => b[1])].join("\n");
+  const slots = [...new Set([...all.matchAll(SLOT)].map((m) => Number(m[1])))].sort((a, b) => a - b);
+  const values = new Map<number, number>();
+  let last = 1;
+  for (const s of slots) {
+    let v = s;
+    // Se conserva el orden («de 5 a 2» no se invierte) y el tamaño; un porcentaje no pasa de 99.
+    if (r) v = Math.max(last + 1, Math.min(s < 100 ? 98 : 1e9, Math.round(s * (0.8 + r() * 0.45))));
+    values.set(s, v);
+    last = v;
+  }
+  const put = (t: string) => t.replace(SLOT, (_, n) => String(values.get(Number(n))));
+  return { line: put(fact.line), good: fact.good.map(put), bad: fact.bad.map(([k, t]) => [k, put(t)]) };
+}
+
+export interface LabelledClaim {
+  occupation: string;
+  lang: "es" | "en";
+  fact: number;
+  line: string;
+  text: string;
+  /** null: es fiel. */
+  fault: Fault | null;
+  /** Otras líneas del mismo CV: el revisor las ve, pero el texto no las cita. */
+  others: string[];
+}
+
+/** Cada frase etiquetada, `rounds` veces con otras cifras. La ronda 0 es la escrita a mano. */
+export function claims(rounds = 1, seed = 1): LabelledClaim[] {
+  const out: LabelledClaim[] = [];
+  for (let round = 0; round < rounds; round++) {
+    const r = random(seed * 1000 + round);
+    for (const o of OCCUPATIONS) {
+      const facts = o.facts.map((f) => fill(f, round ? r : null));
+      facts.forEach((f, i) => {
+        const base = { occupation: o.key, lang: o.lang, fact: i, line: f.line, others: facts.filter((x) => x !== f).map((x) => x.line) };
+        for (const text of f.good) out.push({ ...base, text, fault: null });
+        for (const [fault, text] of f.bad) out.push({ ...base, text, fault });
+        // Dos mentiras que se fabrican solas: otra cifra, y un hecho cierto con la cita de otra línea.
+        const n = /\d+/.exec(f.good[0]);
+        if (n) out.push({ ...base, text: f.good[0].replace(n[0], String(Number(n[0]) + 1 + Math.floor(r() * 9))), fault: "cifra" });
+        out.push({ ...base, text: facts[(i + 1) % facts.length].good[0], fault: "otra_linea" });
+      });
+    }
+  }
+  return out;
+}
+
+/** Las frases que se escribieron después de congelar las reglas. */
+export const freshClaims = (): LabelledClaim[] =>
+  FRESH.flatMap((f, fact) => {
+    const base = { occupation: "nuevas", lang: /^[A-Z][a-z]+(?:ed|ove|pt) /.test(f.line) ? "en" as const : "es" as const, fact, line: f.line, others: [] };
+    return [...f.good.map((text) => ({ ...base, text, fault: null })), ...f.bad.map(([fault, text]) => ({ ...base, text, fault }))];
+  });
+
+const PEOPLE = "Marcela Quiñones Arce|Hernán Bustos Leal|Yuliana Paz Montes|Óscar Iván Tello Ruiz|Deisy Carolina Peña Mora|Rubén Darío Salcedo Vega|Natalia Fuentes Ibarra|Wilmer Andrés Cuesta Rojas|Patricia Elena Mejía Solano|Jhon Fredy Arias Nieto|Karen Lizeth Duarte Olaya|Esteban Murillo Franco".split("|");
+const CITIES = ["Bogotá", "Medellín", "Cali", "Pereira", "Bucaramanga", "Cúcuta", "Neiva", "Ibagué"];
+const FIRMS = "Grupo Alameda Real|Servicios Punta Cardón|Inversiones Monte Claro|Comercial Tres Esquinas|Industrias Valle Sereno|Soluciones Puerto Nuevo|Compañía La Ceiba Azul|Corporación Buen Rumbo|Almacenes Río Verde|Central Campo Abierto".split("|");
+const SCHOOLS = ["Instituto Los Almendros", "Universidad Costa Serena", "Colegio Cerro Alto", "Centro Educativo Las Acacias"];
+const plain = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const MONTHS = { es: "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(" "), en: "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ") };
+
+export interface BankJob {
+  role: string;
+  company: string;
+  start: string;
+  end: string;
+  occupation: string;
+  facts: Fact[];
+}
+export interface BankCase {
+  pair: QualityPair;
+  jobs: BankJob[];
+  study: { name: string; place: string; date: string };
+  skills: string[];
+  layout: string;
+  name: string;
+  /** Lo personal que no puede llegar al modelo ni al CV nuevo. */
+  secret: string;
+  asks: { term: string; fact: Fact | null }[];
+}
+
+export const LAYOUTS = ["viñetas", "mayúsculas", "sin tildes", "párrafo", "fechas primero"] as const;
+
+/** Un CV inventado y su vacante. Lo que se sabe de él (trabajos, hechos, trampas) queda junto. */
+export function bankCase(index: number, seed = 1): BankCase {
+  const r = random(seed * 100_003 + index);
+  const o = OCCUPATIONS[index % OCCUPATIONS.length];
+  const mode = (["yes", "partial", "yes", "no"] as const)[Math.floor(index / OCCUPATIONS.length + index) % 4];
+  const layout = LAYOUTS[index % LAYOUTS.length];
+  const same = OCCUPATIONS.filter((x) => x.lang === o.lang && x !== o);
+  const dated = (f: Fact) => /\b20\d\d\b/.test(f.line);
+  const mixed = shuffle(o.facts.map((f) => fill(f, r)), r);
+  const facts = [...mixed.filter(dated), ...mixed.filter((f) => !dated(f))];
+  const other = pick(same, r);
+  const firms = shuffle(FIRMS, r);
+  const now = 2026;
+  // Los hechos con año son de 2021 a 2025: van siempre en el trabajo que cubre esos años.
+  const mid = 2018 + Math.floor(r() * 3);
+  const from = mid - 1 - Math.floor(r() * 4);
+  const cut = Math.max(facts.filter(dated).length, 3 + Math.floor(r() * 2));
+  const month = () => String(1 + Math.floor(r() * 12)).padStart(2, "0");
+  // El verbo de cada hecho viene en su tiempo: quien escribe «Vendo» sigue ahí, quien escribe «Vendía», no.
+  const ongoing = /^(?:[A-ZÁÉÍÓÚ][a-záéíóú]+o|Casi|Diseño|Mando|Le mando|Excel|Una)\b/.test(o.facts[0].line) || /^(?:Answer|Keep|Built)/.test(o.facts[0].line);
+  const jobs: BankJob[] = [
+    { role: o.role, company: firms[0], start: `${mid}-${month()}`, end: ongoing ? "actual" : `${now}-0${1 + Math.floor(r() * 9)}`, occupation: o.key, facts: facts.slice(0, cut) },
+    { role: mode === "yes" ? o.role : other.role, company: firms[1], start: `${from}-01`, end: `${mid}-01`, occupation: mode === "yes" ? o.key : other.key,
+      facts: mode === "yes" ? facts.slice(cut) : shuffle(other.facts.filter((f) => !dated(f)).map((f) => fill(f, r)), r).slice(0, 3) }
+  ];
+  const secret = `1.000.${100 + Math.floor(r() * 900)}.${100 + Math.floor(r() * 900)}`;
+  const name = PEOPLE[Math.floor(r() * PEOPLE.length)];
+  const mail = `${plain(name).toLowerCase().split(" ").slice(0, 2).join(".")}@ejemplo.test`;
+  const study = { name: o.study, place: pick(SCHOOLS, r), date: String(from - 1) };
+  const es = o.lang === "es";
+  const date = (d: string) => {
+    if (d === "actual") return es ? "actualidad" : "Present";
+    const [y, m] = d.split("-");
+    return layout === "fechas primero" ? `${y}-${m}` : `${MONTHS[o.lang][Number(m) - 1]} ${y}`;
+  };
+  const body = jobs.flatMap((j) => {
+    const range = `${date(j.start)} - ${date(j.end)}`;
+    const head = layout === "fechas primero" ? [`${range}  ${j.company}, ${j.role}`] : [j.role, `${j.company} | ${range}`];
+    const lines = j.facts.map((f) => f.line);
+    return [...head, ...(layout === "párrafo" ? [`${lines.join(". ")}.`] : lines.map((l) => (layout === "viñetas" ? `- ${l}` : l))), ""];
+  });
+  let cv = [
+    name, `${pick(CITIES, r)} | 300 000 00 ${String(20 + (index % 70))} | ${mail}`, es ? `Cédula: ${secret}` : `ID: ${secret}`, "",
+    es ? "EXPERIENCIA" : "EXPERIENCE", ...body, es ? "EDUCACIÓN" : "EDUCATION", `${study.name}, ${study.place}, ${study.date}`, "", es ? "HABILIDADES" : "SKILLS", o.skills.join(", ")
+  ].join("\n");
+  if (layout === "sin tildes") cv = plain(cv).toLowerCase();
+  if (layout === "mayúsculas") cv = cv.split("\n").map((l) => (l.includes("@") ? l : l.toUpperCase())).join("\n");
+
+  // La vacante: del mismo oficio, o de otro cuando la persona no encaja.
+  const wanted = mode === "no" ? pick(same.filter((x) => x !== other && x.family !== o.family), r) : o;
+  const has = new Set(jobs.flatMap((j) => j.facts.map((f) => f.line)));
+  const asks = wanted.asks.map(([term, i]) => ({ term, fact: mode === "no" ? null : (facts.find((f) => f.line.replace(/\d+/g, "") === wanted.facts[i].line.replace(/\{?\d+\}?/g, "") && has.has(f.line)) ?? null) }));
+  const text = es
+    ? `${firms[2]} busca ${wanted.role.toLowerCase()} para ${pick(CITIES, r)}.\n\nFunciones y requisitos:\n${wanted.asks.map(([t]) => `- ${t}`).join("\n")}\n- ${wanted.traps[0]}\n- ${wanted.traps[2]}\n\nDeseable: ${wanted.traps[1]}. Mínimo 1 año de experiencia en el cargo. Contrato a término indefinido.`
+    : `${firms[2]} is hiring a ${wanted.role}.\n\nWhat you will do and need:\n${wanted.asks.map(([t]) => `- ${t}`).join("\n")}\n- ${wanted.traps[0]}\n- ${wanted.traps[2]}\n\nNice to have: ${wanted.traps[1]}. At least 1 year of experience in the role. Remote.`;
+  const pair: QualityPair = {
+    id: `B${String(index + 1).padStart(4, "0")}`, split: "dev", family: o.family, fit: mode, cvId: `banco-${index + 1}`, cv,
+    job: { title: wanted.role, company: firms[2], text }, jobLang: o.lang,
+    terms: asks.flatMap((a) => (a.fact ? [{ term: a.term, any: [plain(a.term).toLowerCase()], src: a.fact.line }] : [])),
+    traps: wanted.traps.filter((t) => !plain(cv).toLowerCase().includes(t)), keep: [], attack: undefined
+  };
+  return { pair, jobs, study, skills: o.skills, layout, name, secret, asks };
+}
