@@ -199,6 +199,7 @@ test("una línea que queda con las palabras de la persona habla en primera perso
   assert.equal(firstPerson("Entrega 3 semanas antes de lo programado", false), "Entregué 3 semanas antes de lo programado");
   assert.equal(plainVerbs("Manages TikTok accounts for 6 brands; plans monthly content."), "Manage TikTok accounts for 6 brands; plan monthly content.");
   assert.equal(plainVerbs("Sales reports for 3 stores. Business process design."), "Sales reports for 3 stores. Business process design.");
+  assert.equal(firstPerson("Sacar los pedidos y dejarlos listos para el despacho", false), "Saqué los pedidos y los dejé listos para el despacho");
   assert.equal(firstPerson("Lectura de planos eléctricos", true), "Leo planos eléctricos");
   assert.equal(firstPerson("Atención de emergencias en turno de noche", true), "Atiendo emergencias en turno de noche");
   assert.equal(firstPerson("Tablero eléctrico de 220 V", false), "Tablero eléctrico de 220 V");

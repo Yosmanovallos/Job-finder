@@ -48,7 +48,12 @@ export function firstPerson(text: string, current: boolean): string {
   const lead = conjugate(first, current);
   if (lead) {
     // Los verbos unidos («, revisar», «y archivar») cambian igual; «para revisar» queda como está.
-    const rest = text.slice(first.length).replace(/(,\s+(?:y |e )?| y | e )(\p{L}+(?:ar|er|ir))(?=\s|$|,|\.)/gu, (all, by: string, verb: string) => {
+    // Con pronombre, el verbo se da vuelta: «y dejarlos listos» es «y los dejé listos».
+    const turned = text.slice(first.length).replace(/(,\s+(?:y |e )?| y | e )(\p{L}+(?:ar|er|ir))(l[oae]s?)(?=\s|$|,|\.)/gu, (all, by: string, verb: string, who: string) => {
+      const next = conjugate(verb, current);
+      return next ? `${by}${who} ${next}` : all;
+    });
+    const rest = turned.replace(/(,\s+(?:y |e )?| y | e )(\p{L}+(?:ar|er|ir))(?=\s|$|,|\.)/gu, (all, by: string, verb: string) => {
       const next = conjugate(verb, current);
       return next ? `${by}${next}` : all;
     });
