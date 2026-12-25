@@ -1,3 +1,5 @@
+import { jobPostingFromMicrodata } from "../src/cv-studio/job-link/microdata.js";
+import { htmlToText } from "../src/cv-studio/job-link/ats-text.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readAtsPosting, type JsonGet } from "../src/cv-studio/job-link/ats.js";
@@ -278,4 +280,23 @@ test("RS2-LINK-G glued sentences are split, and «confidential» is not a compan
   assert.equal(made.company, null);
   assert.ok(made.description.includes("tiendas.\nRequisitos:\nBachiller"));
   assert.equal(buildSnapshot({ title: "Dev", description: "Usas Node.Js y Vue.Js a diario." }, { via: "jsonld", sourceUrl: null, canonicalUrl: null })!.description, "Usas Node.Js y Vue.Js a diario.");
+});
+
+test("una página hecha para trabar el servidor se lee en un instante", () => {
+  const posting = '<div itemscope itemtype="https://schema.org/JobPosting">';
+  for (const piece of ["<script ", "<script>", "<main ", "<!--", "<h1>", "<title>", "<body>", "<meta property=\"", "<", "<p itemprop=description>a", posting]) {
+    for (const [before, after] of [["", ""], [posting, "</div>"]]) {
+      const html = `<html><title>Auxiliar</title><body>${before}${piece.repeat(1_000_000 / piece.length)}${after}`;
+      const started = performance.now();
+      jobPostingFromHtml(html);
+      jobPostingFromMicrodata(html);
+      jobPostingFromPageText(html);
+      // Antes: minutos. Ahora, décimas; el margen es para una máquina cargada.
+      assert.ok(performance.now() - started < 3_000, `${piece} tardó ${Math.round(performance.now() - started)} ms`);
+    }
+  }
+});
+
+test("el texto de una página conserva renglones, viñetas y lo que sigue a una etiqueta sin cerrar", () => {
+  assert.equal(htmlToText("<style>a{}</style><p>Funciones</p><ul><li class='x'>Vender</li><li>Cobrar</li></ul><script>x</script>Fin <b"), "Funciones\n- Vender\n- Cobrar\n\nFin <b");
 });

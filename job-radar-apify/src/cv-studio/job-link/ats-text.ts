@@ -23,16 +23,67 @@ export function decodeEntities(text: string): string {
   });
 }
 
+export interface HtmlBlock {
+  /** The opening tag, whole. */
+  open: string;
+  inner: string;
+  start: number;
+  end: number;
+}
+
+/**
+ * Up to the last «>». A page is somebody else's text: «<x <x <x…» without a
+ * «>» makes every `<tag[^>]*>` search read to the end again and again, and
+ * that blocks the whole server for seconds. Cut there, each search is linear.
+ */
+export function closedTags(html: string): string {
+  return html.slice(0, html.lastIndexOf(">") + 1);
+}
+
+/** Each `<name …>…</name>`, in one pass: with no closing tag ahead, it stops. */
+export function* htmlBlocks(html: string, name: string): Generator<HtmlBlock> {
+  const safe = closedTags(html);
+  const open = new RegExp(`<${name}(?![\\w-])[^>]*>`, "gi");
+  const close = new RegExp(`</${name}\\s{0,20}>`, "gi");
+  for (let m = open.exec(safe); m; m = open.exec(safe)) {
+    close.lastIndex = open.lastIndex;
+    const end = close.exec(safe);
+    if (!end) return;
+    yield { open: m[0], inner: safe.slice(open.lastIndex, end.index), start: m.index, end: close.lastIndex };
+    open.lastIndex = close.lastIndex;
+  }
+}
+
+export function withoutBlocks(html: string, name: string): string {
+  let out = "";
+  let from = 0;
+  for (const b of htmlBlocks(html, name)) {
+    out += `${html.slice(from, b.start)} `;
+    from = b.end;
+  }
+  return out + html.slice(from);
+}
+
+export function withoutComments(html: string): string {
+  let out = "";
+  let from = 0;
+  for (let at = html.indexOf("<!--"); at >= 0; at = html.indexOf("<!--", from)) {
+    const end = html.indexOf("-->", at + 4);
+    if (end < 0) break;
+    out += `${html.slice(from, at)} `;
+    from = end + 3;
+  }
+  return out + html.slice(from);
+}
+
 /** HTML (possibly entity-encoded, as Greenhouse sends it) to plain text. */
 export function htmlToText(html: string): string {
-  const decoded = (/&lt;\w/.test(html) ? decodeEntities(html) : html).replace(/\r/g, "");
+  const decoded = withoutBlocks(withoutBlocks((/&lt;\w/.test(html) ? decodeEntities(html) : html).replace(/\r/g, ""), "script"), "style");
+  const tagged = closedTags(decoded);
   return decodeEntities(
-    decoded
-      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
-      .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<\/(p|div|li|h[1-6]|tr|ul|ol)>/gi, "\n")
-      .replace(/<li[^>]*>/gi, "- ")
-      .replace(/<[^>]+>/g, " ")
+    tagged
+      // One pass for every tag: taking out «</div>» first would leave the «<» before it unclosed.
+      .replace(/<[^>]+>/g, (tag) => (/^<(br\s*\/?|\/(p|div|li|h[1-6]|tr|ul|ol))>$/i.test(tag) ? "\n" : /^<li\b/i.test(tag) ? "- " : " ")) + decoded.slice(tagged.length)
   )
     .replace(/[ \t\u00a0]+/g, " ")
     .replace(/ *\n */g, "\n")

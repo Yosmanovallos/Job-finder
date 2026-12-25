@@ -1,4 +1,4 @@
-import { decodeEntities, htmlToText } from "./ats-text.js";
+import { closedTags, decodeEntities, htmlBlocks, htmlToText, withoutBlocks, withoutComments } from "./ats-text.js";
 import type { SnapshotDraft } from "./job-snapshot.js";
 
 // last automatic step before asking the user to paste:
@@ -32,22 +32,25 @@ function attr(tag: string, name: string): string | null {
 }
 
 function metaContent(html: string, key: string): string | null {
-  for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
+  for (const m of closedTags(html).matchAll(/<meta\b[^>]*>/gi)) {
     const tag = m[0];
     if ((attr(tag, "property") ?? attr(tag, "name"))?.toLowerCase() === key) return attr(tag, "content");
   }
   return null;
 }
 
+const firstBlock = (html: string, name: string) => htmlBlocks(html, name).next().value ?? null;
+
 /** The page without chrome: navigation, header, footer, aside, forms, scripts, styles, hidden blocks. */
 function contentHtml(html: string): string {
-  let body = /<body\b[^>]*>([\s\S]*)<\/body>/i.exec(html)?.[1] ?? html;
-  body = body.replace(/<!--[\s\S]*?-->/g, " ");
+  const open = /<body\b[^>]*>/i.exec(closedTags(html));
+  const close = Math.max(html.lastIndexOf("</body>"), html.lastIndexOf("</BODY>"));
+  let body = withoutComments(open && close > open.index ? html.slice(open.index + open[0].length, close) : html);
   for (const tag of ["script", "style", "noscript", "template", "svg", "nav", "header", "footer", "aside", "form", "select", "button", "iframe"]) {
-    body = body.replace(new RegExp(`<${tag}\\b[\\s\\S]*?<\\/${tag}>`, "gi"), " ");
+    body = withoutBlocks(body, tag);
   }
   // Prefer the page's main content when it marks one.
-  const main = /<(main|article)\b[^>]*>([\s\S]*?)<\/\1>/i.exec(body)?.[2];
+  const main = [firstBlock(body, "main"), firstBlock(body, "article")].filter((b) => b !== null).sort((a, b) => a.start - b.start)[0]?.inner;
   return main && htmlToText(main).length >= MIN_CHARS ? main : body;
 }
 
@@ -75,8 +78,8 @@ function titleFromLines(lines: string[]): string | null {
 
 export function jobPostingFromPageText(html: string): Partial<SnapshotDraft> | null {
   if (!html || html.length > MAX_HTML) return null;
-  const h1 = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1];
-  let title = cleanTitle(h1 ? htmlToText(h1) : null) ?? cleanTitle(metaContent(html, "og:title")) ?? cleanTitle(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? null);
+  const h1 = firstBlock(html, "h1")?.inner;
+  let title = cleanTitle(h1 ? htmlToText(h1) : null) ?? cleanTitle(metaContent(html, "og:title")) ?? cleanTitle(firstBlock(html, "title")?.inner ?? null);
   if (!title) return null;
   let lines = htmlToText(contentHtml(html))
     .split("\n")
