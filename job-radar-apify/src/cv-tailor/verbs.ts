@@ -10,7 +10,7 @@ import { contentWords, detectLanguage, norm } from "./text.js";
 /** Principios de palabra que cuentan la misma acción. Lo que no está aquí no se da por igual. */
 const SAME = [
   "reduj reduz reduc baj disminu recort acort cut lower", "aument sub increment elev increas grew grow rais",
-  "elabor prepar hice hago hacer redact escrib gener arm cre produj prepar", "registr document anot diligenci log record",
+  "elabor prepar hice hago hacer redact escrib gener arm cre produj prepar", "registr document anot nota diligenci log record",
   "sac sal alist separ prepar recog picking proces despach pick", "revis verific inspeccion comprob cheque control check verif review inspect",
   "organiz orden arregl", "llam contact telefon call", "negoci acord acuerd negotiat", "acompan apoy ayud colabor asist help support assist aid",
   "cobr recaud collect", "repart distribu entreg reparti deliver distribut", "conduc condu manej transport drive drove driv", "limpi ase desinfect clean",
@@ -26,7 +26,7 @@ const SAME = [
 ].map((c) => c.split(" "));
 
 /** Verbos que solo dicen que se trabajó en algo. */
-const PLAIN = /^(hice|hago|tuve|tengo|trabaj[eo]|use|uso|utilic|utiliz|particip|brind|di$|doy$|fui$|soy$|estuv|estoy|elabor|llev[eo]$|realic|realizo|efectu|perform|work|use[ds]?$|handl|did$|do$|carried|complet|had$|have$|was$|served)/;
+const PLAIN = /^(hice|hago|tuve|tengo|trabaj[eo]|use|uso|utilic|utiliz|particip|brind|di$|doy$|fui$|soy$|estuv|estoy|elabor|llev[eo]$|realic|realizo|ejecut|efectu|perform|work|use[ds]?$|handl|did$|do$|carried|complet|had$|have$|was$|served)/;
 
 const share = (a: string, b: string) => {
   let n = 0;

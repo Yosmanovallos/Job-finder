@@ -174,9 +174,9 @@ export function spell(text: string): string {
 export function firstPerson(text: string, current: boolean): string {
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   if (usedTo(first)) {
-    const told = text.replace(/(^|,\s+(?:y |e )?| y | e )(\p{L}+(?:aba|ía))(?=\s|$|,|\.)/gu, (all, by: string, verb: string) => {
+    const told = text.replace(/(^|,\s+(?:y |e )?| y | e )((?:l[oae]s? |les? |me |se l[oae]s? )?)(\p{L}+(?:aba|ía))(?=\s|$|,|\.)/gu, (all, by: string, who: string, verb: string) => {
       const next = usedTo(verb) ? conjugate(usedTo(verb)!, false) : null;
-      return next ? `${by}${next}` : all;
+      return next ? `${by}${who}${next}` : all;
     });
     return upper(told);
   }
