@@ -67,14 +67,38 @@ export function pastYear(text: string, year: number): string {
   if (!said || Number(said[1]) >= year || /\b(desde|hasta|a partir)\b/.test(bare(text))) return text;
   const verb = Object.keys(NOW).find((v) => NOW[v] === first.toLowerCase()) ?? ["lograr", "alcanzar", "superar", "cumplir", "liderar", "realizar", "aumentar", "bajar", "implementar", "manejar"].find((v) => conjugate(v, true) === first.toLowerCase());
   const past = verb && conjugate(verb, false);
-  return past ? upper(past) + text.slice(first.length) : text;
+  return past ? upper(past) + text.slice(first.length) : toPast(text);
+}
+
+/** «Documenté los casos» en un trabajo donde la línea dice «Registro…»: sigue haciéndolo, va en presente. */
+export function toNow(text: string): string {
+  const one = (word: string) => {
+    const w = word.toLowerCase();
+    const known = Object.keys(PAST).find((v) => PAST[v] === w);
+    const ar = /é$/.test(w) ? w.replace(/qué$/, "car").replace(/gué$/, "gar").replace(/cé$/, "zar").replace(/é$/, "ar") : "";
+    // «-í» puede ser «-er» o «-ir»: solo si el verbo se conoce.
+    const ir = /í$/.test(w) ? [`${w.slice(0, -1)}er`, `${w.slice(0, -1)}ir`].find((v) => NOW[bare(v)]) ?? "" : "";
+    return known || ar || ir ? conjugate(known ?? (ar || ir), true) : null;
+  };
+  const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
+  const lead = one(first);
+  if (!lead) return text;
+  return upper(lead + text.slice(first.length).replace(/( y | e )(\p{L}+[éí])(?!\p{L})/gu, (all, by: string, w: string) => (one(w) ? `${by}${one(w)}` : all)));
+}
+
+/** Verbos de formulario por el que usaría la persona: «Realicé la limpieza» → «Hice la limpieza». */
+export function plainer(text: string): string {
+  return text
+    .replace(/^(?:Realicé|Efectué|Llevé a cabo)(?= )/u, "Hice").replace(/^(?:Realizo|Efectúo|Llevo a cabo)(?= )/u, "Hago")
+    .replace(/ y realicé(?= )/gu, " e hice").replace(/ y realizo(?= )/gu, " y hago")
+    .replace(/ (?:correspondientes?|respectiv[oa]s?)(?=[.,;]|$)/gu, "").replace(/ que present(?:an|aban) /gu, " con ");
 }
 
 /** «Ejecuto entrevistas» en un trabajo que ya terminó → «Ejecuté entrevistas». */
 export function toPast(text: string): string {
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   const verb = bare(first);
-  if (!/o$/.test(verb) || /^(cero|como|bajo|cuando)$/.test(verb) || (/^(apoyo|manejo|control|registro|trabajo|cargo|aseo|recaudo|reparto|diseno)$/.test(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|a|en|con)\s|\d)/u.test(text)) || /(miento|cio|rio)$/.test(verb)) return text;
+  if (!/o$/.test(verb) || /^(cero|como|bajo|cuando)$/.test(verb) || (/^(apoyo|manejo|control|registro|trabajo|cargo|aseo|recaudo|reparto|diseno)$/.test(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|cada|a|en|con)\s|\d)/u.test(text)) || /(miento|cio|rio)$/.test(verb)) return text;
   const known = Object.keys(NOW).find((v) => bare(NOW[v]) === verb) ?? ({ vendo: "vender", recibo: "recibir", escribo: "escribir", barro: "barrer", reparto: "repartir", imparto: "impartir", cumplo: "cumplir", leo: "leer", respondo: "responder", surto: "surtir", asisto: "asistir", emito: "emitir" } as Record<string, string>)[verb];
   const past = conjugate(known ?? `${first.toLowerCase().slice(0, -1)}ar`, false);
   return past ? upper(past) + text.slice(first.length) : text;

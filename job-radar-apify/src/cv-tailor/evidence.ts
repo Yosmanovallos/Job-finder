@@ -95,6 +95,22 @@ export function newFrequencies(text: string, evidence: string): string[] {
   return FREQUENCY.filter(([, re]) => re.test(t) && !re.test(e)).map(([name]) => name);
 }
 
+/** «45 tiendas al día en una ruta de 260 clientes» no es «recorro a diario una ruta de 260»: el tiempo va con su cifra. */
+export function movedFrequency(text: string, evidence: string): string | null {
+  const near = (t: string, re: RegExp) => {
+    const at = re.exec(t);
+    if (!at) return null;
+    const found = [...t.matchAll(/(?<![\d.,])\d[\d.,]*/g)].map((m) => ({ n: m[0].replace(/[.,]$/, ""), far: m.index! < at.index ? at.index - m.index! : m.index! - at.index - at[0].length })).filter((x) => !/^(19|20)\d\d$/.test(x.n));
+    return found.sort((a, b) => a.far - b.far)[0]?.n ?? null;
+  };
+  const [t, e] = [norm(text), norm(evidence.split("\n")[0])];
+  for (const [name, re] of FREQUENCY) {
+    const [a, b] = [near(t, re), near(e, re)];
+    if (a && b && a !== b && t.includes(b)) return name;
+  }
+  return null;
+}
+
 export interface Claim {
   id: string;
   text: string;
@@ -115,6 +131,8 @@ export function checkClaim(claim: Claim, lines: string, terms: string[], whole: 
   const tied = new Set(claim.src).size > 1 ? /\s(while|mientras)\s/i.exec(claim.text)?.[1] ?? /,\s+(\p{L}{3,}(?:ando|iendo|yendo|ing))\b/u.exec(claim.text)?.[1] : undefined;
   if (tied && !norm(lines).includes(norm(tied))) facts.push({ id: claim.id, kind: "fact", code: "joined", message: `«${tied}» une dos hechos que el CV cuenta aparte. Júntalos con «y» o deja uno.` });
   for (const f of newFrequencies(claim.text, lines)) facts.push({ id: claim.id, kind: "fact", code: "frequency", message: `La línea no dice que sea por ${f}. Quítalo.` });
+  const shifted = movedFrequency(claim.text, lines);
+  if (shifted && claim.src.length === 1) facts.push({ id: claim.id, kind: "fact", code: "moved_frequency", message: `El CV dice «por ${shifted}» de otra cifra. Déjalo junto a la misma.` });
   return { facts, words: newWords(claim.text, evidence) };
 }
 

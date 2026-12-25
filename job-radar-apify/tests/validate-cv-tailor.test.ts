@@ -5,7 +5,7 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
 import { newestFirst, newInitials, oncePerLine, options, outranks, reasonOf, statedYears, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { checkClaim, sameWord } from "../src/cv-tailor/evidence.js";
-import { firstPerson, pastYear, plainVerbs, spell, toPast } from "../src/cv-tailor/first-person.js";
+import { firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast } from "../src/cv-tailor/first-person.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
 import { numbersIn } from "../src/cv-tailor/text.js";
@@ -18,7 +18,7 @@ const pair = (id: string) => DEV_PAIRS.find((p) => p.id === id)!;
 test("un hecho real con el término de la vacante pasa; un hecho nuevo no", () => {
   assert.deepEqual(facts("Alisté 80 pedidos diarios (picking) para despacho", "sacar los pedidos y dejarlos listos para el despacho (unos 80 pedidos diarios)"), []);
   assert.deepEqual(facts("Run API testing with Postman", "Pruebas de servicios REST con Postman"), []);
-  assert.deepEqual(facts("Reduje el cierre de 12 a 5 días", "Cierre contable en 5 días; antes tomaba 12."), []);
+  assert.deepEqual(facts("Hago el cierre en 5 días; antes tomaba 12", "Cierre contable en 5 días; antes tomaba 12."), []);
   assert.deepEqual(facts("Alisté 120 pedidos", "80 pedidos"), ["number"]);
   assert.deepEqual(facts("Manejé el WMS de la bodega", "manejo de la pistola lectora"), ["name"]);
   assert.deepEqual(facts("Lideré el inventario", "ayudé con el inventario"), ["level"]);
@@ -298,7 +298,8 @@ test("un cambio que el CV cuenta sin dueño no se le atribuye a la persona", () 
   assert.ok(facts("Increased account retention from 81% to 90% in 2024", "Renewal rate of my accounts went from 81% to 90% in 2024").includes("agency"));
   assert.ok(facts("Escribí pruebas con JUnit, elevando la cobertura del 35% al 78%", "Escribí pruebas unitarias con JUnit; la cobertura subió de 35% a 78%").includes("agency"));
   assert.ok(!facts("Bajé el tiempo de respuesta de 900 ms a 210 ms", "Bajé el tiempo de respuesta del servicio de 900 ms a 210 ms").includes("agency"));
-  assert.ok(!facts("Reduje el cierre de 12 a 5 días", "Cierre contable en 5 días; antes tomaba 12.").includes("agency"));
+  // Más estricto desde la revisión del 25 de diciembre: el CV da las dos cifras, no quién lo logró.
+  assert.ok(facts("Reduje el cierre de 12 a 5 días", "Cierre contable en 5 días; antes tomaba 12.").includes("agency"));
 });
 
 test("en un trabajo terminado el verbo va en pasado", () => {
@@ -339,4 +340,36 @@ test("a copied line takes another wording only when both reviews accept it, and 
   assert.ok(lines(await run([good])).includes(good), "la versión cierta y distinta gana");
   assert.ok(!lines(await run([good], [good])).includes(good), "si un juez la rechaza, no entra");
   assert.ok(!lines(await run(["Conté 500 cajas cada mes para el inventario"])).some((b) => b.includes("500")), "una cifra nueva no entra");
+});
+
+const codes = (text: string, line: string) => checkClaim({ id: "x", text, src: [1] }, line, [], line).facts.map((f) => f.code);
+
+test("direction: what rose was not held, and it did not stay between two values", () => {
+  const rose = "Entregas a tiempo del 88% al 96% en dos años";
+  assert.ok(codes("Mantuve un cumplimiento de entregas del 88% al 96% en dos años", rose).includes("direction"));
+  assert.ok(codes("Tuve entregas a tiempo entre el 88% y el 96% en dos años", rose).includes("direction"));
+  assert.deepEqual(codes("Entregas a tiempo: del 88% al 96% en dos años", rose), []);
+  assert.deepEqual(codes("Mantuve la nevera entre 2 y 8 grados", "Mantuve la nevera entre 2 y 8 grados"), []);
+  assert.ok(codes("Maintained renewals from 81% to 90%", "Renewals went from 81% to 90%").includes("direction"));
+});
+
+test("cause: nobody achieved a change the CV only reports", () => {
+  assert.ok(codes("Hago el cierre en 5 días, reduciendo el tiempo desde 12", "Cierre contable en 5 días hábiles; antes tomaba 12").includes("agency"));
+  assert.ok(codes("Logré entregas a tiempo del 88% al 96%", "Entregas a tiempo del 88% al 96%").length > 0);
+  assert.deepEqual(codes("Reduje el tiempo de respuesta de 900 ms a 210 ms", "Bajé el tiempo de respuesta de 900 ms a 210 ms"), []);
+  assert.deepEqual(codes("Subí la exactitud del 94% al 99%", "Subí la exactitud del 94% al 99% con conteos"), []);
+});
+
+test("tense: past years go in past, ongoing tasks stay in present", () => {
+  assert.equal(pastYear("Instalo el WMS en 2021", 2026), "Instalé el WMS en 2021");
+  assert.equal(toNow("Documenté los casos en Salesforce y seguí su proceso"), "Documento los casos en Salesforce y sigo su proceso");
+  assert.equal(toNow("Busqué proveedores"), "Busco proveedores");
+  assert.equal(plainer("Realicé la limpieza de equipos"), "Hice la limpieza de equipos");
+  assert.equal(plainer("Entregué facturas y realicé el recaudo correspondiente"), "Entregué facturas e hice el recaudo");
+});
+
+test("a frequency stays with its own number", () => {
+  const line = "Visito 45 tiendas al día en una ruta de 260 clientes";
+  assert.ok(codes("Recorro diariamente una ruta de 260 clientes con 45 tiendas", line).includes("moved_frequency"));
+  assert.deepEqual(codes("Visito a diario 45 tiendas de una ruta de 260 clientes", line), []);
 });

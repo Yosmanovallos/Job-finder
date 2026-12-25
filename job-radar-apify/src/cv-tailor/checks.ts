@@ -73,6 +73,11 @@ const LEVELS: { name: string; re: RegExp; source: RegExp }[] = [
 ];
 
 const RESULT = /\b(aument\w+|increment\w+|increas\w+|grew|crec\w+|reduj\w+|reduc\w+|cut(ting)?|disminu\w+|decreas\w+|ahorr\w+|sav(ed|ing)|mejor(e|o|ando|ar|amos)|improv\w+|optimi[zc]\w+|aceler\w+|boost\w+|duplic\w+|doubl\w+|maximi[zc]\w+)\b/;
+/** Quien escribió «bajé», «subí» o «logré» sí dijo que lo hizo. */
+const DID = /\b(baje|subi|eleve|logre|logramos|pase de|lleve de|bajando|subiendo|lowered|raised|brought)\b/;
+/** Una cifra que se mueve de un valor a otro: «del 88% al 96%», «from 3 days to 5 hours», «en 5 días; antes tomaba 12». */
+const MOVES = /\b(?:de|del|from|entre|between)\s+(?:el\s+)?\$?([\d][\d.,]*)\s*(?:%|[a-z]+)?\s+(?:a|al|to|y|and|hasta)\s+(?:el\s+|los\s+)?\$?([\d][\d.,]*)|\b([\d][\d.,]*)\b[^.]{0,30}\b(?:antes|previously|before)\b\D{0,20}([\d][\d.,]*)/g;
+const HELD = /\b(mantuv\w+|manteng\w+|manten\w+|sostuv\w+|sosteng\w+|conserv\w+|maintain\w*|kept|held|sustained)\b/;
 /** «de 9 a 3», «pasó de», «antes tomaba»: el CV ya cuenta un cambio, así que decir «reduje» es fiel. */
 const CHANGE = /\b(de|from) [\d.,%]+.{0,25}\b(a|to) [\d.,%]+|\bpaso de\b|\bantes\b|\bwent from\b|\bbaj[eo]\b|\bsubio\b/;
 
@@ -116,7 +121,7 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
     if (hit && !l.source.test(e)) add("fact", "level", `«${hit[0]}» afirma ${l.name} y las líneas citadas no lo dicen.`);
   }
   const result = RESULT.exec(t);
-  if (result && !RESULT.test(e) && !CHANGE.test(e)) add("fact", "result", `«${result[0]}» afirma un resultado que las líneas citadas no dicen. Di solo lo que hizo.`);
+  if (result && !RESULT.test(e) && !DID.test(e) && !CHANGE.test(e)) add("fact", "result", `«${result[0]}» afirma un resultado que las líneas citadas no dicen. Di solo lo que hizo.`);
   // «…para garantizar la continuidad del cuidado»: un propósito que nadie escribió.
   const purpose = PURPOSE.exec(t);
   if (purpose && detectLanguage(whole) === detectLanguage(text)) {
@@ -135,6 +140,16 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
   }
   // «My renewal rate went from 81% to 90%»: tampoco dice que lo logró ella sola.
   const drift = /\b(?:went|rose|grew|dropped|fell|climbed) from\b|\b(?:subio|bajo|paso|crecio|aumento|disminuyo) (?:de|del)\b(?= [\d.,%$]+)/.exec(e);
+  // La dirección de un cambio: lo que subió no «se mantuvo» ni quedó «entre» dos valores, y nadie lo logró si el CV no lo dice.
+  for (const m of e.matchAll(MOVES)) {
+    const [one, two] = [m[1] ?? m[4], m[2] ?? m[3]].map((n) => n.replace(/[.,]$/, ""));
+    const both = [one, two].every((n) => numbersIn(t).includes(numbersIn(n)[0] ?? n));
+    if (!both || /^(19|20)\d\d$/.test(one)) continue;
+    const span = new RegExp(`\\b(?:entre|between) (?:el )?${one.replace(/\./g, "\\.")}`).test(t) && !/\b(?:entre|between)\b/.test(m[0]);
+    if (span || (HELD.test(t) && !HELD.test(e) && !/\b(?:entre|between)\b/.test(m[0]))) add("fact", "direction", `El CV cuenta un cambio de ${one} a ${two}, no algo que se mantuvo. Dilo como cambio.`);
+    const own = /\b(?:reduje|reduciendo|redujo|subi|baje|aumente|mejore|eleve|logre|logrando|incremente|optimice|reduced|reducing|cutting|cut|raised|increased|improved|lowered|achieved)\b/.exec(t);
+    if (own && !RESULT.test(e) && !DID.test(e)) add("fact", "agency", `El CV da las dos cifras sin decir que la persona lo logró. Di el dato sin «${own[0]}».`);
+  }
   const claimed = /\b(?:increased|improved|raised|boosted|reduced|cut|grew|lifted|increasing|improving|raising|reducing|subi|baje|aumente|incremente|mejore|reduje|eleve|logre|elevando|subiendo|aumentando|mejorando|incrementando|reduciendo|logrando)\b/.exec(t);
   if (drift && claimed && !RESULT.test(e.replace(drift[0], "")) && !e.includes(claimed[0])) add("fact", "agency", `El CV dice que la cifra «${drift[0]}…», no que la persona lo logró. Dilo igual: «${drift[0]}…».`);
   const fluff = FLUFF.exec(t);
