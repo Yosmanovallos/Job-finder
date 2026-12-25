@@ -1,7 +1,7 @@
 # ADR 0018 — CV adaptado: calidad primero, fuera de `main`
 
 **Fecha:** 2026-12-24
-**Estado:** propuesto. El dueño autorizó el trabajo el 2026-12-24; la elección
+**Estado:** en revisión. El dueño autorizó el trabajo el 2026-12-24; la elección
 de versión y modelo queda pendiente de su aprobación.
 
 ## Contexto
@@ -61,14 +61,35 @@ por Claude leyendo cada CV, sin revisión de otra persona.
   actual; uno real sí. No se cuenta como fallo suyo.
 - `qwen3.8-max` y `qwen3.7-max` no están habilitados en la cuenta: sin probar.
 
-## Recomendación y piezas anteriores
+## Segunda etapa (2026-12-24 y 25): producto completo en la rama
 
-No aprobar ninguna versión todavía. Corregir las causas en código, escribir 10
-pares reservados nuevos y medir otra vez.
+El dueño pidió terminar el producto y dejó el plan a criterio del equipo. Esto
+reemplaza los puntos 1, 3 y 5 de la decisión; los demás siguen.
+
+- **El texto se escribe por trabajo, no de una vez.** Cada viñeta cita las
+  líneas de donde sale y el modelo solo ve las de ese trabajo: así un dato no
+  puede pasar de un empleo a otro, que era la causa principal de los inventos.
+- **La verdad la decide el código primero.** Cifras, frecuencias, fechas,
+  verbos, dueños, propósitos y palabras nuevas se comparan con la línea citada
+  (`checks.ts`, `limits.ts`, `evidence.ts`, `verbs.ts`). Una palabra nueva solo
+  sale si el verificador copia del CV la frase que la prueba y el código la
+  encuentra. Lo que no pasa se repara dos veces como máximo; si no, vuelve la
+  línea original.
+- **Fechas, años, encabezado, primera frase y encaje los arma el código.**
+- **El encaje se lee dos veces por separado y vale el más prudente.**
+- **Cada paso se cuenta en vivo** (`src/cv-studio/`): la página, los archivos, los
+  links, el pago y el guardado cifrado están en
+  `docs/CV-ADAPTADO-RUNBOOK.md`. Nada se enciende sin `CV_STUDIO_ENABLED`.
+- **Un solo modelo** (`qwen3.8-flash`) para escribir y revisar, con textos
+  distintos para cada papel. Subir de modelo no quitó inventos; las reglas sí.
+
+RESULTADOS_AQUI
+
+## Piezas anteriores
 
 - Se conserva la idea de quitar datos personales antes del modelo, el tope de
   gasto y la descarga en PDF y Word (reescrita aquí).
-- Se descarta escribir viñeta por viñeta, el extractor que pierde fechas de solo
+- Se descarta escribir viñeta por viñeta con preguntas a la persona, el extractor que pierde fechas de solo
   año y repite texto, el lector de requisitos (halló 2 o menos en 16 de 19
   vacantes de ajuste, todas inventadas) y las tarjetas con preguntas.
 
@@ -79,5 +100,6 @@ pares reservados nuevos y medir otra vez.
 
 ## Reversión
 
-Borrar `src/cv-tailor/`, `scripts/cv-quality/` y sus pruebas. Nada más depende
-de ellos.
+Apagar: quitar `CV_STUDIO_ENABLED`. Quitar del todo: borrar `src/cv-tailor/`,
+`src/cv-studio/`, `src/sections/CvStudio.tsx`, `src/payments/cv-pass.ts`,
+`scripts/cv-quality/`, sus pruebas y las tablas `cvt_*`.

@@ -40,6 +40,9 @@ export function limitIssues(id: string, text: string, lines: string): Issue[] {
   // «Ayudé a armar 3 tableros» no es «Armé 3 tableros».
   if (HELPED.test(own) && !HELP.test(t)) add("helped", "La línea dice que la persona ayudó. Conserva «Ayudé» o «Apoyé».");
 
+  // Y al revés: «Vacuné niños» no es «Participé en la vacunación».
+  if (/^[^a-z]*(?:participe|participo|participated)\b/.test(t) && !HELP.test(own)) add("understated", "La línea dice que la persona lo hizo. Usa su verbo, no «Participé».");
+
   // «La caja la cuadraba la administradora», «la declaración que hacía la contadora»: eso lo hizo otra persona.
   for (const [verb, who, said] of otherPeople(e)) {
     // Una forma en primera persona de ese verbo, sin nombrar a quien de verdad lo hizo.
@@ -72,6 +75,10 @@ export function limitIssues(id: string, text: string, lines: string): Issue[] {
   }
   // «En promedio 28 al mes» no es «28 al mes».
   if (/\b(?:en promedio|on average)\b/.test(own) && numbersIn(t).some((n) => numbersIn(own).includes(n)) && !/\b(?:promedio|average|unos|unas|cerca|casi|alrededor|about|around|some)\b/.test(t)) add("average", "La línea dice que es un promedio. Dilo también.");
+
+  // «Vendo pólizas de motos» no es «vendo motos»: se cayó la palabra que dice qué era.
+  const thing = /^[^a-z]*[a-z]+ (?:(?:el|la|los|las|un|una|unos|unas|mis?) )?([a-z]{4,}) (?:de|para) ([a-z]{4,})\b/.exec(own);
+  if (thing && !/(?:cion|sion|miento|aje|ura|ado|ada|ido|ida|tipos?|parte|equipos?|area|clases?|variedad|proceso|labores|tareas|servicios?)s?$/.test(thing[1]) && !t.split(/[^a-z]+/).some((w) => sameWord(w, thing[1])) && new RegExp(`^[^a-z]*[a-z]+ (?:(?:el|la|los|las|un|una|mis?) )?${thing[2]}\\b`).test(t)) add("object", `La línea dice «${thing[1]} de ${thing[2]}». Conserva «${thing[1]}».`);
 
   // «De 9 a 4» no es «de 4 a 9».
   for (const m of e.matchAll(/\b(?:de|del|from) (\d[\d.,]*) ?%? (?:a|al|to) (\d[\d.,]*)/g)) {

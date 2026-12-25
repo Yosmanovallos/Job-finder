@@ -53,8 +53,40 @@ export class ModelClient {
 
   constructor(
     private readonly transport: Transport,
-    private readonly capUsd: number
+    private readonly capUsd: number,
+    /** Pasado este tiempo sin respuesta se pide lo mismo otra vez y vale la primera que llegue; 0 lo apaga. */
+    private readonly hedgeMs = 13_000
   ) {}
+
+  /** Una respuesta de cada cien se queda pegada medio minuto. Como mucho se pide dos veces, y las dos se cuentan en el gasto. */
+  private send(request: ModelRequest, version: number, attempt: number): Promise<ModelReply> {
+    if (!this.hedgeMs) return this.transport(request);
+    return new Promise((resolve, reject) => {
+      let done = false;
+      let waiting = 1;
+      const settle = (sent: Promise<ModelReply>) => sent.then((reply) => {
+        if (done) this.calls.push({ promptId: request.promptId, version, model: request.model, attempt, ok: true, inputTokens: reply.inputTokens, outputTokens: reply.outputTokens, costUsd: reply.costUsd, latencyMs: reply.latencyMs });
+        else {
+          done = true;
+          clearTimeout(timer);
+          resolve(reply);
+        }
+      }, (error) => {
+        waiting--;
+        if (!waiting && !done) {
+          done = true;
+          clearTimeout(timer);
+          reject(error);
+        }
+      });
+      const timer = setTimeout(() => {
+        if (done || this.spentUsd >= this.capUsd) return;
+        waiting++;
+        void settle(this.transport(request));
+      }, this.hedgeMs);
+      void settle(this.transport(request));
+    });
+  }
 
   get spentUsd(): number {
     return this.calls.reduce((sum, c) => sum + c.costUsd, 0);
@@ -66,7 +98,7 @@ export class ModelClient {
     let hint = "";
     for (let attempt = 1; attempt <= 2; attempt++) {
       if (this.spentUsd >= this.capUsd) throw new ModelFailure("budget", prompt.id);
-      const reply = await this.transport({ promptId: prompt.id, model, system: prompt.system + hint, user: prompt.user, maxTokens: prompt.maxOutputTokens, ...(think ? { think } : {}) });
+      const reply = await this.send({ promptId: prompt.id, model, system: prompt.system + hint, user: prompt.user, maxTokens: prompt.maxOutputTokens, ...(think ? { think } : {}) }, prompt.version, attempt);
       const parsed = prompt.schema.safeParse(parseJson(reply.content));
       this.calls.push({
         promptId: prompt.id, version: prompt.version, model, attempt, ok: parsed.success,

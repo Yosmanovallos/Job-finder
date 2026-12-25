@@ -5,12 +5,13 @@ import { alternatives, languageNeeds } from "../src/cv-tailor/gaps.js";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
-import { newestFirst, newInitials, oncePerLine, choices, outranks, pointsOf, reasonOf, settleReport, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { newestFirst, newInitials, oncePerLine, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
 import { lostActions, lostItems, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
+import { z } from "zod";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
 import { numbersIn } from "../src/cv-tailor/text.js";
 import { agree, fakeModel, fakeReply } from "./fixtures/cv-fake-model.js";
@@ -564,4 +565,43 @@ test("a la persona se le dice por qué se frenó, no la orden al redactor", () =
   assert.equal(plainReason("«bodega» no está en las líneas citadas."), "«bodega» no está en esa parte de tu CV.");
   assert.equal(plainReason("«lideré» afirma liderazgo y las líneas citadas no lo dicen."), "«lideré» afirma liderazgo y tu CV no lo dice.");
   assert.equal(bare("• Cierre contable"), "Cierre contable");
+});
+
+test("vender pólizas de motos no es vender motos, y lo que hizo no se vuelve «participé»", () => {
+  const codes = (text: string, line: string) => checkClaim({ id: "b0", text, src: [1] }, line, [], line).facts.map((f) => f.code);
+  assert.ok(codes("Vendo motos, en promedio 32 al mes", "Vendo pólizas de motos, en promedio 32 al mes").includes("object"));
+  assert.ok(!codes("Vendí pólizas de motos, en promedio 32 al mes", "Vendo pólizas de motos, en promedio 32 al mes").includes("object"));
+  assert.ok(codes("Participé en la vacunación de niños", "Vacuné niños en una jornada").includes("understated"));
+  assert.ok(!codes("Participé en la vacunación de niños", "Ayudé a vacunar niños en una jornada").includes("understated"));
+  assert.equal(firstPerson("Recibía la plata de los clientes y la entregaba en la oficina", false), "Recibí la plata de los clientes y la entregué en la oficina");
+});
+
+test("un cargo escrito en el renglón de arriba no queda vacío", () => {
+  const source = readCv("ANA PRUEBA\nExperiencia\nCommunity manager\nEstudio Faro | 2020-01 - 2022-03\nManejé el Instagram de 3 marcas");
+  const id = (t: string) => source.lines.find((l) => l.text.includes(t))!.id;
+  const job = { kind: "job" as const, role: "Community manager", company: "Estudio Faro", city: "", start: "2020-01", end: "2022-03", head: [id("Estudio Faro")], body: [id("Instagram")] };
+  const settled = settleStructure({ title: { text: "", src: [] }, jobs: [job], education: [], credentials: [], tools: [], skills: [id("Instagram")], about: [], languages: [] }, source);
+  assert.deepEqual(settled.jobs[0].head, [id("Community manager"), id("Estudio Faro")]);
+  assert.deepEqual(settled.skills, [], "una tarea no es una lista de habilidades");
+});
+
+test("con Docker y sin Kubernetes, «Docker y Kubernetes» queda a medias; y lo que falta se dice una vez", () => {
+  const source = readCv("ANA PRUEBA\nSKILLS\nPython, Docker, Git");
+  const asks = ["Docker and Kubernetes", "Observability for LLMs", "Prompt engineering and observability for LLMs"].map((ask, i) => ({ id: `p${i}`, ask, must: true, terms: [ask] }));
+  const line = source.lines.find((l) => l.text.includes("Docker"))!.text;
+  const r = settleReport(asks, [{ id: "p0", state: "cumple", quote: line, note: "" }, { id: "p1", state: "falta", quote: "", note: "" }, { id: "p2", state: "falta", quote: "", note: "" }], { covered: [], near: [], missing: [], confirm: [] }, asks.map((a) => a.ask).join("\n"), source, { title: { text: "", src: [] }, jobs: [], education: [], credentials: [], tools: [], skills: [], about: [], languages: [] }, new Date("2026-12-25"));
+  assert.deepEqual(r.covered, []);
+  assert.equal(r.near[0].note, "Tienes Docker; no mencionas Kubernetes.");
+  assert.deepEqual(r.missing.map((m) => m.term), ["Prompt engineering and observability for LLMs"]);
+});
+
+test("una respuesta pegada se pide otra vez y vale la primera que llegue", async () => {
+  let sent = 0;
+  const reply = (content: string) => ({ content, inputTokens: 1, outputTokens: 1, costUsd: 0.001, latencyMs: 1 });
+  const client = new ModelClient(() => (++sent === 1 ? new Promise((r) => setTimeout(() => r(reply('{"n":1}')), 120)) : Promise.resolve(reply('{"n":2}'))), 1, 20);
+  const prompt = { id: "x", version: 1, maxInputTokens: 10, maxOutputTokens: 10, system: "", user: "", schema: z.object({ n: z.number() }) };
+  assert.deepEqual(await client.complete(prompt, "m"), { n: 2 });
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(sent, 2);
+  assert.equal(client.calls.length, 2, "las dos se cuentan en el gasto");
 });
