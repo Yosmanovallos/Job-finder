@@ -106,6 +106,8 @@ export function toNow(text: string): string {
 export function plainer(text: string): string {
   return text
     .replace(/( y | e )(\p{L}{3,}(?:aba|ía))(?= )/gu, (all, by: string, w: string) => (usedTo(w) ? `${by}${conjugate(usedTo(w)!, false)}` : all))
+    // «Recibí la plata y la entregaba en la oficina» → «… y la entregué». Con otro sujeto detrás («y la cuadraba la administradora») queda igual.
+    .replace(/^((?:\p{L}+[éí]|Hice|Tuve|Puse|Di) .*? y (?:l[oae]s?|les?) )(\p{L}{2,}(?:aba|ía))(?= (?:en|a|al|con|de|para|por|cada|junto) | (?:el|la|los|las) \p{L}+ (?:a|al|en) |$)/u, (all, by: string, w: string) => (usedTo(w) ? `${by}${conjugate(usedTo(w)!, false)}` : all))
     .replace(/^(?:Realicé|Efectué|Llevé a cabo)(?= )/u, "Hice").replace(/^(?:Realizo|Efectúo|Llevo a cabo)(?= )/u, "Hago")
     .replace(/^((?:Atiendo|Atendí) .{3,60}) y respuesta a (?=\p{L}|\d)/u, "$1 y respondí ")
     .replace(/^(Cumpl[íi]\p{L}*)(?: con)? el ([\d.,]+ ?%) del presupuesto promedio/u, "$1 en promedio el $2 del presupuesto")

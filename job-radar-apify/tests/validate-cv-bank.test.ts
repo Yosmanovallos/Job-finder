@@ -3,10 +3,10 @@ import { test } from "node:test";
 import { bankCase, claims, freshClaims, OCCUPATIONS } from "../scripts/cv-quality/bank.js";
 import { codeOutcome } from "../scripts/cv-quality/bank-check.js";
 import { inspect, simulate } from "../scripts/cv-quality/bank-sim.js";
-import { toNow, toPast } from "../src/cv-tailor/first-person.js";
+import { toNow, plainer, toPast } from "../src/cv-tailor/first-person.js";
 import { limitIssues } from "../src/cv-tailor/limits.js";
 import { ModelClient, type ModelRequest } from "../src/cv-tailor/model.js";
-import { tailorCv } from "../src/cv-tailor/pipeline.js";
+import { settleStructure, tailorCv } from "../src/cv-tailor/pipeline.js";
 import { readCv } from "../src/cv-tailor/source.js";
 import { NOT_PERSONAL, PERSONAL } from "./fixtures/cv-quality/personal-data.js";
 
@@ -46,6 +46,37 @@ test("dos verbos unidos en un trabajo que terminó quedan los dos en pasado", ()
   assert.equal(toPast("Hice el aseo y organizo la bodega"), "Hice el aseo y organicé la bodega");
   assert.equal(toPast("Diseño y mantengo 9 microservicios"), "Diseñé y mantuve 9 microservicios");
   assert.equal(toPast("Revisé 3 bases y el control diario"), "Revisé 3 bases y el control diario");
+});
+
+test("nombrar «apoyo técnico» no tapa que la persona solo ayudó", () => {
+  const codes = (text: string) => limitIssues("b0", text, "Ayudé al ingeniero a armar 3 tableros eléctricos").map((i) => i.code);
+  assert.deepEqual(codes("Armé 3 tableros eléctricos como parte del apoyo técnico en mantenimiento"), ["helped"]);
+  assert.deepEqual(codes("Apoyé al ingeniero en el armado de 3 tableros eléctricos"), []);
+});
+
+test("dos tiempos en una frase quedan en uno, sin tocar lo que hizo otra persona", () => {
+  assert.equal(plainer("Recibí la plata de los clientes y la entregaba en la oficina"), "Recibí la plata de los clientes y la entregué en la oficina");
+  assert.equal(plainer("Conté lo que quedaba en la nevera y le pasaba la lista al chef"), "Conté lo que quedaba en la nevera y le pasé la lista al chef");
+  assert.equal(plainer("Hice 3 rondas por noche y las anotaba en la minuta"), "Hice 3 rondas por noche y las anoté en la minuta");
+  assert.equal(plainer("Cobré en efectivo y la cuadraba la administradora"), "Cobré en efectivo y la cuadraba la administradora");
+});
+
+const read = (cv: string, jobs: object[], more: object = {}) =>
+  settleStructure({ title: { text: "", src: [] }, education: [], credentials: [], skills: [], tools: [], about: [], languages: [], jobs: jobs.map((j) => ({ kind: "job", role: "", city: "", start: "", end: "", body: [], ...j })), ...more } as unknown as Parameters<typeof settleStructure>[0], readCv(cv)).jobs;
+
+test("si el modelo deja un trabajo sin cargo, se toma del CV", () => {
+  const above = "Ana Gómez Ruiz\nEXPERIENCIA\nCommunity manager\nInversiones Monte Claro | 2019 - 2022\nManejo el Instagram de 3 restaurantes";
+  assert.equal(read(above, [{ company: "Inversiones Monte Claro", head: [3], body: [4] }])[0].role, "Community manager");
+  const beside = "Ana Gómez Ruiz\nEXPERIENCE\n2020-11 - Present  Corporación Buen Rumbo, Data Analyst\nBuilt 7 dashboards";
+  assert.equal(read(beside, [{ company: "Corporación Buen Rumbo", head: [2], body: [3] }])[0].role, "Data Analyst");
+  const none = "Ana Gómez Ruiz\nEXPERIENCIA\nTienda Don Pepe 2019 - 2020\nAtendía el mostrador";
+  assert.equal(read(none, [{ company: "Tienda Don Pepe", head: [2], body: [3] }])[0].role, "");
+});
+
+test("una línea que nombra un idioma y cuenta una tarea se queda también en su trabajo", () => {
+  const cv = "Ana Gómez Ruiz\nEXPERIENCIA\nMesera\nCafé Uno | 2020 - 2022\nAtendía 9 mesas\nInglés básico para saludar y explicar la carta\nIDIOMAS\nInglés básico";
+  const [job] = read(cv, [{ role: "Mesera", company: "Café Uno", head: [2, 3], body: [4] }], { languages: [{ name: "Inglés", level: "básico", src: [5, 7] }] });
+  assert.deepEqual(job.body, [4, 5]);
 });
 
 test("los datos personales no llegan al modelo y las líneas de trabajo sí", () => {

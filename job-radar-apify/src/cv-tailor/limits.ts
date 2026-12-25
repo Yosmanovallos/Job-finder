@@ -6,7 +6,7 @@ import { contentWords, norm, numbersIn } from "./text.js";
 // Salieron del banco grande (scripts/cv-quality/bank-check.ts). Cada regla mira
 // una sola línea citada; si duda, frena, y el texto se repara o vuelve al original.
 
-const HELP = /\b(?:ayud\w+|apoy\w+|colabor\w+|acompan\w+|particip\w+|asist\w+|contribu\w+|help\w*|assist\w*|support\w*|together|junto|equipo|team)\b/;
+const HELP = /\b(?:ayud\w+|(?<!\b(?:del?|el|al|como) )apoy\w+|colabor\w+|acompan\w+|particip\w+|asist\w+|contribu\w+|help\w*|assist\w*|support\w*|together|junto|equipo|team)\b/;
 const HELPED = /^[^a-z]*(?:(?:le|les) )?(?:ayud(?:e|o|aba|ar|ando|amos)|apoy(?:e|o|aba|ar|ando)|colabor(?:e|o|aba|ar)|helped|help|assisted|assist(?:ing)?)\b/;
 /** Lo que achica un dato: sin esa palabra, el dato crece. */
 const SMALL = /\b([a-z]{4,}) (sencill[oa]s?|pequen[oa]s?|basic[oa]s?|menores|simples?)\b|\b(small|simple|basic|minor) ([a-z]{4,})\b/g;

@@ -589,7 +589,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   structure.jobs.forEach((j, i) => {
     const e = cv.experience[i];
     const area = untold(source.lines.filter((l) => j.head.includes(l.id) && !j.body.includes(l.id)), clean, [e.role, e.company, e.city, e.dates, ...cv.experience.flatMap((x) => [...x.bullets, x.company])].join("\n"), HEADING).find((u) => contentWords(u.text).length >= 2 && u.text.length <= 45 && !/\d/.test(u.text));
-    if (area) e.role = `${e.role}, ${area.text.charAt(0).toLowerCase()}${area.text.slice(1)}`;
+    if (area) e.role = e.role ? `${e.role}, ${area.text.charAt(0).toLowerCase()}${area.text.slice(1)}` : capital(area.text);
   });
   const trace: Trace[] = [
     { id: "headline", text: headline.text, from: cite(headline.src), terms: headline.terms, how: "computed" },
@@ -819,6 +819,14 @@ export function newestFirst<T extends { kind: string; start: string; end: string
   return jobs.map((j) => (j.kind === "job" ? sorted[at++] : j));
 }
 
+/** El cargo escrito en una línea junto a la empresa o las fechas. Vacío si lo que queda no parece un cargo. */
+function roleIn(line: string, company: string, city: string): string {
+  const at = norm(line).indexOf(norm(company));
+  const rest = (at >= 0 && norm(line).length === line.length ? line.slice(0, at) + line.slice(at + company.length) : line).replace(city || /$^/, "");
+  const role = rest.split(/\s*[|,;•]\s*|\s{2,}|\s[-–—]\s/).map((x) => x.trim()).filter((x) => /\p{L}{3}/u.test(x) && !/\d/.test(x) && newWords(x, `${company} ${city} ${DATE_WORDS}`).length > 0);
+  return role.length === 1 && role[0].length <= 60 && contentWords(role[0]).length <= 6 && !CURRENT.test(norm(role[0])) && toPast(role[0]) === role[0] ? role[0] : "";
+}
+
 /** Fechas, empresa y ciudad solo si están en las líneas de ese trabajo; las líneas sueltas vuelven a su trabajo. */
 export function settleStructure(s: Structure, source: CvSource): Structure {
   const valid = new Set(source.lines.map((l) => l.id));
@@ -839,6 +847,24 @@ export function settleStructure(s: Structure, source: CvSource): Structure {
     if (taken.has(l.id) || HEADING.test(norm(l.text)) || contentWords(l.text).length < 2) continue;
     const owner = jobs.find((j) => Math.min(...j.head, ...j.body) < l.id && l.id < Math.max(...j.head, ...j.body));
     if (owner && !jobs.some((j) => j !== owner && Math.min(...j.head) > Math.min(...owner.head) && Math.min(...j.head) < l.id)) owner.body = [...owner.body, l.id].sort((a, b) => a - b);
+  }
+  // El modelo leyó la empresa y dejó suelto el cargo: es la línea sin cifras de encima, o lo que queda al quitar la empresa y las fechas.
+  for (const j of jobs) {
+    if (j.role || !j.company || j.kind !== "job") continue;
+    const first = Math.min(...j.head);
+    const above = source.lines.find((l) => l.id === first - 1 && !taken.has(l.id) && !HEADING.test(norm(l.text)));
+    const role = [...source.lines.filter((l) => j.head.includes(l.id)), ...(above ? [above] : [])].map((l) => ({ id: l.id, text: roleIn(l.text, j.company, j.city) })).find((x) => x.text);
+    if (!role) continue;
+    j.role = role.text;
+    if (!j.head.includes(role.id)) j.head = [role.id, ...j.head];
+  }
+  // «Inglés básico para explicar la carta», «usaba arnés, tengo el curso de alturas vencido»: dice un estudio o un idioma, y también lo que hacía ahí.
+  const named = (id: number) => [...[...s.education, ...s.credentials].filter((e) => e.src.includes(id)).map((e) => `${e.name} ${e.place} ${e.date} ${e.detail}`), ...s.languages.filter((l) => l.src.includes(id)).map((l) => `${l.name} ${l.level}`)].join(" ");
+  for (const l of source.lines) {
+    const label = named(l.id);
+    if (!label || jobs.some((j) => j.head.includes(l.id) || j.body.includes(l.id)) || newWords(l.text, `${label} ${DATE_WORDS}`).length < 3) continue;
+    const owner = jobs.filter((j) => Math.min(...j.head) < l.id).sort((a, b) => Math.min(...b.head) - Math.min(...a.head))[0];
+    if (owner && !source.lines.some((x) => x.id > Math.min(...owner.head) && x.id < l.id && HEADING.test(norm(x.text)))) owner.body = [...owner.body, l.id].sort((a, b) => a - b);
   }
   // «Buscador de notas: separa y busca…» puede ser título y tarea a la vez: si cuenta algo, también es cuerpo.
   for (const j of jobs) for (const id of j.head) if (!j.body.includes(id) && newWords(text([id]), `${j.role} ${j.company} ${j.city} ${DATE_WORDS}`).length >= 4) j.body = [...j.body, id].sort((a, b) => a - b);
