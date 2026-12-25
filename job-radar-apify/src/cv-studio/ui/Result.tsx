@@ -124,7 +124,7 @@ function Honest({ run }: { run: RunState }) {
       )}
       {r.near.length > 0 && (
         <div className="mt-4">
-          <p className="text-[15px] leading-snug">Se acerca, pero no es lo mismo. Prepáralo para la entrevista:</p>
+          <p className="text-[15px] leading-snug">Compáralo tú: esto pide la vacante y esto dice tu CV.</p>
           <ul className="mt-2 space-y-2">{r.near.map((n) => <li key={n.term} className="text-[14px] leading-snug"><span data-state="near" className="cvs-need mr-2 inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold first-letter:uppercase">{n.term}</span><span className="text-muted-foreground">{n.quote && `Tu CV dice «${bare(n.quote)}». `}{n.note && `${n.note.replace(/\.$/, "")}.`}</span></li>)}</ul>
         </div>
       )}

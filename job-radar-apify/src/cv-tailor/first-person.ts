@@ -127,6 +127,10 @@ export function plainer(text: string): string {
 /** «Mensajería entre servicios con Kafka»: una tarea sin verbo entre frases que sí lo llevan. */
 export function verbFor(text: string, current: boolean): string {
   const first = bare(/^\p{L}+/u.exec(text)?.[0] ?? "");
+  const does = current ? "Hago" : "Hice";
+  // «Presupuestos y análisis de precios», «25 entregas diarias», «Baño, alimentación y acompañamiento de adultos mayores».
+  if (/^presupuestos (?:y|de) /i.test(text) || /^\d[\d.]* (?:entregas|pedidos|visitas|llamadas|domicilios|viajes|ventas) (?:diari|semanal|mensual|al |por )/i.test(text)) return `${does} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+  if (/^baño, /i.test(text)) return `${current ? "Ayudo" : "Ayudé"} con el ${text.charAt(0).toLowerCase()}${text.slice(1).replace(/, alimentación/, ", la alimentación").replace(/ y (acompañamiento|vestido|aseo)/, " y el $1")}`;
   if (!/(?:cion|sion|eria|aje|miento|despliegue|soporte|empaque|ensamble|auditorias|conciliaciones|medios)$/.test(first) || /^\p{L}+(?:é|í|o)(?!\p{L})/u.test(text) || /\b(?:del|de) [\d.,]+ ?%/.test(text)) return text;
   return `${current ? "Trabajo" : "Trabajé"} en ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 }

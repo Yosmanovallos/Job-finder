@@ -32,7 +32,7 @@ export const ENGLISH_VERB = /^(?:track|manage|handle|drive|create|analy[sz]e|neg
 export const WEAK = /^(vehiculos?|conocimientos?|manejo|experiencia|apoyo|labores|actividades|normas?|rutas?|transportadoras?|escalamientos?|renta|iva|ica|retencion|presupuestos?|pruebas|neveras?|planos|bachiller|linkedin|excel|word|office|knowledge|experience|cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
 
 /** Solas no dicen nada: «Experiencia en presupuesto, renta y pruebas». */
-export const VAGUE = /^(?:renta|iva|ica|retefuente|almacenamiento|recepcion|presupuestos?|pruebas|recibo|despacho|higiene|planos|ventas|clientes|informes|inventarios?|escalamientos?|copy|reports?|testing|sales)$/;
+export const VAGUE = /^(?:renta|iva|ica|retefuente|almacenamiento|recepcion|presupuestos?|pruebas|recibo|despacho|higiene|planos|ventas|clientes|informes|inventarios?|escalamientos?|csat|fcr|tmo|nps|otif|copy|reports?|testing|sales)$/;
 
 /** Un curso va en su sección; «SaaS company» no es una habilidad. */
 export const COURSE = /^(cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
@@ -72,8 +72,8 @@ export function chooseHeadline(heads: Heads, terms: Term[], s: Structure, more: 
     // Otro cargo suyo que se parece más a la vacante que el último: «Auxiliar de bodega | Surtidor».
     : first ? usual : other;
   // «Excel básico» no se anuncia como «Excel» en la primera línea.
-  for (const t of terms.filter((x) => !x.modest)) {
-    if (picked.length === 3 || t.term.length > 42 || /^\p{L}{3,}(?:ar|er|ir)\s/iu.test(t.term) || ENGLISH_VERB.test(t.term) || WEAK.test(norm(t.term)) || alike(role, t.term) || picked.some((p) => mentions(p.term, t.term) || mentions(t.term, p.term))) continue;
+  for (const t of terms.filter((x) => !x.modest).map((x) => ({ ...x, term: x.term.replace(/\s*\([^)]*\)/g, "") }))) {
+    if (picked.length === 3 || t.term.length > 42 || VAGUE.test(norm(t.term)) || /^\p{L}{3,}(?:ar|er|ir)\s/iu.test(t.term) || ENGLISH_VERB.test(t.term) || WEAK.test(norm(t.term)) || alike(role, t.term) || picked.some((p) => mentions(p.term, t.term) || mentions(t.term, p.term))) continue;
     if ([role, trade, ...picked.map((p) => p.term), t.term].join("   ").length > 100) continue;
     picked.push(t);
   }
@@ -221,7 +221,9 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
   // «Scrum» sobra si ya está «Agile/Scrum»: queda la forma que más dice.
   const tokens = (t: string) => norm(t).split(/[^a-z0-9+#.]+/).filter(Boolean).map((w) => (/^[a-z]{5,}s$/.test(w) ? w.replace(/s$/, "") : w));
   const within = (a: string, b: string) => tokens(a).every((w) => tokens(b).includes(w));
-  for (const s of [...wanted, ...skills]) {
+  for (const s of [...wanted, ...skills].map((x) => (lang === "en" ? x.replace(/^(\S+) (basic|intermediate|advanced)$/i, (_, name: string, level: string) => `${name} (${level.toLowerCase()})`) : x))) {
+    // El registro obligatorio ya está entre los certificados.
+    if (/^(?:rethus|copnia|conte)$/.test(norm(s)) && heads.credentials.some((c) => mentions(c.name, s))) continue;
     // «Licencia en SST, 2023»: ya está entre los cursos.
     if (/^licencia\b|\b(?:19|20)\d\d$/.test(norm(s)) && heads.credentials.some((c) => mentions(s, c.name) || mentions(c.name, s))) continue;
     if (all.some((x) => within(s, x))) continue;

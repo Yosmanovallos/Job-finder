@@ -5,7 +5,7 @@ import { alternatives, languageNeeds, untold } from "../src/cv-tailor/gaps.js";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
-import { absent, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { absent, honestNote, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
@@ -734,4 +734,32 @@ test("lo que se vio en la tanda 30 no vuelve a pasar", () => {
   assert.ok(!absent("vehículos", "Apoyar en cargue y descargue de vehículos", source));
   assert.ok(!absent("sistema contable", "Manejo de un sistema contable", source));
   assert.ok(absent("montacargas", "Manejo de montacargas", source));
+});
+
+test("lo que encontró la lectura de la tanda 30 no se repite", () => {
+  // «Tienes control básico» no lo dice el CV; «no mencionas» sí es lo que se ve.
+  const kitchen = readCv("Pedro Prueba\nCocinero\nControlo la temperatura de las neveras\nManejo de Excel básico");
+  assert.equal(honestNote("Tienes control básico de inventarios; piden inventarios completos.", kitchen), "");
+  assert.equal(honestNote("No lo aplicaste en un trabajo.", kitchen), "");
+  assert.equal(honestNote("Tienes Excel básico; piden avanzado.", kitchen), "Tienes Excel básico; piden avanzado.");
+  assert.match(honestNote("Controlas temperatura; no mencionas HACCP.", kitchen), /no mencionas HACCP/);
+
+  // El voluntariado en su propia línea no es una tarea del restaurante.
+  const lines = readCv("Ana Prueba\nAyudante, Restaurante El Prado, 2022 a 2024\nTomaba los pedidos\nVoluntaria en el bazar de la parroquia, diciembre 2023: vendí boletas");
+  const at = (t: string) => lines.lines.filter((l) => l.text.includes(t)).map((l) => l.id);
+  const none = { title: { text: "", src: [] }, education: [], credentials: [], skills: [], tools: [], languages: [], about: [] };
+  const job = { kind: "job" as const, role: "Ayudante", company: "Restaurante El Prado", city: "", start: "2022", end: "2024", head: at("Ayudante"), body: [...at("Tomaba"), ...at("bazar")] };
+  const apart = settleStructure({ ...none, jobs: [job] }, lines).jobs;
+  assert.deepEqual(apart.map((j) => [j.role, j.company, j.start]), [["Ayudante", "Restaurante El Prado", "2022"], ["Voluntaria en el bazar de la parroquia", "", "2023-12"]]);
+
+  // Que esté vigente es parte de lo que piden, y una sigla que no está en el CV no se da por cumplida.
+  const point = (ask: string, kind: "licencia" | "tarea") => ({ id: "p0", ask, kind, must: true, years: 0, terms: [] as string[] });
+  const nurse = readCv("Ana Prueba\nCurso BLS, 2021\nSoluciono en el primer contacto");
+  const empty = { covered: [], near: [], missing: [], confirm: [] };
+  const read = (ask: string, kind: "licencia" | "tarea", quote: string, posting: string) => settleReport([{ ...pointsOf({ title: "", company: "", requirements: [{ term: ask, ask, kind, must: true, years: 0 }] })[0], ...point(ask, kind) }], [{ id: "p0", state: "cumple", quote, note: "" }], empty, posting, nurse, { ...none, jobs: [] }, new Date("2026-12-25"));
+  assert.deepEqual(read("BLS", "licencia", "Curso BLS, 2021", "Requisitos: BLS vigente.").covered, []);
+  assert.deepEqual(read("Cuidar indicadores de FCR", "tarea", "Soluciono en el primer contacto", "Cuidar indicadores de FCR").covered, []);
+
+  assert.equal(verbFor("25 entregas diarias", true), "Hago 25 entregas diarias");
+  assert.equal(verbFor("Baño, alimentación y acompañamiento de adultos mayores", false), "Ayudé con el baño, la alimentación y el acompañamiento de adultos mayores");
 });
