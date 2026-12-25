@@ -1,9 +1,9 @@
-import { assemble, COURSE, WEAK, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads } from "./assemble.js";
+import { assemble, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads } from "./assemble.js";
 import { mentions, supportedDate, standing } from "./checks.js";
 import { checkClaim, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
 import { firstPerson, pastYear, plainVerbs, spell, toPast } from "./first-person.js";
 import { ModelClient, ModelFailure, type CallRecord } from "./model.js";
-import { bulletsPrompt, cleanPrompt, matchPrompt, repairPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, termDoubtPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
+import { bulletsPrompt, cleanPrompt, matchPrompt, repairPrompt, versionsPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, termDoubtPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
 import type { Entry, Job, JobNeeds, Kind, Lang, Match, Sourced, Structure, TailoredCv } from "./schema.js";
 import { readCv, readJob, type CvSource, type SourceLine } from "./source.js";
 import { calm, contentWords, detectLanguage, norm, numbersIn, foreignLine, similarity, withAccents } from "./text.js";
@@ -184,7 +184,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
         const own = terms.filter((t) => t.src.some((id) => c.src.includes(id)));
         const flagged = verdicts.flatMap((v) => v.bad.filter((b) => b.id === c.id));
         // Si un juez duda de un término en un texto, el término sale de todo el CV: no puede ser falso aquí y cierto allá.
-        for (const t of own) if (flagged.some((b) => b.fragment && contentWords(b.fragment).length <= contentWords(t.term).length + 3 && mentions(b.fragment, t.term))) revoked.add(t.term);
+        for (const t of own) if (!c.id.startsWith("v") && flagged.some((b) => b.fragment && contentWords(b.fragment).length <= contentWords(t.term).length + 3 && mentions(b.fragment, t.term))) revoked.add(t.term);
         const problems = [
           ...new Set([
             ...verdicts.flatMap((v) => unproven(last ? c.words.filter((w) => !norm(c.text).startsWith(w)) : c.words, v.words.filter((w) => w.id === c.id), evidence(c.src))).map((w) => `«${w}» no está en las líneas citadas.`),
@@ -195,7 +195,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
         else pass.push(c);
       }
     }
-    for (const w of wrong) stop(w.text, w.problems[0]);
+    for (const w of wrong) if (!w.id.startsWith("v")) stop(w.text, w.problems[0]);
     const order = new Map(claims.map((c, i) => [c.id, i]));
     return { pass: pass.sort((a, b) => order.get(a.id)! - order.get(b.id)!), wrong };
   };
@@ -222,6 +222,13 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       return ended ? toPast(said) : said;
     };
     const claims = (items: Sourced[]): Claim[] => items.map((b) => ({ id: `b${n++}`, text: voice(body(b.text)), src: b.src.filter((id) => ids.includes(id)).slice(0, 3) }));
+    // Otra pluma, a la vez: otras formas de decir cada línea, por si la primera la deja casi igual.
+    const long = ids.filter((id) => contentWords(line.get(id) ?? "").length >= 4);
+    const versions = options.second && long.length && !translate
+      ? client.complete(versionsPrompt({ header, current: e.end === "actual", lines: tidy(long), terms, near: verdict.near.map((x) => x.term), lang }), author)
+          .then((r) => judge(claims(r.bullets).map((c) => ({ ...c, id: `v${c.id}` })), both, shown(ids), terms, header))
+          .then((r) => r.pass.filter((p) => !clumsy(p.text, lang)), () => [] as Claim[])
+      : Promise.resolve([] as Claim[]);
     const first = await client.complete(bulletsPrompt({ header, current: e.end === "actual", lines: tidy(ids), terms, max: most, lang }), author, (d) => (d.bullets.length ? [] : ["bullets"]));
     let { pass, wrong } = await judge(claims(first.bullets), both, shown(ids), terms, header);
 
@@ -242,7 +249,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const missing = gaps();
       const rough = pass.flatMap((p) => (clumsy(p.text, lang) ? [{ ...p, problems: [clumsy(p.text, lang)] }] : []));
       // Palabras propias, pero otro orden: que lo primero que se lea sea el resultado o lo que pide la vacante.
-      const copied = round === 0 ? pass.filter((p) => !rough.some((x) => x.id === p.id) && contentWords(p.text).length >= 6 && p.src.some((id) => similarity(p.text, clean.get(id) ?? "") > 0.92 || similarity(p.text, line.get(id) ?? "") > 0.92)) : [];
+      const copied = round === 0 && !options.second ? pass.filter((p) => !rough.some((x) => x.id === p.id) && contentWords(p.text).length >= 6 && p.src.some((id) => similarity(p.text, clean.get(id) ?? "") > 0.92 || similarity(p.text, line.get(id) ?? "") > 0.92)) : [];
       if (late() || (!wrong.length && !missing.length && !rough.length && !copied.length)) break;
       if (rough.length) {
         wrong = [...wrong, ...rough];
@@ -265,9 +272,22 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     let written = distinct(oncePerLine(pass, both, (p) => terms.filter((t) => mentions(p.text, t.term)).length));
     // Una segunda lectura, de otro modelo, antes de salir.
     if (options.second && written.length) {
-      const again = await judge(written, both, shown(ids), terms, header, true);
-      written = again.pass;
-      pass = again.pass;
+      // Todo lo que llega al CV pasa por aquí, también las otras formas de decirlo; gana la más distinta que siga siendo cierta.
+      const own = (p: Claim) => Math.max(...p.src.flatMap((id) => [similarity(p.text, clean.get(id) ?? ""), similarity(p.text, line.get(id) ?? "")]));
+      const worth = (p: Claim) => own(p) - 0.15 * terms.filter((t) => mentions(p.text, t.term)).length;
+      const spare = await versions;
+      const rivals = written.filter((w) => own(w) > 0.6).flatMap((w) =>
+        spare.filter((v) => [...new Set(v.src)].sort().join() === [...new Set(w.src)].sort().join() && worth(v) < worth(w) - 0.05 && !lostNumbers(v.text, w.text).length && terms.every((t) => !mentions(w.text, t.term) || mentions(v.text, t.term)))
+          .sort((x, y) => worth(x) - worth(y)).slice(0, 2).map((v) => ({ of: w.id, v })));
+      // Una línea que nadie logró contar todavía: su mejor forma, antes de volver a las palabras originales.
+      const told = new Set(written.flatMap((w) => w.src));
+      const untold = long.filter((id) => !told.has(id)).flatMap((id) =>
+        spare.filter((v) => v.src.length === 1 && v.src[0] === id && !lostNumbers(v.text, line.get(id) ?? "").length).sort((x, y) => worth(x) - worth(y)).slice(0, 1));
+      const again = await judge([...written, ...rivals.map((r) => r.v), ...untold], both, shown(ids), terms, header, true);
+      const passed = new Set(again.pass.map((p) => p.id));
+      written = written.flatMap((w) => rivals.find((r) => r.of === w.id && passed.has(r.v.id))?.v ?? (passed.has(w.id) ? w : []));
+      written.push(...untold.filter((v) => passed.has(v.id)));
+      pass = written;
     }
     const out: Trace[] = written.map((p) => ({ id: "", text: p.text, from: cite(p.src), how: "adapted", terms: terms.filter((t) => t.src.some((id) => p.src.includes(id)) && mentions(p.text, t.term)).map((t) => t.term) }));
     // Lo que sigue sin contarse vuelve con las palabras de la persona, solo corregidas.
@@ -278,17 +298,6 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     // Si la línea completa volvió, sobra la versión que perdió una cifra.
     const final = out.filter((o) => o.how === "original" || !safe.some((s) => o.from.length === 1 && o.from[0].line === s.src[0]));
     for (const l of literal) fallbacks.push({ id: `${index}:L${l.src[0]}`, action: safe.some((s) => s.id === l.id) ? "original" : "removed", reason: back.find((g) => g.id === l.src[0])!.message });
-    // Un término comprobado que no quedó dicho se pone de rótulo sobre la tarea que lo prueba: «Retention: renewal rate went from…».
-    for (const t of usable.filter((x) => terms.some((y) => y.term === x.term) && !revoked.has(x.term) && labelled(x) && !final.some((o) => mentions(o.text, x.term)))) {
-      // Si la viñeta ya usa alguna de sus palabras, el rótulo repetiría («Diagnóstico de fallas: realicé el diagnóstico…»).
-      const home = final.find((o) => o.from[0]?.line === t.src[0] && !o.text.includes(":") && !contentWords(t.term).some((w) => contentWords(o.text).some((x) => sameWord(w, x))));
-      if (!home) continue;
-      // Un nombre propio o una sigla al comienzo conserva su mayúscula.
-      const rest = /^\p{Lu}\p{Ll}/u.test(home.text) ? home.text[0].toLowerCase() + home.text.slice(1) : home.text;
-      home.text = `${capital(t.term)}: ${rest}`;
-      home.terms = [...home.terms, t.term];
-      home.how = "adapted";
-    }
     // Lo que se acerca a lo que piden va antes que lo que no tiene que ver.
     const close = (t: Trace) => verdict.near.some((n) => t.from.some((f) => norm(f.text).includes(norm(n.quote)) || norm(n.quote).includes(norm(f.text))));
     const rank = (t: Trace) => Math.min(...t.terms.map((x) => usable.findIndex((u) => u.term === x)), close(t) ? 40 : 50) - (numbersIn(t.text).length ? 0.5 : 0) + (t.how === "original" ? 60 : 0);
@@ -372,7 +381,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     // Un año no es un logro, y la empresa ya la nombra la primera frase.
     const worth = (b: Trace) => 3 * b.terms.length + (verdict.near.some((n) => b.from.some((f) => norm(f.text).includes(norm(n.quote)) || norm(n.quote).includes(norm(f.text)))) ? 2 : 0) + Math.min(2, numbersIn(b.text).filter((n) => !/^(19|20)\d\d$/.test(n)).length);
     const named = (b: Trace) => structure.jobs.some((j) => j.company && norm(profile[0]?.text ?? "").includes(norm(j.company)) && norm(b.text).includes(norm(j.company)));
-    const best = bullets.flat().filter((b) => b.how === "adapted" && b.text.length <= 170 && !b.text.includes(":") && !named(b)).sort((a, b) => worth(b) - worth(a)).slice(0, 2);
+    const best = bullets.flat().filter((b) => b.how === "adapted" && b.text.length <= 170 && !named(b)).sort((a, b) => worth(b) - worth(a)).slice(0, 2);
     profile = [...profile, ...best.map((b, i) => ({ ...b, id: `s${i + 1}` }))];
   }
 
@@ -398,17 +407,16 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     })
   ];
   emit({ type: "checked", texts: trace.length, fixed: caught.length, kept: fallbacks.filter((f) => f.action === "original").length });
+  // «Tools: A, B» suelta: solo se calla si cada cosa quedó en las habilidades.
+  const used = (t: string) => /^(?:tools|software|skills|stack|herramientas|sistemas|programas|habilidades)\s*:/i.test(t.trim()) && splitSkills([t]).every((x) => cv.skills.some((k) => mentions(k, x)));
   const placed = new Set([...structure.title.src, ...structure.jobs.flatMap((j) => [...j.head, ...j.body]), ...structure.education.flatMap((e) => e.src), ...structure.credentials.flatMap((e) => e.src), ...structure.skills, ...structure.about, ...structure.languages.flatMap((l) => l.src)]);
   return {
     cv, fit: verdict.fit, fitReason: reasonOf(verdict, headline.role), covered: verdict.covered, near: verdict.near, missing: verdict.missing, confirm: verdict.confirm,
     trace, caught, fallbacks, removedFromCv: source.removed, job: { title: needs.title || job.title, company: needs.company },
-    leftOut: source.lines.filter((l) => !placed.has(l.id) && !/^(?:tools|software|skills|stack|herramientas|sistemas|programas|habilidades)\s*:/i.test(l.text.trim()) && !/^(?:[\p{L} ]{2,20}:\s*[\p{L} ]{0,20}){1,3}$/u.test(l.text.trim()) && !HEADING.test(norm(l.text)) && !(source.city && norm(l.text).startsWith(norm(source.city).slice(0, 6)) && l.text.length < 45) && !cv.extra?.some((x) => norm(x) === norm(trim(clean.get(l.id) ?? "")))).map((l) => l.text),
+    leftOut: source.lines.filter((l) => !placed.has(l.id) && !used(l.text) && !/^(?:[\p{L} ]{2,20}:\s*[\p{L} ]{0,20}){1,3}$/u.test(l.text.trim()) && !HEADING.test(norm(l.text)) && !(source.city && norm(l.text).startsWith(norm(source.city).slice(0, 6)) && l.text.length < 45) && !cv.extra?.some((x) => norm(x) === norm(trim(clean.get(l.id) ?? "")))).map((l) => l.text),
     calls: client.calls
   };
 }
-
-/** Nombres de tarea cortos sirven de rótulo; estudios, idiomas, años y frases con verbo, no. */
-export const labelled = (t: Pick<Term, "term" | "kind">) => (t.kind === "tarea" || t.kind === "conocimiento") && t.term.length <= 34 && contentWords(t.term).length <= 3 && !/^\p{L}{2,}(?:ar|er|ir)\s/iu.test(t.term) && !COURSE.test(norm(t.term)) && !WEAK.test(norm(t.term));
 
 /** «…como conductor en Transportes X» sobra cuando la primera frase ya lo dijo. */
 export function unsaid(text: string, opening: string): string {

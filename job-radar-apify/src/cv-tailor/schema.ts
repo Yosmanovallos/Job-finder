@@ -73,6 +73,7 @@ export const termCheckSchema = z.object({ results: list(z.object({ id: text(6), 
 const sourced = z.object({ text: text(420), src }).refine((o) => o.text.length > 0);
 export type Sourced = z.output<typeof sourced>;
 export const bulletsSchema = z.object({ bullets: list(sourced, 10) });
+export const versionsSchema = z.object({ bullets: list(sourced, 24) });
 export const summarySchema = z.object({ sentences: list(sourced, 4) });
 
 export const verdictSchema = z.object({

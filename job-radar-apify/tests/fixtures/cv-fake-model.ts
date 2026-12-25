@@ -41,6 +41,7 @@ const REPLIES: Record<string, unknown> = {
   cv_summary: { sentences: [{ text: "Alisté unos 80 pedidos diarios (picking) para despacho.", src: [6] }] },
   cv_verify: { words: [], bad: [] },
   cv_repair: { bullets: [] },
+  cv_versions: { bullets: [] },
   cv_adjust: { items: [], reply: "Listo." }
 };
 

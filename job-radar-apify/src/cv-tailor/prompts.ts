@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { adjustSchema, bulletsSchema, cleanSchema, matchSchema, requirementsSchema, structureSchema, summarySchema, termCheckSchema, verdictSchema, type JobNeeds, type Lang } from "./schema.js";
+import { adjustSchema, bulletsSchema, versionsSchema, cleanSchema, matchSchema, requirementsSchema, structureSchema, summarySchema, termCheckSchema, verdictSchema, type JobNeeds, type Lang } from "./schema.js";
 import type { SourceLine } from "./source.js";
 import { clip } from "./text.js";
 
@@ -242,6 +242,35 @@ Pregunta de control: si un entrevistador le pide a la persona que lo demuestre, 
 
 JSON: {"words":[{"id":"","word":"","quote":""}],"bad":[{"id":"","fragment":"","problem":""}]}`,
     user: `${header ? `${fence("TRABAJO", header)}\n\n` : ""}${fence("LINEAS", numbered(lines))}\n\n${fence("TEXTOS", items.map((i) => `${i.id} [${i.src.map((n) => `L${n}`).join(", ")}]: ${i.text}${i.words.length ? `\n   NUEVAS: ${i.words.join(", ")}` : ""}`).join("\n"))}`
+  };
+}
+
+/** Un CV bien escrito también se adapta: varias formas de decir la misma línea, y solo queda una que pase las dos revisiones. */
+export function versionsPrompt(input: { header: string; current: boolean; lines: SourceLine[]; terms: TermForJob[]; near: string[]; lang: Lang }): Prompt<typeof versionsSchema> {
+  const { header, current, lines, terms, near, lang } = input;
+  return {
+    id: "cv_versions", version: 1, maxInputTokens: 5000, maxOutputTokens: 1800, schema: versionsSchema,
+    system: `Eres editor de hojas de vida. ${DATA_RULE}
+
+La persona ya escribió bien sus tareas, pero no para ESTA vacante. Por cada línea escribe 2 versiones de verdad distintas de la línea y entre sí, en ${LANGUAGE[lang]}, que cuenten exactamente el mismo hecho.
+- Versión 1: empieza por lo que más le importa a la vacante (el resultado, la herramienta o el tema) y cambia la construcción de la frase.
+- Versión 2: di la tarea como la nombra ese oficio, con las PALABRAS DE LA VACANTE que signifiquen lo mismo que la línea.
+Ejemplo. Línea: «Arreglo de computadores de los empleados y cambio de partes, 30 equipos al mes». Versión 1: «Reparo 30 computadores de empleados al mes y les cambio partes». Versión 2: «Doy mantenimiento correctivo a los equipos de los empleados: 30 al mes, con cambio de partes».
+Ejemplo. Línea: "Answered customer emails and chats, about 60 a day". Versión 1: "Resolved about 60 customer emails and chats a day" es falso: la línea no dice que los resolvió. Bien: "Handled about 60 customer contacts a day by email and chat".
+
+VERDAD
+- El mismo hecho y nada más: sin propósitos, resultados, cualidades, destinatarios ni herramientas que la línea no diga. Si algo «subió» o «went from», no digas que la persona lo subió.
+- No subas el mando ni el nivel: ayudar no es gestionar, dar un taller no es liderar.
+- Todas las cifras, nombres y matices («algo de», «básico», «unos») siguen ahí, con la misma cosa y la misma frecuencia.
+- Una palabra de la vacante que la línea no respalda no se usa. Si una línea no admite otra forma honesta, escribe una sola versión.
+
+FORMA
+- ${VOICE[lang]}
+- Máximo 180 caracteres. Natural, como lo escribiría alguien del oficio. Sin rótulos con dos puntos al comienzo, sin «realicé», «ejecuté» ni gerundios pegados al final.
+"src": el número de la línea.
+
+JSON: {"bullets":[{"text":"","src":[1]}]}`,
+    user: `Trabajo: ${fence("TRABAJO", `${header}${current ? " (sigue ahí)" : " (ya terminó)"}`)}\n\n${fence("LINEAS", numbered(lines))}\n\n${fence("PALABRAS_DE_LA_VACANTE", [...terms.map((t) => `- «${t.term}» [${t.src.map((n) => `L${n}`).join(", ")}]: comprobada para esa línea`), ...near.map((t) => `- «${t}»: solo si una línea dice eso mismo`)].join("\n") || "ninguna")}`
   };
 }
 

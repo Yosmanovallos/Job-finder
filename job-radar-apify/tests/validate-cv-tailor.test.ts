@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
-import { newestFirst, newInitials, oncePerLine, options, outranks, reasonOf, statedYears, tailorCv, type TailorEvent, type TailorOptions, unsaid, labelled } from "../src/cv-tailor/pipeline.js";
+import { newestFirst, newInitials, oncePerLine, options, outranks, reasonOf, statedYears, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { checkClaim, sameWord } from "../src/cv-tailor/evidence.js";
 import { firstPerson, pastYear, plainVerbs, spell, toPast } from "../src/cv-tailor/first-person.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
@@ -320,10 +320,23 @@ test("small readings a person would notice", () => {
   assert.ok(claimIssues("s", "Managed purchase orders", "Practicante administrativo. Hice las órdenes de compra", "Practicante administrativo. Hice las órdenes de compra").some((i) => i.code === "level"));
 });
 
-test("English verb forms are one word, and only short task names become labels", () => {
+test("English verb forms are one word", () => {
   for (const [a, b] of [["joining", "joined"], ["written", "wrote"], ["filing", "filed"], ["planning", "planned"], ["tracked", "tracking"], ["running", "run"]]) assert.ok(sameWord(a, b), `${a}/${b}`);
   for (const [a, b] of [["trained", "trusted"], ["posting", "pasted"], ["sales", "salted"]]) assert.ok(!sameWord(a, b), `${a}/${b}`);
-  assert.ok(labelled({ term: "retention", kind: "tarea" }));
-  assert.ok(!labelled({ term: "Ingeniería Industrial", kind: "estudio" }));
-  assert.ok(!labelled({ term: "elaborar informes", kind: "tarea" }));
+});
+
+test("a copied line takes another wording only when both reviews accept it, and nothing is lost", async () => {
+  const good = "Hice el conteo mensual de la mercancía para el inventario";
+  const run = (versions: string[], bad: string[] = []) => tailorCv(
+    { cv: DEV_PAIRS[0].cv, job: DEV_PAIRS[0].job },
+    new ModelClient(fakeModel({
+      cv_versions: (r: { user: string }) => ({ bullets: r.user.includes("Roble Andino") ? versions.map((text) => ({ text, src: [18] })) : [] }),
+      cv_verify: (r: { user: string }) => { const v = agree(r.user); return { ...v, bad: bad.flatMap((t) => { const id = new RegExp(`^(\\w+) \\[[^\\]]*\\]: ${t}`, "m").exec(r.user)?.[1]; return id ? [{ id, fragment: t, problem: "no lo dice" }] : []; }) }; }
+    }).transport, 1),
+    { writer: "a", judge: "b", second: "c", now: new Date("2026-12-24") }
+  );
+  const lines = (r: Awaited<ReturnType<typeof run>>) => r.cv.experience[0].bullets;
+  assert.ok(lines(await run([good])).includes(good), "la versión cierta y distinta gana");
+  assert.ok(!lines(await run([good], [good])).includes(good), "si un juez la rechaza, no entra");
+  assert.ok(!lines(await run(["Conté 500 cajas cada mes para el inventario"])).some((b) => b.includes("500")), "una cifra nueva no entra");
 });
