@@ -172,7 +172,7 @@ Escribes las viñetas de UN trabajo, en ${LANGUAGE[lang]}, solo con lo que dicen
 
 VERDAD
 - Cada viñeta cuenta lo que dicen sus líneas y nada más. Nada de tareas, herramientas, destinatarios, resultados, cualidades o propósitos que no estén («para garantizar…», «asegurando…», «de manera eficiente», «con excelencia»).
-- No subas el mando ni el alcance: «ayudé» no es «gestioné»; «acompañé» no es «capacité».
+- No subas el mando ni el alcance: «ayudé» no es «gestioné»; «acompañé» no es «capacité»; «coordino» no es «dirijo»; «18 contrataciones al mes» no es «logré 18».
 - Cada cifra va con la misma cosa y la misma frecuencia que en su línea. No calcules cifras nuevas.
 - Une dos líneas solo si hablan de lo mismo, y con «y». No digas que algo se hizo «con» una herramienta si la línea no lo dice.
 

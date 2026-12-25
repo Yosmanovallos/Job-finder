@@ -4,8 +4,9 @@ import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-ta
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
 import { newestFirst, newInitials, oncePerLine, options, outranks, reasonOf, statedYears, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
-import { checkClaim, sameWord } from "../src/cv-tailor/evidence.js";
+import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast } from "../src/cv-tailor/first-person.js";
+import { strangeVerb } from "../src/cv-tailor/verbs.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
 import { numbersIn } from "../src/cv-tailor/text.js";
@@ -372,4 +373,30 @@ test("a frequency stays with its own number", () => {
   const line = "Visito 45 tiendas al día en una ruta de 260 clientes";
   assert.ok(codes("Recorro diariamente una ruta de 260 clientes con 45 tiendas", line).includes("moved_frequency"));
   assert.deepEqual(codes("Visito a diario 45 tiendas de una ruta de 260 clientes", line), []);
+});
+
+test("readings of the 25th: rank, effect on others, owner of the result and lost frequency", () => {
+  assert.ok(codes("Dirijo un equipo de 5 personas", "Coordino un equipo de 5 personas").includes("level"));
+  assert.ok(codes("Enabled 40 managers to track sales with 14 dashboards", "Built 14 dashboards for sales, used by 40 managers").includes("level"));
+  assert.ok(codes("Bajé las paradas de 9 a 3 por mes", "Se redujeron las paradas de 9 a 3 por mes").includes("agency"));
+  assert.ok(codes("Logré 18 contrataciones al mes", "Selección de personal: 18 contrataciones al mes").includes("result"));
+  assert.ok(checkClaim({ id: "x", text: "Interpreté planos para el mantenimiento de motores", src: [1, 2] }, "Mantenimiento de motores\nLectura de planos", [], "").facts.some((f) => f.code === "joined"));
+  assert.deepEqual(lostFrequencies("Programé 22 vehículos", "Programación diaria de 22 vehículos"), ["diaria"]);
+  assert.deepEqual(lostFrequencies("Programé 22 vehículos al día", "Programación diaria de 22 vehículos"), []);
+  assert.equal(toPast("Baño, alimentación y acompañamiento"), "Baño, alimentación y acompañamiento");
+});
+
+test("the verb is the person's own, one that says the same, or one that claims nothing", () => {
+  for (const [text, line] of [
+    ["Resuelvo consultas de facturación y fallas", "Atiendo llamadas de clientes: facturación, fallas"], ["Enabled managers with 14 dashboards", "Built 14 dashboards used by managers"],
+    ["Interpreté planos eléctricos", "Lectura de planos eléctricos"], ["Dirijo un equipo de 5", "Coordino un equipo de 5"], ["Developed the internal portal", "Work on the internal portal"],
+    ["Atendí llamadas y resolví casos", "Atender llamadas y casos"]
+  ]) assert.ok(strangeVerb(text, line), text);
+  for (const [text, line] of [
+    ["Leí planos eléctricos", "Lectura de planos eléctricos"], ["Contesto unas 70 llamadas al día", "Atiendo 70 llamadas diarias"], ["Reduje el tiempo de 9 a 3", "Bajé el tiempo de 9 a 3"],
+    ["Alisté 80 pedidos", "sacar los pedidos"], ["Causé facturas", "Causación de facturas"], ["Hago el despliegue en AWS", "Despliegue en AWS"], ["Maintained the tracker", "Kept the tracker"],
+    ["Conté la mercancía", "contar la mercancia"], ["Cerré 4 cajas", "Cierre diario de 4 cajas"], ["Pruebas de API con Postman", "API testing with Postman"]
+  ]) assert.equal(strangeVerb(text, line), null, text);
+  assert.equal(movedNumbers("Built 5 client project REST APIs", "Built REST APIs in Python for 5 client projects.").length, 1);
+  assert.deepEqual(movedNumbers("Built REST APIs for 5 client projects", "Built REST APIs in Python for 5 client projects."), []);
 });

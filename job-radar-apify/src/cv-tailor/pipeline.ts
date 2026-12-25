@@ -1,12 +1,14 @@
 import { assemble, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads } from "./assemble.js";
 import { mentions, supportedDate, standing } from "./checks.js";
-import { checkClaim, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
+import { checkClaim, lostFrequencies, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
 import { firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast } from "./first-person.js";
 import { ModelClient, ModelFailure, type CallRecord } from "./model.js";
 import { bulletsPrompt, cleanPrompt, matchPrompt, repairPrompt, versionsPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, termDoubtPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
 import type { Entry, Job, JobNeeds, Kind, Lang, Match, Sourced, Structure, TailoredCv } from "./schema.js";
 import { readCv, readJob, type CvSource, type SourceLine } from "./source.js";
 import { calm, contentWords, detectLanguage, norm, numbersIn, foreignLine, similarity, withAccents } from "./text.js";
+
+import { strangeVerb } from "./verbs.js";
 
 // CV + vacante → CV adaptado, en pasos fijos y sin bucles abiertos:
 //
@@ -170,6 +172,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     for (const c of claims) {
       const own = terms.filter((t) => t.src.some((id) => c.src.includes(id))).map((t) => t.term);
       const { facts, words } = checkClaim(c, evidence(c.src), own, evidence(given.map((l) => l.id)));
+      const verb = strangeVerb(c.text, [evidence(c.src), ...own].join("\n"));
+      if (verb) facts.push({ id: c.id, kind: "fact", code: "verb", message: `«${verb}» es otra acción. Usa el verbo de la línea o uno que diga exactamente lo mismo.` });
       if (facts.length) wrong.push({ ...c, problems: facts.map((f) => f.message) });
       // Copia fiel de su línea: no hay nada que juzgar.
       else if (!words.length && norm(evidence(c.src)).includes(norm(c.text).replace(/\.$/, ""))) pass.push(c);
@@ -247,6 +251,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
         const own = line.get(id) ?? "";
         const lost = lostNumbers(text, own);
         if (!cited.has(id) && contentWords(own).length >= 2) out.push({ id, message: `L${id} no se cuenta: ${clean.get(id) ?? own}` });
+        else if (pass.some((p) => p.src.includes(id)) && lostFrequencies(text, own).length) out.push({ id, message: `De L${id} se perdió «${lostFrequencies(text, own).join("», «")}»: ${clean.get(id) ?? own}` });
         else if (lost.length) out.push({ id, message: `De L${id} se perdió «${lost.join("», «")}»: ${clean.get(id) ?? own}` });
       }
       for (const t of terms) if (!revoked.has(t.term) && !mentions(text, t.term) && !out.some((g) => t.src.includes(g.id))) out.push({ id: t.src[0], message: `Falta el término «${t.term}» en la viñeta de L${t.src[0]}: ${clean.get(t.src[0]) ?? ""}` });
@@ -279,19 +284,24 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     let written = distinct(oncePerLine(pass, both, (p) => terms.filter((t) => mentions(p.text, t.term)).length));
     // Una segunda lectura, de otro modelo, antes de salir.
     if (options.second && written.length) {
+      // Lo que sigue sonando mal después de corregirlo no sale: vuelve la línea o entra otra forma.
+      written = written.filter((p) => !clumsy(p.text, lang));
       // Todo lo que llega al CV pasa por aquí, también las otras formas de decirlo; gana la más distinta que siga siendo cierta.
       const own = (p: Claim) => Math.max(...p.src.flatMap((id) => [similarity(p.text, clean.get(id) ?? ""), similarity(p.text, line.get(id) ?? "")]));
       const opens = (t: string) => norm(t).split(" ").slice(0, 2).join(" ");
-      // Empezar igual que la línea y alargarla son dos formas de no mejorarla.
-      const worth = (p: Claim) => own(p) + (p.src.some((id) => opens(line.get(id) ?? "") === opens(p.text)) ? 0.15 : 0) + Math.max(0, p.text.length / Math.max(30, both([p.src[0]]).length / 2) - 1.15) - 0.15 * terms.filter((t) => mentions(p.text, t.term)).length;
+      // De las formas que ya no son copia gana la que menos palabras nuevas trae: es la más fácil de creer.
+      const worth = (p: Claim) =>
+        (own(p) > 0.65 ? 1 : 0) + (p.src.some((id) => opens(line.get(id) ?? "") === opens(p.text)) ? 0.15 : 0) + 0.1 * newWords(p.text, both(p.src)).length +
+        Math.max(0, p.text.length / Math.max(30, both([p.src[0]]).length / 2) - 1.15) - 0.15 * terms.filter((t) => mentions(p.text, t.term)).length;
+      const whole = (v: Claim, than: string) => !lostNumbers(v.text, than).length && !v.src.some((id) => lostFrequencies(v.text, line.get(id) ?? "").length);
       const spare = await versions;
-      const rivals = written.filter((w) => own(w) > 0.6).flatMap((w) =>
-        spare.filter((v) => [...new Set(v.src)].sort().join() === [...new Set(w.src)].sort().join() && worth(v) < worth(w) - 0.05 && !lostNumbers(v.text, w.text).length && terms.every((t) => !mentions(w.text, t.term) || mentions(v.text, t.term)))
+      const rivals = written.filter((w) => own(w) > 0.65).flatMap((w) =>
+        spare.filter((v) => [...new Set(v.src)].sort().join() === [...new Set(w.src)].sort().join() && worth(v) < worth(w) - 0.05 && whole(v, w.text) && terms.every((t) => !mentions(w.text, t.term) || mentions(v.text, t.term)))
           .sort((x, y) => worth(x) - worth(y)).slice(0, 2).map((v) => ({ of: w.id, v })));
       // Una línea que nadie logró contar todavía: su mejor forma, antes de volver a las palabras originales.
       const told = new Set(written.flatMap((w) => w.src));
       const untold = long.filter((id) => !told.has(id)).flatMap((id) =>
-        spare.filter((v) => v.src.length === 1 && v.src[0] === id && !lostNumbers(v.text, line.get(id) ?? "").length).sort((x, y) => worth(x) - worth(y)).slice(0, 1));
+        spare.filter((v) => v.src.length === 1 && v.src[0] === id && whole(v, line.get(id) ?? "")).sort((x, y) => worth(x) - worth(y)).slice(0, 1));
       const again = await judge([...written, ...rivals.map((r) => r.v), ...untold], both, shown(ids), terms, header, true);
       const passed = new Set(again.pass.map((p) => p.id));
       written = written.flatMap((w) => rivals.find((r) => r.of === w.id && passed.has(r.v.id))?.v ?? (passed.has(w.id) ? w : []));
@@ -299,8 +309,9 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       pass = written;
     }
     // Lo que quedó palabra por palabra no se cuenta como adaptado.
-    const plain = (t: string) => norm(t).replace(/[^a-z0-9%+#]+/g, " ").trim();
-    const out: Trace[] = written.map((p) => ({ id: "", text: p.text, from: cite(p.src), how: p.src.length === 1 && plain(line.get(p.src[0]) ?? "") === plain(p.text) ? "original" : "adapted", terms: terms.filter((t) => t.src.some((id) => p.src.includes(id)) && mentions(p.text, t.term)).map((t) => t.term) }));
+    const start = (t: string) => norm(t).split(" ").slice(0, 2).join(" ");
+    const kept = (p: Claim) => p.src.length === 1 && start(line.get(p.src[0]) ?? "") === start(p.text) && similarity(p.text, line.get(p.src[0]) ?? "") > 0.95;
+    const out: Trace[] = written.map((p) => ({ id: "", text: p.text, from: cite(p.src), how: kept(p) ? "original" : "adapted", terms: terms.filter((t) => t.src.some((id) => p.src.includes(id)) && mentions(p.text, t.term)).map((t) => t.term) }));
     // Lo que sigue sin contarse vuelve con las palabras de la persona, solo corregidas.
     const back = gaps().filter((g) => !g.message.startsWith("Falta el término"));
     const literal = [...new Set(back.map((g) => g.id))].map((id) => ({ id: `o${id}`, text: voice(body(clean.get(id) ?? line.get(id)!), [id]), src: [id] }));
@@ -343,7 +354,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const from = src.flatMap((id) => origin.get(id) ?? []);
       const jobs = structure.jobs.filter((e) => from.some((id) => e.body.includes(id)));
       const said = pastYear(firstPerson(spell(t), jobs.length > 0 && jobs.every((e) => e.end === "actual")), now.getFullYear());
-      return jobs.length && jobs.every((e) => e.end && e.end !== "actual") ? toPast(said) : plainer(said);
+      return jobs.length && jobs.every((e) => e.end && e.end !== "actual") ? plainer(toPast(said)) : plainer(said);
     };
     /** Cada frase del perfil habla de un solo trabajo: si une dos, parece que todo pasó en el mismo lugar. */
     const mixed = (src: number[]) => structure.jobs.filter((e) => e.kind === "job" && src.flatMap((id) => origin.get(id) ?? []).some((id) => e.body.includes(id))).length > 1;

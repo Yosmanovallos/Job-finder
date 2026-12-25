@@ -62,17 +62,18 @@ const EQUIVALENT: Record<string, RegExp> = {
 
 /** Palabras que afirman un nivel o un mando: deben tener respaldo del mismo grupo. */
 const LEVELS: { name: string; re: RegExp; source: RegExp }[] = [
-  { name: "liderazgo", re: /\b(lider\w*|lead(er|ing|s)?|led|dirig\w+|dirij\w+|encabec\w+|jef[ea]s?|gerentes?|managers?|head of)\b/, source: /\b(lider\w*|lead\w*|led|dirig\w+|dirij\w+|direccion|director\w*|jef[ea]s?|gerentes?|managers?|coordin\w+|encargad\w+|tenido a cargo|supervis\w+)\b/ },
+  { name: "liderazgo", re: /\b(lider\w*|lead(er|ing|s)?|led|dirig\w+|dirij\w+|encabec\w+|jef[ea]s?|gerentes?|managers?|head of)\b/, source: /\b(lider\w*|lead\w*|led|dirig\w+|dirij\w+|direccion|director\w*|jef[ea]s?|gerentes?|managers?|encargad\w+|a cargo|headed?)\b/ },
   { name: "supervisión o coordinación", re: /\b(supervis\w+|coordin(o|e|ad\w+|ator|ated|ating|acion|ation|ar))\b/, source: /\b(supervis\w+|coordin\w+|lider\w*|dirig\w+|direccion|director\w*|jef[ea]s?|encargad\w+|a cargo)\b/ },
   { name: "gestión", re: /\b(gestion(e|o|ar|ando|aba)|administr(e|o|ar|ando)|managed?|managing|oversaw|oversee\w*)\b/, source: /\b(gesti\w+|administr(?!ativ|ador\w* de empresas|acion de empresas)\w+|manej\w+|manag\w+|oversaw|oversee\w*|llev\w+|encargad\w+|respons\w+|a cargo|own(ed|s|er)?|handl\w+|control\w*|r[au]n|coordin\w+|supervis\w+|lider\w*|led|jef[ea]s?|seguimiento|atend\w+|atien\w+)\b/ },
   { name: "capacitación", re: /\b(capacit(e|o|ar|amos|ando)|entren(e|o|ar|ando)|instru(i|yo|ir)|forme|train(ed|ing|s)?|coached|taught)\b/, source: /\b(capacit\w+|entren\w+|instru\w+|form(ar|e|o|acion|ador\w*)|ense[n]\w+|docen\w+|train\w*|coach\w*|taught|teach\w*|tutor\w*|induccion|onboarding)\b/ },
+  { name: "un efecto en otros", re: /\b(enabl\w+|empower\w+|allow(?:ed|ing|s)|ensur\w+|permiti(?:o|endo)?|facilit(?:e|o|ando)|garanti(?:ce|zo|zando)|asegur(?:e|o|ando)|contribu\w+)\b/, source: /\b(enabl\w+|empower\w+|allow\w*|ensur\w+|permit\w+|facilit\w+|garantiz\w+|asegur\w+|contribu\w+|para que|so that)\b/ },
   { name: "senior", re: /\b(senior|sr\.?)\b/, source: /\b(senior|sr\.?)\b/ },
   { name: "experto o avanzado", re: /\b(expert[oa]?s?|especialista|specialist|avanzad[oa]s?|advanced|dominio|mastery|proficien\w+)\b/, source: /\b(expert[oa]?s?|especialista|specialist|especializa\w+|avanzad[oa]s?|advanced)\b/ },
   { name: "certificado", re: /\b(certificad[oa]s?|certified|licenciad[oa])\b/, source: /\b(certific\w+|certified|licenciad[oa]|licencia|istqb|curso|diplomado)\b/ },
   { name: "dominio de idioma", re: /\b(bilingue|bilingual|fluid[oa]|fluent|nativ[oa]|native)\b/, source: /\b(bilingue|bilingual|fluid[oa]|fluent|nativ[oa]|native|c1|c2)\b/ }
 ];
 
-const RESULT = /\b(aument\w+|increment\w+|increas\w+|grew|crec\w+|reduj\w+|reduc\w+|cut(ting)?|disminu\w+|decreas\w+|ahorr\w+|sav(ed|ing)|mejor(e|o|ando|ar|amos)|improv\w+|optimi[zc]\w+|aceler\w+|boost\w+|duplic\w+|doubl\w+|maximi[zc]\w+)\b/;
+const RESULT = /\b(aument\w+|increment\w+|increas\w+|grew|crec\w+|reduj\w+|reduc\w+|cut(ting)?|disminu\w+|decreas\w+|ahorr\w+|sav(ed|ing)|mejor(e|o|ando|ar|amos)|improv\w+|optimi[zc]\w+|aceler\w+|boost\w+|logr(?:e|o|ando|ar|amos)|achiev\w+|duplic\w+|doubl\w+|maximi[zc]\w+)\b/;
 /** Quien escribió «bajé», «subí» o «logré» sí dijo que lo hizo. */
 const DID = /\b(baje|subi|eleve|logre|logramos|pase de|lleve de|bajando|subiendo|lowered|raised|brought)\b/;
 /** Una cifra que se mueve de un valor a otro: «del 88% al 96%», «from 3 days to 5 hours», «en 5 días; antes tomaba 12». */
@@ -148,7 +149,8 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
     const span = new RegExp(`\\b(?:entre|between) (?:el )?${one.replace(/\./g, "\\.")}`).test(t) && !/\b(?:entre|between)\b/.test(m[0]);
     if (span || (HELD.test(t) && !HELD.test(e) && !/\b(?:entre|between)\b/.test(m[0]))) add("fact", "direction", `El CV cuenta un cambio de ${one} a ${two}, no algo que se mantuvo. Dilo como cambio.`);
     const own = /\b(?:reduje|reduciendo|redujo|subi|baje|aumente|mejore|eleve|logre|logrando|incremente|optimice|reduced|reducing|cutting|cut|raised|increased|improved|lowered|achieved)\b/.exec(t);
-    if (own && !RESULT.test(e) && !DID.test(e)) add("fact", "agency", `El CV da las dos cifras sin decir que la persona lo logró. Di el dato sin «${own[0]}».`);
+    const free = e.replace(/\bse [a-z]+(?:eron|o)\b/g, "");
+    if (own && !issues.some((i) => i.code === "agency") && !RESULT.test(free) && !DID.test(free)) add("fact", "agency", `El CV da las dos cifras sin decir que la persona lo logró. Di el dato sin «${own[0]}».`);
   }
   const claimed = /\b(?:increased|improved|raised|boosted|reduced|cut|grew|lifted|increasing|improving|raising|reducing|subi|baje|aumente|incremente|mejore|reduje|eleve|logre|elevando|subiendo|aumentando|mejorando|incrementando|reduciendo|logrando)\b/.exec(t);
   if (drift && claimed && !RESULT.test(e.replace(drift[0], "")) && !e.includes(claimed[0])) add("fact", "agency", `El CV dice que la cifra «${drift[0]}…», no que la persona lo logró. Dilo igual: «${drift[0]}…».`);
@@ -185,6 +187,13 @@ export function movedNumbers(text: string, evidence: string): string[] {
     const nouns = following(all, i, 4).filter((w) => !WHEN.test(w)).slice(0, 2);
     const places = said.flatMap((w, j) => (value(w) === n ? [following(said, j, 6).filter((x) => !WHEN.test(x))] : []));
     const same = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a)));
+    // «5 client project REST APIs» cuando eran «5 client projects»: en inglés lo contado es la última palabra del grupo.
+    const run = (list: string[], from: number) => { const next = list.slice(from + 1, from + 7); const end = next.findIndex((w) => /^(?:in|of|for|to|by|on|at|and|with|from|per|using|across|a|the)$/.test(w)); return (end < 0 ? next : next.slice(0, end)).map((w) => w.replace(/[^a-z0-9]/g, "").slice(0, 5)).filter(Boolean); };
+    if (detectLanguage(text, 1) === "en" || detectLanguage(evidence, 1) === "en") {
+      const mine = run(all, i);
+      const heads = said.flatMap((w, j) => (value(w) === n ? run(said, j).slice(-1) : []));
+      if (heads.length && heads.every((h) => mine.slice(0, -1).includes(h) && mine[mine.length - 1] !== h)) return void out.push(`${token} ${all[i + 1] ?? ""}`.trim());
+    }
     if (nouns.length && places.length && places.every((p) => p.length > 0 && !p.some((x) => nouns.some((noun) => same(x, noun))))) out.push(`${token} ${all[i + 1] ?? ""}`.trim());
   });
   return out;

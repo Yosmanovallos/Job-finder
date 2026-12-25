@@ -98,7 +98,7 @@ export function plainer(text: string): string {
 export function toPast(text: string): string {
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   const verb = bare(first);
-  if (!/o$/.test(verb) || /^(cero|como|bajo|cuando)$/.test(verb) || (/^(apoyo|manejo|control|registro|trabajo|cargo|aseo|recaudo|reparto|diseno)$/.test(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|cada|a|en|con)\s|\d)/u.test(text)) || /(miento|cio|rio)$/.test(verb)) return text;
+  if (!/o$/.test(verb) || /^\p{L}+\s*[,;:]/u.test(text) || /^(bano|cero|como|bajo|cuando)$/.test(verb) || (/^(apoyo|manejo|control|registro|trabajo|cargo|aseo|recaudo|reparto|diseno)$/.test(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|cada|a|en|con)\s|\d)/u.test(text)) || /(miento|cio|rio)$/.test(verb)) return text;
   const known = Object.keys(NOW).find((v) => bare(NOW[v]) === verb) ?? ({ vendo: "vender", recibo: "recibir", escribo: "escribir", barro: "barrer", reparto: "repartir", imparto: "impartir", cumplo: "cumplir", leo: "leer", respondo: "responder", surto: "surtir", asisto: "asistir", emito: "emitir" } as Record<string, string>)[verb];
   const past = conjugate(known ?? `${first.toLowerCase().slice(0, -1)}ar`, false);
   return past ? upper(past) + text.slice(first.length) : text;

@@ -111,6 +111,12 @@ export function movedFrequency(text: string, evidence: string): string | null {
   return null;
 }
 
+/** La frecuencia que traía la línea y el texto dejó caer: «programación diaria de 22 vehículos» no es «programé 22 vehículos». */
+export function lostFrequencies(text: string, line: string): string[] {
+  const [t, e] = [norm(text), norm(line)];
+  return FREQUENCY.filter(([, re]) => re.test(e) && !re.test(t)).map(([, re]) => re.exec(e)![0]);
+}
+
 export interface Claim {
   id: string;
   text: string;
@@ -128,7 +134,7 @@ export function checkClaim(claim: Claim, lines: string, terms: string[], whole: 
   if (!claim.src.length) facts.push({ id: claim.id, kind: "fact", code: "no_source", message: "No cita ninguna línea." });
   for (const moved of movedNumbers(claim.text, lines)) facts.push({ id: claim.id, kind: "fact", code: "moved_number", message: `«${moved}»: el CV pone esa cifra con otra palabra. Usa la misma.` });
   // «Coordiné 34 personas, implementando el WMS»: con dos líneas, el gerundio inventa que una cosa fue parte de la otra.
-  const tied = new Set(claim.src).size > 1 ? /\s(while|mientras)\s/i.exec(claim.text)?.[1] ?? /,\s+(\p{L}{3,}(?:ando|iendo|yendo|ing))\b/u.exec(claim.text)?.[1] : undefined;
+  const tied = new Set(claim.src).size > 1 ? /\s(while|mientras|para (?:el|la|los|las)|mediante|through)\s/i.exec(claim.text)?.[1] ?? /,\s+(\p{L}{3,}(?:ando|iendo|yendo|ing))\b/u.exec(claim.text)?.[1] : undefined;
   if (tied && !norm(lines).includes(norm(tied))) facts.push({ id: claim.id, kind: "fact", code: "joined", message: `«${tied}» une dos hechos que el CV cuenta aparte. Júntalos con «y» o deja uno.` });
   for (const f of newFrequencies(claim.text, lines)) facts.push({ id: claim.id, kind: "fact", code: "frequency", message: `La línea no dice que sea por ${f}. Quítalo.` });
   const shifted = movedFrequency(claim.text, lines);
