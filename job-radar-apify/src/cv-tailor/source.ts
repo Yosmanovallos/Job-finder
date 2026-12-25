@@ -37,6 +37,21 @@ const SENSITIVE: { label: string; re: RegExp }[] = [
   { label: "salud", re: /^\s*(?:eps|tipo de sangre|grupo sangu[íi]neo|rh)\s*:.*$/giu },
   { label: "religión o política", re: /^\s*(?:religi[óo]n|partido pol[íi]tico|sindicato)\s*:.*$/giu },
   { label: "libreta militar", re: /\blibreta militar\s*(?:no\.?|n[°º]|#|:)?\s*[\d-]+/giu },
+  // Formas que aparecieron en el banco grande: migrantes, menores con T.I., CV en inglés, siglas de vías.
+  { label: "documento", re: /^\s*(?:(?:no\.?|n[°º]|n[úu]mero)\s*(?:de\s+)?)?(?:c[ée]dula de extranjer[íi]a|tarjeta de identidad|permiso (?:especial de permanencia|por protecci[óo]n temporal)|(?:documento de )?identificaci[óo]n|nuip|nit|rut|ppt|pep|c\.?\s?e\.?|t\.?\s?i\.?|id(?: number| no\.?)?|passport(?: number| no\.?)?|pasaporte)\s*[:#.]?\s*(?:no\.?|n[°º]|c\.?\s?c\.?)?\s*(?!(?:19|20)\d{2}\b)[a-z]{0,3}-?\d[\d.\s-]{4,}(?:\s*de\s+\p{L}+)?/giu },
+  { label: "documento", re: /(?<![\p{L}\d])[ve]-?\s?\d{1,2}\.\d{3}\.\d{3}(?!\d)/giu },
+  { label: "fecha de nacimiento o edad", re: /^\s*(?:nacimiento|date of birth|birth ?date|d\.?o\.?b\.?|born(?=.{0,14}\d))\b\s*:?.*$/giu },
+  { label: "fecha de nacimiento o edad", re: /^\s*(?:age\s*:?\s*\d{2}|\d{2}\s*(?:a[ñn]os|years old))\s*$/giu },
+  { label: "estado civil", re: /^\s*marital status\s*:.*$|^\s*(?:solter[oa]|casad[oa]|divorciad[oa]|viud[oa])\b.{0,30}$/giu },
+  { label: "hijos", re: /^\s*(?:(?:n[úu]mero de )?hijos\s*:?.*|(?:madre|padre) de \d+ hij[oa]s?.*|children\s*:.*)$/giu },
+  { label: "sexo o nacionalidad", re: /^\s*(?:sexo|g[ée]nero|gender|sex|nacionalidad|nationality)\s*:.*$/giu },
+  { label: "salud", re: /^\s*(?:tipo de sangre|grupo sangu[íi]neo|rh)\b.*$/giu },
+  { label: "salario", re: /^\s*(?:salario (?:aspirado|deseado|esperado)|aspiraci[óo]n salarial|expected salary|salary expectation)\b.*$/giu },
+  { label: "referencias", re: /^\s*(?:[Rr]eferencias?|REFERENCIAS?|[Rr]eferences?)(?:\s+(?:personal|laboral|familiar|profesional)(?:es)?)?\s*:\s*\p{Lu}.*$/gu },
+  { label: "dirección", re: /^\s*(?:dir\.|address\s*:|barrio\s(?=.{0,40}$)|(?:mz|manzana)\.?\s*\d).*$/giu },
+  { label: "dirección", re: /\b(?:cll|kra|kr|cr|tv|dg|calle|carrera|transv)\.?\s*\d+\s*[a-z]?\s*(?:#|no\.?|n[°º])\s*\d+[\s\d-]*/giu },
+  { label: "teléfono", re: /^\s*(?!(?:19|20)\d{2}\b)(?:tel(?:[ée]fono)?\.?(?: fijo)?\s*:?\s*)?(?:\+?\d{1,3}\s?)?(?:\(?60\d\)?|4\d{2})?\s?\d{3}[\s-]?\d{2}[\s-]?\d{2}\s*$/giu },
+  { label: "correo", re: /\S+\s+arroba\s+\S+(?:\s+punto\s+\S+)?|(?<!\S)[\w.]+@[\w]+(?!\S)/giu },
   { label: "dirección", re: /\b(?:direcci[óo]n|domicilio)\s*:.*$/giu },
   { label: "dirección", re: /\b(?:calle|carrera|cra\.?|cl\.?|avenida|av\.?|diagonal|transversal)\s*\d+\s*[a-z]?\s*(?:#|no\.?|n[°º])\s*\d+[\s\d-]*/giu }
 ];
@@ -61,6 +76,9 @@ function splitLong(line: string): string[] {
   const pieces = line.slice(label.length).split(/[,;]\s+(?![^(]*\))/);
   // «REPARTO EN MEDELLIN, ENTREGA DE FACTURAS Y RECAUDO, …»: cada tarea se cita y se cuenta por separado. «Excel, Word, SAP» queda junto.
   if (line.length > 100 && pieces.length >= 4 && pieces.filter((p) => p.trim().split(/\s+/).length >= 3).length >= pieces.length * 0.6 && line.length / pieces.length < 60) return pieces.map((s) => s.trim()).filter(Boolean);
+  // «Leo planos. Enchape de baños en porcelanato. Le enseñé a 3 ayudantes.»: tres tareas en una línea corta. Juntas, una se podía perder sin aviso.
+  const said = line.split(/(?<=\p{Ll}{3}[.;])\s+(?=\p{Lu}\p{Ll}*\s)/u);
+  if (said.length > 1 && said.every((s) => s.trim().split(/\s+/).length >= 3)) return said.flatMap((s) => splitLong(s.trim().replace(/\.$/, "")));
   if (line.length <= 170) return [line];
   return line.split(/(?<=[.;])\s+(?=\p{Lu}|(?:tambi[eé]n|adem[aá]s|luego|despu[eé]s|also|then)\b)/u).flatMap((s) => {
     // «Ayudé a mi tía en su restaurante de 2022 a 2024: tomaba los pedidos, llevaba los platos, cobraba…»: el trabajo y cada tarea, aparte.
