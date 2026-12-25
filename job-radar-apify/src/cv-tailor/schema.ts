@@ -32,7 +32,7 @@ export const requirementsSchema = z.object({
   title: text(120),
   company: text(120),
   requirements: list(
-    z.object({ term: text(90), kind: z.enum(KINDS).catch("conocimiento"), must: yes, years: z.coerce.number().min(0).max(40).catch(0) }).refine((r) => r.term.length > 1),
+    z.object({ term: text(90), ask: text(110), kind: z.enum(KINDS).catch("conocimiento"), must: yes, years: z.coerce.number().min(0).max(40).catch(0) }).refine((r) => r.term.length > 1),
     18
   )
 });
@@ -66,6 +66,12 @@ export const matchSchema = z.object({
   trade: z.enum(["mismo", "cercano", "otro"]).catch("cercano"),
   matches: list(z.object({ id: text(6), status: z.enum(["si", "cerca", "no"]).catch("no"), src, quote: text(240) }), 20)
 });
+
+/** Lo que se le cuenta a la persona de cada punto de la vacante. */
+export const reportSchema = z.object({ points: list(z.object({ id: text(6), state: z.enum(["cumple", "parte", "falta", "pregunta"]).catch("pregunta"), quote: text(260), note: text(140) }), 20) });
+/** Qué mira primero un reclutador: solo números de línea y de requisito. */
+export const focusSchema = z.object({ lines: src, cards: z.preprocess((v) => (Array.isArray(v) ? v : []), z.array(z.unknown())).transform((v) => v.map(String).filter((x) => /^r\d{1,2}$/.test(x)).slice(0, 10)) });
+export type Focus = z.output<typeof focusSchema>;
 export type Match = z.output<typeof matchSchema>;
 
 export const termCheckSchema = z.object({ results: list(z.object({ id: text(6), ok: z.preprocess((v) => (v === true ? "si" : v === false ? "no" : v), z.enum(["si", "cerca", "no"])).catch("no"), why: text(200) }), 24) });

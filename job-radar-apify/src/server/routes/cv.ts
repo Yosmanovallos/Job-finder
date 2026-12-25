@@ -85,7 +85,7 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
   if (method !== "GET") {
     const origin = req.headers.origin;
     const site = req.headers["sec-fetch-site"];
-    if ((origin && new URL(origin).host !== req.headers.host) || (site && site !== "same-origin")) return no(403, "Origen no permitido", "origin");
+    if ((origin && hostWithPort(origin) !== req.headers.host) || (site && site !== "same-origin")) return no(403, "Origen no permitido", "origin");
     // Lo que gasta tiempo o dinero tiene su propio límite por conexión.
     if (!checkRateLimit(clientIp, 40, 60_000, "cv-write")) {
       res.setHeader("Retry-After", "60");
@@ -354,6 +354,14 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
 const hostOf = (url: string) => {
   try {
     return new URL(url.trim()).hostname.toLowerCase();
+  } catch {
+    return "invalid";
+  }
+};
+/** «null» (una página aislada) no es nuestra página. */
+const hostWithPort = (origin: string) => {
+  try {
+    return new URL(origin).host;
   } catch {
     return "invalid";
   }

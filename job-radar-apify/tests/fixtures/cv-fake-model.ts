@@ -36,6 +36,9 @@ const REPLIES: Record<string, unknown> = {
       { id: "r5", status: "si", src: [19], quote: "un programa que no está en el CV" }
     ]
   },
+  // Sin informe ni orden propios: la tubería usa lo que comprobó el código.
+  cv_report: { points: [] },
+  cv_focus: { lines: [], cards: [] },
   cv_term_check: { results: [{ id: "r0", ok: "si" }, { id: "r1", ok: "si" }, { id: "r3", ok: "cerca" }] },
   cv_term_doubt: { results: [{ id: "r0", ok: "si" }, { id: "r1", ok: "si" }, { id: "r3", ok: "cerca" }] },
   cv_summary: { sentences: [{ text: "Alisté unos 80 pedidos diarios (picking) para despacho.", src: [6] }] },

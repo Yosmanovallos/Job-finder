@@ -5,9 +5,9 @@ import { alternatives, languageNeeds } from "../src/cv-tailor/gaps.js";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
-import { newestFirst, newInitials, oncePerLine, options, outranks, reasonOf, statedYears, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { newestFirst, newInitials, oncePerLine, choices, outranks, pointsOf, reasonOf, settleReport, shared, statedYears, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
-import { firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast } from "../src/cv-tailor/first-person.js";
+import { firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
 import { lostActions, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
@@ -279,14 +279,16 @@ test("dos hechos aparte no se vuelven uno con un gerundio", () => {
 test("la explicación del encaje sale de lo comprobado", () => {
   const t = (term: string, must = true) => ({ term, must, kind: "tarea" as const, src: [1], quote: "" });
   const text = reasonOf({ fit: "partial", covered: [t("picking")], near: [t("inventarios cíclicos")], missing: [t("WMS")] }, "Auxiliar de bodega");
-  assert.equal(text, "No vi pruebas de «WMS» y «inventarios cíclicos».");
+  // «No vi pruebas» solo de lo que falta del todo: lo parecido se explica aparte, con lo que sí tiene.
+  assert.equal(text, "No vi pruebas de «WMS».");
+  assert.equal(reasonOf({ fit: "partial", covered: [], near: [t("Excel avanzado")], missing: [] }, "Asistente"), "Te falta nivel en «Excel avanzado».");
   assert.match(reasonOf({ fit: "no", covered: [], near: [], missing: [t("React")] }, "Contadora"), /^Vienes de «Contadora» y esta vacante pide «React»\.$/);
 });
 
 test("dos opciones: basta con una, y solo se escribe la que tiene", () => {
-  assert.deepEqual(options("Técnico o tecnólogo en cocina"), ["Técnico en cocina", "tecnólogo en cocina"]);
-  assert.deepEqual(options("Agile/Scrum"), ["Agile", "Scrum"]);
-  assert.deepEqual(options("cargue y descargue"), []);
+  assert.deepEqual(choices("Técnico o tecnólogo en cocina"), ["Técnico en cocina", "tecnólogo en cocina"]);
+  assert.deepEqual(choices("Agile/Scrum"), ["Agile", "Scrum"]);
+  assert.deepEqual(choices("cargue y descargue"), []);
 });
 
 test("cómo hablan los CV: «tomaba», «cargué y descargué», «tiempo de respuesta»", () => {
@@ -319,8 +321,8 @@ test("small readings a person would notice", () => {
   assert.equal(unsaid("Trabajé como cajera en Farmacia Sol.", "Conductor con 8 años de experiencia"), "Trabajé como cajera en Farmacia Sol.");
   assert.equal(pastYear("Reduzco el tiempo de respuesta de 900 ms a 210 ms", 2026), "Reduje el tiempo de respuesta de 900 ms a 210 ms");
   assert.equal(pastYear("Bajo 4 pisos a pie", 2026), "Bajo 4 pisos a pie");
-  assert.deepEqual(options("ingeniero civil o arquitecto"), ["ingeniero civil", "arquitecto"]);
-  assert.deepEqual(options("contaduría pública o carreras afines"), ["contaduría pública"]);
+  assert.deepEqual(choices("ingeniero civil o arquitecto"), ["ingeniero civil", "arquitecto"]);
+  assert.deepEqual(choices("contaduría pública o carreras afines"), ["contaduría pública"]);
   assert.ok(claimIssues("s", "Managed purchase orders", "Practicante administrativo. Hice las órdenes de compra", "Practicante administrativo. Hice las órdenes de compra").some((i) => i.code === "level"));
 });
 
@@ -484,4 +486,48 @@ test("the opening line is the person's own, and helping a relative is not a job 
   assert.equal(own("Profesional proactivo con 5 años de experiencia en ventas y mercadeo"), undefined);
   assert.equal(own("Tengo 21 años de edad y soy bachiller"), undefined);
   assert.ok(CASUAL.test("ayude a mi tia en su restaurante los fines de semana"));
+});
+
+test("lecturas de la tanda 20: cifras con su dueño, cosas hechas y tiempos", () => {
+  const facts = (text: string, line: string) => claimIssues("b0", text, line, line).filter((i) => i.kind === "fact").map((i) => i.code);
+  assert.ok(facts("Developed 5 client projects using Python and FastAPI", "Built REST APIs in Python (FastAPI) for 5 client projects.").includes("object"));
+  assert.deepEqual(facts("Built REST APIs in Python (FastAPI) for 5 client projects", "Built REST APIs in Python (FastAPI) for 5 client projects."), []);
+  assert.ok(facts("Coordiné recibo y despacho de 34 personas en 3 turnos", "Coordino 34 personas en 3 turnos (recepción y despacho).").includes("object"));
+  assert.deepEqual(facts("Coordino un equipo de 34 personas en 3 turnos", "Coordino 34 personas en 3 turnos."), []);
+  assert.ok(facts("Entregué a tiempo del 88% al 96% en dos años", "Entregas a tiempo del 88% al 96% en dos años.").includes("result"));
+  assert.ok(facts("Tracked defects in Jira within Scrum teams", "Reporto y sigo defectos en Jira con el equipo de desarrollo (Scrum).").includes("number"));
+  // Una cosa hecha y contada sin verbo se puede presentar como hecha; una tarea sin verbo, no como «implementada».
+  assert.equal(strangeVerb("Wrote Python scripts to classify support emails", "Python scripts to classify support emails"), null);
+  assert.equal(strangeVerb("Implemento mensajería entre servicios con Kafka", "Mensajería entre servicios con Kafka."), "Implemento");
+  assert.equal(strangeVerb("Built the reporting tool", "Maintained the reporting tool"), "Built");
+  assert.equal(plainer("Cumplí el 104% del presupuesto promedio en 2024"), "Cumplí en promedio el 104% del presupuesto en 2024");
+  assert.equal(toNow("Controlé la programación y sostuve comités semanales"), "Controlo la programación y sostengo comités semanales");
+});
+
+test("el informe para la persona: cada punto de la vacante, con su prueba y sin regalar niveles", () => {
+  const needs = { title: "Procurement Analyst", company: "", requirements: [
+    { term: "Excel", ask: "advanced Excel", kind: "herramienta" as const, must: true, years: 0 }, { term: "AWS", ask: "AWS or GCP", kind: "herramienta" as const, must: true, years: 0 },
+    { term: "GCP", ask: "AWS or GCP", kind: "herramienta" as const, must: true, years: 0 }, { term: "English", ask: "English B2 or higher", kind: "idioma" as const, must: true, years: 0 },
+    { term: "procurement", ask: "2 years in procurement", kind: "anos" as const, must: true, years: 2 }, { term: "SAP", ask: "SAP", kind: "herramienta" as const, must: true, years: 0 }, { term: "orden", ask: "orden", kind: "personal" as const, must: true, years: 0 }
+  ] };
+  const points = pointsOf(needs);
+  assert.deepEqual(points.map((p) => p.ask), ["advanced Excel", "AWS or GCP", "English B2 or higher", "2 years in procurement", "SAP"]);
+  const source = readCv("Ana Prueba\nPracticante, Clínica Norte, enero a julio de 2024\nHice órdenes de compra\nExcel intermedio, AWS\nInglés B1");
+  const job = { kind: "job" as const, role: "Practicante", company: "Clínica Norte", city: "", start: "2024-01", end: "2024-07", head: [1], body: [2] };
+  const structure = { title: { text: "", src: [] }, jobs: [job], education: [], credentials: [], skills: [], tools: [], languages: [], about: [] };
+  const said = [
+    { id: "p0", state: "parte", quote: "Excel intermedio", note: "Tienes intermedio; piden avanzado" }, { id: "p1", state: "cumple", quote: "AWS", note: "" }, { id: "p2", state: "cumple", quote: "Inglés B1", note: "" },
+    { id: "p3", state: "cumple", quote: "Hice órdenes de compra", note: "" }, { id: "p4", state: "cumple", quote: "SAP R3 avanzado", note: "" }
+  ];
+  const r = settleReport(points, said, { covered: [], near: [], missing: [], confirm: [] }, "advanced Excel, AWS or GCP, English B2 or higher, 2 years in procurement, SAP", source, structure, new Date("2026-12-25"));
+  assert.deepEqual(r.covered.map((c) => c.term), ["AWS or GCP"]);
+  assert.deepEqual(r.near.map((c) => c.term), ["advanced Excel", "English B2 or higher", "2 years in procurement"]);
+  assert.deepEqual(r.missing.map((c) => c.term), ["SAP"]);
+});
+
+test("lo que la línea y la vacante escriben igual se conserva", () => {
+  assert.deepEqual(shared("Hago el control de cuentas por cobrar de 60 clientes", "Analista de Cuentas por Cobrar"), ["cuentas por cobrar"]);
+  assert.deepEqual(shared("Lavé platos", "Analista de datos"), []);
+  assert.equal(verbFor("Mensajería entre servicios con Kafka", true), "Trabajo en mensajería entre servicios con Kafka");
+  assert.equal(verbFor("Diseño y mantengo 9 microservicios", true), "Diseño y mantengo 9 microservicios");
 });

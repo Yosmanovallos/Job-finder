@@ -59,6 +59,9 @@ export function lostActions(text: string, line: string): string[] {
 }
 
 const NOT_VERB = /^(?:el|la|los|las|un|una|unos|unas|en|entre|de|del|con|por|para|mi|mis|su|sus|casi|cada|le|les|me|se|the|a|an|my|in|on|at|for|with|some|about)$/;
+/** «Python scripts to classify…», «Notes search tool: …»: una cosa hecha, contada sin verbo. Decir que la hizo no agrega nada. */
+const MADE = /^[^a-z0-9]*(?:(?!(?:to|for|que|para|the|an?|our|el|la|los|las|mi) |[a-z]+(?:ed|ing) )[a-z0-9+#.]+ ){0,3}(?:scripts?|tool|app|bot|website|dashboards?|macros?|herramienta|aplicacion|buscador|pagina web|tableros?)\b(?! (?:de trabajo|support))/;
+const MAKE = /^(?:built|build|developed|develop|created|create|wrote|write|cre[eo]|desarroll[eo]|constru\w+|program[eo]|escrib\w+|hice)$/;
 
 /** El verbo que el CV no respalda, o null. Con otro idioma decide el verificador: aquí no se adivina. */
 export function strangeVerb(text: string, lines: string): string | null {
@@ -72,6 +75,7 @@ export function strangeVerb(text: string, lines: string): string | null {
     const verb = norm(raw);
     // «El recaudo subió…», «My score went…»: no empieza con un verbo, así que aquí no hay acción que comparar.
     if (raw === first && NOT_VERB.test(verb)) continue;
+    if (raw === first && MAKE.test(verb) && lines.split("\n").some((l) => MADE.test(norm(l)))) continue;
     if (!verb || PLAIN.test(verb) || source.some((w) => same(verb, w))) continue;
     return raw;
   }

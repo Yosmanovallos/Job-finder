@@ -99,7 +99,7 @@ export function toNow(text: string): string {
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   const lead = one(first);
   if (!lead) return text;
-  return upper(lead + text.slice(first.length).replace(/( y | e )(\p{L}+[éí])(?!\p{L})/gu, (all, by: string, w: string) => (one(w) ? `${by}${one(w)}` : all)));
+  return upper(lead + text.slice(first.length).replace(/( y | e )(\p{L}+[éí]|hice|sostuve|mantuve|tuve|puse|reduje)(?!\p{L})/gu, (all, by: string, w: string) => (one(w) ? `${by}${one(w)}` : all)));
 }
 
 /** Verbos de formulario por el que usaría la persona: «Realicé la limpieza» → «Hice la limpieza». */
@@ -107,8 +107,17 @@ export function plainer(text: string): string {
   return text
     .replace(/( y | e )(\p{L}{3,}(?:aba|ía))(?= )/gu, (all, by: string, w: string) => (usedTo(w) ? `${by}${conjugate(usedTo(w)!, false)}` : all))
     .replace(/^(?:Realicé|Efectué|Llevé a cabo)(?= )/u, "Hice").replace(/^(?:Realizo|Efectúo|Llevo a cabo)(?= )/u, "Hago")
+    .replace(/^((?:Atiendo|Atendí) .{3,60}) y respuesta a (?=\p{L}|\d)/u, "$1 y respondí ")
+    .replace(/^(Cumpl[íi]\p{L}*)(?: con)? el ([\d.,]+ ?%) del presupuesto promedio/u, "$1 en promedio el $2 del presupuesto")
     .replace(/ y realicé(?= )/gu, " e hice").replace(/ y realizo(?= )/gu, " y hago")
     .replace(/ (?:correspondientes?|respectiv[oa]s?)(?=[.,;]|$)/gu, "").replace(/ que present(?:an|aban) /gu, " con ");
+}
+
+/** «Mensajería entre servicios con Kafka»: una tarea sin verbo entre frases que sí lo llevan. */
+export function verbFor(text: string, current: boolean): string {
+  const first = bare(/^\p{L}+/u.exec(text)?.[0] ?? "");
+  if (!/(?:cion|sion|eria|aje|miento|despliegue|soporte|empaque|ensamble)$/.test(first) || /^\p{L}+(?:é|í|o)(?!\p{L})/u.test(text) || /\b(?:del|de) [\d.,]+ ?%/.test(text)) return text;
+  return `${current ? "Trabajo" : "Trabajé"} en ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 }
 
 /** Verbos que en primera persona no se confunden con un sustantivo. Lo que no está aquí («baño», «desayuno», «empaque») no se conjuga si le sigue un nombre. */

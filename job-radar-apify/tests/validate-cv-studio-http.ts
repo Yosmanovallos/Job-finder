@@ -135,6 +135,7 @@ async function main() {
   assert.equal((await ana.start({ consent: "vieja" })).body.code, "consent");
   assert.equal((await ana.start({ cv: "corto" })).body.code, "cv_short");
   assert.equal((await ana.call("POST", "/runs", { cv: D01.cv, job: D01.job, consent: "2026-12" }, { Origin: "https://otra.example" })).status, 403);
+  assert.equal((await ana.call("POST", "/runs", { cv: D01.cv, job: D01.job, consent: "2026-12" }, { Origin: "null" })).status, 403);
   assert.equal(await count("SELECT COUNT(*) n FROM cvt_runs"), 0);
   ok("sin permiso, sin CV o desde otra página no empieza nada");
 
@@ -270,6 +271,7 @@ async function main() {
   await pool.query(`UPDATE cvt_runs SET expires_at = NOW() - INTERVAL '1 minute'`);
   const { purgeExpired } = await import("../src/cv-studio/service/store.js");
   await purgeExpired();
+  assert.equal((await ana.call("POST", "/runs", { cv: D01.cv, job: D01.job, consent: "2026-12" }, { Origin: "null" })).status, 403);
   assert.equal(await count("SELECT COUNT(*) n FROM cvt_runs"), 0);
   assert.ok((await count("SELECT usd_micro n FROM cvt_spend_daily")) > 0, "el costo queda, sin datos de nadie");
   ok("se borra lo pedido y lo vencido; solo queda el costo del día");

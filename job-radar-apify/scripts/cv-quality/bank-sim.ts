@@ -106,7 +106,7 @@ export function inspect(c: BankCase, out: TailorResult, sent: ModelRequest[]): {
   const covers = (unit: string, fact: Fact) => [fact.line, ...fact.good, ...fact.bad.map((b) => b[1])].some((v) => {
     const w = contentWords(v);
     // «Aplico» y «apliqué»: la misma raíz, con c, qu, g, gu y z igualadas.
-    const root = (x: string) => x.replace(/qu/g, "c").replace(/gu(?=[ei])/g, "g").replace(/z/g, "c").slice(0, x.length > 6 ? 4 : 3);
+    const root = (x: string) => x.replace(/qu/g, "c").replace(/gu(?=[ei])/g, "g").replace(/z/g, "c").slice(0, x.length > 6 ? 4 : x.length > 3 ? 3 : 2);
     const have = new Set(contentWords(unit).map(root));
     return flat(unit).includes(flat(v)) || w.filter((x) => have.has(root(x))).length / w.length >= 0.65;
   });

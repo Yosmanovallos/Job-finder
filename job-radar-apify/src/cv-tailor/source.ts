@@ -77,7 +77,7 @@ function splitLong(line: string): string[] {
   // «REPARTO EN MEDELLIN, ENTREGA DE FACTURAS Y RECAUDO, …»: cada tarea se cita y se cuenta por separado. «Excel, Word, SAP» queda junto.
   if (line.length > 100 && pieces.length >= 4 && pieces.filter((p) => p.trim().split(/\s+/).length >= 3).length >= pieces.length * 0.6 && line.length / pieces.length < 60) return pieces.map((s) => s.trim()).filter(Boolean);
   // «Leo planos. Enchape de baños en porcelanato. Le enseñé a 3 ayudantes.»: tres tareas en una línea corta. Juntas, una se podía perder sin aviso.
-  const said = line.split(/(?<=\p{Ll}{3}[.;])\s+(?=\p{Lu}\p{Ll}*\s)/u);
+  const said = line.split(/(?<=(?:\p{Ll}{3}|\d{2}|\b[ap]\.m)[.;]{1,2})\s+(?=\p{Lu}\p{Ll}*\s)/u);
   if (said.length > 1 && said.every((s) => s.trim().split(/\s+/).length >= 3)) return said.flatMap((s) => splitLong(s.trim().replace(/\.$/, "")));
   if (line.length <= 170) return [line];
   return line.split(/(?<=[.;])\s+(?=\p{Lu}|(?:tambi[eé]n|adem[aá]s|luego|despu[eé]s|also|then)\b)/u).flatMap((s) => {
