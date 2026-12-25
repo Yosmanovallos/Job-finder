@@ -50,7 +50,7 @@ export const BODEGA_BULLETS = [
   { text: "Saqué unos 80 pedidos diarios con la lista (picking) y los dejé listos para el despacho", src: [17] },
   { text: "Conté la mercancía cada mes para el inventario", src: [18] },
   { text: "Manejé la pistola lectora y el programa SIIGO para dar entradas", src: [19] },
-  { text: "Apoyé el cargue y descargue de camiones", src: [15] }
+  { text: "Hice el cargue y descargue de camiones", src: [15] }
 ];
 
 function bullets(user: string): unknown {
