@@ -95,11 +95,19 @@ export function plainer(text: string): string {
     .replace(/ (?:correspondientes?|respectiv[oa]s?)(?=[.,;]|$)/gu, "").replace(/ que present(?:an|aban) /gu, " con ");
 }
 
+/** Verbos que en primera persona no se confunden con un sustantivo. Lo que no está aquí («baño», «desayuno», «empaque») no se conjuga si le sigue un nombre. */
+const VERBS = new Set("alistar preparar organizar revisar verificar elaborar digitar archivar instalar reparar limpiar cocinar programar publicar aplicar entrevistar negociar coordinar supervisar capacitar atender vender recibir emitir visitar conciliar causar liquidar manejar administrar desarrollar implementar ejecutar gestionar realizar documentar escalar resolver reportar redactar escribir crear editar facturar cobrar recaudar surtir repartir entregar conducir operar cortar soldar pintar coser diseñar planear planificar tomar llevar usar utilizar mantener hacer dictar enseñar acompañar apoyar registrar controlar analizar presentar filtrar seleccionar reclutar contactar llamar responder contestar cotizar comprar despachar descargar cargar automatizar probar integrar configurar desplegar migrar optimizar construir reducir producir medir pesar empacar clasificar inspeccionar lavar desinfectar tramitar radicar auditar evaluar orientar asesorar abrir cerrar cuadrar contar ayudar colaborar participar".split(" ").map(bare));
+export const isVerb = (word: string) => {
+  const w = bare(word);
+  const known = Object.keys(NOW).find((v) => bare(NOW[v]) === w);
+  return Boolean(known) || [`${w.slice(0, -1)}ar`, `${w.slice(0, -1)}er`, `${w.slice(0, -1)}ir`].some((v) => VERBS.has(v));
+};
+
 /** «Ejecuto entrevistas» en un trabajo que ya terminó → «Ejecuté entrevistas». */
 export function toPast(text: string): string {
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   const verb = bare(first);
-  if (!/o$/.test(verb) || /^\p{L}+\s*[,;:]/u.test(text) || /^(bano|desayuno|almuerzo|cero|como|bajo|cuando)$/.test(verb) || (/^(apoyo|manejo|control|registro|trabajo|cargo|aseo|recaudo|reparto|diseno)$/.test(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|cada|a|en|con)\s|\d)/u.test(text)) || /(miento|cio|rio)$/.test(verb)) return text;
+  if (!/o$/.test(verb) || /^\p{L}+\s*[,;:]/u.test(text) || /^(bano|desayuno|almuerzo|cero|como|bajo|cuando)$/.test(verb) || (/^(apoyo|manejo|control|registro|trabajo|cargo|aseo|recaudo|reparto|diseno)$/.test(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|cada|a|en|con)\s|\d)/u.test(text)) || /(miento|cio|rio)$/.test(verb) || (!isVerb(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|unos|unas|cada|a|al|con|que|mi|sus?)\s|\d)/u.test(text))) return text;
   const known = Object.keys(NOW).find((v) => bare(NOW[v]) === verb) ?? ({ vendo: "vender", recibo: "recibir", escribo: "escribir", barro: "barrer", reparto: "repartir", imparto: "impartir", cumplo: "cumplir", leo: "leer", respondo: "responder", surto: "surtir", asisto: "asistir", emito: "emitir" } as Record<string, string>)[verb];
   const past = conjugate(known ?? `${first.toLowerCase().slice(0, -1)}ar`, false);
   return past ? upper(past) + text.slice(first.length) : text;
@@ -126,6 +134,9 @@ export function firstPerson(text: string, current: boolean): string {
     });
     return upper(told);
   }
+  // «Cumplimiento de presupuesto promedio de 104%»: el 104% es el cumplimiento, no el presupuesto.
+  const met = /^cumplimiento (?:promedio )?(?:de|del) (?:el |la )?(presupuesto|metas?|cuota)( de ventas)?( promedio)? (?:de|del|en|al) (?:un )?([\d.,]+ ?%)/iu.exec(text);
+  if (met) return `${current && !DONE_YEAR.test(bare(text)) ? "Cumplo" : "Cumplí"}${/promedio/i.test(met[0]) ? " en promedio" : ""} el ${met[4]} de${/^metas$/i.test(met[1]) ? " las" : /^presupuesto$/i.test(met[1]) ? "l" : " la"} ${met[1].toLowerCase()}${met[2] ?? ""}${text.slice(met[0].length)}`;
   if (/^(desayuno|almuerzo|cena|refrigerio)s?$/.test(bare(first))) return `${current ? "Preparo" : "Preparé"} ${text[0].toLowerCase()}${text.slice(1)}`;
   const lead = conjugate(first, current) ?? (THIRD_ES[bare(first)] ? conjugate(THIRD_ES[bare(first)], current) : null);
   if (lead) {

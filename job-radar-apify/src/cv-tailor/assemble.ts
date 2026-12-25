@@ -27,13 +27,13 @@ const relevant = (s: Structure, terms: Term[]) => s.jobs.map((job, index) => ({ 
 
 const alike = (a: string, b: string) => contentWords(a).some((w) => contentWords(b).some((x) => sameWord(w, x)));
 /** Términos ciertos que no dicen nada en un encabezado. */
-export const WEAK = /^(vehiculos?|conocimientos?|manejo|experiencia|apoyo|labores|actividades|normas?|rutas?|knowledge|experience|cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
+export const WEAK = /^(vehiculos?|conocimientos?|manejo|experiencia|apoyo|labores|actividades|normas?|rutas?|transportadoras?|escalamientos?|renta|bachiller|knowledge|experience|cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
 
 /** Un curso va en su sección; «SaaS company» no es una habilidad. */
 export const COURSE = /^(cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
 
 /** Su oficio real y hasta tres cosas comprobadas que pide la vacante. */
-export function chooseHeadline(heads: Heads, terms: Term[], s: Structure): { text: string; role: string; src: number[]; terms: string[] } {
+export function chooseHeadline(heads: Heads, terms: Term[], s: Structure, bilingual?: number, lang: Lang = "es"): { text: string; role: string; src: number[]; terms: string[] } {
   const jobs = relevant(s, terms);
   // El trabajo más reciente que sirve; si ninguno sirve, el más reciente.
   const main = jobs.find((j) => j.hits >= 2 && heads.jobs[j.index].role) ?? jobs.find((j) => j.hits > 0 && heads.jobs[j.index].role) ?? jobs.find((j) => heads.jobs[j.index].role);
@@ -41,14 +41,39 @@ export function chooseHeadline(heads: Heads, terms: Term[], s: Structure): { tex
   // Como la persona se presenta, si eso es lo que hizo; un título de estudio no reemplaza el cargo.
   const own = heads.title && heads.title.length <= 60 && (!worked || !main?.hits || alike(heads.title, worked)) ? heads.title : "";
   const role = own || worked || heads.education[0]?.name || heads.title;
-  const picked: Term[] = [];
-  for (const t of terms) {
+  const picked: Term[] = bilingual ? [{ term: lang === "es" ? "Bilingüe" : "Bilingual", kind: "idioma", must: true, src: [bilingual], quote: "" }] : [];
+  // «Psicóloga» cuando la vacante pide psicóloga: su profesión va junto al cargo.
+  const trade = heads.title && role !== heads.title && heads.title.length <= 45 && terms.some((t) => (t.kind === "estudio" || t.kind === "licencia") && alike(heads.title, `${t.term} ${t.quote}`)) ? heads.title : "";
+  // «Excel básico» no se anuncia como «Excel» en la primera línea.
+  for (const t of terms.filter((x) => !x.modest)) {
     if (picked.length === 3 || t.term.length > 32 || /^\p{L}{3,}(?:ar|er|ir)\s/iu.test(t.term) || WEAK.test(norm(t.term)) || alike(role, t.term) || picked.some((p) => mentions(p.term, t.term) || mentions(t.term, p.term))) continue;
-    if ([role, ...picked.map((p) => p.term), t.term].join("   ").length > 100) continue;
+    if ([role, trade, ...picked.map((p) => p.term), t.term].join("   ").length > 100) continue;
     picked.push(t);
   }
-  const text = [role, picked.map((p) => capital(p.term)).join(", ")].filter(Boolean).join(" | ");
-  return { text, role, terms: picked.map((p) => p.term), src: [...new Set([...(own ? heads.titleSrc : (main?.job.head ?? [])), ...picked.map((p) => p.src[0])])] };
+  const text = [role, trade, picked.map((p) => capital(p.term)).join(", ")].filter(Boolean).join(" | ");
+  return { text, role, terms: picked.map((p) => p.term), src: [...new Set([...(own || trade ? heads.titleSrc : (main?.job.head ?? [])), ...picked.map((p) => p.src[0])])] };
+}
+
+/** Ayudar los fines de semana en el negocio de la familia no son «2 años de experiencia» como cargo. */
+export const CASUAL = /\b(?:fin(?:es)? de semana|medio tiempo|por horas|por dias|ocasional\w*|en vacaciones|weekends?|part.?time|mi (?:tia|tio|mama|papa|madre|padre|familia|hermano|hermana|abuela|abuelo)|negocio familiar|family business)\b/;
+const PADDED = /\b(?:proactiv\w+|dinamic\w+|dynamic|apasionad\w+|passionate|excelente|excellent|busco|buscando|seeking|looking for|oportunidad|opportunity|amplia|solida|responsable|comprometid\w+|orientad\w+ a|me caracterizo|me gusta|i like)\b/;
+
+/** La frase con que la persona ya se presentó, si cuenta sus años y no es relleno: nadie la dice mejor ni con más verdad. */
+export function ownOpening(about: { id: number; text: string }[], title: string, lang: Lang): Trace | null {
+  for (const l of about) {
+    for (const part of l.text.split(/(?<=[.!?])\s+/)) {
+      const text = part.trim().replace(/\.$/, "").replace(/^(?:soy|i am|i'm)\s+(?:una?\s+|an?\s+)?/i, "");
+      if (!/\b\d{1,2} (?:años|years?)\b(?! de edad)/i.test(text) || PADDED.test(norm(text)) || text.length > 230) continue;
+      // «10 años vendiendo en la calle» necesita decir quién.
+      if (/^\d/.test(text)) {
+        if (!title) continue;
+        return { id: "s0", text: `${capital(title)} ${lang === "es" ? "con" : "with"} ${text}`, from: [{ line: l.id, text: "" }], terms: [], how: "computed" };
+      }
+      if (contentWords(text).length < 5) continue;
+      return { id: "s0", text: capital(text), from: [{ line: l.id, text: "" }], terms: [], how: "computed" };
+    }
+  }
+  return null;
 }
 
 /** «Auxiliar de bodega con 5 años de experiencia en A y B.»: oficio, tiempo y empresas, todo calculado con las fechas del CV. */
@@ -81,6 +106,7 @@ export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: 
   const months = monthsIn(dated, now);
   const names = dated.map((j) => calm(j.company, true)).filter(Boolean);
   const years = Math.floor(months / 12);
+  if (chosen.some((j) => own.some((l) => [...j.head, ...j.body].includes(l.id) && CASUAL.test(norm(l.text))))) return null;
   if (months < 3 || names.length !== dated.length || !names.length) return null;
   const unique = [...new Set(names)];
   const time = lang === "es" ? (years ? `${years} ${years === 1 ? "año" : "años"}` : `${months} meses`) : years ? `${years} ${years === 1 ? "year" : "years"}` : `${months} months`;
@@ -172,17 +198,17 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
   return {
     lang,
     name: source.name,
-    contact: [source.city, source.phone, source.email, ...source.links].filter(Boolean),
+    contact: [source.city && capital(source.city), source.phone, source.email, ...source.links].filter(Boolean),
     headline,
     summary: summary.map((s) => (/[.!?]$/.test(s.text) ? s.text : `${s.text}.`)).join(" "),
     experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: capital(heads.jobs[i].role), company: calm(e.company, true), city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),
-    education: heads.education.map(({ name, place, date, detail }) => ({ name: capital(name), place, date, detail })),
+    education: heads.education.map(({ name, place, date, detail }) => ({ name: capital(name.replace(/,\s*(?:licenciatura|bachelor(?:'s)?(?: degree)?)$/i, "")), place, date, detail })),
     credentials: heads.credentials.map(({ name, place, date, detail }) => ({ name: capital(detail && !mentions(name, detail) ? `${name} (${detail})` : name), place, date })),
     skills: all.slice(0, 22),
     languages: structure.languages.map((l) => {
       const i = NAMES.findIndex((x) => x[0] === l.name);
       const words = LEVELS.filter(([re]) => l.level.split("+").includes(re.source)).map((x) => x[lang === "es" ? 1 : 2]);
-      const level = /^[abc][12]$/.test(l.level) ? l.level.toUpperCase() : words.join(lang === "es" ? " " : " ");
+      const level = /^[abc][12]$/.test(l.level) ? l.level.toUpperCase() : words.join(", ");
       return level ? `${LABELS[lang][i]} (${level})` : LABELS[lang][i];
     }),
     ...(more.length ? { extra: more } : {})

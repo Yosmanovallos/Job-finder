@@ -114,7 +114,8 @@ export function movedFrequency(text: string, evidence: string): string | null {
 /** La frecuencia que traía la línea y el texto dejó caer: «programación diaria de 22 vehículos» no es «programé 22 vehículos». */
 export function lostFrequencies(text: string, line: string): string[] {
   const [t, e] = [norm(text), norm(line)];
-  return FREQUENCY.filter(([, re]) => re.test(e) && !re.test(t)).map(([, re]) => re.exec(e)![0]);
+  const average = /\b(en promedio|promedio de|promedio|on average|average)\b/;
+  return [...FREQUENCY.map(([, re]) => re), average].filter((re) => re.test(e) && !re.test(t)).map((re) => re.exec(e)![0]);
 }
 
 export interface Claim {

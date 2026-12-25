@@ -65,7 +65,7 @@ const LEVELS: { name: string; re: RegExp; source: RegExp }[] = [
   { name: "liderazgo", re: /\b(lider\w*|lead(er|ing|s)?|led|dirig\w+|dirij\w+|encabec\w+|jef[ea]s?|gerentes?|managers?|head of)\b/, source: /\b(lider\w*|lead\w*|led|dirig\w+|dirij\w+|direccion|director\w*|jef[ea]s?|gerentes?|managers?|encargad\w+|a cargo|headed?)\b/ },
   { name: "supervisión o coordinación", re: /\b(supervis\w+|coordin(o|e|ad\w+|ator|ated|ating|acion|ation|ar))\b/, source: /\b(supervis\w+|coordin\w+|lider\w*|dirig\w+|direccion|director\w*|jef[ea]s?|encargad\w+|a cargo)\b/ },
   { name: "gestión", re: /\b(gestion(e|o|ar|ando|aba)|administr(e|o|ar|ando)|managed?|managing|oversaw|oversee\w*)\b/, source: /\b(gesti\w+|administr(?!ativ|ador\w* de empresas|acion de empresas)\w+|manej\w+|manag\w+|oversaw|oversee\w*|llev\w+|encargad\w+|respons\w+|a cargo|own(ed|s|er)?|handl\w+|control\w*|r[au]n|coordin\w+|supervis\w+|lider\w*|led|jef[ea]s?|seguimiento|atend\w+|atien\w+)\b/ },
-  { name: "capacitación", re: /\b(capacit(e|o|ar|amos|ando)|entren(e|o|ar|ando)|instru(i|yo|ir)|forme|train(ed|ing|s)?|coached|taught)\b/, source: /\b(capacit\w+|entren\w+|instru\w+|form(ar|e|o|acion|ador\w*)|ense[n]\w+|docen\w+|train\w*|coach\w*|taught|teach\w*|tutor\w*|induccion|onboarding)\b/ },
+  { name: "capacitación", re: /\b(capacit(e|o|ar|amos|ando|acion|aciones)|entren(e|o|ar|ando|amiento)|onboarding|induccion|training|instru(i|yo|ir)|forme|train(ed|ing|s)?|coached|taught)\b/, source: /\b(capacit\w+|entren\w+|instru\w+|form(ar|e|o|acion|ador\w*)|ense[n]\w+|docen\w+|train\w*|coach\w*|taught|teach\w*|tutor\w*|induccion|onboarding)\b/ },
   { name: "un efecto en otros", re: /\b(enabl\w+|empower\w+|allow(?:ed|ing|s)|ensur\w+|permiti(?:o|endo)?|facilit(?:e|o|ando)|garanti(?:ce|zo|zando)|asegur(?:e|o|ando)|contribu\w+)\b/, source: /\b(enabl\w+|empower\w+|allow\w*|ensur\w+|permit\w+|facilit\w+|garantiz\w+|asegur\w+|contribu\w+|para que|so that)\b/ },
   { name: "senior", re: /\b(senior|sr\.?)\b/, source: /\b(senior|sr\.?)\b/ },
   { name: "experto o avanzado", re: /\b(expert[oa]?s?|especialista|specialist|avanzad[oa]s?|advanced|dominio|mastery|proficien\w+)\b/, source: /\b(expert[oa]?s?|especialista|specialist|especializa\w+|avanzad[oa]s?|advanced)\b/ },
@@ -123,6 +123,19 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
   }
   const result = RESULT.exec(t);
   if (result && !RESULT.test(e) && !DID.test(e) && !CHANGE.test(e)) add("fact", "result", `«${result[0]}» afirma un resultado que las líneas citadas no dicen. Di solo lo que hizo.`);
+  // «2% por debajo del presupuesto» no es «un ahorro»: ahorrar lo dice la persona o no se dice.
+  const saved = /\b(?:ahorr\w+|sav(?:ed|ings?))\b/.exec(t);
+  if (saved && !/\b(?:ahorr\w+|sav(?:e|ed|ing|ings))\b/.test(e)) add("fact", "result", `«${saved[0]}» no está en las líneas citadas. Di la cifra como la dice la línea.`);
+  // «hasta 4 millones» no es «4 millones».
+  for (const m of e.matchAll(/\b(hasta|casi|max(?:imo)?(?: de)?|up to|nearly|almost) (?:\$ ?)?(\d[\d.,]*)/g)) {
+    const n = m[2].replace(/[.,]$/, "");
+    if (/^(19|20)\d\d$/.test(n) || !new RegExp(`(?<![\\d.,])${n.replace(/\./g, "\\.")}(?!\\d)`).test(t)) continue;
+    // «del 2 hasta 5» es un rango; su cambio lo mira la regla de dirección.
+    if (/\d[\d.,%]*\s*$/.test(e.slice(0, m.index))) continue;
+    if (!/\b(?:hasta|casi|unos|unas|alrededor|cerca|aproximadamente|maximo|max|around|about|up to|nearly|almost|approximately|some|roughly|as many as)\b/.test(t)) add("fact", "approx", `El CV dice «${m[0]}». Conserva «${m[1]}».`);
+  }
+  // «Cumplí un presupuesto de 104%»: el porcentaje es el cumplimiento, no el presupuesto.
+  if (/\bcumpl\w+ (?:un|el|con|con el|con un)? ?presupuesto\b.{0,20}\bde (?:un )?[\d.,]+ ?%/.test(t)) add("fact", "result", "El porcentaje es el cumplimiento, no el presupuesto. Di «Cumplí el N% del presupuesto».");
   // «…para garantizar la continuidad del cuidado»: un propósito que nadie escribió.
   const purpose = PURPOSE.exec(t);
   if (purpose && detectLanguage(whole) === detectLanguage(text)) {

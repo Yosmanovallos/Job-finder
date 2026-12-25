@@ -1,4 +1,5 @@
 import { sameWord } from "./evidence.js";
+import { isVerb, toPast } from "./first-person.js";
 import { detectLanguage, norm } from "./text.js";
 
 // La acción es lo que más se infla en un CV: «atiendo» que pasa a «resuelvo»,
@@ -9,7 +10,7 @@ import { detectLanguage, norm } from "./text.js";
 /** Principios de palabra que cuentan la misma acción. Lo que no está aquí no se da por igual. */
 const SAME = [
   "reduj reduz reduc baj disminu recort acort cut lower", "aument sub increment elev increas grew grow rais",
-  "elabor prepar hice hago hacer redact escrib gener arm cre produj prepar", "registr document anot diligenci log record entr",
+  "elabor prepar hice hago hacer redact escrib gener arm cre produj prepar", "registr document anot diligenci log record",
   "sac sal alist separ prepar recog picking proces despach pick", "revis verific inspeccion comprob cheque control check verif review inspect",
   "organiz orden arregl", "llam contact telefon call", "negoci acord acuerd negotiat", "acompan apoy ayud colabor asist help support assist aid",
   "cobr recaud collect", "repart distribu entreg reparti deliver distribut", "conduc condu manej transport drive drove driv", "limpi ase desinfect clean",
@@ -43,7 +44,17 @@ const same = (a: string, b: string) => sameWord(a, b) || share(a, b) || (a.lengt
 /** Lo que la persona dijo que hacía y el texto calló: «cobraba y cuadraba la caja» no es solo «hice el arqueo». */
 export function lostActions(text: string, line: string): string[] {
   const said = norm(text).split(/[^a-z0-9]+/).filter((w) => w.length > 1);
-  return line.normalize("NFC").split(/[.;:,•()]+|\s+(?:y|e|and)\s+/u).flatMap((part) => /^\s*(\p{L}{4,}(?:aba|ía|é|í))(?!\p{L})/iu.exec(part)?.[1] ?? []).filter((v) => !PLAIN.test(norm(v)) && !said.some((w) => same(norm(v), w)));
+  if (detectLanguage(line, 2) === "en") {
+    // «Ran a survey and summarized the results»: las dos cosas se cuentan.
+    return line.split(/[.;:,•()]+|\s+and\s+/).flatMap((part) => /^\s*([A-Za-z]{3,}ed|ran|built|wrote|led|kept|grew|sold|taught|won|held|made|own|run|write|lead|manage|handle|build|plan)\b/i.exec(part)?.[1] ?? [])
+      .filter((v) => !PLAIN.test(norm(v)) && !said.some((w) => same(norm(v), w)));
+  }
+  // En presente también: «publico vacantes, entrevisto y aplico pruebas».
+  const now = line.normalize("NFC").split(/[.;:,•()]+|\s+(?:y|e)\s+/u).flatMap((part) => {
+    const w = /^\s*(\p{L}{4,}o)\s+(?!de\b|del\b)/iu.exec(`${part} `)?.[1];
+    return w && toPast(`${w[0].toUpperCase()}${w.slice(1)} la`) !== `${w[0].toUpperCase()}${w.slice(1)} la` && isVerb(w) ? [w] : [];
+  }).filter((v) => !PLAIN.test(norm(v)) && !said.some((w) => same(norm(v), w)));
+  return [...now, ...line.normalize("NFC").split(/[.;:,•()]+|\s+(?:y|e|and)\s+/u).flatMap((part) => /^\s*(\p{L}{4,}(?:aba|ía|é|í))(?!\p{L})/iu.exec(part)?.[1] ?? []).filter((v) => !PLAIN.test(norm(v)) && !said.some((w) => same(norm(v), w)))];
 }
 
 /** El verbo que el CV no respalda, o null. Con otro idioma decide el verificador: aquí no se adivina. */

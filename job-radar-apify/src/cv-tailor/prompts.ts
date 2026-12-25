@@ -111,6 +111,20 @@ JSON: {"trade":"mismo","matches":[{"id":"r0","status":"si","src":[1],"quote":""}
   };
 }
 
+/** Antes de decir «no está en tu CV»: otra búsqueda, hecha aparte, solo para encontrar. */
+export function secondLookPrompt(needs: JobNeeds, lines: SourceLine[]): Prompt<typeof matchSchema> {
+  return {
+    id: "cv_second_look", version: 1, maxInputTokens: 11000, maxOutputTokens: 1600, schema: matchSchema,
+    system: `Buscas en una hoja de vida. ${DATA_RULE}
+
+A la persona le van a decir que cada PUNTO le falta. Evita que se lo digan por error: para cada uno busca la línea que más se le acerca, aunque use otras palabras u otro idioma («app en Android e iOS» para «mobile apps»; «calls our order endpoints» para «internal APIs»).
+"status": "si" si la línea habla de lo mismo; "cerca" si apenas se relaciona; "no" si nada se acerca. "quote": palabras EXACTAS de esa línea (máximo 20). Vacío si es "no".
+
+JSON: {"trade":"cercano","matches":[{"id":"r0","status":"si","src":[1],"quote":""}]}`,
+    user: `${fence("PUNTOS", needs.requirements.map((r, i) => `r${i}: ${r.term}`).join("\n"))}\n\n${fence("CV", numbered(lines))}`
+  };
+}
+
 export function termCheckPrompt(pairs: { id: string; term: string; quote: string; line: string }[]): Prompt<typeof termCheckSchema> {
   return {
     id: "cv_term_check", version: 3, maxInputTokens: 5000, maxOutputTokens: 1500, think: 250, schema: termCheckSchema,
