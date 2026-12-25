@@ -5,11 +5,11 @@ import { alternatives, languageNeeds } from "../src/cv-tailor/gaps.js";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
-import { fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
-import { englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
-import { lostActions, lostDetail, lostItems, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
+import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
+import { halfMissing, lostActions, lostDetail, lostItems, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
@@ -662,4 +662,34 @@ test("el informe pide la misma prueba que el CV", async () => {
   const [need] = languageNeeds("Inglés intermedio", [{ id: 1, text: "Español, Inglés lectura intermedia" }], "es");
   assert.equal(need.state, "near");
   assert.equal(outranks("Write production-grade Python code", "Cleaned data with Python (pandas)"), true);
+});
+
+test("lo que se vio en la tanda 27 no vuelve a pasar", () => {
+  assert.equal(sameWord("rector", "director"), false);
+  const codes = (text: string, line: string) => checkClaim({ id: "b0", text, src: [1] }, line, [], line).facts.map((f) => f.code);
+  assert.ok(codes("Hago gestión de cobranza a 115 clientes diarios con mora de 30 a 90 días", "Hago 115 llamadas al día a clientes con mora de 30 a 90 días").includes("moved_number"));
+  assert.ok(!codes("Hago 115 llamadas diarias a clientes con mora de 30 a 90 días", "Hago 115 llamadas al día a clientes con mora de 30 a 90 días").includes("moved_number"));
+  assert.ok(codes("Hice la operación de máquina plana y fileteadora en el proceso de costura", "Manejo de máquina plana y fileteadora").includes("purpose"));
+  assert.ok(codes("Hice el levantamiento de 4 puentes vehiculares", "Construcción de 4 puentes vehiculares").includes("level"));
+  assert.equal(halfMissing("surtido y exhibición del producto", "surtir góndolas"), "exhibicion");
+  assert.equal(halfMissing("recepción y verificación de mercancía", "recibir la mercancía y revisar contra la factura"), "");
+  assert.equal(englishNow("Conducted onboarding calls", "Run onboarding calls and webinars"), "Conduct onboarding calls");
+  assert.equal(englishNow("Migrated the database", "Migrated the database in 2022"), "Migrated the database");
+  assert.equal(spell("Pegué bloque y panete 17 casas"), "Pegué bloque y pañeté 17 casas");
+  const lead = [{ term: "Liderar la brigada de cocina", must: true, quote: "" }];
+  assert.equal(leadsUnproven({ near: lead, missing: [] }, ["Cocinero de línea"]), true);
+  assert.equal(leadsUnproven({ near: lead, missing: [] }, ["Coordino un equipo de 5 personas"]), false);
+});
+
+test("una etapa con sus fechas dentro de un trabajo no se vuelve otro trabajo", () => {
+  const source = readCv("ANA PRUEBA\nExperiencia\n2019-05 - 2026-08 Comercial Faro, Auxiliar contable\nPracticante de cartera de enero a junio de 2021\nApoyé la liquidación de la nómina\n2016-01 - 2019-01 Casa Luna, Auxiliar contable\nConciliación de 5 cuentas");
+  const id = (t: string) => source.lines.find((l) => l.text.includes(t))!.id;
+  const job = (role: string, company: string, start: string, end: string, head: string, body: string[]) => ({ kind: "job" as const, role, company, city: "", start, end, head: [id(head)], body: body.map(id) });
+  const settled = settleStructure({ title: { text: "", src: [] }, jobs: [
+    job("Auxiliar contable", "Comercial Faro", "2019-05", "2026-08", "Comercial Faro", []),
+    job("Practicante de cartera", "", "2021-01", "2021-06", "Practicante", ["Apoyé"]),
+    job("Auxiliar contable", "Casa Luna", "2016-01", "2019-01", "Casa Luna", ["Conciliación"])
+  ], education: [], credentials: [], tools: [], skills: [], about: [], languages: [] }, source);
+  assert.deepEqual(settled.jobs.map((j) => j.role), ["Auxiliar contable", "Auxiliar contable"]);
+  assert.deepEqual(settled.jobs[0].body, [id("Practicante"), id("Apoyé")]);
 });

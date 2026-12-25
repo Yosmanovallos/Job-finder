@@ -138,6 +138,10 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
   if (/\baudit(?:e|o|ando|ed|ing)\b/.test(t) && !/\baudit(?:e|o|ar|ando|ed|ing|or|ora)\b/.test(e)) add("fact", "agency", "La línea habla de auditorías sin decir que la persona las hiciera. Di «Atendí auditorías» o usa sus palabras.");
   if (/\bsuites\b/.test(t) && !/\b(?:suites|sets)\b/.test(e)) add("fact", "level", "La línea habla de una sola serie. Dilo en singular.");
   if (/\breubic\w+/.test(t) && !/\breubic\w+/.test(e)) add("fact", "level", "Reubicar no es lo que dice la línea. Usa sus palabras.");
+  if (/\blevantamiento\b/.test(t) && !/\blevant/.test(e)) add("fact", "level", "Un levantamiento es medir un terreno. Usa la palabra de la línea.");
+  // «…en el proceso de costura»: el área o el proceso que nadie escribió.
+  const field = /\b(?:en|dentro de|durante|in|within) (?:(?:el|la|los|the) )?(?:procesos?|areas?|sector|departamento|ambito|department|industry) (?:de|del|of) (?:la |los |las |the )?([a-z]{4,})/.exec(t);
+  if (field && detectLanguage(whole, 1) !== (detectLanguage(text, 1) === "en" ? "es" : "en") && !contentWords(evidence).some((x) => x.slice(0, 5) === field[1].slice(0, 5))) add("fact", "purpose", `La línea no dice «${field[0]}». Quítalo.`);
   // «Cumplí un presupuesto de 104%»: el porcentaje es el cumplimiento, no el presupuesto.
   if (/\bcumpl\w+ (?:un|el|con|con el|con un)? ?presupuesto\b.{0,20}\bde (?:un )?[\d.,]+ ?%/.test(t)) add("fact", "result", "El porcentaje es el cumplimiento, no el presupuesto. Di «Cumplí el N% del presupuesto».");
   // «APIs para 5 proyectos» no es «desarrollé 5 proyectos».
@@ -206,6 +210,8 @@ export function movedNumbers(text: string, evidence: string): string[] {
   const following = (list: string[], from: number, span: number) =>
     phrase(list, from, span).map((w) => w.replace(/[^a-z0-9]/g, "")).filter((w) => w.length > 1 && !/^\d/.test(w) && (w.length === 2 ? !["de", "al", "en", "la", "el", "to", "of", "in", "by", "mi", "se", "un", "por", "per"].includes(w) : contentWords(w).length > 0)).map((w) => w.slice(0, 5));
   const said = tokens(evidence);
+  /** «115 llamadas al día a clientes»: lo contado son las llamadas; lo que sigue a «a», «con» o «en» ya es otra cosa. */
+  const counted = (list: string[]) => { const end = list.findIndex((w, j) => j > 0 && /^(?:a|con|en|to|with|at|para|for)$/.test(w)); return end < 0 ? list : list.slice(0, end); };
   const out: string[] = [];
   tokens(text).forEach((token, i, all) => {
     const n = value(token);
@@ -214,7 +220,7 @@ export function movedNumbers(text: string, evidence: string): string[] {
     if (/^(a|to|y|and|o|or|hasta|-|–)$/.test(all[i + 1] ?? "") && /^\d/.test(all[i + 2] ?? "")) return;
     // «120 test questions» por «120 example questions», «300 users» por «300 people use it»: la cosa contada es la misma.
     const nouns = following(all, i, 4).filter((w) => !WHEN.test(w)).slice(0, 2);
-    const places = said.flatMap((w, j) => (value(w) === n ? [following(said, j, 6).filter((x) => !WHEN.test(x))] : []));
+    const places = said.flatMap((w, j) => (value(w) === n ? [(() => { const near = said.slice(j + 1, j + 1 + counted(said.slice(j + 1, j + 7)).length); const own = following([w, ...near], 0, 6).filter((x) => !WHEN.test(x)); return own.length ? own : following(said, j, 6).filter((x) => !WHEN.test(x)); })()] : []));
     const same = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a)));
     // «5 client project REST APIs» cuando eran «5 client projects»: en inglés lo contado es la última palabra del grupo.
     const run = (list: string[], from: number) => { const next = list.slice(from + 1, from + 7); const end = next.findIndex((w) => /^(?:in|of|for|to|by|on|at|and|with|from|per|using|across|a|the)$/.test(w)); return (end < 0 ? next : next.slice(0, end)).map((w) => w.replace(/[^a-z0-9]/g, "").slice(0, 5)).filter(Boolean); };

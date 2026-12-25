@@ -172,7 +172,7 @@ const IRREGULAR: Record<string, string> = { reducí: "reduje", conducí: "conduj
 /** Faltas de conjugación que dejan los modelos: «automatizé», «reducí», «cargé». */
 export function spell(text: string): string {
   return text.normalize("NFC")
-    .replace(/(\p{L})zé(?!\p{L})/gu, "$1cé").replace(/(\p{L})gé(?!\p{L})/gu, "$1gué")
+    .replace(/(?<!\p{L})panet(e|é|o|ar|ando)(?!\p{L})/gu, (_, end: string) => `pañet${end === "e" ? "é" : end}`).replace(/(\p{L})zé(?!\p{L})/gu, "$1cé").replace(/(\p{L})gé(?!\p{L})/gu, "$1gué")
     .replace(/\p{L}+cí(?!\p{L})|\p{L}+ní(?!\p{L})/giu, (w) => {
       const right = IRREGULAR[w.toLowerCase()];
       return !right ? w : /^\p{Lu}/u.test(w) ? right[0].toUpperCase() + right.slice(1) : right;
@@ -243,4 +243,13 @@ const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hol
 export function englishPast(text: string): string {
   const past = (w: string) => ENGLISH_PAST[w] ?? (/e$/.test(w) ? `${w}d` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ied` : `${w}ed`);
   return text.replace(ENGLISH_NOW, (w) => upper(past(w.toLowerCase()))).replace(/( and )(\p{Ll}+)(?= )/gu, (all, by: string, w: string) => (ENGLISH_NOW.test(`${w} `) && !/^(?:report|review|support|design|plan|test|record|update|post|book|file|process|work|cover|use|track|train|lead|cut|set)$/.test(w) ? `${by}${past(w)}` : all));
+}
+
+/** «Conducted calls» en un trabajo que sigue y cuya línea está en presente: vuelve al presente. */
+export function englishNow(text: string, line: string): string {
+  if (!ENGLISH_NOW.test(line.trim())) return text;
+  const verb = /^\p{L}+/u.exec(text)?.[0].toLowerCase() ?? "";
+  const irregular = Object.keys(ENGLISH_PAST).find((v) => ENGLISH_PAST[v] === verb);
+  const bare = irregular ?? ["conduct", "perform", "manage", "support", "answer", "deliver", "assist", "provide", "maintain", "refund", "train", "track", "process", "review", "use", "share", "handle", "resolve", "report", "create"].find((v) => (/e$/.test(v) ? `${v}d` : `${v}ed`) === verb);
+  return bare && bare !== verb ? upper(bare) + text.slice(verb.length) : text;
 }

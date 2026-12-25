@@ -27,7 +27,9 @@ const relevant = (s: Structure, terms: Term[]) => s.jobs.map((job, index) => ({ 
 
 const alike = (a: string, b: string) => contentWords(a).some((w) => contentWords(b).some((x) => sameWord(w, x)));
 /** Términos ciertos que no dicen nada en un encabezado. */
-export const WEAK = /^(vehiculos?|conocimientos?|manejo|experiencia|apoyo|labores|actividades|normas?|rutas?|transportadoras?|escalamientos?|renta|bachiller|linkedin|excel|word|office|knowledge|experience|cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
+/** «Track deliveries» es una orden, no un tema que se pueda poner en un titular. */
+export const ENGLISH_VERB = /^(?:track|manage|handle|drive|create|analy[sz]e|negotiate|develop|perform|maintain|integrate|write|build|run|use|prepare|review|coordinate)\s/i;
+export const WEAK = /^(vehiculos?|conocimientos?|manejo|experiencia|apoyo|labores|actividades|normas?|rutas?|transportadoras?|escalamientos?|renta|planos|bachiller|linkedin|excel|word|office|knowledge|experience|cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
 
 /** Un curso va en su sección; «SaaS company» no es una habilidad. */
 export const COURSE = /^(cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
@@ -60,7 +62,7 @@ export function chooseHeadline(heads: Heads, terms: Term[], s: Structure, more: 
     : other;
   // «Excel básico» no se anuncia como «Excel» en la primera línea.
   for (const t of terms.filter((x) => !x.modest)) {
-    if (picked.length === 3 || t.term.length > 42 || /^\p{L}{3,}(?:ar|er|ir)\s/iu.test(t.term) || WEAK.test(norm(t.term)) || alike(role, t.term) || picked.some((p) => mentions(p.term, t.term) || mentions(t.term, p.term))) continue;
+    if (picked.length === 3 || t.term.length > 42 || /^\p{L}{3,}(?:ar|er|ir)\s/iu.test(t.term) || ENGLISH_VERB.test(t.term) || WEAK.test(norm(t.term)) || alike(role, t.term) || picked.some((p) => mentions(p.term, t.term) || mentions(t.term, p.term))) continue;
     if ([role, trade, ...picked.map((p) => p.term), t.term].join("   ").length > 100) continue;
     picked.push(t);
   }

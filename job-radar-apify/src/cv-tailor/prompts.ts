@@ -96,9 +96,10 @@ JSON: {"lines":[{"id":1,"text":""}]}`,
   };
 }
 
-export function matchPrompt(needs: JobNeeds, lines: SourceLine[], jobs: string): Prompt<typeof matchSchema> {
+/** "only": los requisitos de esta parte; conservan su número. */
+export function matchPrompt(needs: JobNeeds, lines: SourceLine[], jobs: string, only?: number[]): Prompt<typeof matchSchema> {
   return {
-    id: "cv_match", version: 2, maxInputTokens: 11000, maxOutputTokens: 2200, schema: matchSchema,
+    id: "cv_match", version: 3, maxInputTokens: 11000, maxOutputTokens: 2200, schema: matchSchema,
     system: `Eres reclutador y comparas un CV con lo que pide una vacante. ${DATA_RULE}
 
 Para cada requisito (r0, r1…) busca en TODO el CV, línea por línea, si la persona ya lo hizo, lo sabe o lo tiene, aunque lo diga con otras palabras o en otro idioma.
@@ -111,7 +112,7 @@ Un requisito de años está en "si" cuando hay trabajos en ese tema: cita la lí
 "trade": "mismo" si ya trabajó en este oficio; "cercano" si parte de su experiencia sirve de verdad; "otro" si es otro oficio y casi nada le sirve. Sé honesto.
 
 JSON: {"trade":"mismo","matches":[{"id":"r0","status":"si","src":[1],"quote":""}]}`,
-    user: `${fence("REQUISITOS", needs.requirements.map((r, i) => `r${i} (${r.kind}): ${r.term}${r.years ? ` — ${r.years} años` : ""}`).join("\n"))}\n\n${fence("TRABAJOS", jobs || "sin trabajos")}\n\n${fence("CV", numbered(lines))}`
+    user: `${fence("REQUISITOS", needs.requirements.flatMap((r, i) => (only && !only.includes(i) ? [] : [`r${i} (${r.kind}): ${r.term}${r.years ? ` — ${r.years} años` : ""}`])).join("\n"))}\n\n${fence("TRABAJOS", jobs || "sin trabajos")}\n\n${fence("CV", numbered(lines))}`
   };
 }
 
@@ -200,14 +201,14 @@ export interface TermForJob {
 }
 
 const VOICE: Record<Lang, string> = {
-  es: "Empieza cada viñeta con un verbo en primera persona, sin «yo»: en pasado si ya terminó («Alisté», «Registré») y en presente si sigue en ese trabajo («Alisto», «Registro»). Lo que tiene un año pasado va en pasado.",
-  en: 'Start each bullet with a verb, no pronoun: past tense if the job ended ("Built", "Tracked"), present if it is current ("Build", "Track"). Anything dated in a past year goes in past tense.'
+  es: "Empieza cada viñeta con un verbo en primera persona, sin «yo»: en pasado si ya terminó («Alisté», «Registré») y en presente si sigue en ese trabajo («Alisto», «Registro»). Lo que tiene un año pasado va en pasado. Si el trabajo ya terminó, TODOS los verbos de la frase van en pasado: «y el dueño las aprobaba», «a los que iban perdiendo».",
+  en: 'Start each bullet with a verb, no pronoun: past tense if the job ended ("Built", "Tracked"), present if it is current ("Build", "Track"). Anything dated in a past year goes in past tense. If the job ended, EVERY verb is past: "when they clashed", "when a task was done".'
 };
 
 export function bulletsPrompt(input: { header: string; current: boolean; lines: SourceLine[]; terms: TermForJob[]; max: number; lang: Lang }): Prompt<typeof bulletsSchema> {
   const { header, current, lines, terms, max, lang } = input;
   return {
-    id: "cv_bullets", version: 3, maxInputTokens: 5000, maxOutputTokens: 1600, schema: bulletsSchema,
+    id: "cv_bullets", version: 4, maxInputTokens: 5000, maxOutputTokens: 1600, schema: bulletsSchema,
     system: `Eres redactor de hojas de vida. ${DATA_RULE}
 
 Escribes las viñetas de UN trabajo, en ${LANGUAGE[lang]}, solo con lo que dicen sus líneas.

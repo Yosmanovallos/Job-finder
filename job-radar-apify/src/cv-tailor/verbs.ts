@@ -25,6 +25,15 @@ const SAME = [
   "mand envi remit send sent", "ped pid solicit", "llen dilig", "junt reun recop", "avis inform report notific", "reemplaz cubr cubri", "llev transport", "propon propus ofrec", "digit registr ingres", "dict ensen", "pas entreg remit"
 ].map((c) => c.split(" "));
 
+/** «Surtido y exhibición» con «surtir góndolas»: una de las dos está y la otra no. Devuelve la que falta. */
+export function halfMissing(term: string, line: string): string {
+  const pair = /^(?:realizar |hacer )?(?:(?:el|la|los|las) )?([a-z]{5,}) (?:y|e|and) (?:(?:el|la|los|las) )?([a-z]{5,})\b/.exec(norm(term));
+  if (!pair) return "";
+  const has = (w: string) => contentWords(line).some((x) => same(w, x));
+  const [one, two] = [has(pair[1]), has(pair[2])];
+  return one === two ? "" : one ? pair[2] : pair[1];
+}
+
 /** Verbos que solo dicen que se trabajó en algo. */
 const PLAIN = /^(hice|hago|tuve|tengo|trabaj[eo]|use|uso|utilic|utiliz|particip|brind|di$|doy$|fui$|soy$|estuv|estoy|elabor|llev[eo]$|realic|realizo|ejecut|efectu|perform|work|use[ds]?$|handl|did$|do$|carried|complet|had$|have$|was$|served)/;
 
