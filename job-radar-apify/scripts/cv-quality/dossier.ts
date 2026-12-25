@@ -36,7 +36,7 @@ for (const pair of pairsOf(split)) {
   const numbered = pair.cv.split(/\r?\n/).map((l, i) => `${String(i + 1).padStart(3)}  ${l}`).join("\n");
   writeFileSync(
     join(to, "verdad", `${pair.id}.md`),
-    `# ${pair.id}\n\n${job}\n\n## CV original (líneas numeradas)\n\n${numbered}\n\n## CV entregado\n\n${plainText(r.cv)}\n\n## Lo demás que lee la persona\n\nEncaje: ${r.fit}. ${r.fitReason}\n\nLo que pide la vacante y su CV no dice:\n${list(r.missing.map((m: { term: string }) => m.term))}\n\nTiene algo cercano:\n${list(r.near.map((n: { term: string; quote: string }) => `${n.term}: «${n.quote}»`))}\n\nPara confirmar:\n${list(r.confirm)}\n\nQuedó fuera:\n${list(r.leftOut)}\n`
+    `# ${pair.id}\n\n${job}\n\n## CV original (líneas numeradas)\n\n${numbered}\n\n## CV entregado\n\n${plainText(r.cv)}\n\n## Lo demás que lee la persona\n\nEncaje: ${r.fit}. ${r.fitReason}\n\nYa lo cumple:\n${list(r.covered.map((c: { term: string; quote: string }) => `${c.term}: «${c.quote}»`))}\n\nLo que pide la vacante y su CV no dice:\n${list(r.missing.map((m: { term: string }) => m.term))}\n\nTiene algo cercano:\n${list(r.near.map((n: { term: string; quote: string; note?: string }) => `${n.term}: «${n.quote}»${n.note ? ` (${n.note})` : ""}`))}\n\nPara confirmar:\n${list(r.confirm)}\n\nQuedó fuera:\n${list(r.leftOut)}\n\nDatos personales y referencias que no se envían a la IA ni van en el CV:\n${list(r.removedFromCv)}\n`
   );
   const original = randomInt(2) + 1;
   key[pair.id] = { original, adaptado: 3 - original };
