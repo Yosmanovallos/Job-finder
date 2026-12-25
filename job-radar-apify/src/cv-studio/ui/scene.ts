@@ -129,8 +129,6 @@ export function beatsOf(e: RunEvent): Beat[] {
       ];
     case "summary":
       return one(1700, (s) => ({ ...s, headline: e.headline, sentences: e.sentences, line: null, fresh: "headline", dock: { tone: "write", title: "Tu perfil abre con lo que más pesa", quote: short(e.sentences.filter((t) => t.how === "adapted").flatMap((t) => t.from.map((f) => bare(f.text)))[0] ?? "") || undefined } }));
-    case "audit":
-      return one(900, (s) => ({ ...s, phase: 4, fresh: null, line: null, dock: { tone: "read", title: "Leo tu CV nuevo completo", note: "Lo comparo con el original, de principio a fin." } }));
     case "checked":
       return one(1500, (s) => ({ ...s, phase: 4, fresh: null, line: null, dock: { tone: "done", title: `Revisé ${plural(e.texts, "texto", "textos")} contra tu CV`, note: e.fixed ? `Frené ${plural(e.fixed, "frase", "frases")} sin pruebas.` : "Todo tiene de dónde salir." } }));
     case "done":

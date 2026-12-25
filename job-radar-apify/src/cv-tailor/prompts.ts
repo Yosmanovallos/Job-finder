@@ -194,32 +194,22 @@ JSON: {"results":[{"id":"r0","ok":"si","why":""}]}`,
   };
 }
 
-/** La última lectura: el documento terminado entero, frente al CV original entero. Las anteriores miran frase por frase. */
-export function auditPrompt(lines: SourceLine[], items: { id: string; text: string }[], kind: "cv" | "informe", today: string): Prompt<typeof auditSchema> {
-  const how = kind === "cv"
-    ? `DOCUMENTO es la hoja de vida nueva, texto por texto. Señala un texto si, leído junto con los demás, haría creer algo que el ORIGINAL no dice:
-- TIEMPO: algo que ya terminó o que se contó una sola vez («respuesta a 4 requerimientos», «subió en 2024») dicho como si siguiera pasando, o al revés.
-- CAUSA: el original dice que algo cambió («went from 81% to 90%») y el texto dice que la persona lo logró.
-- PAPEL: atender, ayudar, acompañar o participar, dicho como dirigir, hacer solo o saber hacerlo. Una HABILIDAD suelta también afirma: «atención de la revisoría fiscal» no da la habilidad «Revisoría fiscal», porque el revisor es otro.
-- ALCANCE: una cifra, un cliente, un lugar, una herramienta o un límite («para pymes», «básico») pasado a otra cosa, quitado o ampliado.
-- UNIÓN: dos hechos separados contados como uno.`
-    : `DOCUMENTO son pares: lo que PIDE una vacante y la línea del original que lo probaría. Señala un par si una persona que tenga SOLO lo que dice el ORIGINAL completo no puede decir que ya cumple TODO lo que pide:
-- pide un programa, un lugar, un tipo de paciente o cliente, un sector, un nivel o un documento que el ORIGINAL no nombra («en SAP», «en domicilio», «portafolio»);
-- pide dirigir, planear o revisar y el original solo dice hacer, ayudar o atender;
-- la prueba solo toca una parte.`;
+/** Todo lo que se le va a decir a la persona que «coincide», contra su CV entero y por otro modelo. */
+export function auditPrompt(lines: SourceLine[], items: { id: string; text: string }[], today: string): Prompt<typeof auditSchema> {
   return {
-    id: "cv_audit", version: 1, maxInputTokens: 9000, maxOutputTokens: 1500, think: 500, schema: auditSchema,
-    system: `Eres auditor de hojas de vida. No escribiste estos textos y buscas lo que una persona no podría sostener en una entrevista. ${DATA_RULE}
+    id: "cv_audit", version: 2, maxInputTokens: 9000, maxOutputTokens: 1500, think: 500, schema: auditSchema,
+    system: `Eres auditor de hojas de vida. No escribiste estos pares y buscas lo que una persona no podría sostener en una entrevista. ${DATA_RULE}
 Hoy es ${today}.
 
-${how}
-
-NO es un problema: un sinónimo, una traducción fiel, el nombre técnico de la misma tarea, algo más general, resumir, omitir, el orden ni el estilo. Un nombre propio de la misma clase prueba lo general («Zendesk» → «herramienta de tickets»). Si dudas de verdad, no lo señales; si puedes decir qué palabra sobra, sí.
-"id": el del texto. "fragment": las palabras del texto que sobran, copiadas. "problem": qué dice de verdad el original, en máximo 15 palabras.
+PARES trae lo que PIDE una vacante y la línea del CV que lo probaría. Señala un par si el requisito nombra algo que el CV COMPLETO no muestra:
+- un programa, un lugar, un tipo de paciente o cliente, un sector, un nivel o un documento («en SAP», «en domicilio», «portafolio»);
+- dirigir, planear o revisar, cuando el CV solo dice hacer, ayudar o atender.
+NO es un problema: un sinónimo, una traducción, el nombre técnico de la misma tarea, algo más general, los años que ya suman sus trabajos ni el estilo. Un nombre propio de la misma clase prueba lo general («Zendesk» → «herramienta de tickets»).
+"fragment": SOLO las palabras del requisito que el CV no muestra, copiadas. "problem": qué dice de verdad el CV, en máximo 15 palabras.
 Devuelve solo los que tienen problema. Casi siempre son pocos.
 
 JSON: {"bad":[{"id":"","fragment":"","problem":""}]}`,
-    user: `${fence("ORIGINAL", numbered(lines))}\n\n${fence("DOCUMENTO", items.map((i) => `${i.id}: ${i.text}`).join("\n"))}`
+    user: `${fence("CV", numbered(lines))}\n\n${fence("PARES", items.map((i) => `${i.id}: ${i.text}`).join("\n"))}`
   };
 }
 

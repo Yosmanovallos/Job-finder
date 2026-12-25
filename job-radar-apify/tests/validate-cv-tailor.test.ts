@@ -5,7 +5,7 @@ import { alternatives, languageNeeds, untold } from "../src/cv-tailor/gaps.js";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
-import { leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { absent, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
@@ -713,4 +713,17 @@ test("lo que quedó por fuera nombra también las cualidades", () => {
 test("un hallazgo contado en pasado no vuelve al presente", () => {
   assert.equal(englishNow("Present monthly findings to the director", "Presented monthly findings to the commercial director."), "Presented monthly findings to the director");
   assert.equal(englishNow("Worked on the internal portal", "Work on the internal portal"), "Work on the internal portal");
+});
+
+test("el informe solo cede ante una palabra que de verdad no está en el CV", () => {
+  const source = readCv("Marta Prueba\nEXPERIENCIA\nAuxiliar de compras, 2020 - 2023\nHice las órdenes de compra de insumos\nCuraciones en hospitalización");
+  assert.ok(absent("SAP", "manejar órdenes de compra en SAP", source));
+  assert.ok(absent("en domicilio", "Realizar curaciones en domicilio", source));
+  assert.ok(!absent("órdenes de compra", "manejar órdenes de compra", source));
+  assert.ok(!absent("Mínimo 1 año", "Mínimo 1 año de experiencia en compras", source));
+});
+
+test("lo que se respondió una vez no sigue pasando", () => {
+  assert.equal(answered("Atiendo la revisoría y respondo a 4 requerimientos", "respuesta a 4 requerimientos de la dian sin sancion"), "Atiendo la revisoría y respondí a 4 requerimientos");
+  assert.equal(answered("Respondo a 40 correos", "respuesta a 40 correos diarios"), "Respondo a 40 correos");
 });
