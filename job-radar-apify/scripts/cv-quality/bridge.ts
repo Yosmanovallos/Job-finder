@@ -16,7 +16,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
-import { arg, BRIDGE_FILE, PRICES, usd } from "./common.js";
+import { arg, bridgeFile, PRICES, usd } from "./common.js";
 
 /** El dueño autorizó USD 3 por apertura: un número mayor se recorta. */
 const cap = Math.min(Number(arg("cap", "3")) || 3, 3);
@@ -119,8 +119,9 @@ const server = http.createServer((req, res) => {
   });
 });
 
+let file = "";
 const close = () => {
-  rmSync(BRIDGE_FILE, { force: true });
+  if (file) rmSync(file, { force: true });
   console.log(`Puente cerrado. ${calls} llamadas, USD ${spent.toFixed(3)}.`);
   process.exit(0);
 };
@@ -128,6 +129,7 @@ process.on("SIGINT", close);
 setTimeout(close, 6 * 3_600_000);
 server.listen(0, "127.0.0.1", () => {
   const { port } = server.address() as { port: number };
-  writeFileSync(BRIDGE_FILE, JSON.stringify({ port, token }), { mode: 0o600 });
+  file = bridgeFile(port);
+  writeFileSync(file, JSON.stringify({ port, token }), { mode: 0o600 });
   console.log(`\nPuente listo. Tope USD ${cap}. Déjalo abierto y ciérralo con Ctrl+C.`);
 });

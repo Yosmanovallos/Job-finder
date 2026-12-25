@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEV_PAIRS, HELD_PAIRS, type QualityPair } from "../../tests/fixtures/cv-quality/index.js";
@@ -8,7 +8,10 @@ export const WORK_DIR = join(tmpdir(), "bt-cv-quality");
 /** Resultados y respuestas guardadas. `BT_CV_OUT` los deja en otra carpeta, sin mover el código del puente. */
 export const OUT_DIR = process.env.BT_CV_OUT || WORK_DIR;
 export const CACHE_DIR = join(OUT_DIR, "cache");
-export const BRIDGE_FILE = join(WORK_DIR, "bridge.json");
+/** Cada puente abierto escribe su propio archivo: cerrar uno viejo no corta al nuevo. */
+export const bridgeFile = (id: string | number) => join(WORK_DIR, `bridge-${id}.json`);
+export const bridgeFiles = () =>
+  readdirSync(WORK_DIR).filter((f) => /^bridge(-\d+)?\.json$/.test(f)).map((f) => join(WORK_DIR, f)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
 mkdirSync(CACHE_DIR, { recursive: true });
 mkdirSync(WORK_DIR, { recursive: true });
 

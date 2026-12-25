@@ -112,7 +112,7 @@ JSON: {"trade":"mismo","why":"","matches":[{"id":"r0","status":"si","src":[1],"q
 
 export function termCheckPrompt(pairs: { id: string; term: string; quote: string; line: string }[]): Prompt<typeof termCheckSchema> {
   return {
-    id: "cv_term_check", version: 2, maxInputTokens: 5000, maxOutputTokens: 1500, think: 500, schema: termCheckSchema,
+    id: "cv_term_check", version: 3, maxInputTokens: 5000, maxOutputTokens: 1500, think: 250, schema: termCheckSchema,
     system: `Verificas si una persona puede usar un término en su hoja de vida sin mentir. ${DATA_RULE}
 
 Cada caso trae lo que el CV dice (PRUEBA, y la LÍNEA completa) y un TÉRMINO.

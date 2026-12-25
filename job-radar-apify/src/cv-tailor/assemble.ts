@@ -59,15 +59,21 @@ export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: 
   // Si la persona escribió sus años totales y las fechas los respaldan, valen sus palabras.
   const claimed = own.flatMap((l) => {
     const n = Number(/\b(\d{1,2}) (?:anos|years)\b(?! de edad)/.exec(norm(l.text))?.[1] ?? 0);
-    return n > 0 ? [{ n, line: l.id, same: alike(l.text, role) }] : [];
+    return n > 0 ? [{ n, line: l.id }] : [];
   })[0];
   const total = Math.floor(monthsIn(jobs.map((j) => j.job), now) / 12);
   if (claimed && claimed.n <= total + 1 && claimed.n >= total - 1) {
+    // Sus años totales van con el oficio que ella misma escribió, no con su último cargo («Coordinadora» no lo fue 14 años).
+    const said = own.find((l) => l.id === claimed.line)!.text;
+    const covers = (name: string) => contentWords(name).length > 0 && contentWords(name).every((w) => contentWords(said).some((x) => sameWord(w, x)));
+    const who = heads.title && (heads.titleSrc.includes(claimed.line) || covers(heads.title)) ? heads.title : role;
+    const same = who === heads.title || covers(role);
     // «Laboral» cuando los años son de toda su vida de trabajo y no de este cargo.
-    const label = lang === "es" ? `${capital(role)} con ${claimed.n} ${claimed.n === 1 ? "año" : "años"} de experiencia${claimed.same ? "" : " laboral"}` : `${capital(role)} with ${claimed.n} ${claimed.n === 1 ? "year" : "years"} of ${claimed.same ? "" : "work "}experience`;
+    const label = lang === "es" ? `${capital(who)} con ${claimed.n} ${claimed.n === 1 ? "año" : "años"} de experiencia${same ? "" : " laboral"}` : `${capital(who)} with ${claimed.n} ${claimed.n === 1 ? "year" : "years"} of ${same ? "" : "work "}experience`;
     return { id: "s0", text: label, from: [...new Set([claimed.line, ...main.job.head])].map((line) => ({ line, text: "" })), terms: [], how: "computed" };
   }
-  const chosen = jobs.filter((j) => j === main || alike(heads.jobs[j.index].role, role)).map((x) => x.job);
+  // Solo cargos que dicen lo mismo o más: ser «analista contable» no suma años de «coordinadora contable».
+  const chosen = jobs.filter((j) => j === main || contentWords(role).every((w) => contentWords(heads.jobs[j.index].role).some((x) => sameWord(w, x)))).map((x) => x.job);
   const dated = chosen.filter((j) => j.start && j.end);
   const months = monthsIn(dated, now);
   const names = dated.map((j) => calm(j.company, true)).filter(Boolean);
@@ -83,7 +89,7 @@ export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: 
 
 export const capital = (t: string) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 
-const TRAIT = /\b(responsab\w+|honest\w+|puntual\w*|proactiv\w+|dinamic\w+|trabajo en equipo|trabajo bajo presion|liderazgo|comunicacion( asertiva| efectiva)?|adapta\w+|compromis\w+|comprometid\w+|empatia|creativ\w+|organizad\w+|actitud|iniciativa|resolucion de (problemas|conflictos)|teamwork|leadership|proactive|punctual|responsible|hard ?working|ganas de|aprendizaje rapido|tolerancia)\b/;
+const TRAIT = /\b(responsab\w+|honest\w+|puntual\w*|proactiv\w+|dinamic\w+|trabajo en equipo|trabajo bajo presion|liderazgo|comunicacion( asertiva| efectiva)?|adapta\w+|compromis\w+|comprometid\w+|empatia|creativ\w+|organizad\w+|actitud|iniciativa|resolucion de (problemas|conflictos)|teamwork|leadership|proactive|punctual|responsible|hard ?working|ganas de|aprendizaje rapido|tolerancia|amable\w*|amabilidad|rapid[oa]\w* con|carismatic\w+|buena presentacion|buen trato)\b/;
 const LANGUAGE_WORD = /^(espanol|spanish|ingles|english|frances|french|portugues|portuguese|italiano|italian|aleman|german)\b/;
 
 /** Las habilidades que la persona escribió, una por una y sin cualidades. */
@@ -92,7 +98,8 @@ export function splitSkills(lines: string[]): string[] {
   for (const line of lines) {
     const body = line.replace(/^[^:,;]{0,45}:\s*/, "");
     for (const part of body.split(/[,;|·•]\s*(?![^(]*\))|\.\s+/)) {
-      const item = part.replace(/^[\s*–—-]+|[\s.]+$/g, "").trim();
+      const cut = part.replace(/^[\s*–—-]+|[\s.]+$/g, "").trim();
+      const item = cut.includes("(") && !cut.includes(")") ? `${cut})` : cut;
       const n = norm(item);
       if (item.length < 2 || item.length > 60 || contentWords(item).length > 7 || TRAIT.test(n) || LANGUAGE_WORD.test(n) || /^(habilidades|skills|herramientas|conocimientos|sistemas|tools)\b.{0,20}$/.test(n)) continue;
       if (!out.some((x) => norm(x) === n)) out.push(capital(item));
@@ -131,7 +138,8 @@ export function formatDate(value: string, lang: Lang): string {
 export function assemble(input: { source: CvSource; structure: Structure; heads: Heads; headline: string; summary: Trace[]; bullets: Trace[][]; terms: Term[]; skills: string[]; lang: Lang; extra: string[] }): TailoredCv {
   const { source, structure, heads, headline, summary, bullets, terms, skills, lang, extra } = input;
   const range = (a: string, b: string) => [a, a === b ? "" : b].filter(Boolean).map((d) => formatDate(d, lang)).join(" – ");
-  const wanted = terms.filter((t) => t.term.length <= 45).map((t) => capital(t.term));
+  // Una frase larga de tarea se cuenta en su trabajo, no en la lista de habilidades.
+  const wanted = terms.filter((t) => t.term.length <= 45 && !(contentWords(t.term).length > 3 && /^\p{L}+(ar|er|ir)\s/iu.test(t.term))).map((t) => capital(t.term));
   const all: string[] = [];
   // «Scrum» sobra si ya está «Agile/Scrum»: queda la forma que más dice.
   const tokens = (t: string) => norm(t).split(/[^a-z0-9+#.]+/).filter(Boolean);
@@ -142,6 +150,8 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
     if (poorer >= 0) all[poorer] = s;
     else all.push(s);
   }
+  const listed = all.join(" ");
+  const more = extra.filter((x) => !contentWords(x.replace(/^[^:]{0,30}:/, "")).every((w) => contentWords(listed).some((y) => sameWord(w, y))));
   return {
     lang,
     name: source.name,
@@ -158,6 +168,6 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
       const level = /^[abc][12]$/.test(l.level) ? l.level.toUpperCase() : words.join(lang === "es" ? " " : " ");
       return level ? `${LABELS[lang][i]} (${level})` : LABELS[lang][i];
     }),
-    ...(extra.length ? { extra } : {})
+    ...(more.length ? { extra: more } : {})
   };
 }

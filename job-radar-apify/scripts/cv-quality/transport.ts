@@ -2,11 +2,12 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ModelFailure, type ModelReply, type ModelRequest, type Transport } from "../../src/cv-tailor/model.js";
-import { BRIDGE_FILE, CACHE_DIR } from "./common.js";
+import { bridgeFiles, CACHE_DIR } from "./common.js";
 
 function bridge(): { url: string; token: string } {
-  if (!existsSync(BRIDGE_FILE)) throw new Error("El puente no está abierto. Lo inicia el dueño: scripts/cv-quality/bridge.ts");
-  const { port, token } = JSON.parse(readFileSync(BRIDGE_FILE, "utf8"));
+  const [file] = bridgeFiles();
+  if (!file) throw new Error("El puente no está abierto. Lo inicia el dueño: scripts/cv-quality/bridge.ts");
+  const { port, token } = JSON.parse(readFileSync(file, "utf8"));
   return { url: `http://127.0.0.1:${port}/`, token };
 }
 

@@ -1318,3 +1318,103 @@ END
 $fn$;
 CREATE INDEX IF NOT EXISTS idx_jobs_search_words ON jobs USING GIN (jobs_search_words(title, company, location)) WITH (fastupdate = on, gin_pending_list_limit = 512);
 -- END search-words
+
+-- BEGIN cv-studio
+-- CV adaptado (docs/adr/0018). Solo tablas nuevas; scripts/migrate-cv-studio.ts.
+-- El CV nunca se guarda legible: `data` va cifrado con una clave que sale de la
+-- cookie de la persona, así que ni la base de datos ni una copia la revelan.
+CREATE TABLE IF NOT EXISTS cvt_owners (
+    id            UUID PRIMARY KEY,
+    token_hash    TEXT NOT NULL UNIQUE,
+    user_id       TEXT,
+    free_used     INTEGER NOT NULL DEFAULT 0,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_cvt_owners_user ON cvt_owners (user_id) WHERE user_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS cvt_consents (
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    owner_id    UUID NOT NULL,
+    version     TEXT NOT NULL,
+    accepted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS cvt_runs (
+    id          UUID PRIMARY KEY,
+    owner_id    UUID NOT NULL REFERENCES cvt_owners(id) ON DELETE CASCADE,
+    status      TEXT NOT NULL CHECK (status IN ('queued', 'running', 'done', 'failed')),
+    attempts    INTEGER NOT NULL DEFAULT 0,
+    paid_with   TEXT NOT NULL,
+    data        BYTEA NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    beat_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at  TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cvt_runs_owner ON cvt_runs (owner_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cvt_runs_expires ON cvt_runs (expires_at);
+CREATE TABLE IF NOT EXISTS cvt_orders (
+    reference        TEXT PRIMARY KEY,
+    owner_id         UUID NOT NULL REFERENCES cvt_owners(id) ON DELETE RESTRICT,
+    amount_in_cents  BIGINT NOT NULL CHECK (amount_in_cents > 0),
+    currency         TEXT NOT NULL DEFAULT 'COP',
+    pass_days        INTEGER NOT NULL,
+    pass_runs        INTEGER NOT NULL,
+    status           TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'declined', 'error')),
+    provider_id      TEXT,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_cvt_orders_owner ON cvt_orders (owner_id);
+-- Un pase por pago aprobado: la referencia única impide entregarlo dos veces.
+CREATE TABLE IF NOT EXISTS cvt_passes (
+    id          UUID PRIMARY KEY,
+    owner_id    UUID NOT NULL REFERENCES cvt_owners(id) ON DELETE RESTRICT,
+    reference   TEXT NOT NULL UNIQUE REFERENCES cvt_orders(reference),
+    code_hash   TEXT UNIQUE,
+    runs_total  INTEGER NOT NULL,
+    runs_used   INTEGER NOT NULL DEFAULT 0 CHECK (runs_used >= 0),
+    starts_at   TIMESTAMPTZ NOT NULL,
+    expires_at  TIMESTAMPTZ NOT NULL,
+    CHECK (runs_used <= runs_total)
+);
+CREATE INDEX IF NOT EXISTS idx_cvt_passes_owner ON cvt_passes (owner_id);
+-- Topes diarios y costo total: sin datos de nadie.
+CREATE TABLE IF NOT EXISTS cvt_spend_daily (
+    day        DATE PRIMARY KEY,
+    usd_micro  BIGINT NOT NULL DEFAULT 0,
+    runs       INTEGER NOT NULL DEFAULT 0,
+    calls      INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS cvt_free_daily (
+    day       DATE NOT NULL,
+    ip_hash   TEXT NOT NULL,
+    runs      INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, ip_hash)
+);
+CREATE TABLE IF NOT EXISTS cvt_job_cache (
+    url_key        TEXT PRIMARY KEY,
+    canonical_url  TEXT NOT NULL,
+    via            TEXT NOT NULL,
+    snapshot_json  JSONB NOT NULL,
+    fetched_at     TIMESTAMPTZ NOT NULL,
+    expires_at     TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cvt_job_cache_expires ON cvt_job_cache (expires_at);
+CREATE TABLE IF NOT EXISTS cvt_link_outcomes (
+    day      DATE NOT NULL,
+    host     TEXT NOT NULL,
+    outcome  TEXT NOT NULL,
+    hits     INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, host, outcome)
+);
+ALTER TABLE cvt_owners ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cvt_consents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cvt_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cvt_orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cvt_passes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cvt_spend_daily ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cvt_free_daily ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cvt_job_cache ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cvt_link_outcomes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON cvt_owners, cvt_consents, cvt_runs, cvt_orders, cvt_passes, cvt_spend_daily, cvt_free_daily,
+    cvt_job_cache, cvt_link_outcomes FROM anon, authenticated;
+-- END cv-studio
