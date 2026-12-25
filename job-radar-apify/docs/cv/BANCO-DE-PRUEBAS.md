@@ -68,8 +68,8 @@ cambió de trabajo una frase.
 - La lectura encontró otros que el programa no vio: dos hechos unidos en uno
   (B0021), «Ayudé a armar» vuelto «Armé» (B0029), «pañeté» vuelto «panele»
   (B0043) y años perdidos (B0020, B0039).
-- Términos de la vacante: 150 de 245. Los que ya decía el CV, 83 de 83. Los que
-  había que nombrar por primera vez, 67 de 119. Otros 43 los exigía mal el banco:
+- Términos de la vacante: 150 de 245. Los que ya decía el CV, 82 de 82. Los que
+  había que nombrar por primera vez, 68 de 120. Otros 43 los exigía mal el banco:
   la línea no los probaba, y el motor hizo bien en no escribirlos.
 
 Estos números son de esa versión. Lo corregido después hay que medirlo con casos nuevos (`--from 90`).
