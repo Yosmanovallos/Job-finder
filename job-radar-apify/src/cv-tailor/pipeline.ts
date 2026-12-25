@@ -73,6 +73,7 @@ export type TailorEvent =
   | { type: "caught"; text: string; problem: string }
   | { type: "bullets"; job: number; role: string; company: string; bullets: Trace[] }
   | { type: "summary"; headline: string; sentences: Trace[] }
+  | { type: "audit" }
   | { type: "checked"; texts: number; fixed: number; kept: number };
 
 export type Fit = "yes" | "partial" | "no";
@@ -212,6 +213,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   let usable = verdict.covered.filter((t) => ["tarea", "herramienta", "conocimiento"].includes(t.kind) && !foreignLine(t.term, lang)).map((t, i) => ({ t, i })).sort((a, b) => card(a.t) - card(b.t) || a.i - b.i).map((x) => x.t);
   // «Apoyé la facturación»: ayudar en algo es cierto, pero no se anuncia como si fuera suyo.
   for (const t of usable) if (t.src.length && t.src.every((id) => /^[^a-z0-9]*(?:apoy|ayud|colabor|asist[io]|helped|assisted|supported)/.test(norm(line.get(id) ?? "")))) t.modest = true;
+  // «Atención de la revisoría fiscal»: el revisor es otro; el término solo no es algo que la persona haga.
+  for (const t of usable) if (t.src.length && t.src.every((id) => new RegExp(`\\b(?:atencion|relacion|respuesta|enlace|apoyo) (?:de|del|a|al|con) (?:(?:la|el|los|las) )?${norm(t.term).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(norm(line.get(id) ?? "")))) t.modest = true;
 
   type Pending = Claim & { words: string[] };
   type Verdict = { words: { id: string; word: string; quote: string }[]; bad: { id: string; fragment: string; problem: string }[] };
@@ -653,6 +656,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
 
   // 4. Armar. Todo lo que no es prosa sale del CV o del código.
   heads.credentials.push(...licences(structure, source, clean, heads));
+  // «Subestación de 225 kVA»: es algo que cuidó, no algo que sabe.
+  const measured = (x: string) => /\d\s?(?:kva|kv|kw|hp|m2|m3|ton|toneladas)\b/.test(norm(x));
   const skills = splitSkills(structure.skills.map((id) => clean.get(id) ?? line.get(id) ?? "")).filter((x) => standing(x, x) === "has");
   // Programas y equipos nombrados dentro de un trabajo: también son habilidades suyas.
   for (const t of structure.tools) {
@@ -662,6 +667,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     if (/\b(?:19|20)\d\d\b/.test(name) || structure.credentials.some((c) => mentions(c.name, name) && contentWords(c.name).length <= contentWords(name).length + 1) || UNNAMED_TOOL.test(norm(name))) continue;
     // «Algo de JavaScript» no es una habilidad para anunciar suelta: queda contado en su trabajo.
     if (t.src.every((id) => new RegExp(`\\b(?:algo de|un poco de|some|a little) ${norm(t.name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(norm(line.get(id) ?? "")))) continue;
+    if (measured(name)) continue;
     if (!translate && !skills.some((x) => mentions(x, name))) skills.push(capital(calm(levelled(name, t.src.map((id) => clean.get(id) ?? line.get(id) ?? "").join("\n")))));
   }
   // «Conozco muy bien las rutas»: es una frase, no una habilidad. No se pierde: va aparte.
@@ -698,6 +704,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   }
   // El documento terminado, leído entero por quien no lo escribió. Lo que señale no se vuelve a redactar: sale, o vuelve lo que dijo la persona.
   if (options.auditor) {
+    emit({ type: "audit" });
     const items = [{ id: "h", text: headline.text }, ...profile.map((p) => ({ id: p.id, text: p.text })),
       ...bullets.flatMap((list, i) => list.map((b) => ({ id: b.id, text: `[${[heads.jobs[i].role, structure.jobs[i].company].filter(Boolean).join(", ")}; ${structure.jobs[i].end === "actual" ? "sigue ahí" : "ya terminó"}] ${b.text}` }))),
       ...cv.skills.map((x, i) => ({ id: `k${i}`, text: `HABILIDAD: ${x}` }))];
@@ -757,9 +764,9 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   const used = (t: string) => /^(?:tools|software|skills|stack|herramientas|sistemas|programas|habilidades)\s*:/i.test(t.trim()) && splitSkills([t]).every((x) => cv.skills.some((k) => mentions(k, x)));
   const leftOut = () => {
     // «Sacar los pedidos con la lista» dicho como «picking» sí quedó contado.
-    const named = (text: string) => usable.some((t) => t.quote.length > 8 && mentions(shownIn, t.term) && (norm(text).includes(norm(t.quote)) || norm(t.quote).includes(norm(text))));
+    const named = (text: string) => !isTrait(text) && usable.some((t) => t.quote.length > 8 && mentions(shownIn, t.term) && (norm(text).includes(norm(t.quote)) || norm(t.quote).includes(norm(text))));
     const label = /^(?:ciudad|direccion|telefonos?|tel|celular|cel|correo|e?-?mail|fecha|nombres?|apellidos|edad|sexo|nacionalidad)\b[^:]{0,20}:?/;
-    const rest = untold(source.lines, clean, phrasesOf(cv), HEADING).filter((u) => !used(line.get(u.line) ?? "") && !named(u.text) && !(label.test(norm(u.text)) && contentWords(u.text).length <= 3));
+    const rest = untold(source.lines, clean, phrasesOf(cv), HEADING, true).filter((u) => (isTrait(u.text) || !used(line.get(u.line) ?? "")) && !named(u.text) && !(label.test(norm(u.text)) && contentWords(u.text).length <= 3));
     return [...new Set(rest.map((u) => u.line))].map((id) => rest.filter((u) => u.line === id).map((u) => u.text).join(", "));
   };
   return {

@@ -95,7 +95,7 @@ const LABEL = /^(?:ciudad|fechas?|tiempo|funciones|cargo|empresa|idiomas?|estudi
  * `clean` trae la línea ya corregida o traducida: con esa se compara.
  */
 const COUNT = /^(?:contar|conte|conteos?|cuento|contando|contaba)$/;
-export function untold(lines: SourceLine[], clean: Map<number, string>, cv: string, heading: RegExp): { line: number; text: string }[] {
+export function untold(lines: SourceLine[], clean: Map<number, string>, cv: string, heading: RegExp, traits = false): { line: number; text: string }[] {
   // Se mira frase por frase: tres palabras sueltas en tres sitios no cuentan una tarea.
   const units = cv.split(/\n|(?<=[.;])\s+/).map(contentWords).filter((u) => u.length);
   const figures = new Set(numbersIn(cv));
@@ -106,6 +106,9 @@ export function untold(lines: SourceLine[], clean: Map<number, string>, cv: stri
     const own = clean.get(l.id) ?? l.text;
     const parts = own.split(/[.;•|]\s+|,\s+(?![^(]*\))|\s+(?:y|e|and)\s+(?![^(]*\))|:\s+/).map((p) => p.replace(/^[\s*•·–—-]+|[\s.;,]+$/g, "")).filter(Boolean);
     const lost = parts.filter((p) => {
+      // «Con ganas de trabajar», «amable»: una cualidad quedó dicha solo si está su palabra.
+      const trait = traits ? TRAITS.exec(norm(p))?.[0] : undefined;
+      if (trait) return !norm(cv).includes(trait);
       const words = contentWords(p).filter((w) => !/^(?:ano|anos|years?|mes|meses|cargo|empresa|vigente|current)$/.test(w));
       if (!words.length || !/\p{L}/u.test(p) || LABEL.test(norm(p).replace(/:$/, "")) || (heading.test(norm(p)) && words.length < 2) || /^(?:\p{L}+ )?(?:19|20)\d\d$/u.test(p)) return false;
       const here = (unit: string[]) => words.filter((w) => (/^\d/.test(w) ? numbersIn(w).every((n) => figures.has(n)) : unit.some((x) => sameWord(w, x) || (COUNT.test(w) && COUNT.test(x))))).length;

@@ -112,7 +112,7 @@ function Honest({ run }: { run: RunState }) {
       <h2 id="cvs-honest" className="text-[24px] font-bold tracking-tight">Tú frente a la vacante</h2>
       {r.covered.length > 0 && (
         <details className="mt-3 text-[14px]">
-          <summary className="min-h-11 cursor-pointer content-center text-[15px] font-semibold">{r.covered.length === 1 ? "Cumples 1 punto" : `Cumples ${r.covered.length} puntos`} de lo que pide</summary>
+          <summary className="min-h-11 cursor-pointer content-center text-[15px] font-semibold">{r.covered.length === 1 ? "1 punto coincide con tu CV" : `${r.covered.length} puntos coinciden con tu CV`}</summary>
           <ul className="mt-1 space-y-2">{r.covered.map((c) => <li key={c.term} className="leading-snug"><span data-state="yes" className="cvs-need mr-2 inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold first-letter:uppercase">{c.term}</span>{c.quote && <span className="text-muted-foreground">Tu CV dice «{bare(c.quote)}»</span>}</li>)}</ul>
         </details>
       )}
@@ -124,7 +124,7 @@ function Honest({ run }: { run: RunState }) {
       )}
       {r.near.length > 0 && (
         <div className="mt-4">
-          <p className="text-[15px] leading-snug">Lo cumples en parte. Prepáralo para la entrevista:</p>
+          <p className="text-[15px] leading-snug">Se acerca, pero no es lo mismo. Prepáralo para la entrevista:</p>
           <ul className="mt-2 space-y-2">{r.near.map((n) => <li key={n.term} className="text-[14px] leading-snug"><span data-state="near" className="cvs-need mr-2 inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold first-letter:uppercase">{n.term}</span><span className="text-muted-foreground">{n.quote && `Tu CV dice «${bare(n.quote)}». `}{n.note && `${n.note.replace(/\.$/, "")}.`}</span></li>)}</ul>
         </div>
       )}

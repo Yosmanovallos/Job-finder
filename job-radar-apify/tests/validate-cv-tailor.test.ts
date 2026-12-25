@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CASUAL, ownOpening } from "../src/cv-tailor/assemble.js";
-import { alternatives, languageNeeds } from "../src/cv-tailor/gaps.js";
+import { alternatives, languageNeeds, untold } from "../src/cv-tailor/gaps.js";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
@@ -701,4 +701,16 @@ test("lo que se vio en la tanda 28 no vuelve a pasar", () => {
   assert.ok(!codes("Leo planos para la instalación de tableros", "Lectura de planos para instalar tableros").includes("purpose"));
   assert.ok(codes("Manejé quejas de clientes difíciles", "Manejo de clientes molestos sin escalar el caso").includes("object"));
   assert.equal(outranks("Realizar curaciones en domicilio", "Curaciones y cambio de posición"), true);
+});
+
+test("lo que quedó por fuera nombra también las cualidades", () => {
+  const lines = [{ id: 1, text: "Soy amable y rápida con las cuentas, con ganas de trabajar" }];
+  const left = untold(lines, new Map(), "Cajera\nTrabajar en caja y cobrar con las cuentas del día", /^perfil$/, true).map((u) => u.text).join(" ");
+  assert.match(left, /amable/);
+  assert.match(left, /ganas de trabajar/);
+});
+
+test("un hallazgo contado en pasado no vuelve al presente", () => {
+  assert.equal(englishNow("Present monthly findings to the director", "Presented monthly findings to the commercial director."), "Presented monthly findings to the director");
+  assert.equal(englishNow("Worked on the internal portal", "Work on the internal portal"), "Work on the internal portal");
 });

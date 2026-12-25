@@ -88,10 +88,10 @@ export function beatsOf(e: RunEvent): Beat[] {
       const total = e.covered.length + e.near.length + e.missing.length;
       return [
         ...e.covered.slice(0, 7).map((c): Beat => ({
-          ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "yes"), line: c.line, dock: { tone: "find", title: `«${c.term}»: sí lo tienes`, quote: short(bare(c.quote)) } })
+          ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "yes"), line: c.line, dock: { tone: "find", title: `«${c.term}»: mira esta línea`, quote: short(bare(c.quote)) } })
         })),
         ...e.near.slice(0, 2).map((c): Beat => ({
-          ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "near"), line: null, dock: { tone: "find", title: `«${c.term}»: lo tienes en parte`, quote: c.note ? undefined : short(bare(c.quote)), note: c.note }  })
+          ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "near"), line: null, dock: { tone: "find", title: `«${c.term}»: tienes algo cercano`, quote: c.note ? undefined : short(bare(c.quote)), note: c.note }  })
         })),
         {
           ms: 1500,
@@ -102,7 +102,7 @@ export function beatsOf(e: RunEvent): Beat[] {
             return {
               ...s, phase: 3, line: null,
               needs: s.needs.map((n) => ({ ...n, state: yes.has(n.term) ? "yes" : near.has(n.term) ? "near" : no.has(n.term) ? "no" : "ask" })),
-              dock: { tone: "find", title: total ? `Tu CV respalda ${e.covered.length} de ${total}` : "Ya comparé tu CV con la vacante", note: e.fit === "no" ? "Esta vacante pide otra experiencia. Igual ordeno lo tuyo, sin inventar." : e.missing.length ? "Lo que no está en tu CV no lo voy a escribir." : "Ahora lo escribo con las palabras de la vacante." }
+              dock: { tone: "find", title: total ? `Encontré ${e.covered.length} de ${total} en tu CV` : "Ya comparé tu CV con la vacante", note: e.fit === "no" ? "Esta vacante pide otra experiencia. Igual ordeno lo tuyo, sin inventar." : e.missing.length ? "Lo que no está en tu CV no lo voy a escribir." : "Ahora lo escribo con las palabras de la vacante." }
             };
           }
         }
@@ -129,6 +129,8 @@ export function beatsOf(e: RunEvent): Beat[] {
       ];
     case "summary":
       return one(1700, (s) => ({ ...s, headline: e.headline, sentences: e.sentences, line: null, fresh: "headline", dock: { tone: "write", title: "Tu perfil abre con lo que más pesa", quote: short(e.sentences.filter((t) => t.how === "adapted").flatMap((t) => t.from.map((f) => bare(f.text)))[0] ?? "") || undefined } }));
+    case "audit":
+      return one(900, (s) => ({ ...s, phase: 4, fresh: null, line: null, dock: { tone: "read", title: "Leo tu CV nuevo completo", note: "Lo comparo con el original, de principio a fin." } }));
     case "checked":
       return one(1500, (s) => ({ ...s, phase: 4, fresh: null, line: null, dock: { tone: "done", title: `Revisé ${plural(e.texts, "texto", "textos")} contra tu CV`, note: e.fixed ? `Frené ${plural(e.fixed, "frase", "frases")} sin pruebas.` : "Todo tiene de dónde salir." } }));
     case "done":

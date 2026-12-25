@@ -116,7 +116,7 @@ function DockCard({ dock, scene, seconds, linked }: { dock: Dock; scene: Scene; 
   );
 }
 
-const STATE = { new: "por revisar", yes: "lo tienes", near: "lo tienes en parte", no: "no está en tu CV", ask: "confírmalo tú" };
+const STATE = { new: "por revisar", yes: "está en tu CV", near: "hay algo cercano", no: "no está en tu CV", ask: "confírmalo tú" };
 export function Needs({ needs }: { needs: Scene["needs"] }) {
   const rail = useRef<HTMLUListElement>(null);
   const last = needs.filter((n) => n.state !== "new").length;
