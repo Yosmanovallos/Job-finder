@@ -38,13 +38,13 @@ const DATA_RULE =
 
 export function requirementsPrompt(job: { title: string; text: string }): Prompt<typeof requirementsSchema> {
   return {
-    id: "cv_requirements", version: 1, maxInputTokens: 6000, maxOutputTokens: 1300, schema: requirementsSchema,
+    id: "cv_requirements", version: 2, maxInputTokens: 6000, maxOutputTokens: 1300, schema: requirementsSchema,
     system: `Eres reclutador en Colombia y Venezuela. ${DATA_RULE}
 
 Lee la vacante y saca lo que pide de verdad.
 "title": el cargo, limpio, sin ciudad, códigos ni salario. "company": la empresa, o vacío.
 "requirements": de 6 a 16, de lo más a lo menos importante. Sin beneficios, salario ni frases de la empresa. Cada uno:
-  "term": el término EXACTO de la vacante, en su idioma, de 1 a 5 palabras. Si una frase pide varias cosas, sepáralas: «Excel, SAP y Siigo» son tres; «recepción y verificación de mercancía» puede quedar en uno.
+  "term": con las palabras de la vacante, en su idioma, como SUSTANTIVO de 1 a 5 palabras que se pueda poner en una lista de habilidades: «Crear tableros en Power BI» → «tableros en Power BI»; «Own our Instagram channel» → «Instagram»; «Liderar la brigada» → «brigada». Nada de verbos en infinitivo, artículos ni frases sobre la empresa («SaaS company», «portfolio of brands» no son habilidades). Si una frase pide varias cosas, sepáralas: «Excel, SAP y Siigo» son tres; «recepción y verificación de mercancía» puede quedar en uno.
   "kind": "tarea" (algo que se hace), "herramienta" (programa, máquina, equipo), "conocimiento" (tema, método, norma, sector), "estudio" (título), "licencia" (licencia, tarjeta, matrícula o certificado obligatorio), "idioma", "anos" (años de experiencia: en "term" di en qué, y en "years" el número mínimo), "condicion" (horario, viaje, ciudad, moto propia, disponibilidad) o "personal" (cualidades: liderazgo, actitud, orden).
   "must": true si es obligatorio.
 Si pide años y un tema («3 años en ventas B2B»), usa kind "anos" con "term":"ventas B2B" y "years":3.
@@ -56,7 +56,7 @@ JSON: {"title":"","company":"","requirements":[{"term":"","kind":"tarea","must":
 
 export function structurePrompt(lines: SourceLine[], lang: Lang): Prompt<typeof structureSchema> {
   return {
-    id: "cv_structure", version: 1, maxInputTokens: 9000, maxOutputTokens: 3200, schema: structureSchema,
+    id: "cv_structure", version: 2, maxInputTokens: 9000, maxOutputTokens: 3200, schema: structureSchema,
     system: `Organizas hojas de vida desordenadas. ${DATA_RULE}
 
 Di qué es cada línea del CV. No resumas, no completes y no adivines: si un dato no está escrito, deja vacío.
@@ -70,7 +70,7 @@ Di qué es cada línea del CV. No resumas, no completes y no adivines: si un dat
 "education": títulos de colegio, técnicos, tecnólogos y universidad. "credentials": cursos, diplomados, certificados, licencias, tarjetas y matrículas profesionales, también si están en otra sección o en el perfil. "name", "place" (institución), "date" (como está escrita), "detail" (promedio, mención, vigencia, horas o categoría, si las dice).
 "skills": líneas con listas de habilidades, programas o herramientas. "languages": "name" y "level" solo como los da el CV. "about": líneas de perfil o presentación.
 Cada línea con información debe quedar en algún lado.
-Escribe "role", "name", "title" y "detail" en ${LANGUAGE[lang]}; deja igual los nombres de empresas, instituciones y programas.
+Escribe "role", "name", "title" y "detail" con tildes y mayúsculas correctas y en ${LANGUAGE[lang]}; deja igual los nombres de empresas, instituciones y programas.
 
 JSON: {"title":{"text":"","src":[1]},"jobs":[{"kind":"job","role":"","company":"","city":"","start":"","end":"","head":[1],"body":[2]}],"education":[{"name":"","place":"","date":"","detail":"","src":[1]}],"credentials":[{"name":"","place":"","date":"","detail":"","src":[1]}],"skills":[1],"languages":[{"name":"","level":"","src":[1]}],"about":[1]}`,
     user: fence("CV", clip(numbered(lines), 18000))
@@ -112,17 +112,21 @@ JSON: {"trade":"mismo","why":"","matches":[{"id":"r0","status":"si","src":[1],"q
 
 export function termCheckPrompt(pairs: { id: string; term: string; quote: string; line: string }[]): Prompt<typeof termCheckSchema> {
   return {
-    id: "cv_term_check", version: 1, maxInputTokens: 4000, maxOutputTokens: 1200, think: 1500, schema: termCheckSchema,
+    id: "cv_term_check", version: 2, maxInputTokens: 5000, maxOutputTokens: 1500, think: 500, schema: termCheckSchema,
     system: `Verificas si una persona puede usar un término en su hoja de vida sin mentir. ${DATA_RULE}
 
 Cada caso trae lo que el CV dice (PRUEBA, y la LÍNEA completa) y un TÉRMINO.
-"ok": true solo si TODA persona que hizo lo que dice la prueba puede decir el término, tal cual, sin exagerar. El término debe ser lo mismo o algo más general.
-"ok": false si el término es más específico que la prueba, es otra cosa, agrega un sector, un destinatario, una frecuencia, un nivel, un método o una herramienta, o sube el mando.
-Bien: «sacar los pedidos con la lista» → «picking». «cuadraba la caja al cierre» → «arqueo de caja». «Selenium» → «automatización de pruebas». «Siigo» → «software contable». «atendía el mostrador» → «atención al cliente».
-Mal: «inventario mensual» → «inventarios cíclicos». «bases de datos» → «PostgreSQL». «vendí en la tienda» → «ventas B2B». «acompañé a los nuevos» → «diseño de capacitaciones». «ayudé en la obra» → «supervisión de obra». «digité facturas» → «cierre contable».
-Si dudas, es false.
+"ok":
+  "si": TODA persona que hizo lo que dice la prueba puede decir el término, tal cual y completo, sin exagerar. Es lo mismo con otro nombre, o algo más general.
+  "cerca": tiene relación de verdad y le ayuda, pero no es lo mismo: más específico, otra herramienta, otro nivel, otro sector, o solo una parte del término está probada.
+  "no": no tienen que ver, aunque compartan una palabra.
+Mira cada palabra del término por separado: si una sola no tiene prueba, no es "si". «picking y packing» necesita prueba de alistar Y de empacar.
+"si": «sacar los pedidos con la lista» → «picking». «cuadraba la caja al cierre» → «arqueo de caja». «Siigo» → «software contable». «atendía el mostrador» → «atención al cliente». «servicios REST con Postman» → «API testing». «revisión del vehículo todos los días» → «inspección diaria del vehículo».
+"cerca": «inventario mensual» → «inventarios cíclicos». «bases de datos» → «PostgreSQL». «vendí en la tienda» → «ventas B2B». «acompañé a los nuevos» → «capacitación». «pistola lectora» → «radiofrecuencia». «sacar pedidos» → «picking y packing». «revisión del vehículo» → «inspección preoperacional».
+"no": «control de temperatura de neveras» → «control de inventarios». «digité facturas» → «cierre contable». «ayudé en la obra» → «supervisión de obra».
+Si dudas entre dos, elige el menor.
 
-JSON: {"results":[{"id":"r0","ok":true,"why":""}]}`,
+JSON: {"results":[{"id":"r0","ok":"si","why":""}]}`,
     user: fence("CASOS", pairs.map((p) => `${p.id}\n  PRUEBA: ${p.quote}\n  LÍNEA: ${p.line}\n  TÉRMINO: ${p.term}`).join("\n"))
   };
 }
@@ -141,7 +145,7 @@ const VOICE: Record<Lang, string> = {
 export function bulletsPrompt(input: { header: string; current: boolean; lines: SourceLine[]; terms: TermForJob[]; max: number; lang: Lang }): Prompt<typeof bulletsSchema> {
   const { header, current, lines, terms, max, lang } = input;
   return {
-    id: "cv_bullets", version: 1, maxInputTokens: 5000, maxOutputTokens: 1600, schema: bulletsSchema,
+    id: "cv_bullets", version: 2, maxInputTokens: 5000, maxOutputTokens: 1600, schema: bulletsSchema,
     system: `Eres redactor de hojas de vida. ${DATA_RULE}
 
 Escribes las viñetas de UN trabajo, en ${LANGUAGE[lang]}, solo con lo que dicen sus líneas.
@@ -153,12 +157,17 @@ VERDAD
 - Une dos líneas solo si hablan de lo mismo, y con «y». No digas que algo se hizo «con» una herramienta si la línea no lo dice.
 
 TÉRMINOS COMPROBADOS
-Son hechos de esta persona, con el nombre que usa la vacante. Úsalos todos, cada uno en la viñeta de sus líneas, en lugar de las palabras originales o junto a ellas: «Alisté 80 pedidos diarios (picking) y los dejé listos para despacho». No los pongas en otra viñeta ni los listes sueltos.
+Son hechos de esta persona, con el nombre que usa la vacante. Usa cada uno una vez, en la viñeta de sus líneas, REEMPLAZANDO las palabras que ya decían lo mismo. No digas lo mismo dos veces ni lo pegues al final con un gerundio.
+Mal: «Recibí la mercancía y revisé contra la factura, realizando recepción y verificación de mercancía contra documento». Bien: «Hice la recepción y verificación de mercancía contra documento, comparando cada entrega con la factura» solo si la línea dice eso; si no: «Hice la recepción y verificación de mercancía contra la factura».
+Mal: «Emito facturas en Profit Plus, gestionando la facturación». Bien: «Llevo la facturación en Profit Plus: facturas y notas de entrega».
+Cámbialos de número o conjúgalos si la frase lo pide. No los pongas en otra viñeta ni los listes sueltos.
 
 FORMA
 - ${VOICE[lang]}
 - Primero lo que lleva términos comprobados y lo que tiene cifras o logros.
-- Reescribe de verdad: verbo fuerte y preciso, orden claro (qué hizo, con qué, cuánto, qué logró) y sin muletillas («encargado de», «funciones de»). No copies la línea tal cual, salvo que ya esté perfecta.
+- Reescribe de verdad: verbo preciso, orden claro (qué hizo, con qué, cuánto, qué logró) y sin muletillas («encargado de», «funciones de»). Si la línea trae un logro con cifras, empieza por el logro. No copies la línea tal cual, salvo que ya esté perfecta.
+- Verbo propio de la tarea: «Surtí», «Concilié», «Liquidé», «Negocié». Evita «Realicé», «Ejecuté», «Efectué» y «Gestioné» salvo que no haya otro. Cada viñeta empieza con un verbo distinto. Suena como una persona que sabe de su oficio, no como un formulario.
+- Nunca empieces con infinitivo («Documentar», «Realizar») ni uses el pasado con «-aba/-ía».
 - Entre 1 y ${max} viñetas, una idea en cada una, de máximo 200 caracteres. Junta tareas menores parecidas en una sola. No pierdas ninguna cifra, herramienta ni logro. No repitas.
 "src": números de las líneas que prueban la viñeta (normalmente una, máximo dos).
 
@@ -170,13 +179,12 @@ JSON: {"bullets":[{"text":"","src":[1]}]}`,
 export function summaryPrompt(input: { role: string; facts: SourceLine[]; terms: string[]; lang: Lang }): Prompt<typeof summarySchema> {
   const { role, facts, terms, lang } = input;
   return {
-    id: "cv_summary", version: 1, maxInputTokens: 6000, maxOutputTokens: 700, schema: summarySchema,
+    id: "cv_summary", version: 2, maxInputTokens: 6000, maxOutputTokens: 700, schema: summarySchema,
     system: `Eres redactor de hojas de vida. ${DATA_RULE}
 
-Escribe el perfil: 2 o 3 frases en ${LANGUAGE[lang]}, de máximo 200 caracteres cada una, solo con los HECHOS numerados.
-Frase 1: qué es la persona y con cuánta experiencia, según los hechos de tiempo. Copia el tiempo tal cual y no lo pases a otro trabajo o tema. ${lang === "es" ? "«Auxiliar contable con 4 años de experiencia en conciliaciones y facturación.»" : '"Accounting assistant with 4 years of experience in reconciliations and invoicing."'}
-Frases 2 y 3: sus pruebas más fuertes para la vacante, con cifras si las hay, usando los TÉRMINOS cuando nombran ese hecho.
-Prohibido: adjetivos sobre la persona (proactivo, dinámico, apasionado, orientado a), «amplia experiencia», lo que busca, propósitos («para garantizar»), mezclar dos trabajos en un mismo hecho y cualquier dato que no esté en los hechos.
+El perfil ya empieza con la frase de OFICIO. Escribe las 2 frases que siguen, en ${LANGUAGE[lang]}, de máximo 180 caracteres cada una, solo con los HECHOS numerados.
+Cada frase da una prueba fuerte para la vacante, distinta de la otra: primero un logro o cifra, después lo que mejor domina, usando los TÉRMINOS cuando nombran ese hecho. Que se lea natural y seguido con la frase de OFICIO.
+Prohibido: repetir el oficio, la empresa o los años; repetir un hecho en las dos frases; adjetivos sobre la persona (proactivo, dinámico, apasionado, orientado a), «amplia experiencia», lo que busca, propósitos («para garantizar»), mezclar dos trabajos en un mismo hecho y cualquier dato que no esté en los hechos.
 Sin pronombres y sin tercera persona: ${lang === "es" ? "«Alisté», no «Alistó» ni «Cuenta con»" : '"Built", not "He built"'}.
 "src": números de los hechos que prueban cada frase.
 
@@ -223,7 +231,7 @@ export function repairPrompt(input: { lines: SourceLine[]; wrong: { id: string; 
     system: `Corriges textos de una hoja de vida que dijeron algo sin prueba o dejaron algo por fuera. ${DATA_RULE}
 
 Devuelve en "bullets" SOLO los textos corregidos, en el mismo orden, y al final uno por cada cosa que FALTA.
-- Quita lo que no tiene prueba y usa las palabras de la línea. Conserva lo cierto, sus cifras y los términos comprobados que sí corresponden.
+- Quita lo que no tiene prueba y usa las palabras de la línea. No digas lo mismo dos veces. Conserva lo cierto, sus cifras y los términos comprobados que sí corresponden.
 - No agregues nada nuevo: ni propósito, ni resultado, ni herramienta.
 - En ${LANGUAGE[lang]}. ${kind === "bullets" ? VOICE[lang] : "Frases de perfil, sin pronombre ni tercera persona."} Máximo 200 caracteres. "src" con las líneas que lo prueban.
 

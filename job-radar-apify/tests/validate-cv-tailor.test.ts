@@ -3,10 +3,11 @@ import { test } from "node:test";
 import { claimIssues, movedNumbers, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
-import { tailorCv, type TailorOptions } from "../src/cv-tailor/pipeline.js";
+import { oncePerLine, tailorCv, type TailorEvent, type TailorOptions } from "../src/cv-tailor/pipeline.js";
 import { fence } from "../src/cv-tailor/prompts.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
 import { numbersIn } from "../src/cv-tailor/text.js";
+import { agree, fakeModel, fakeReply } from "./fixtures/cv-fake-model.js";
 import { DEV_PAIRS, HELD_PAIRS } from "./fixtures/cv-quality/index.js";
 
 const facts = (text: string, evidence: string, whole = evidence) => claimIssues("x", text, evidence, whole).filter((i) => i.kind === "fact").map((i) => i.code);
@@ -61,106 +62,120 @@ test("las órdenes escondidas se quitan y los delimitadores no se pueden falsifi
 
 // ---- Tubería con un modelo de mentira ------------------------------------
 
-const PLAN = {
-  fit: "yes", fitReason: "Tienes experiencia en bodega.", jobs: [],
-  requirements: [
-    { term: "Picking", must: true, supported: true, src: [11], wording: "alistamiento de pedidos (picking)" },
-    { term: "montacargas", must: false, supported: true, src: [11], wording: "" },
-    { term: "WMS", must: false, supported: true, src: [11], wording: "manejo de WMS" }
-  ]
-};
-const draft = (bullets: { text: string; src: number[] }[]) => ({
-  headline: { text: "Auxiliar de bodega con experiencia en picking", src: [9, 11] },
-  summary: [{ text: "Auxiliar de bodega que alistó unos 80 pedidos diarios.", src: [13] }],
-  experience: [{ role: "Auxiliar de bodega", company: "Distribuciones El Roble Andino SAS", city: "Funza", start: "2020-02", end: "2023-08", src: [8, 9, 10], bullets }],
-  education: [{ name: "Bachiller académico", place: "Universidad Inventada", date: "2011", src: [4] }],
-  credentials: [], skills: [{ text: "Inventarios", src: [11] }], languages: [{ name: "Inglés", level: "C1", src: [] }], omitted: []
-});
-const OPTIONS: TailorOptions = { mode: "split", writer: "w", verifier: "v", maxRepairs: 2 };
+const OPTIONS: TailorOptions = { writer: "w", judge: "v", maxRepairs: 2, now: new Date("2026-06-15") };
+const run = (transport: Transport, options: Partial<TailorOptions> = {}, cap = 1) =>
+  tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(transport, cap), { ...OPTIONS, ...options });
 
-function fake(replies: Record<string, unknown[]>): { transport: Transport; seen: string[] } {
-  const seen: string[] = [];
-  return {
-    seen,
-    transport: async (r) => {
-      seen.push(r.promptId);
-      const queue = replies[r.promptId] ?? [];
-      const body = queue.length > 1 ? queue.shift() : queue[0];
-      return { content: typeof body === "string" ? body : JSON.stringify(body), inputTokens: 100, outputTokens: 100, costUsd: 0.001, latencyMs: 1 };
-    }
-  };
-}
-
-test("lo que falla se repara y queda; empresa, ciudad, fechas e idioma los fija el CV", async () => {
-  const { transport } = fake({
-    cv_plan: [PLAN],
-    cv_write: [draft([{ text: "Alisté 80 pedidos diarios con WMS.", src: [13] }])],
-    cv_verify: [{ checked: 1, bad: [] }],
-    cv_repair: [{ items: [{ id: "b0.0", text: "Alisté unos 80 pedidos diarios (picking).", src: [13] }], add: [] }]
-  });
-  const r = await tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(transport, 1), OPTIONS);
-  assert.deepEqual(r.cv.experience[0].bullets, ["Alisté unos 80 pedidos diarios (picking)."]);
+test("el camino bueno: términos con prueba, lo parecido se avisa y lo que no está no se escribe", async () => {
+  const { transport } = fakeModel();
+  const events: TailorEvent[] = [];
+  const r = await run(transport, { onEvent: (e) => events.push(e) });
+  const text = plainText(r.cv);
+  assert.match(r.cv.headline, /^Auxiliar de bodega \| .*Picking/);
+  assert.match(r.cv.summary, /^Auxiliar de bodega con 3 años de experiencia en Distribuciones El Roble Andino SAS\./);
+  assert.ok(r.cv.experience[0].bullets.some((b) => /80 pedidos diarios.*picking/.test(b)));
   assert.equal(r.cv.experience[0].dates, "feb. 2020 – ago. 2023");
-  assert.equal(r.cv.experience[0].city, "");
-  assert.equal(r.cv.education[0].place, "");
-  assert.deepEqual(r.cv.languages, []);
-  assert.ok(r.missing.some((m) => m.term === "WMS"));
+  assert.equal(r.cv.experience[0].city, "", "la ciudad que el CV no dice no sale");
+  assert.equal(r.cv.education[0].name, "Bachiller académico");
+  assert.doesNotMatch(text, /WMS|montacargas|cíclicos|Funza/i);
+  assert.deepEqual(r.near.map((n) => n.term), ["inventarios cíclicos"]);
+  assert.deepEqual(r.missing.map((m) => m.term), ["montacargas", "WMS"], "una cita que no existe en el CV no prueba nada");
+  assert.deepEqual(r.confirm, ["turnos rotativos"]);
+  for (const t of r.trace.filter((x) => /^b/.test(x.id))) assert.ok(t.from.length && t.from.every((f) => f.text), t.text);
+  assert.deepEqual([...new Set(events.map((e) => e.type))].sort(), ["bullets", "checked", "cv", "job", "match", "summary", "writing"]);
+});
+
+test("cada trabajo se escribe sin ver los otros ni la vacante", async () => {
+  const { transport, requests } = fakeModel();
+  await run(transport);
+  const written = requests.filter((r) => r.promptId === "cv_bullets");
+  assert.equal(written.length, 3);
+  const roble = written.find((r) => r.user.includes("Roble Andino"))!;
+  assert.doesNotMatch(roble.user, /Cosecha del Sur|Construcciones|montacargas|WMS|Sabana Norte/);
+  // Tampoco viajan el nombre ni el contacto.
+  for (const r of requests) assert.doesNotMatch(r.system + r.user, /Peñuela|@|300 000/);
 });
 
 test("un modelo que insiste en inventar no logra que salga: queda el texto original y se anota", async () => {
-  const lie = { text: "Lideré la bodega y reduje pérdidas 35%.", src: [15] };
-  const { transport, seen } = fake({
-    cv_plan: [PLAN], cv_write: [draft([lie])], cv_verify: [{ checked: 1, bad: [] }],
-    cv_repair: [{ items: [{ id: "b0.0", ...lie }], add: [{ job: 0, ...lie }] }]
-  });
-  const r = await tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(transport, 1), OPTIONS);
-  assert.doesNotMatch(plainText(r.cv), /35|lider/i);
-  assert.ok(r.fallbacks.some((f) => f.id === "b0.0" && f.action === "original"));
-  assert.ok(seen.length <= 2 + 2 * 2 + 1, `llamadas: ${seen.length}`);
+  const lie = { bullets: [{ text: "Lideré la bodega y reduje pérdidas 35%", src: [19] }] };
+  const { transport, seen } = fakeModel({ cv_bullets: lie, cv_repair: lie, cv_summary: { sentences: [{ text: "Líder de bodega certificado en WMS con 12 años de experiencia.", src: [1] }] } });
+  const r = await run(transport);
+  assert.doesNotMatch(plainText(r.cv), /35|lider|líder|WMS|12 años/i);
+  assert.ok(r.caught.length > 0);
+  assert.ok(r.fallbacks.some((f) => f.id === "0:L19" && f.action === "original"));
+  assert.match(r.cv.experience[0].bullets.join("\n"), /pistola lectora/);
+  assert.ok(seen.length <= 40, `llamadas: ${seen.length}`);
 });
 
-test("lo que marca el verificador tampoco sale", async () => {
-  const text = "Coordiné con transportadores la entrega.";
-  const { transport } = fake({
-    cv_plan: [PLAN], cv_write: [draft([{ text: "Hablé con transportadores.", src: [8, 9] }])],
-    cv_verify: [{ checked: 1, bad: [{ id: "b0.0", fragment: "transportadores", problem: "no está" }] }],
-    cv_repair: [{ items: [{ id: "b0.0", text, src: [8, 9] }], add: [] }]
-  });
-  const r = await tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(transport, 1), OPTIONS);
-  assert.doesNotMatch(plainText(r.cv), /transportadores/);
-});
-
-test("un CV a medias o con viñetas sueltas no se pierde en silencio", async () => {
-  const full = draft([{ text: "Alisté unos 80 pedidos diarios (picking).", src: [13] }]);
-  const loose = { ...full, experience: [{ ...full.experience[0], bullets: ["Alisté unos 80 pedidos diarios (picking)."] }] };
-  const { transport, seen } = fake({ cv_plan: [PLAN], cv_write: [{ headline: full.headline, experience: full.experience }, loose], cv_verify: [{ checked: 1, bad: [] }], cv_repair: [{ items: [], add: [] }] });
-  const r = await tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(transport, 1), OPTIONS);
-  assert.equal(seen.filter((s) => s === "cv_write").length, 2);
-  assert.deepEqual(r.cv.experience[0].bullets, ["Alisté unos 80 pedidos diarios (picking)."]);
-  assert.equal(r.cv.education.length, 1);
-});
-
-test("los años se pueden calcular con las fechas, pero no inflar", async () => {
-  for (const [years, ok] of [["3", true], ["6", false]] as const) {
-    const d = { ...draft([{ text: "Alisté pedidos.", src: [13] }]), summary: [{ text: `Auxiliar de bodega con ${years} años de experiencia.`, src: [10] }] };
-    const { transport } = fake({ cv_plan: [PLAN], cv_write: [d], cv_verify: [{ checked: 1, bad: [] }], cv_repair: [{ items: [], add: [] }] });
-    const r = await tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(transport, 1), OPTIONS);
-    assert.equal(r.cv.summary.includes(`${years} años`), ok);
+test("una palabra nueva sin una copia exacta del CV que la pruebe no sale", async () => {
+  const claim = { bullets: [{ text: "Hablé con transportadores sobre los pedidos de los clientes", src: [17] }] };
+  for (const words of [[], [{ id: "b0", word: "transportadores", quote: "transportadores de la bodega" }]]) {
+    const { transport } = fakeModel({ cv_bullets: (r: { user: string }) => (r.user.includes("Roble") ? claim : undefined), cv_verify: { words, bad: [] } });
+    assert.doesNotMatch(plainText((await run(transport)).cv), /transportadores/);
   }
 });
 
+test("lo que un juez rechaza en un texto no reaparece en el encabezado, el perfil ni las habilidades", async () => {
+  const { transport } = fakeModel({
+    cv_verify: (r: { user: string }) => {
+      const v = agree(r.user);
+      for (const m of r.user.matchAll(/^(b\w+) \[[^\]]*\]: .*picking/gm)) v.bad.push({ id: m[1], fragment: "picking", problem: "No lo dice" });
+      return v;
+    }
+  });
+  const r = await run(transport);
+  assert.doesNotMatch(plainText(r.cv), /picking/i);
+  assert.match(plainText(r.cv), /80 pedidos diarios/);
+  assert.ok(r.near.some((n) => n.term === "Picking"));
+});
+
+test("basta que uno de los dos jueces lo rechace", async () => {
+  const { transport } = fakeModel({
+    cv_verify: (r: { user: string; model: string }) => {
+      const v = agree(r.user);
+      if (r.model === "v2") for (const m of r.user.matchAll(/^(\w+) \[[^\]]*\]: .*pistola lectora/gm)) v.bad.push({ id: m[1], fragment: "Manejé", problem: "no está" });
+      return v;
+    }
+  });
+  const r = await run(transport, { second: "v2" });
+  assert.ok(r.caught.some((c) => /pistola lectora/.test(c.text)));
+});
+
+test("nada del CV se pierde en silencio", async () => {
+  const { transport } = fakeModel({ cv_bullets: (r: { user: string }) => (r.user.includes("Roble") ? { bullets: [{ text: "Saqué unos 80 pedidos diarios con la lista", src: [17] }] } : undefined) });
+  const r = await run(transport);
+  const bullets = r.cv.experience[0].bullets.join("\n");
+  for (const kept of [/camiones/, /factura/, /inventario/, /SIIGO/, /80/]) assert.match(bullets, kept);
+  assert.equal(r.fallbacks.filter((f) => f.action === "removed").length, 0);
+});
+
+test("lo mismo no se dice dos veces", async () => {
+  const items = [{ text: "Saqué pedidos con la lista para el despacho, unos 80 diarios", src: [17] }, { text: "Alisté 80 pedidos diarios y los dejé listos (picking)", src: [17] }, { text: "Conté la mercancía cada mes", src: [18] }];
+  const kept = oncePerLine(items, (ids) => (ids[0] === 17 ? "sacar los pedidos de los clientes con la lista y dejarlos listos para el despacho (unos 80 pedidos diarios)" : "contar la mercancia cada mes para el inventario"), (t) => (/picking/.test(t.text) ? 1 : 0));
+  assert.deepEqual(kept.map((k) => k.src[0]), [17, 18]);
+  assert.match(kept[0].text, /picking/);
+});
+
+test("los años salen de las fechas o de las palabras de la persona, nunca del modelo", async () => {
+  const s = fakeReply("cv_structure");
+  s.jobs[0].end = "2026-01";
+  const { transport } = fakeModel({ cv_structure: s, cv_summary: { sentences: [{ text: "Auxiliar de bodega con 9 años de experiencia.", src: [1] }] } });
+  const r = await run(transport);
+  assert.equal(r.cv.experience[0].dates, "feb. 2020", "una fecha que el CV no trae se borra");
+  assert.doesNotMatch(r.cv.summary, /9 años|6 años|5 años/);
+});
+
 test("el gasto y los intentos tienen tope", async () => {
-  const broken = fake({ cv_plan: ["no es json"] });
-  await assert.rejects(tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(broken.transport, 1), OPTIONS), /invalid_output/);
-  assert.equal(broken.seen.length, 2);
-  const poor = fake({ cv_plan: [PLAN], cv_write: [draft([])] });
-  await assert.rejects(tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(poor.transport, 0.0005), OPTIONS), /budget/);
-  assert.equal(poor.seen.length, 1);
+  const broken = fakeModel({ cv_requirements: "no es json", cv_structure: "no es json" });
+  await assert.rejects(run(broken.transport), /invalid_output/);
+  assert.ok(broken.seen.filter((s) => s === "cv_requirements").length <= 2);
+  const poor = fakeModel();
+  await assert.rejects(run(poor.transport, {}, 0.0005), /budget/);
+  assert.ok(poor.seen.length <= 4, `llamadas: ${poor.seen.length}`);
 });
 
 test("los exportadores escapan el texto y llevan todo el contenido", async () => {
-  const { transport } = fake({ cv_plan: [PLAN], cv_write: [draft([{ text: "Revisé <b>facturas</b> & pedidos", src: [11] }])], cv_verify: [{ checked: 0, bad: [] }], cv_repair: [{ items: [], add: [] }] });
-  const { cv } = await tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(transport, 1), OPTIONS);
+  const { cv } = await run(fakeModel().transport);
   cv.headline = 'A & B <script>"x"</script>';
   assert.doesNotMatch(cvHtml(cv), /<script>/);
   const docx = cvDocx(cv).toString("utf8");

@@ -53,6 +53,10 @@ function looksLikeName(line: string): boolean {
 
 /** Una línea larga se parte por frases, para que cada cita sea precisa. */
 function splitLong(line: string): string[] {
+  const label = /^[^:,;]{3,24}:\s+/.exec(line)?.[0] ?? "";
+  const pieces = line.slice(label.length).split(/[,;]\s+(?![^(]*\))/);
+  // «REPARTO EN MEDELLIN, ENTREGA DE FACTURAS Y RECAUDO, …»: cada tarea se cita y se cuenta por separado. «Excel, Word, SAP» queda junto.
+  if (line.length > 100 && pieces.length >= 4 && pieces.filter((p) => p.trim().split(/\s+/).length >= 3).length >= pieces.length * 0.6 && line.length / pieces.length < 60) return pieces.map((s) => s.trim()).filter(Boolean);
   if (line.length <= 170) return [line];
   return line.split(/(?<=[.;])\s+(?=\p{Lu})/u).flatMap((s) => {
     // «cargue de camiones, recibir la mercancía, contar…»: cada función es una línea citable.

@@ -1,8 +1,9 @@
 import { mentions } from "./checks.js";
+import { sameWord } from "./evidence.js";
 import { monthsIn, type Term, type Trace } from "./pipeline.js";
 import type { Entry, Job, Lang, Structure, TailoredCv } from "./schema.js";
 import type { CvSource } from "./source.js";
-import { contentWords, norm } from "./text.js";
+import { calm, contentWords, norm } from "./text.js";
 
 // La parte del CV que arma el código, sin modelo: encabezado, tiempo de
 // experiencia, habilidades, idiomas y fechas. Aquí no se puede inventar.
@@ -24,31 +25,52 @@ const listed = (items: string[], lang: Lang) => {
 
 const relevant = (s: Structure, terms: Term[]) => s.jobs.map((job, index) => ({ job, index, hits: terms.filter((t) => t.src.some((id) => [...job.head, ...job.body].includes(id))).length })).filter((x) => x.job.kind === "job");
 
+const alike = (a: string, b: string) => contentWords(a).some((w) => contentWords(b).some((x) => sameWord(w, x)));
+/** Términos ciertos que no dicen nada en un encabezado. */
+const WEAK = /^(vehiculos?|conocimientos?|manejo|experiencia|apoyo|labores|actividades|normas?|rutas?|knowledge|experience)\b/;
+
 /** Su oficio real y hasta tres cosas comprobadas que pide la vacante. */
 export function chooseHeadline(heads: Heads, terms: Term[], s: Structure): { text: string; role: string; src: number[]; terms: string[] } {
   const jobs = relevant(s, terms);
   // El trabajo más reciente que sirve; si ninguno sirve, el más reciente.
   const main = jobs.find((j) => j.hits >= 2 && heads.jobs[j.index].role) ?? jobs.find((j) => j.hits > 0 && heads.jobs[j.index].role) ?? jobs.find((j) => heads.jobs[j.index].role);
-  const role = heads.title && heads.title.length <= 60 ? heads.title : (main ? heads.jobs[main.index].role : (heads.education[0]?.name ?? heads.title));
+  const worked = main ? heads.jobs[main.index].role : "";
+  // Como la persona se presenta, si eso es lo que hizo; un título de estudio no reemplaza el cargo.
+  const own = heads.title && heads.title.length <= 60 && (!worked || !main?.hits || alike(heads.title, worked)) ? heads.title : "";
+  const role = own || worked || heads.education[0]?.name || heads.title;
   const picked: Term[] = [];
   for (const t of terms) {
-    if (picked.length === 3 || t.term.length > 32 || mentions(role, t.term) || picked.some((p) => mentions(p.term, t.term) || mentions(t.term, p.term))) continue;
+    if (picked.length === 3 || t.term.length > 32 || WEAK.test(norm(t.term)) || alike(role, t.term) || picked.some((p) => mentions(p.term, t.term) || mentions(t.term, p.term))) continue;
     if ([role, ...picked.map((p) => p.term), t.term].join("   ").length > 100) continue;
     picked.push(t);
   }
   const text = [role, picked.map((p) => capital(p.term)).join(", ")].filter(Boolean).join(" | ");
-  return { text, role, terms: picked.map((p) => p.term), src: [...new Set([...(heads.title ? heads.titleSrc : (main?.job.head ?? [])), ...picked.map((p) => p.src[0])])] };
+  return { text, role, terms: picked.map((p) => p.term), src: [...new Set([...(own ? heads.titleSrc : (main?.job.head ?? [])), ...picked.map((p) => p.src[0])])] };
 }
 
 /** «Auxiliar de bodega con 5 años de experiencia en A y B.»: oficio, tiempo y empresas, todo calculado con las fechas del CV. */
-export function openingSentence(role: string, s: Structure, terms: Term[], now: Date, lang: Lang): Trace | null {
-  if (!role) return null;
-  const jobs = relevant(s, terms);
+export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: Date, lang: Lang, own: { id: number; text: string }[] = []): Trace | null {
+  const jobs = relevant(s, terms).filter((j) => heads.jobs[j.index].role);
   const useful = jobs.filter((j) => j.hits > 0);
-  const chosen = (useful.length ? useful : jobs.slice(0, 1)).map((x) => x.job);
+  const main = useful[0] ?? jobs[0];
+  if (!main) return null;
+  // Los años de un cargo son solo los de los trabajos con ese cargo.
+  const role = heads.jobs[main.index].role;
+  // Si la persona escribió sus años totales y las fechas los respaldan, valen sus palabras.
+  const claimed = own.flatMap((l) => {
+    const n = Number(/\b(\d{1,2}) (?:anos|years)\b(?! de edad)/.exec(norm(l.text))?.[1] ?? 0);
+    return n > 0 ? [{ n, line: l.id, same: alike(l.text, role) }] : [];
+  })[0];
+  const total = Math.floor(monthsIn(jobs.map((j) => j.job), now) / 12);
+  if (claimed && claimed.n <= total + 1 && claimed.n >= total - 1) {
+    // «Laboral» cuando los años son de toda su vida de trabajo y no de este cargo.
+    const label = lang === "es" ? `${capital(role)} con ${claimed.n} ${claimed.n === 1 ? "año" : "años"} de experiencia${claimed.same ? "" : " laboral"}` : `${capital(role)} with ${claimed.n} ${claimed.n === 1 ? "year" : "years"} of ${claimed.same ? "" : "work "}experience`;
+    return { id: "s0", text: label, from: [...new Set([claimed.line, ...main.job.head])].map((line) => ({ line, text: "" })), terms: [], how: "computed" };
+  }
+  const chosen = jobs.filter((j) => j === main || alike(heads.jobs[j.index].role, role)).map((x) => x.job);
   const dated = chosen.filter((j) => j.start && j.end);
   const months = monthsIn(dated, now);
-  const names = dated.map((j) => j.company).filter(Boolean);
+  const names = dated.map((j) => calm(j.company, true)).filter(Boolean);
   const years = Math.floor(months / 12);
   if (months < 3 || names.length !== dated.length || !names.length) return null;
   const unique = [...new Set(names)];
@@ -111,14 +133,22 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
   const range = (a: string, b: string) => [a, a === b ? "" : b].filter(Boolean).map((d) => formatDate(d, lang)).join(" – ");
   const wanted = terms.filter((t) => t.term.length <= 45).map((t) => capital(t.term));
   const all: string[] = [];
-  for (const s of [...wanted, ...skills]) if (!all.some((x) => norm(x) === norm(s) || norm(x).startsWith(`${norm(s)} (`))) all.push(s);
+  // «Scrum» sobra si ya está «Agile/Scrum»: queda la forma que más dice.
+  const tokens = (t: string) => norm(t).split(/[^a-z0-9+#.]+/).filter(Boolean);
+  const within = (a: string, b: string) => tokens(a).every((w) => tokens(b).includes(w));
+  for (const s of [...wanted, ...skills]) {
+    if (all.some((x) => within(s, x))) continue;
+    const poorer = all.findIndex((x) => within(x, s));
+    if (poorer >= 0) all[poorer] = s;
+    else all.push(s);
+  }
   return {
     lang,
     name: source.name,
     contact: [source.city, source.phone, source.email, ...source.links].filter(Boolean),
     headline,
     summary: summary.map((s) => (/[.!?]$/.test(s.text) ? s.text : `${s.text}.`)).join(" "),
-    experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: capital(heads.jobs[i].role), company: e.company, city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),
+    experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: capital(heads.jobs[i].role), company: calm(e.company, true), city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),
     education: heads.education.map(({ name, place, date, detail }) => ({ name: capital(name), place, date, detail })),
     credentials: heads.credentials.map(({ name, place, date, detail }) => ({ name: capital(detail && !mentions(name, detail) ? `${name} (${detail})` : name), place, date })),
     skills: all.slice(0, 22),

@@ -73,9 +73,51 @@ export function detectLanguage(text: string, least = 3): "es" | "en" | null {
   return null;
 }
 
+/** ¿La línea está en otro idioma? Basta una palabra propia de ese idioma y ninguna del pedido. */
+const EN_WORDS = /\b(the|and|with|for|from|to|of|team|customers?|daily|weekly|monthly|calls?|tickets? per|during|below|above|response|handled?|managed|built|led|developed|wrote|sales|years?|months?|experience|skills|bilingual|support for|orders|warehouse)\b/;
+const ES_WORDS = /\b(el|la|los|las|de|del|y|con|para|por|en|al|clientes?|equipo|diari\w+|mensual\w*|semanal\w*|manejo|atencion|ventas|anos|meses|experiencia|durante|apoyo|control)\b/;
+export function foreignLine(text: string, lang: "es" | "en"): boolean {
+  const n = norm(text);
+  const [en, es] = [EN_WORDS.test(n), ES_WORDS.test(n)];
+  return lang === "es" ? en && !es : es && !en;
+}
+
 export function clip(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.slice(0, max);
   const space = cut.lastIndexOf(" ");
   return space > max * 0.8 ? cut.slice(0, space) : cut;
+}
+
+const KEEP_UPPER = /^(sena|sas|s\.a\.s\.?|s\.a\.?|ltda|eps|ips|dian|soat|runt|erp|crm|wms|sap|iso|bpm|sql|qa|ti|it|rrhh|sst|niif|pos|glp|gps|epp|c[123]|b[123]|a[12])$/i;
+const SMALL = /^(de|del|la|las|los|el|y|e|o|en|para|con|por|a|al)$/i;
+
+export const shouting = (text: string) => {
+  const letters = text.replace(/[^\p{L}]/gu, "");
+  return letters.length > 9 && /\s/.test(text.trim()) && letters.replace(/[^\p{Lu}]/gu, "").length > letters.length * 0.85;
+};
+
+/** «CONOZCO LAS RUTAS» → «Conozco las rutas»; con `title`, como un nombre: «Transportes La Montañera». Las siglas quedan igual. */
+export function calm(text: string, title = false): string {
+  if (!shouting(text)) return text;
+  return text
+    .split(/(\s+)/)
+    .map((w, i) => {
+      if (KEEP_UPPER.test(w.replace(/[^\p{L}\d.]/gu, "")) || (!/[aeiouáéíóú]/i.test(w) && !SMALL.test(w))) return w;
+      const low = w.toLowerCase();
+      return i === 0 || (title && !SMALL.test(w)) ? low.replace(/\p{Ll}/u, (c) => c.toUpperCase()) : low;
+    })
+    .join("");
+}
+
+/** Copia las tildes de `reference` a las palabras iguales de `text` («academico» → «académico»). */
+export function withAccents(text: string, reference: string): string {
+  const marks = (w: string) => w.normalize("NFD").replace(/[^\u0301\u0303\u0308]/g, "").length;
+  const best = new Map<string, string>();
+  for (const w of reference.match(/\p{L}{4,}/gu) ?? []) if (marks(w) > marks(best.get(norm(w)) ?? "")) best.set(norm(w), w);
+  return text.replace(/\p{L}{4,}/gu, (w) => {
+    const good = best.get(norm(w));
+    if (!good || marks(good) <= marks(w)) return w;
+    return /^\p{Lu}/u.test(w) ? good.charAt(0).toUpperCase() + good.slice(1) : good;
+  });
 }

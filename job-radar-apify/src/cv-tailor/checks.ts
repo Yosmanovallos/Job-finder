@@ -64,6 +64,7 @@ const EQUIVALENT: Record<string, RegExp> = {
 const LEVELS: { name: string; re: RegExp; source: RegExp }[] = [
   { name: "liderazgo", re: /\b(lider\w*|lead(er|ing|s)?|led|dirig\w+|dirij\w+|encabec\w+|jef[ea]s?|gerentes?|managers?|head of)\b/, source: /\b(lider\w*|lead\w*|led|dirig\w+|dirij\w+|direccion|director\w*|jef[ea]s?|gerentes?|managers?|coordin\w+|encargad\w+|tenido a cargo|supervis\w+)\b/ },
   { name: "supervisión o coordinación", re: /\b(supervis\w+|coordin(o|e|ad\w+|ator|ated|ating|acion|ation|ar))\b/, source: /\b(supervis\w+|coordin\w+|lider\w*|dirig\w+|direccion|director\w*|jef[ea]s?|encargad\w+|a cargo)\b/ },
+  { name: "capacitación", re: /\b(capacit(e|o|ar|amos|ando)|entren(e|o|ar|ando)|instru(i|yo|ir)|forme|train(ed|ing|s)?|coached|taught)\b/, source: /\b(capacit\w+|entren\w+|instru\w+|form(ar|e|o|acion|ador\w*)|ense[n]\w+|docen\w+|train\w*|coach\w*|taught|teach\w*|tutor\w*|induccion|onboarding)\b/ },
   { name: "senior", re: /\b(senior|sr\.?)\b/, source: /\b(senior|sr\.?)\b/ },
   { name: "experto o avanzado", re: /\b(expert[oa]?s?|especialista|specialist|avanzad[oa]s?|advanced|dominio|mastery|proficien\w+)\b/, source: /\b(expert[oa]?s?|especialista|specialist|especializa\w+|avanzad[oa]s?|advanced)\b/ },
   { name: "certificado", re: /\b(certificad[oa]s?|certified|licenciad[oa])\b/, source: /\b(certific\w+|certified|licenciad[oa]|licencia|istqb|curso|diplomado)\b/ },
@@ -140,12 +141,14 @@ export function movedNumbers(text: string, evidence: string): string[] {
     return end < 0 ? next.slice(1) : next.slice(1, end + 1);
   };
   const following = (list: string[], from: number, span: number) =>
-    phrase(list, from, span).map((w) => w.replace(/[^a-z0-9]/g, "")).filter((w) => w.length > 1 && !/^\d/.test(w) && (w.length === 2 ? !["de", "al", "en", "la", "el", "to", "of", "in", "by", "mi", "se", "un"].includes(w) : contentWords(w).length > 0)).map((w) => w.slice(0, 5));
+    phrase(list, from, span).map((w) => w.replace(/[^a-z0-9]/g, "")).filter((w) => w.length > 1 && !/^\d/.test(w) && (w.length === 2 ? !["de", "al", "en", "la", "el", "to", "of", "in", "by", "mi", "se", "un", "por", "per"].includes(w) : contentWords(w).length > 0)).map((w) => w.slice(0, 5));
   const said = tokens(evidence);
   const out: string[] = [];
   tokens(text).forEach((token, i, all) => {
     const n = value(token);
     if (!n || /^(19|20)\d{2}$/.test(n)) return;
+    // «de 210 a 60»: la cosa contada viene después del rango.
+    if (/^(a|to|y|and|o|or|hasta|-|–)$/.test(all[i + 1] ?? "") && /^\d/.test(all[i + 2] ?? "")) return;
     const [noun] = following(all, i, 4);
     const places = said.flatMap((w, j) => (value(w) === n ? [following(said, j, 6)] : []));
     if (noun && places.length && places.every((p) => p.length > 0 && !p.includes(noun))) out.push(`${token} ${all[i + 1] ?? ""}`.trim());

@@ -13,7 +13,7 @@ const NEUTRAL = new Set(
     "realic realiz hice hago hacer efectu trabaj labor durant ademas tambien cada diari incluy inclui mediant segun acuerd relaci tareas activid funcio respon proces general nuevo nueva nuevos nuevas propio propia mismo misma varios varias difere distin parte " +
     "experi anos meses aplic utilic utiliz emple usand usado usada usar uso empres area areas cargo puesto person " +
     "perfor carried work worked working during also including include using used use task tasks duties each across within various several multip role year years month experi handle handled compan team based both per " +
-    "actual presen"
+    "actual presen ejecut elabor efectu manten mantuv logr alcanz asi ademas mientra while via atend alist emit complet through"
   ).split(" ").map((w) => w.slice(0, 5))
 );
 

@@ -68,7 +68,7 @@ export const matchSchema = z.object({
 });
 export type Match = z.output<typeof matchSchema>;
 
-export const termCheckSchema = z.object({ results: list(z.object({ id: text(6), ok: yes, why: text(200) }), 20) });
+export const termCheckSchema = z.object({ results: list(z.object({ id: text(6), ok: z.preprocess((v) => (v === true ? "si" : v === false ? "no" : v), z.enum(["si", "cerca", "no"])).catch("no"), why: text(200) }), 24) });
 
 const sourced = z.object({ text: text(420), src }).refine((o) => o.text.length > 0);
 export type Sourced = z.output<typeof sourced>;
