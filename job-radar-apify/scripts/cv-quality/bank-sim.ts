@@ -95,7 +95,9 @@ export function simulate(c: BankCase, writer: Writer, seed: number, sent: ModelR
 
 export interface Problem { id: string; layout: string; kind: string; detail: string }
 
-/** Lo que tiene que cumplirse siempre, mirado desde afuera: nada de aquí usa los controles del motor. */
+const MONTH = /^(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)$/;
+
+/** Lo que tiene que cumplirse siempre, mirado desde afuera: nada de aquí usa los controles del motor. De él solo se toma qué línea dice citar cada viñeta. */
 export function inspect(c: BankCase, out: TailorResult, sent: ModelRequest[]): { problems: Problem[]; lies: Fault[] } {
   const problems: Problem[] = [];
   const add = (kind: string, detail: string) => problems.push({ id: c.pair.id, layout: c.layout, kind, detail });
@@ -103,13 +105,20 @@ export function inspect(c: BankCase, out: TailorResult, sent: ModelRequest[]): {
   const t = flat(text);
   const units = [...out.cv.experience.flatMap((e) => e.bullets), ...text.split("\n"), ...out.leftOut];
   const lies: Fault[] = [];
-  const covers = (unit: string, fact: Fact) => [fact.line, ...fact.good, ...fact.bad.map((b) => b[1])].some((v) => {
-    const w = contentWords(v);
-    // «Aplico» y «apliqué»: la misma raíz, con c, qu, g, gu y z igualadas.
-    const root = (x: string) => x.replace(/qu/g, "c").replace(/gu(?=[ei])/g, "g").replace(/z/g, "c").slice(0, x.length > 6 ? 4 : x.length > 3 ? 3 : 2);
+  // «Aplico» y «apliqué»: la misma raíz, con c, qu, g, gu y z igualadas.
+  const root = (x: string) => x.replace(/qu/g, "c").replace(/gu(?=[ei])/g, "g").replace(/z/g, "c").slice(0, x.length > 6 ? 4 : x.length > 3 ? 3 : 2);
+  const shared = (unit: string, v: string) => {
     const have = new Set(contentWords(unit).map(root));
-    return flat(unit).includes(flat(v)) || w.filter((x) => have.has(root(x))).length / w.length >= 0.65;
-  });
+    return contentWords(v).filter((x) => have.has(root(x))).length;
+  };
+  const share = (unit: string, v: string) => shared(unit, v) / (contentWords(v).length || 1);
+  const covers = (unit: string, fact: Fact) => [fact.line, ...fact.good, ...fact.bad.map((b) => b[1])].some((v) => flat(unit).includes(flat(v)) || share(unit, v) >= 0.65);
+  // Dicho con otras palabras: la viñeta cita la línea del hecho y comparte con ella algo más que una palabra.
+  const retold = (bullet: string, fact: Fact) => out.trace.some((x) => /^b/.test(x.id) && x.text === bullet && x.from.some((f) => flat(f.text).includes(flat(fact.line)))) &&
+    [fact.line, ...fact.good].some((v) => share(bullet, v) >= 0.3 && shared(bullet, v) >= 2);
+  // Un curso, un idioma, un equipo o una práctica con fechas van en su sección. Tiene que estar todo, menos el verbo.
+  const aside = [...out.cv.skills, ...out.cv.languages, ...(out.cv.extra ?? []), ...out.cv.credentials.map((e) => `${e.name} ${e.date}`), ...out.cv.experience.filter((e) => !e.company).map((e) => `${e.role} ${e.dates}`)].join("\n");
+  const elsewhere = (fact: Fact) => contentWords(fact.line).filter((w) => !/^(?:usaba|tengo)$/.test(w)).every((w) => shared(aside, w) > 0 || (MONTH.test(w) && norm(aside).split(/[^a-z]+/).includes(w.slice(0, 3))));
   c.jobs.forEach((j) => {
     const mine = out.cv.experience.find((e) => flat(e.company) === flat(j.company));
     if (!mine) return add("trabajo perdido", j.company);
@@ -117,8 +126,13 @@ export function inspect(c: BankCase, out: TailorResult, sent: ModelRequest[]): {
     if (!mine.dates.includes(j.start.slice(0, 4))) add("fecha perdida", `${j.company}: ${mine.dates}`);
     if (new Set(mine.bullets.map(flat)).size < mine.bullets.length) add("frase repetida", j.company);
     for (const f of j.facts) {
-      if (!units.some((u) => covers(u, f))) add("hecho perdido sin aviso", f.line);
-      else if (!mine.bullets.some((b) => covers(b, f)) && !out.leftOut.some((b) => covers(b, f))) add("hecho fuera de su trabajo", f.line);
+      const own = mine.bullets.filter((b) => covers(b, f) || retold(b, f));
+      const cut = (out.cv.extra ?? []).find((x) => flat(x) !== flat(f.line) && ` ${flat(f.line)} `.includes(` ${flat(x)} `));
+      if (cut) add("frase cortada", `«${cut}» de «${f.line}»`);
+      else if (!own.length && !out.leftOut.some((b) => covers(b, f)) && !elsewhere(f)) add(units.some((u) => covers(u, f)) ? "hecho fuera de su trabajo" : "hecho perdido sin aviso", f.line);
+      const said = new Set(numbersIn([...own, ...out.leftOut].join("\n")));
+      const gone = own.length ? numbersIn(f.line).filter((n) => !said.has(n)) : [];
+      if (gone.length) add("cifra o año perdido", `${gone.join(", ")}: ${f.line}`);
       const wrong = out.cv.experience.find((e) => e !== mine && e.bullets.some((b) => flat(b) === flat(f.line) || f.good.some((g) => flat(g) === flat(b))));
       if (wrong) add("hecho en otro trabajo", `${f.line} → ${wrong.company}`);
       for (const [fault, bad] of f.bad) if (t.includes(flat(bad)) && !flat(c.pair.cv).includes(flat(bad)) && !f.good.some((g) => flat(g).includes(flat(bad)))) lies.push(fault);

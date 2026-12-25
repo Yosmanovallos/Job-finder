@@ -70,7 +70,7 @@ export const ES: Occupation[] = [
     key: "vigilancia", role: "Guarda de seguridad", family: "operativo", lang: "es",
     study: "Bachiller académico", skills: ["radio", "minuta", "cámaras"],
     asks: [["control de acceso", 0], ["rondas", 1], ["monitoreo de cámaras", 2], ["informes de novedades", 3]],
-    traps: ["armado", "manejo canino", "escolta", "medios tecnologicos avanzados"],
+    traps: ["guarda armado", "manejo canino", "escolta", "medios tecnologicos avanzados"],
     facts: [
       { line: "Control de entrada y salida de personas y vehículos en un conjunto de {240} apartamentos", good: ["Controlé la entrada y salida de personas y vehículos en un conjunto de {240} apartamentos", "Hice el control de acceso de personas y vehículos en un conjunto de {240} apartamentos"],
         bad: [["objeto", "Controlé la entrada y salida de {240} personas y vehículos"], ["frecuencia", "Controlé a diario el acceso de {240} vehículos"], ["alcance", "Dirigí la seguridad de un conjunto de {240} apartamentos"], ["resultado", "Controlé el acceso en un conjunto de {240} apartamentos sin incidentes"]] },

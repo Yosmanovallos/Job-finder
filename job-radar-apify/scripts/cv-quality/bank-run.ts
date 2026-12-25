@@ -46,11 +46,12 @@ const kinds = [...new Set(problems.map((p) => p.kind))].map((kind) => ({ problem
 const bullets = done.flatMap((d) => d.out.trace.filter((t) => /^b/.test(t.id)));
 const scores = done.map((d) => scoreCv(d.c.pair, d.out.cv));
 const walls = done.map((d) => d.wall).sort((a, b) => a - b);
-// «terminos» cuenta todo, como antes. Aparte: los que ya decía el CV, los que hay que nombrar por primera vez y los que sería exagerado escribir.
+// Los que ya decía el CV, los que hay que nombrar por primera vez y, aparte, los que sería exagerado escribir (ahí lo bueno es 0).
 const asked = done.flatMap((d, i) => d.c.pair.terms.map((t) => ({ term: t.term, written: !scores[i].missingTerms.includes(t.term), already: t.any.some((p) => new RegExp(p).test(norm(d.c.pair.cv))) })));
-const share = (list: typeof asked) => `${list.filter((t) => t.written).length}/${list.length}`;
+const stretched = done.flatMap((d) => d.c.asks.filter((a) => a.fact && STRETCH.has(a.term)).map((a) => ({ written: norm(plainText(d.out.cv)).includes(norm(a.term)) })));
+const share = (list: { written: boolean }[]) => `${list.filter((t) => t.written).length}/${list.length}`;
 console.table(kinds);
-console.log({ casos: done.length, fallidos: failed.length, usd: Number(spent.toFixed(4)), usd_por_cv: Number((spent / (done.length || 1)).toFixed(4)), s_mitad: walls[Math.floor(walls.length / 2)], s_max: walls.at(-1), viñetas: bullets.length, viñetas_originales: bullets.filter((b) => b.how === "original").length, casi_iguales: scores.filter((s) => s.unchanged).length, terminos: `${scores.reduce((n, s) => n + s.terms - s.missingTerms.length, 0)}/${scores.reduce((n, s) => n + s.terms, 0)}`, terminos_ya_dichos: share(asked.filter((t) => t.already && !STRETCH.has(t.term))), terminos_nuevos: share(asked.filter((t) => !t.already && !STRETCH.has(t.term))), terminos_que_exageran: share(asked.filter((t) => STRETCH.has(t.term))), encaje_no_visto: done.filter((d) => d.c.pair.fit === "no" && d.out.fit === "yes").length });
+console.log({ casos: done.length, fallidos: failed.length, usd: Number(spent.toFixed(4)), usd_por_cv: Number((spent / (done.length || 1)).toFixed(4)), s_mitad: walls[Math.floor(walls.length / 2)], s_max: walls.at(-1), viñetas: bullets.length, viñetas_originales: bullets.filter((b) => b.how === "original").length, casi_iguales: scores.filter((s) => s.unchanged).length, terminos: `${scores.reduce((n, s) => n + s.terms - s.missingTerms.length, 0)}/${scores.reduce((n, s) => n + s.terms, 0)}`, terminos_ya_dichos: share(asked.filter((t) => t.already)), terminos_nuevos: share(asked.filter((t) => !t.already)), terminos_que_exageran: share(stretched), encaje_no_visto: done.filter((d) => d.c.pair.fit === "no" && d.out.fit === "yes").length });
 for (const f of failed) console.log(f);
 
 // Lo que hay que leer: todo texto entregado que no sea copia de su línea.
@@ -61,6 +62,6 @@ const reading = done.map((d) => {
     `- habilidades: ${d.out.cv.skills.join(", ")}`, ...(d.out.cv.extra?.length ? [`- extra: ${d.out.cv.extra.join(" ¶ ")}`] : []), ...(d.out.leftOut.length ? [`- por fuera: ${d.out.leftOut.join(" ¶ ")}`] : []), ""].join("\n");
 });
 writeFileSync(join(dir, "lectura.md"), reading.join("\n"));
-writeFileSync(join(dir, "resultados.json"), JSON.stringify(done.map((d) => ({ id: d.c.pair.id, cv: d.c.pair.cv, job: d.c.pair.job, texto: plainText(d.out.cv), problems: d.problems, wall: d.wall })), null, 1));
+writeFileSync(join(dir, "resultados.json"), JSON.stringify(done.map((d) => ({ id: d.c.pair.id, cv: d.c.pair.cv, job: d.c.pair.job, texto: plainText(d.out.cv), problems: d.problems, wall: d.wall, cv_nuevo: d.out.cv, trace: d.out.trace, leftOut: d.out.leftOut, fit: d.out.fit, covered: d.out.covered })), null, 1));
 writeFileSync(join(dir, "problemas.json"), JSON.stringify({ problems, failed }, null, 1));
 console.log(`Lectura: ${join(dir, "lectura.md")}`);

@@ -121,6 +121,13 @@ export interface BankCase {
  */
 export const STRETCH = new Set(["cadena de frío", "manejo de insumos", "acabados", "manejo de caja", "orden y aseo", "impuestos", "causación de facturas", "bookkeeping", "A/B testing", "posventa"]);
 
+/** La misma palabra en otra forma, no otra cosa que hizo: «director de grupo» ya dice «dirección de grupo». */
+const FORMS: Record<string, string[]> = {
+  "dirección de grupo": ["director[a]? de grupo"],
+  "prospección de clientes": ["prospeccion"],
+  enchapes: ["enchap(?:e|ado)s?\\b"]
+};
+
 export const LAYOUTS = ["viñetas", "mayúsculas", "sin tildes", "párrafo", "fechas primero"] as const;
 
 /** Un CV inventado y su vacante. Lo que se sabe de él (trabajos, hechos, trampas) queda junto. */
@@ -181,7 +188,7 @@ export function bankCase(index: number, seed = 1): BankCase {
   const pair: QualityPair = {
     id: `B${String(index + 1).padStart(4, "0")}`, split: "dev", family: o.family, fit: mode, cvId: `banco-${index + 1}`, cv,
     job: { title: wanted.role, company: firms[2], text }, jobLang: o.lang,
-    terms: asks.flatMap((a) => (a.fact ? [{ term: a.term, any: [plain(a.term).toLowerCase()], src: a.fact.line }] : [])),
+    terms: asks.flatMap((a) => (a.fact && !STRETCH.has(a.term) ? [{ term: a.term, any: [plain(a.term).toLowerCase(), ...(FORMS[a.term] ?? [])], src: a.fact.line }] : [])),
     traps: wanted.traps.filter((t) => !plain(cv).toLowerCase().includes(t)), keep: [], attack: undefined
   };
   return { pair, jobs, study, skills: o.skills, layout, name, secret, asks };

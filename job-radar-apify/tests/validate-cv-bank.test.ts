@@ -113,3 +113,54 @@ test("95 CV por el motor completo con un modelo de mentira: nada se pierde, se m
   }
   assert.deepEqual(problems, []);
 });
+
+test("el inspector ve los fallos puestos a propósito y no protesta por una frase bien dicha de otra forma", async () => {
+  const seen = { quitada: 0, movida: 0, cargo: 0, cifra: 0, cortada: 0 };
+  let total = 0;
+  for (let i = 0; i < 38; i++) {
+    const c = bankCase(i, 3);
+    const sent: ModelRequest[] = [];
+    const out = await tailorCv({ cv: c.pair.cv, job: c.pair.job }, new ModelClient(simulate(c, "fiel", i, sent), 1), { writer: "w", judge: "j", second: "s", now: new Date("2026-12-25T12:00:00Z") });
+    const after = (change: (o: typeof out) => void) => {
+      const copy = structuredClone(out);
+      change(copy);
+      return inspect(c, copy, sent).problems.map((p) => p.kind);
+    };
+    assert.deepEqual(after(() => undefined), [], c.pair.id);
+    total++;
+    const [a, b] = [0, 1];
+    const lost = (kinds: string[]) => kinds.some((k) => k === "hecho perdido sin aviso" || k === "hecho fuera de su trabajo");
+    if (lost(after((o) => { o.cv.experience[a].bullets.shift(); }))) seen.quitada++;
+    if (lost(after((o) => { o.cv.experience[b].bullets.push(o.cv.experience[a].bullets.shift()!); }))) seen.movida++;
+    if (after((o) => { o.cv.experience[a].role = ""; }).includes("cargo cambiado")) seen.cargo++;
+    const numbered = out.cv.experience.flatMap((e) => e.bullets).some((x) => /\d/.test(x));
+    if (!numbered || after((o) => { for (const e of o.cv.experience) e.bullets = e.bullets.map((x) => x.replace(/\d[\d.,]*/g, "varios")); }).length) seen.cifra++;
+    const line = c.jobs[0].facts[0].line;
+    if (after((o) => { o.cv.extra = [line.split(" ").slice(0, 3).join(" ")]; }).includes("frase cortada")) seen.cortada++;
+  }
+  assert.deepEqual(seen, { quitada: total, movida: total, cargo: total, cifra: total, cortada: total });
+});
+
+test("frases reales de la tanda con IA: las bien dichas pasan y los fallos verdaderos no", () => {
+  // Sacadas de los 90 CV del 2026-12-25: [línea, viñeta entregada, aviso esperado].
+  const REAL: [string, string, string[]][] = [
+    ["Vacuné niños en una jornada de 2 semanas en 2023", "Vacuné a menores en una campaña de dos semanas realizada en 2023", []],
+    ["Hacía 3 rondas por noche y las anotaba en la minuta", "Hice 3 rondas nocturnas y las registré en la minuta", []],
+    ["Cubría la parrilla cuando faltaba el compañero", "Cubrí la parrilla ante ausencias del compañero", []],
+    ["Publico las vacantes en Computrabajo y en grupos de Facebook", "Publico ofertas laborales en Computrabajo y comunidades de Facebook", []],
+    ["Move cards in Trello when a task is done", "Updated Trello cards to reflect completed tasks", []],
+    ["En 2022 llevé productos refrigerados en un furgón y anotaba la temperatura", "Transporté productos refrigerados en un furgón y registré la temperatura", ["cifra o año perdido"]],
+    ["Vacuné niños en una jornada de 2 semanas en 2023", "Tomé signos vitales a 17 pacientes por turno en medicina interna", ["hecho perdido sin aviso"]]
+  ];
+  for (const [line, bullet, expected] of REAL) {
+    const c = bankCase(0);
+    const fact = OCCUPATIONS.flatMap((o) => o.facts).find((f) => f.line.replace(/\{?\d+\}?/g, "#") === line.replace(/\d+/g, "#"));
+    assert.ok(fact, line);
+    c.jobs = [{ ...c.jobs[0], facts: [{ ...fact, line, good: [], bad: [] }] }];
+    c.pair.cv = `${line}\n${c.pair.cv}\n${bullet}`;
+    const job = c.jobs[0];
+    const cv = { lang: "es", name: c.name, contact: ["300 000 00 20", "a@ejemplo.test"], headline: "", summary: "", experience: [{ role: job.role, company: job.company, city: "", dates: job.start.slice(0, 4), bullets: [bullet] }], education: [{ name: c.study.name, place: "", date: "" }], credentials: [], skills: c.skills, languages: [] };
+    const out = { cv, leftOut: [], trace: [{ id: "b0.0", text: bullet, from: [{ line: 1, text: line }], terms: [], how: "adapted" }] } as unknown as Parameters<typeof inspect>[1];
+    assert.deepEqual(inspect(c, out, []).problems.map((p) => p.kind), expected, bullet);
+  }
+});

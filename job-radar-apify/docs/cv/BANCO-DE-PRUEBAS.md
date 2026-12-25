@@ -72,6 +72,11 @@ cambió de trabajo una frase.
   había que nombrar por primera vez, 68 de 120. Otros 43 los exigía mal el banco:
   la línea no los probaba, y el motor hizo bien en no escribirlos.
 
+Después de esa lectura se corrigió la medición, no el resultado. Con los mismos 90 CV, el
+programa ya no marca ninguna de las 18 falsas alarmas, conserva los 16 fallos
+verdaderos y agrega 2 que antes no veía (años perdidos). En términos, ya no pide los
+43 que la línea no prueba: quedan 159 de 202. Esa cifra no se compara con 150 de 245.
+
 Estos números son de esa versión. Lo corregido después hay que medirlo con casos nuevos (`--from 90`).
 
 ## Qué no prueba
