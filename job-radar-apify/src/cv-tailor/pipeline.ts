@@ -180,14 +180,16 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const size = last ? 3 : pending.length;
       const parts = Array.from({ length: Math.ceil(pending.length / size) }, (_, i) => pending.slice(i * size, i * size + size));
       const verdicts = await Promise.all(parts.map((part) => client.complete({ ...verifyPrompt(given, part, header), ...(last ? { think: 400 } : {}) }, judgeModel)));
-      for (const c of pending) {
+      for (const [at, c] of pending.entries()) {
+        // Solo cuenta la respuesta del grupo donde iba este texto: las demás no lo vieron.
+        const answers = [verdicts[Math.floor(at / size)]];
         const own = terms.filter((t) => t.src.some((id) => c.src.includes(id)));
-        const flagged = verdicts.flatMap((v) => v.bad.filter((b) => b.id === c.id));
+        const flagged = answers.flatMap((v) => v.bad.filter((b) => b.id === c.id));
         // Si un juez duda de un término en un texto, el término sale de todo el CV: no puede ser falso aquí y cierto allá.
         for (const t of own) if (!c.id.startsWith("v") && flagged.some((b) => b.fragment && contentWords(b.fragment).length <= contentWords(t.term).length + 3 && mentions(b.fragment, t.term))) revoked.add(t.term);
         const problems = [
           ...new Set([
-            ...verdicts.flatMap((v) => unproven(last ? c.words.filter((w) => !norm(c.text).startsWith(w)) : c.words, v.words.filter((w) => w.id === c.id), evidence(c.src))).map((w) => `«${w}» no está en las líneas citadas.`),
+            ...answers.flatMap((v) => unproven(last ? c.words.filter((w) => !norm(c.text).startsWith(w)) : c.words, v.words.filter((w) => w.id === c.id), evidence(c.src))).map((w) => `«${w}» no está en las líneas citadas.`),
             ...flagged.map((b) => (b.fragment ? `«${b.fragment}»: ${b.problem}` : b.problem))
           ])
         ];
