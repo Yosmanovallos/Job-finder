@@ -197,7 +197,7 @@ JSON: {"results":[{"id":"r0","ok":"si","why":""}]}`,
 /** Todo lo que se le va a decir a la persona que «coincide», contra su CV entero y por otro modelo. */
 export function auditPrompt(lines: SourceLine[], items: { id: string; text: string }[], today: string): Prompt<typeof auditSchema> {
   return {
-    id: "cv_audit", version: 2, maxInputTokens: 9000, maxOutputTokens: 1500, think: 500, schema: auditSchema,
+    id: "cv_audit", version: 3, maxInputTokens: 9000, maxOutputTokens: 1800, think: 1000, schema: auditSchema,
     system: `Eres auditor de hojas de vida. No escribiste estos pares y buscas lo que una persona no podría sostener en una entrevista. ${DATA_RULE}
 Hoy es ${today}.
 

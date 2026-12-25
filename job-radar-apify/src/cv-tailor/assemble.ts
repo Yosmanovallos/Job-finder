@@ -29,7 +29,10 @@ const alike = (a: string, b: string) => contentWords(a).some((w) => contentWords
 /** Términos ciertos que no dicen nada en un encabezado. */
 /** «Track deliveries» es una orden, no un tema que se pueda poner en un titular. */
 export const ENGLISH_VERB = /^(?:track|manage|handle|drive|create|analy[sz]e|negotiate|develop|perform|maintain|integrate|write|build|run|use|prepare|review|coordinate)\s/i;
-export const WEAK = /^(vehiculos?|conocimientos?|manejo|experiencia|apoyo|labores|actividades|normas?|rutas?|transportadoras?|escalamientos?|renta|planos|bachiller|linkedin|excel|word|office|knowledge|experience|cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
+export const WEAK = /^(vehiculos?|conocimientos?|manejo|experiencia|apoyo|labores|actividades|normas?|rutas?|transportadoras?|escalamientos?|renta|iva|ica|retencion|presupuestos?|pruebas|neveras?|planos|bachiller|linkedin|excel|word|office|knowledge|experience|cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
+
+/** Solas no dicen nada: «Experiencia en presupuesto, renta y pruebas». */
+export const VAGUE = /^(?:renta|iva|ica|retefuente|almacenamiento|recepcion|presupuestos?|pruebas|recibo|despacho|higiene|planos|ventas|clientes|informes|inventarios?|escalamientos?|copy|reports?|testing|sales)$/;
 
 /** Un curso va en su sección; «SaaS company» no es una habilidad. */
 export const COURSE = /^(cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
@@ -43,7 +46,11 @@ const graduateOf = (heads: Heads, worked: string): string =>
 export function chooseHeadline(heads: Heads, terms: Term[], s: Structure, more: { bilingual?: number; lang?: Lang; studies?: Term[]; closest?: number; posting?: string } = {}): { text: string; role: string; src: number[]; terms: string[] } {
   const jobs = relevant(s, terms);
   // El trabajo más reciente que sirve; si ninguno sirve, el más reciente.
-  const main = jobs.find((j) => j.hits > 0 && j.job.end === "actual" && heads.jobs[j.index].role) ?? jobs.find((j) => j.hits >= 2 && heads.jobs[j.index].role) ?? jobs.find((j) => j.hits > 0 && heads.jobs[j.index].role) ?? jobs.find((j) => heads.jobs[j.index].role);
+  const best = jobs.find((j) => j.hits > 0 && j.job.end === "actual" && heads.jobs[j.index].role) ?? jobs.find((j) => j.hits >= 2 && heads.jobs[j.index].role) ?? jobs.find((j) => j.hits > 0 && heads.jobs[j.index].role) ?? jobs.find((j) => heads.jobs[j.index].role);
+  // «Auxiliar de gestión humana» y hoy «Analista de gestión humana»: el mismo oficio se presenta con el cargo de hoy.
+  const today = jobs.find((j) => j.job.end === "actual" && j.job.kind === "job" && heads.jobs[j.index].role);
+  const trades = (at: number) => contentWords(heads.jobs[at].role).slice(1);
+  const main = best && today && best !== today && best.job.kind === "job" && trades(best.index).length > 0 && trades(best.index).every((w) => trades(today.index).some((x) => sameWord(w, x))) ? today : best;
   const worked = main ? heads.jobs[main.index].role : "";
   // Como la persona se presenta, si eso es lo que hizo; un título de estudio no reemplaza el cargo.
   const own = heads.title && heads.title.length <= 60 && (!worked || !main?.hits || alike(heads.title, worked)) ? heads.title : "";
@@ -209,7 +216,7 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
   const extra = input.extra.filter((x) => !loose.includes(x));
   const range = (a: string, b: string) => [a, a === b ? "" : b].filter(Boolean).map((d) => formatDate(d, lang)).join(" – ");
   // Una frase larga de tarea se cuenta en su trabajo, no en la lista de habilidades.
-  const wanted = terms.filter((t) => !t.modest && t.term.length <= 45 && !COURSE.test(norm(t.term)) && !(contentWords(t.term).length > 3 && /^\p{L}+(ar|er|ir)\s/iu.test(t.term))).map((t) => capital(t.term));
+  const wanted = terms.filter((t) => !t.modest && !VAGUE.test(norm(t.term)) && t.term.length <= 45 && !COURSE.test(norm(t.term)) && !(contentWords(t.term).length > 3 && /^\p{L}+(ar|er|ir)\s/iu.test(t.term))).map((t) => capital(t.term));
   const all: string[] = [];
   // «Scrum» sobra si ya está «Agile/Scrum»: queda la forma que más dice.
   const tokens = (t: string) => norm(t).split(/[^a-z0-9+#.]+/).filter(Boolean).map((w) => (/^[a-z]{5,}s$/.test(w) ? w.replace(/s$/, "") : w));

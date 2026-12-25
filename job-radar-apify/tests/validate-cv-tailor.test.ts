@@ -727,3 +727,11 @@ test("lo que se respondió una vez no sigue pasando", () => {
   assert.equal(answered("Atiendo la revisoría y respondo a 4 requerimientos", "respuesta a 4 requerimientos de la dian sin sancion"), "Atiendo la revisoría y respondí a 4 requerimientos");
   assert.equal(answered("Respondo a 40 correos", "respuesta a 40 correos diarios"), "Respondo a 40 correos");
 });
+
+test("lo que se vio en la tanda 30 no vuelve a pasar", () => {
+  assert.equal(englishNow("Fix bugs and attend daily meetings", "Fixed bugs and attended daily meetings."), "Fixed bugs and attended daily meetings");
+  const source = readCv("Rosa Prueba\nEXPERIENCIA\nAuxiliar, 2020 - 2023\nCargue y descargue de camiones\nRegistro en Siigo");
+  assert.ok(!absent("vehículos", "Apoyar en cargue y descargue de vehículos", source));
+  assert.ok(!absent("sistema contable", "Manejo de un sistema contable", source));
+  assert.ok(absent("montacargas", "Manejo de montacargas", source));
+});

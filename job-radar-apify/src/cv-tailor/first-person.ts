@@ -249,7 +249,10 @@ export function englishPast(text: string): string {
 export function englishNow(text: string, line: string): string {
   const verb = /^\p{L}+/u.exec(text)?.[0].toLowerCase() ?? "";
   // «Presented monthly findings» en el trabajo de hoy sigue siendo «Presented», no «Present».
-  if (verb.length > 2 && past(verb) === /^[^\p{L}]*(\p{L}+)/u.exec(line)?.[1].toLowerCase()) return upper(past(verb)) + text.slice(verb.length);
+  if (verb.length > 2 && past(verb) === /^[^\p{L}]*(\p{L}+)/u.exec(line)?.[1].toLowerCase()) {
+    // «Fixed bugs and attended meetings»: los demás verbos van con el primero.
+    return upper(past(verb)) + text.slice(verb.length).replace(/(?<= and )\p{Ll}{3,}(?= )/gu, (w) => (new RegExp(`\\b${past(w)}\\b`, "i").test(line) ? past(w) : w));
+  }
   if (!ENGLISH_NOW.test(line.trim())) return text;
   const irregular = Object.keys(ENGLISH_PAST).find((v) => ENGLISH_PAST[v] === verb);
   const bare = irregular ?? ["work", "conduct", "perform", "manage", "support", "answer", "deliver", "assist", "provide", "maintain", "refund", "train", "track", "process", "review", "use", "share", "handle", "resolve", "report", "create"].find((v) => (/e$/.test(v) ? `${v}d` : `${v}ed`) === verb);
