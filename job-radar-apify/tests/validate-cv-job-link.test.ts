@@ -4,6 +4,7 @@ import { readAtsPosting, type JsonGet } from "../src/cv-studio/job-link/ats.js";
 import { jobSnapshotSchema, type JobSnapshot, type SnapshotDraft } from "../src/cv-studio/job-link/job-snapshot.js";
 import { jobPostingFromHtml } from "../src/cv-studio/job-link/jsonld.js";
 import { canonicalizeJobUrl, classifyLink, hintFromUrl, urlKey } from "../src/cv-studio/job-link/link-kind.js";
+import { jobPostingFromPageText } from "../src/cv-studio/job-link/page-text.js";
 import { resolveJobLink, resolvePastedJob, type ResolverDeps } from "../src/cv-studio/job-link/resolve.js";
 import { SafeFetchError, type SafeFetchResult } from "../src/cv-studio/job-link/safe-fetch.js";
 
@@ -254,4 +255,12 @@ test("RS2-LINK-H what a link says about its vacancy, without opening it", () => 
   assert.deepEqual(hintFromUrl("https://co.linkedin.com/jobs/view/analista-de-datos-at-acme-colombia-4100000000"), { postingId: "4100000000", title: "analista de datos", company: "acme colombia" });
   assert.deepEqual(hintFromUrl("https://co.computrabajo.com/ofertas-de-trabajo/oferta-de-trabajo-de-auxiliar-de-bodega-en-funza-0A1B2C3D4E5F60718293A4B5C6D7E8F9"), { postingId: "0A1B2C3D4E5F60718293A4B5C6D7E8F9", title: "auxiliar de bodega", company: null });
   assert.equal(hintFromUrl("https://empresa.example/vacantes/1"), null);
+});
+
+test("RS2-LINK-T the site's own name for the page is never taken as the vacancy", () => {
+  const body = "<p>Descripción del Cargo</p><p>Realizar el aseo de oficinas y brindar el servicio de cafetería en reuniones, con cuidado de los equipos y los insumos.</p><p>Funciones</p><p>Limpiar áreas comunes, baños y mobiliario; pedir insumos y avisar daños al coordinador del edificio en cada turno.</p><p>Requisitos</p><p>Bachiller, 1 año de experiencia</p><p>Beneficios</p><p>Contrato a término indefinido, con todas las prestaciones de ley y alimentación.</p>";
+  const page = (top: string) => `<html><head><title>Portal</title></head><body><h1>Candidato</h1>${top}${body}</body></html>`;
+  assert.equal(jobPostingFromPageText(page("<div>Vacante Disponible</div><div>AUXILIAR DE ASEO</div>"))?.title, "AUXILIAR DE ASEO");
+  assert.equal(jobPostingFromPageText(page("<div>Cargo: Auxiliar de aseo</div>"))?.title, "Auxiliar de aseo");
+  assert.equal(jobPostingFromPageText(page("")), null, "sin nombre de la vacante se pide pegar el texto");
 });

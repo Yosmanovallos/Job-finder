@@ -63,17 +63,33 @@ function cleanTitle(raw: string | null): string | null {
   return t.length >= 3 && t.length <= 200 ? t : null;
 }
 
+/** The site's own name for the page, not the vacancy's («Candidato», «Vacantes»). */
+const GENERIC_TITLE = /^(candidatos?|vacantes?( disponibles?)?|ofertas?( laborales| de empleo)?|empleos?|trabaja con nosotros|trabajo|careers?|jobs?( openings?)?|portal( de empleo)?|inicio|home|bienvenidos?|postulaci[oó]n|detalles?)$/i;
+
+/** «Vacante disponible» on its own line, then the job's name; or «Cargo: …». */
+function titleFromLines(lines: string[]): string | null {
+  const at = lines.findIndex((l) => /^(vacante( disponible)?|nombre del cargo|cargo|puesto|position|job title)\s*:?$/i.test(l));
+  const labelled = lines.map((l) => /^(?:vacante|nombre del cargo|cargo|puesto|position|job title)\s*:\s*(.{3,120})$/i.exec(l)?.[1]).find(Boolean);
+  return cleanTitle((at >= 0 ? lines[at + 1] : null) ?? labelled ?? null);
+}
+
 export function jobPostingFromPageText(html: string): Partial<SnapshotDraft> | null {
   if (!html || html.length > MAX_HTML) return null;
   const h1 = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1];
-  const title = cleanTitle(h1 ? htmlToText(h1) : null) ?? cleanTitle(metaContent(html, "og:title")) ?? cleanTitle(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? null);
+  let title = cleanTitle(h1 ? htmlToText(h1) : null) ?? cleanTitle(metaContent(html, "og:title")) ?? cleanTitle(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? null);
   if (!title) return null;
   let lines = htmlToText(contentHtml(html))
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l && !/^(cookies?|aceptar|accept|share|compartir|iniciar sesi[oó]n|sign in|log in|men[uú]|-)$/i.test(l) && !/^(©|copyright\b)/i.test(l));
+  if (GENERIC_TITLE.test(title)) {
+    const real = titleFromLines(lines);
+    if (!real || GENERIC_TITLE.test(real)) return null;
+    title = real;
+  }
+  const wanted = title.toLowerCase();
   // Menus not marked as <nav> come before the vacancy: start where its title is.
-  const at = lines.findIndex((l) => l.toLowerCase().includes(title.toLowerCase()));
+  const at = lines.findIndex((l) => l.toLowerCase().includes(wanted));
   if (at > 0) lines = lines.slice(at);
   const text = lines.join("\n");
   if (text.length < MIN_CHARS) return null;
