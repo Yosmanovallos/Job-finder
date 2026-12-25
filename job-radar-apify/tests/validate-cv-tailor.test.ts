@@ -7,7 +7,7 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { copied, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
@@ -814,4 +814,15 @@ test("si el modelo vuelve a numerar desde 1 pero copia «L3:», vale ese número
 test("un turno de disponibilidad no convierte un empleo en ayuda de fin de semana", () => {
   assert.ok(CASUAL.test("ayude los fines de semana en la tienda"));
   assert.ok(!CASUAL.test("turno de disponibilidad un fin de semana al mes"));
+});
+
+test("una empresa escrita en minúsculas sale con mayúsculas; las demás quedan igual", () => {
+  assert.equal(companyName("corporacion buen rumbo de los andes"), "Corporacion Buen Rumbo de los Andes");
+  assert.equal(companyName("iFood"), "iFood");
+});
+
+test("el perfil cuenta el resultado sin el cómo; si quitarlo pierde una cifra o una frecuencia, queda entero", () => {
+  assert.equal(curtail("Subí la exactitud de inventarios de 94,1% a 99,3% mediante conteos cíclicos diarios"), "Subí la exactitud de inventarios de 94,1% a 99,3%");
+  assert.equal(curtail("Cleaned 3 sources and cut report preparation from 2 days to 3 hours using Python"), "Cleaned 3 sources and cut report preparation from 2 days to 3 hours");
+  assert.equal(curtail("Construí 14 tableros usados por 40 gerentes de tienda"), "Construí 14 tableros usados por 40 gerentes de tienda");
 });
