@@ -112,6 +112,17 @@ Mejores: 8 de 19, antes 9 de 20. Términos nuevos escritos: 18 de 30, antes 22 d
 El perfil ahora muestra un logro real, pero lleva menos términos de la vacante (11 de 57, antes 22 de 57)
 y repite una viñeta en 18 de 19 CV (antes en 6 de 20). El informe exagera en 1 CV, antes en 2.
 
+## Quinta tanda con IA real (2026-12-25, versión 1fc23f5, 25 CV que nadie había visto)
+
+Leídos completos. 20 encajaban: 4 claramente mejor, 4 algo mejor, 8 casi solo cambian las palabras y 4 con algún
+fallo, uno serio (B0182: una práctica de seis meses se quedó con las tareas del cargo principal; pasó en 2 de los 5 CV
+con esa línea leídos desde la segunda tanda). Términos nuevos escritos: 16 de 27.
+
+Se añadió otra pregunta: ¿lo preferiría un reclutador al original? Sí en 14, da igual en 5
+(B0170, B0171, B0177, B0181, B0190) y no en 1 (B0182). Las dos escalas miden cosas distintas: «casi solo cambian las
+palabras» significa que no entró ningún término nuevo de la vacante, y aun así 5 de esos 8 CV se leen mejor que el original.
+La respuesta es de Claude, que sabía cuál era el original: no reemplaza una comparación a ciegas.
+
 ## Qué no prueba
 
 - La simulación no dice nada de la calidad de un modelo real. Prueba el código.
