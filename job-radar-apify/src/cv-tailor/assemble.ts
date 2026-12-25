@@ -92,7 +92,8 @@ export function chooseHeadline(heads: Heads, terms: Term[], s: Structure, more: 
 }
 
 /** Ayudar los fines de semana en el negocio de la familia no son «2 años de experiencia» como cargo. */
-export const CASUAL = /\b(?:fin(?:es)? de semana|medio tiempo|por horas|por dias|ocasional\w*|en vacaciones|weekends?|part.?time|mi (?:tia|tio|mama|papa|madre|padre|familia|hermano|hermana|abuela|abuelo)|negocio familiar|family business)\b/;
+/** Ayudar los fines de semana no es un cargo; un turno de disponibilidad en un empleo fijo sí es parte de él. */
+export const CASUAL = /^(?!.*\b(?:turnos?|disponib\w*|guardias?|on.?call|shifts?)\b).*\b(?:fin(?:es)? de semana|medio tiempo|por horas|por dias|ocasional\w*|en vacaciones|weekends?|part.?time|mi (?:tia|tio|mama|papa|madre|padre|familia|hermano|hermana|abuela|abuelo)|negocio familiar|family business)\b/;
 const PADDED = /\b(?:proactiv\w+|dinamic\w+|dynamic|apasionad\w+|passionate|excelente|excellent|busco|buscando|seeking|looking for|oportunidad|opportunity|amplia|solida|responsable|comprometid\w+|orientad\w+ a|me caracterizo|me gusta|i like)\b/;
 
 /** La frase con que la persona ya se presentó, si cuenta sus años y no es relleno: nadie la dice mejor ni con más verdad. */
@@ -166,7 +167,7 @@ export const capital = (t: string) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase
 const TRAIT = /\b(responsab\w+|honest\w+|puntual\w*|proactiv\w+|(?<!tablas? )dinamic\w+|trabajo en equipo|trabajo bajo presion|liderazgo|comunicacion( asertiva| efectiva)?|adapta\w+|compromis\w+|comprometid\w+|empatia|creativ\w+|organizad\w+|actitud|iniciativa|resolucion de (problemas|conflictos)|teamwork|leadership|proactive|punctual|responsible|hard ?working|ganas de|aprendizaje rapido|tolerancia|amable\w*|amabilidad|rapid[oa]\w* con|carismatic\w+|buena presentacion|buen trato)\b/;
 const LANGUAGE_WORD = /^(espanol|spanish|ingles|english|frances|french|portugues|portuguese|italiano|italian|aleman|german)\b/;
 
-export const SKILL_PHRASE = /^(conozco|se|tengo|cuento con|soy|i know|i have)\b/;
+export const SKILL_PHRASE = /^(\w{3,}o (?:el|la|los|las|un|una|lo|mis?)\b|conozco|se|tengo|cuento con|soy|i know|i have)\b/;
 const VERB_LED = /^(manejo(?! de)|domino|uso(?! de))\s+/i;
 
 /** Las habilidades que la persona escribió, una por una y sin cualidades. */
@@ -260,7 +261,7 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
     contact: [source.city && capital(source.city), source.phone, source.email, ...source.links].filter(Boolean),
     headline,
     summary: summary.map((s) => (/[.!?]$/.test(s.text) ? s.text : `${s.text}.`)).join(" "),
-    experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: capital(heads.jobs[i].role), company: calm(e.company, true), city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),
+    experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: capital(heads.jobs[i].role), company: e.company && /^\W*(?:voluntari|volunteer)/.test(norm(e.role)) && mentions(heads.jobs[i].role, e.company) ? "" : calm(e.company, true), city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),
     education: heads.education.map(({ name, place, date, detail }) => ({ name: capital(name.replace(/,\s*(?:licenciatura|bachelor(?:'s)?(?: degree)?)$/i, "")), place, date, detail })),
     credentials: heads.credentials.map(({ name, place, date, detail }) => ({ name: courseOf(capital(detail && !mentions(name, detail) ? `${name} (${detail})` : name)), place, date })),
     skills: all.slice(0, 22),

@@ -60,7 +60,12 @@ export type Job = Structure["jobs"][number];
 export type Entry = Structure["education"][number];
 
 /** Cada línea del CV, bien escrita y en el idioma pedido, sin cambiar lo que dice. */
-export const cleanSchema = z.object({ lines: list(z.object({ id: z.coerce.number().int(), text: text(500) }).refine((l) => l.text.length > 0), 160) });
+/** Si el modelo copia «L2:» dentro del texto, ese es el número bueno: a veces cuenta de nuevo desde 1. */
+const labelled = (l: { id: number; text: string }) => {
+  const label = /^L(\d{1,3}):\s*/.exec(l.text);
+  return label ? { id: Number(label[1]), text: l.text.slice(label[0].length) } : l;
+};
+export const cleanSchema = z.object({ lines: list(z.object({ id: z.coerce.number().int(), text: text(500) }).transform(labelled).refine((l) => l.text.length > 0), 160) });
 
 export const matchSchema = z.object({
   trade: z.enum(["mismo", "cercano", "otro"]).catch("cercano"),

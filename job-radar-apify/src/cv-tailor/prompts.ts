@@ -243,11 +243,11 @@ JSON: {"bullets":[{"text":"","src":[1]}]}`,
 export function summaryPrompt(input: { role: string; facts: SourceLine[]; terms: string[]; lang: Lang }): Prompt<typeof summarySchema> {
   const { role, facts, terms, lang } = input;
   return {
-    id: "cv_summary", version: 5, maxInputTokens: 6000, maxOutputTokens: 700, schema: summarySchema,
+    id: "cv_summary", version: 6, maxInputTokens: 6000, maxOutputTokens: 700, schema: summarySchema,
     system: `Eres redactor de hojas de vida. ${DATA_RULE}
 
-El perfil ya empieza con la frase de OFICIO. Escribe las 2 frases que siguen, en ${LANGUAGE[lang]}, de máximo 180 caracteres cada una, solo con los HECHOS numerados.
-Los hechos vienen del más al menos importante para la vacante: la primera frase cuenta el hecho 1 y la segunda el hecho 2. Cambia el 2 por el 3 solo si el 3 trae una cifra y el 2 no. Cada frase cuenta uno solo, con su cifra, y usa los TÉRMINOS cuando nombran ese hecho. No copies la línea: dilo más corto. Que se lea natural y seguido con la frase de OFICIO.
+El perfil ya empieza con la frase de OFICIO. Escribe las 2 frases que siguen, en ${LANGUAGE[lang]}, de máximo 130 caracteres cada una, solo con los HECHOS numerados.
+Los hechos vienen del más al menos importante para la vacante: la primera frase cuenta el hecho 1 y la segunda el hecho 2. Cambia el 2 por el 3 solo si el 3 trae una cifra y el 2 no. Cada frase cuenta uno solo, con su cifra, y usa los TÉRMINOS cuando nombran ese hecho. Abajo, en la experiencia, ese hecho ya sale completo con las palabras de su línea: aquí dilo corto (hasta 110 caracteres), con otro comienzo y sin el cómo. «Automaticé 90 casos de prueba con Java; la regresión pasó de 2 días a 3 horas» → «Bajé la regresión de 2 días a 3 horas con 90 pruebas automáticas» solo si la línea dice que fue por eso; si no: «Dejé 90 pruebas automáticas; la regresión pasó de 2 días a 3 horas». Que se lea natural y seguido con la frase de OFICIO.
 Prohibido: repetir el oficio, la empresa o los años; repetir un hecho en las dos frases; adjetivos sobre la persona (proactivo, dinámico, apasionado, orientado a), «amplia experiencia», lo que busca, propósitos («para garantizar»), mezclar dos trabajos en un mismo hecho, decir que un hecho se hizo «con», «mediante» o «gracias a» otro (júntalos solo con «y», máximo dos por frase) y cualquier dato que no esté en los hechos.
 Sin pronombres y sin tercera persona: ${lang === "es" ? "«Alisté», no «Alistó» ni «Cuenta con»" : '"Built", not "He built"'}.
 "src": números de los hechos que prueban cada frase.

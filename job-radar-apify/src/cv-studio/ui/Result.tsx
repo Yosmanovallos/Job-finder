@@ -196,6 +196,9 @@ function Changes({ run, onPiece }: { run: RunState; onPiece: (id: string) => voi
     ...cv.experience.map((e, i) => ({ key: `j${i}`, title: [e.role, e.company].filter(Boolean).join(", "), list: trace.filter((t) => t.id.startsWith(`b${i}.`) && t.text) }))
   ].filter((g) => g.list.length);
   const shown = all ? groups : groups.slice(0, 2);
+  // Cuando casi todas las tareas quedaron igual y la persona encaja, se le dice: no todo CV necesita cambios.
+  const tasks = trace.filter((t) => /^b\d/.test(t.id) && t.text);
+  const ready = run.result!.fit === "yes" && tasks.length > 3 && !tasks.some((t) => t.how === "yours") && tasks.filter((t) => t.how === "original" || same(t)).length >= tasks.length * 0.6;
   // Primero lo que acerca el CV a la vacante; pasar «entrega» a «entregué» queda plegado.
   const counts = (t: EditedTrace) => t.terms.length > 0 || t.how === "yours" || /^s/.test(t.id);
   const main = (list: EditedTrace[]) => (list.some(counts) ? list.filter(counts) : list);
@@ -219,6 +222,7 @@ function Changes({ run, onPiece }: { run: RunState; onPiece: (id: string) => voi
     <section aria-labelledby="cvs-changes">
       <h2 id="cvs-changes" className="text-[24px] font-bold tracking-tight">Qué cambié y de dónde salió</h2>
       <p className="mt-1 text-[14px] text-muted-foreground">Toca una línea para corregirla. Cambiar tu CV no gasta otro intento.</p>
+      {ready && <p className="mt-3 rounded-lg border-2 border-foreground bg-green-soft px-4 py-3 text-[15px] leading-snug"><span className="font-bold">Tu CV ya estaba bien para esta vacante.</span> Dejé casi todo con tus palabras. Esto es lo que cambié.</p>}
       <Highlights run={run} />
       {shown.map((g) => (
         <div key={g.key} className="mt-5">

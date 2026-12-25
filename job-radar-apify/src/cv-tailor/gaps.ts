@@ -94,10 +94,12 @@ const LABEL = /^(?:ciudad|fechas?|tiempo|funciones|cargo|empresa|idiomas?|estudi
  * Cada parte de cada línea que el CV nuevo no cuenta en ninguna sección.
  * `clean` trae la línea ya corregida o traducida: con esa se compara.
  */
+const LIST = "§ ";
 const COUNT = /^(?:contar|conte|conteos?|cuento|contando|contaba)$/;
 export function untold(lines: SourceLine[], clean: Map<number, string>, cv: string, heading: RegExp, traits = false): { line: number; text: string }[] {
   // Se mira frase por frase: tres palabras sueltas en tres sitios no cuentan una tarea.
-  const units = cv.split(/\n|(?<=[.;])\s+/).map(contentWords).filter((u) => u.length);
+  // «AWS Lambda» en la lista de habilidades no cuenta «Deployed services on AWS Lambda»: de la lista se pide casi toda la frase.
+  const units = cv.split(/\n|(?<=[.;])\s+/).map((u) => ({ words: contentWords(u), enough: u.startsWith(LIST) ? 0.7 : 0.5 })).filter((u) => u.words.length);
   const figures = new Set(numbersIn(cv));
   return lines.flatMap((l) => {
     // Quedó tal cual en su idioma: está contada.
@@ -113,7 +115,7 @@ export function untold(lines: SourceLine[], clean: Map<number, string>, cv: stri
       if (!words.length || !/\p{L}/u.test(p) || LABEL.test(norm(p).replace(/:$/, "")) || (heading.test(norm(p)) && words.length < 2) || /^(?:\p{L}+ )?(?:19|20)\d\d$/u.test(p)) return false;
       const here = (unit: string[]) => words.filter((w) => (/^\d/.test(w) ? numbersIn(w).every((n) => figures.has(n)) : unit.some((x) => sameWord(w, x) || (COUNT.test(w) && COUNT.test(x))))).length;
       // Dicho con otras palabras cuenta como dicho; que falte la mitad o más, no.
-      return Math.max(0, ...units.map(here)) / words.length < 0.5;
+      return !units.some((u) => here(u.words) / words.length >= u.enough);
     });
     if (!lost.length) return [];
     // Si falta toda la línea, se muestra completa: en pedazos no se entiende.
@@ -123,6 +125,6 @@ export function untold(lines: SourceLine[], clean: Map<number, string>, cv: stri
 
 /** El CV nuevo como frases: el cargo, su empresa y sus fechas se leen juntos. */
 export const phrasesOf = (cv: TailoredCv): string =>
-  [cv.headline, cv.summary, ...cv.contact, ...cv.skills, cv.skills.join(" "), ...cv.languages, ...(cv.extra ?? []),
+  [cv.headline, cv.summary, ...cv.contact, ...cv.skills.map((s) => `${LIST}${s}`), `${LIST}${cv.skills.join(" ")}`, ...cv.languages, ...(cv.extra ?? []),
     ...cv.experience.flatMap((e) => [[e.role, e.company, e.city, e.dates].join(" "), ...e.bullets]),
     ...cv.education.map((e) => [e.name, e.place, e.date, e.detail].join(" ")), ...cv.credentials.map((e) => [e.name, e.place, e.date].join(" "))].join("\n");

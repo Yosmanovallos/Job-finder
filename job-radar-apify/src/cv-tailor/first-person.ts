@@ -134,6 +134,9 @@ export function verbFor(text: string, current: boolean): string {
   if (/^presupuestos (?:y|de) /i.test(text) || /^\d[\d.]* (?:entregas|pedidos|visitas|llamadas|domicilios|viajes|ventas) (?:diari|semanal|mensual|al |por )/i.test(text)) return `${does} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   if (/^baño, /i.test(text)) return `${current ? "Ayudo" : "Ayudé"} con el ${text.charAt(0).toLowerCase()}${text.slice(1).replace(/, alimentación/, ", la alimentación").replace(/ y (acompañamiento|vestido|aseo)/, " y el $1")}`;
   if (!/(?:cion|sion|eria|aje|miento|despliegue|soporte|empaque|ensamble|auditorias|conciliaciones|medios)$/.test(first) || /^\p{L}+(?:é|í|o)(?!\p{L})/u.test(text) || /\b(?:del|de) [\d.,]+ ?%/.test(text)) return text;
+  // «Mensajería entre servicios», «Auditorías de…»: «Trabajo en…» no dice más que la línea.
+  if (/^(?:mensajeria|auditorias|conciliaciones|medios)$/.test(first)) return text;
+  if (first === "despliegue") return `${does} el ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   return `${current ? "Trabajo" : "Trabajé"} en ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 }
 
@@ -226,6 +229,8 @@ export function firstPerson(text: string, current: boolean): string {
   const noun = bare(first);
   // «Entregas a tiempo del 88% al 96%» es una medida, no algo que se entregó.
   if (/^\p{L}+s (?:a tiempo|perfectas|completas)\b/iu.test(text)) return text;
+  // «Archivo físico y digital de comprobantes»: con un adjetivo en medio, «Archivé físico…» no se dice.
+  if (/^archivo (?:fisico|digital)/.test(bare(text))) return text.replace(/^archivo (.+?) (de(?:l)? )/iu, (_, how: string, link: string) => `${current ? "Llevo" : "Llevé"} el archivo ${how} ${link}`);
   const verb = NOUNS[noun];
   const after = /^\p{L}+\s+(?:de|del)\s+(la |las |los |el )?/u.exec(text);
   if (verb && after && !/^\p{L}+ y /u.test(text)) {
@@ -240,7 +245,7 @@ export function firstPerson(text: string, current: boolean): string {
   if (noun === "entrega" && /^\p{L}+\s+(\d|antes|a tiempo)/u.test(text)) return `Entregué${text.slice(first.length)}`;
   if (/^cero \p{L}/iu.test(text)) return `${current ? "Tengo" : "Tuve"} cero${text.slice(4)}`;
   if (/^tiempo (?:de|promedio)/.test(bare(text))) return `${current ? "Tengo" : "Tuve"} un ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
-  if (!/[éíó]$/.test(first) && HICE.test(bare(text))) return `${current ? "Hago" : "Hice"} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+  if (!/[éíó]$/.test(first) && HICE.test(bare(text))) return `${current ? "Hago" : "Hice"} ${/^cierre /i.test(text) ? "el " : ""}${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   return text;
 }
 
@@ -254,7 +259,7 @@ export function plainVerbs(text: string): string {
 }
 
 const ENGLISH_PAST: Record<string, string> = { run: "ran", keep: "kept", build: "built", write: "wrote", lead: "led", teach: "taught", make: "made", take: "took", sell: "sold", hold: "held", send: "sent", give: "gave", drive: "drove", grow: "grew", meet: "met", pay: "paid", set: "set", cut: "cut", do: "did", find: "found", speak: "spoke", bring: "brought", win: "won", oversee: "oversaw", buy: "bought", get: "got", plan: "planned", ship: "shipped", tag: "tagged", refer: "referred", handle: "handled" };
-const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hold|send|give|drive|grow|meet|pay|set|cut|do|find|speak|bring|win|oversee|buy|get|plan|ship|tag|refer|handle|answer|book|check|clean|close|coordinate|cover|create|deliver|design|develop|draft|edit|file|fix|help|maintain|move|organize|own|post|prepare|process|publish|reconcile|record|reply|report|resolve|review|schedule|serve|support|test|track|train|translate|update|use|work)(?= )/i;
+const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hold|send|give|drive|grow|meet|pay|set|cut|do|find|speak|bring|win|oversee|buy|get|plan|ship|tag|refer|handle|answer|book|check|clean|close|coordinate|cover|create|deliver|design|develop|draft|edit|file|fix|help|maintain|move|organize|own|post|prepare|process|publish|reconcile|record|reply|report|resolve|review|schedule|serve|support|test|track|train|translate|type|update|use|work)(?= )/i;
 /** El primer verbo en presente, en pasado. Solo verbos conocidos: lo demás queda igual. */
 const past = (w: string) => ENGLISH_PAST[w] ?? (/e$/.test(w) ? `${w}d` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ied` : `${w}ed`);
 export function englishPast(text: string): string {

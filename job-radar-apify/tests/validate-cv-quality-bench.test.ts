@@ -55,7 +55,9 @@ test("la comparación a ciegas no cambia ni una palabra de ningún CV", () => {
 });
 
 test("cada proveedor recibe su formato y solo se leen las claves previstas", () => {
-  const keys = readKeys("DATABASE_URL=postgres://x\nRESUME_AI_API_KEY='q'\nRESUME_AI_WORKSPACE_ID=ws-uno\nGEMINI_API_KEY=g\nOPENAI_API_KEY=o\nANTHROPIC_API_KEY=a\n");
+  const file = "DATABASE_URL=postgres://x\nRESUME_AI_API_KEY='q'\nRESUME_AI_WORKSPACE_ID=ws-uno\nGEMINI_API_KEY=g\nOPENAI_API_KEY=o\nANTHROPIC_API_KEY=a\n";
+  assert.deepEqual(readKeys(file), { qwen: "q", workspace: "ws-uno" }, "otra cuenta solo se usa si el dueño la nombra");
+  const keys = readKeys(file, ["gemini", "openai", "anthropic"]);
   assert.deepEqual(keys, { qwen: "q", workspace: "ws-uno", gemini: "g", openai: "o", anthropic: "a" });
   assert.deepEqual(modelsFor({ gemini: "g" }), ["gemini-2.5-flash-lite", "gemini-3.1-flash-lite"]);
   assert.deepEqual(modelsFor({ qwen: "q" }), [], "Qwen necesita también el espacio de trabajo");

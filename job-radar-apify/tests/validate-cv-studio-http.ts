@@ -171,6 +171,16 @@ async function main() {
   assert.equal(edited.body.result.trace.find((t: Json) => t.id === "b0.0").how, "yours");
   const undone = await ana.call("PATCH", `/runs/${id}`, { undo: true });
   assert.deepEqual(undone.body.result.cv, done.result.cv);
+  // «¿Cumples esto?»: el sí lo agrega, el no lo pasa a lo que falta, y los dos se deshacen.
+  const point: string = [...done.result.near.map((x: Json) => x.term), ...done.result.missing.map((x: Json) => x.term ?? x)][0];
+  assert.ok(point, "la vacante de prueba deja algo por confirmar");
+  const yes = await ana.call("PATCH", `/runs/${id}`, { confirm: point, yes: true });
+  assert.equal(yes.status, 200);
+  assert.ok(yes.body.result.cv.extra.some((x: string) => x.toLowerCase() === point.toLowerCase()));
+  assert.ok(!JSON.stringify([yes.body.result.near, yes.body.result.missing]).includes(JSON.stringify(point)));
+  const reverted = (await ana.call("PATCH", `/runs/${id}`, { undo: true })).body.result;
+  assert.deepEqual([reverted.cv, reverted.covered, reverted.near, reverted.missing], [done.result.cv, done.result.covered, done.result.near, done.result.missing]);
+  assert.equal((await ana.call("PATCH", `/runs/${id}`, { confirm: "esto no lo pide la vacante", yes: true })).status, 409);
   assert.equal((await ana.call("PATCH", `/runs/${id}`, { id: "__proto__", text: "x" })).status, 400);
   assert.equal((await ana.call("PATCH", `/runs/${id}`, { template: "banda" })).body.template, "banda");
   assert.equal((await ana.call("POST", `/runs/${id}/adjust`, { message: "más corto" })).body.chat.length, 2);

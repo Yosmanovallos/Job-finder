@@ -4,10 +4,10 @@
  *
  *   npx tsx scripts/cv-quality/bridge.ts --env-file <ruta al .env> --cap 3
  *
- * - Del archivo solo toma RESUME_AI_API_KEY y RESUME_AI_WORKSPACE_ID y, si
- *   están, GEMINI_API_KEY (o GOOGLE_API_KEY), OPENAI_API_KEY y
- *   ANTHROPIC_API_KEY, para comparar modelos. No los muestra, no los guarda y
- *   no los entrega a quien llama.
+ * - Del archivo solo toma RESUME_AI_API_KEY y RESUME_AI_WORKSPACE_ID. Para
+ *   comparar otros modelos hay que nombrarlos: `--providers openai,anthropic`
+ *   (o gemini); solo entonces lee OPENAI_API_KEY, ANTHROPIC_API_KEY o
+ *   GEMINI_API_KEY. No los muestra, no los guarda y no los entrega a quien llama.
  * - Mientras está abierto, los scripts de esta carpeta (también si los corre
  *   un agente) pueden usar la clave SOLO para pedir texto a los modelos de la
  *   lista (Qwen, en la región de EE. UU.), hasta el tope de gasto.
@@ -24,7 +24,7 @@ import { modelsFor, outputLimit, readKeys, readReply, requestFor } from "./provi
 /** El dueño autorizó USD 3 por apertura: un número mayor se recorta. */
 const cap = Math.min(Number(arg("cap", "3")) || 3, 3);
 const envFile = arg("env-file");
-const keys = readKeys(envFile ? readFileSync(envFile, "utf8") : "");
+const keys = readKeys(envFile ? readFileSync(envFile, "utf8") : "", arg("providers").split(",").map((p) => p.trim()));
 keys.qwen ??= process.env.RESUME_AI_API_KEY;
 keys.workspace ??= process.env.RESUME_AI_WORKSPACE_ID;
 const candidates = modelsFor(keys);
