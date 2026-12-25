@@ -1,6 +1,6 @@
 import { sameWord } from "./evidence.js";
 import { isVerb, joinedVerbs, toPast } from "./first-person.js";
-import { detectLanguage, norm } from "./text.js";
+import { contentWords, detectLanguage, norm } from "./text.js";
 
 // La acción es lo que más se infla en un CV: «atiendo» que pasa a «resuelvo»,
 // «coordino» a «dirijo», «usado por 40 gerentes» a «permití a 40 gerentes». En
@@ -80,4 +80,15 @@ export function strangeVerb(text: string, lines: string): string | null {
     return raw;
   }
   return null;
+}
+
+/** De «recepción, almacenamiento, alistamiento y despacho» se quedó uno por fuera, o «PostgreSQL» se volvió «bases de datos». */
+export function lostItems(text: string, line: string): string[] {
+  const t = contentWords(text);
+  const kept = (part: string) => contentWords(part).some((w) => t.some((x) => sameWord(w, x) || (/^(?:recib|recep)/.test(w) && /^(?:recib|recep)/.test(x))));
+  const lists = [...line.normalize("NFC").matchAll(/(?:\p{L}+(?: \p{L}+)?, )+\p{L}+(?: \p{L}+)? (?:y|e|and) \p{L}+/gu)].map((m) => m[0].split(/, | (?:y|e|and) /).filter((x) => contentWords(x).length));
+  const out = lists.filter((l) => l.length >= 3 && l.filter(kept).length >= 2).flatMap((l) => l.filter((x) => !kept(x)));
+  // Nombres de programas: «PostgreSQL», «Node.js», «SAP». En una línea toda en mayúsculas no se distinguen.
+  const brands = line === line.toUpperCase() ? [] : line.match(/(?<![\p{L}\d])(?:\p{Lu}\p{Ll}+\p{Lu}[\p{L}\d]*|[A-Z][a-z]+\.js|\p{Lu}{3,7})(?![\p{L}\d])/gu) ?? [];
+  return [...new Set([...out, ...brands.filter((b) => !norm(text).includes(norm(b)))])];
 }

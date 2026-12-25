@@ -58,9 +58,11 @@ JSON: {"title":"","company":"","requirements":[{"term":"","ask":"","kind":"tarea
   };
 }
 
-export function structurePrompt(lines: SourceLine[], lang: Lang): Prompt<typeof structureSchema> {
+/** El CV se organiza en dos mitades a la vez; `all` lo pide completo, si alguna mitad quedó coja. */
+export function structurePrompt(lines: SourceLine[], lang: Lang, part: "all" | "jobs" | "rest" = "all"): Prompt<typeof structureSchema> {
+  const only = { all: "", jobs: "\n\nOtra persona ya organiza el resto: devuelve SOLO las claves \"title\", \"jobs\" y \"about\", y ninguna otra.", rest: "\n\nOtra persona ya organiza los trabajos: devuelve SOLO las claves \"education\", \"credentials\", \"skills\", \"tools\" y \"languages\", y ninguna otra. Mira igual TODAS las líneas, también las de los trabajos." }[part];
   return {
-    id: "cv_structure", version: 2, maxInputTokens: 9000, maxOutputTokens: 3200, schema: structureSchema,
+    id: "cv_structure", version: 3, maxInputTokens: 9000, maxOutputTokens: 3200, schema: structureSchema,
     system: `Organizas hojas de vida desordenadas. ${DATA_RULE}
 
 Di qué es cada línea del CV. No resumas, no completes y no adivines: si un dato no está escrito, deja vacío.
@@ -76,7 +78,7 @@ Di qué es cada línea del CV. No resumas, no completes y no adivines: si un dat
 Cada línea con información debe quedar en algún lado.
 Escribe "role", "name", "title" y "detail" con tildes y mayúsculas correctas y en ${LANGUAGE[lang]}; deja igual los nombres de empresas, instituciones y programas.
 
-JSON: {"title":{"text":"","src":[1]},"jobs":[{"kind":"job","role":"","company":"","city":"","start":"","end":"","head":[1],"body":[2]}],"education":[{"name":"","place":"","date":"","detail":"","src":[1]}],"credentials":[{"name":"","place":"","date":"","detail":"","src":[1]}],"skills":[1],"tools":[{"name":"","src":[1]}],"languages":[{"name":"","level":"","src":[1]}],"about":[1]}`,
+JSON: {"title":{"text":"","src":[1]},"jobs":[{"kind":"job","role":"","company":"","city":"","start":"","end":"","head":[1],"body":[2]}],"education":[{"name":"","place":"","date":"","detail":"","src":[1]}],"credentials":[{"name":"","place":"","date":"","detail":"","src":[1]}],"skills":[1],"tools":[{"name":"","src":[1]}],"languages":[{"name":"","level":"","src":[1]}],"about":[1]}${only}`,
     user: fence("CV", clip(numbered(lines), 18000))
   };
 }

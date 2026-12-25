@@ -4,11 +4,11 @@ import { CASUAL, ownOpening } from "../src/cv-tailor/assemble.js";
 import { alternatives, languageNeeds } from "../src/cv-tailor/gaps.js";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
-import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
-import { newestFirst, newInitials, oncePerLine, choices, outranks, pointsOf, reasonOf, settleReport, shared, statedYears, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
+import { newestFirst, newInitials, oncePerLine, choices, outranks, pointsOf, reasonOf, settleReport, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
-import { lostActions, strangeVerb } from "../src/cv-tailor/verbs.js";
+import { lostActions, lostItems, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
 import { numbersIn } from "../src/cv-tailor/text.js";
@@ -530,4 +530,30 @@ test("lo que la línea y la vacante escriben igual se conserva", () => {
   assert.deepEqual(shared("Lavé platos", "Analista de datos"), []);
   assert.equal(verbFor("Mensajería entre servicios con Kafka", true), "Trabajo en mensajería entre servicios con Kafka");
   assert.equal(verbFor("Diseño y mantengo 9 microservicios", true), "Diseño y mantengo 9 microservicios");
+});
+
+test("lo que se cayó al reescribir: un punto de la lista o el nombre de un programa", () => {
+  const line = "Coordino 34 personas en 3 turnos (recepción, almacenamiento, alistamiento y despacho).";
+  assert.deepEqual(lostItems("Coordino 34 personas en 3 turnos de recibo, almacenamiento y despacho", line), ["alistamiento"]);
+  assert.deepEqual(lostItems("Work on the portal with Node.js and SQL databases", "Work on the portal (Node.js, PostgreSQL)."), ["PostgreSQL"]);
+  assert.deepEqual(lostItems("Preparé platos", "PREPARE PLATOS EN COCINA CALIENTE"), []);
+});
+
+test("«para gestionar 6.500 referencias» no es «para 6.500 referencias»", () => {
+  const line = "Implementación de WMS (Infor) en 2021 para 6.500 referencias.";
+  assert.ok(checkClaim({ id: "s1", text: "Implementé WMS (Infor) para gestionar 6.500 referencias", src: [1] }, line, [], line).facts.some((f) => f.code === "purpose"));
+  assert.equal(checkClaim({ id: "s1", text: "Implementé WMS (Infor) en 2021 para 6.500 referencias", src: [1] }, line, [], line).facts.length, 0);
+});
+
+test("un técnico no cumple «tecnólogo o profesional», y se le dice qué falta", () => {
+  assert.equal(studyStep("Ser tecnólogo o profesional", ["Técnico laboral en servicio al cliente"]), "Tienes técnico; piden tecnólogo.");
+  assert.equal(studyStep("Técnico o tecnólogo en electricidad", ["Tecnólogo en electricidad industrial SENA"]), "");
+  assert.equal(studyStep("Profesional en administración", ["Administración de Empresas, Universidad del Caribe"]), "");
+  assert.equal(studyStep("Tarjeta profesional vigente", ["Técnico laboral"]), "");
+});
+
+test("un JSON con comillas sin escapar se entiende sin volver a preguntar", () => {
+  assert.deepEqual(parseJson('{"results":[{"id":"r2","ok":"cerca","why":"omite "atención", cambia el enfoque"},{"id":"r4","ok":"si","why":""}]}'), { results: [{ id: "r2", ok: "cerca", why: 'omite "atención", cambia el enfoque' }, { id: "r4", ok: "si", why: "" }] });
+  assert.deepEqual(parseJson('{"a":"ya \\"escapado\\"","b":[1,2]}'), { a: 'ya "escapado"', b: [1, 2] });
+  assert.equal(parseJson("no hay nada"), undefined);
 });

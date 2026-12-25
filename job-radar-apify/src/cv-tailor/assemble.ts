@@ -34,6 +34,10 @@ export const COURSE = /^(cursos?|diplomados?|licencias?|certificad\w+|courses?|s
 
 export const INTERN = /\b(?:practicante|pasante|aprendiz|intern|internship|trainee)\b/;
 /** Su oficio real y hasta tres cosas comprobadas que pide la vacante. */
+/** El título de quien ya se graduó y solo ha trabajado como practicante, si él mismo lo escribió. */
+const graduateOf = (heads: Heads, worked: string): string =>
+  INTERN.test(norm(worked)) && heads.title && !INTERN.test(norm(heads.title)) && heads.education.some((e) => /\b(?:19|20)\d\d\b/.test(`${e.date} ${e.detail}`) && (alike(heads.title, e.name) || contentWords(e.name).some((w) => w.length > 7 && norm(heads.title).includes(w.slice(0, 8))))) ? heads.title.replace(/\s+recién graduad[oa]$/i, "") : "";
+
 export function chooseHeadline(heads: Heads, terms: Term[], s: Structure, more: { bilingual?: number; lang?: Lang; studies?: Term[]; closest?: number } = {}): { text: string; role: string; src: number[]; terms: string[] } {
   const jobs = relevant(s, terms);
   // El trabajo más reciente que sirve; si ninguno sirve, el más reciente.
@@ -43,7 +47,7 @@ export function chooseHeadline(heads: Heads, terms: Term[], s: Structure, more: 
   const own = heads.title && heads.title.length <= 60 && (!worked || !main?.hits || alike(heads.title, worked)) ? heads.title : "";
   const { bilingual, lang = "es", studies = [] } = more;
   // Un graduado no se presenta como practicante: su título, si él mismo lo escribió, va primero.
-  const graduate = INTERN.test(norm(worked)) && heads.title && !INTERN.test(norm(heads.title)) && heads.education.some((e) => /\b(?:19|20)\d\d\b/.test(e.date) && (alike(heads.title, e.name) || contentWords(e.name).some((w) => w.length > 7 && norm(heads.title).includes(w.slice(0, 8))))) ? heads.title.replace(/\s+recién graduad[oa]$/i, "") : "";
+  const graduate = graduateOf(heads, worked);
   const role = graduate || own || worked || heads.education[0]?.name || heads.title;
   const picked: Term[] = bilingual ? [{ term: lang === "es" ? "Bilingüe" : "Bilingual", kind: "idioma", must: true, src: [bilingual], quote: "" }] : [];
   const near = more.closest === undefined ? "" : heads.jobs[more.closest]?.role ?? "";
@@ -121,7 +125,9 @@ export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: 
   const unique = [...new Set(names)];
   const time = lang === "es" ? (years ? `${years} ${years === 1 ? "año" : "años"}` : `${months} meses`) : years ? `${years} ${years === 1 ? "year" : "years"}` : `${months} months`;
   const where = unique.length <= 3 ? listed(unique, lang) : lang === "es" ? `${unique.length} empresas` : `${unique.length} companies`;
-  const text = lang === "es" ? `${capital(role)} con ${time} de experiencia en ${where}` : `${capital(role)} with ${time} of experience at ${where}`;
+  // Un graduado se presenta con su profesión y dice que su experiencia fue de práctica.
+  const who = graduateOf(heads, role);
+  const text = lang === "es" ? `${who ? `${capital(who)} con ${time} de experiencia como ${role.toLowerCase()}` : `${capital(role)} con ${time} de experiencia`} en ${where}` : `${who ? `${capital(who)} with ${time} of experience as ${/^[aeiou]/i.test(role) ? "an" : "a"} ${role.toLowerCase()}` : `${capital(role)} with ${time} of experience`} at ${where}`;
   const src = [...new Set(dated.flatMap((j: Job) => j.head))];
   return { id: "s0", text, from: src.map((line) => ({ line, text: "" })), terms: [], how: "computed" };
 }

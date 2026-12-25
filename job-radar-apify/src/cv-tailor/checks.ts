@@ -156,6 +156,9 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
     const words = contentWords(purpose[1]).map((x) => x.slice(0, 5));
     if (words.length && !words.some((x) => said.includes(x))) add("fact", "purpose", `«${purpose[0].trim()}» agrega un propósito que las líneas citadas no dicen. Quítalo.`);
   }
+  // «para 6.500 referencias» no es «para gestionar 6.500 referencias»: ese verbo no lo escribió la persona.
+  const aim = /\bpara ([a-z]{3,}(?:ar|er|ir)(?:l[oa]s?)?)\b/.exec(t);
+  if (!purpose && aim && detectLanguage(whole, 1) !== "en" && !contentWords(evidence).some((x) => x.slice(0, 4) === aim[1].slice(0, 4))) add("fact", "purpose", `La línea no dice «${aim[0]}». Quita ese verbo.`);
   // «algo de JavaScript» no es «JavaScript»: el matiz de la persona se respeta.
   for (const m of e.matchAll(/\b(?:algo de|un poco de|nociones (?:basicas )?de|some|a little|basic knowledge of) ([a-z0-9+#.]*[a-z0-9+#])/g)) {
     if (t.includes(m[1]) && !/\b(algo|poco|nociones|basic\w*|some|little)\b/.test(t)) add("fact", "level", `El CV dice «${m[0]}». Conserva ese matiz.`);

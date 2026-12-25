@@ -85,9 +85,32 @@ export class ModelClient {
   }
 }
 
+/** «"why":"omite "atención", y cambia"»: comillas sin escapar dentro de un texto. Una comilla cierra solo si lo que sigue es JSON. */
+function escapeInner(json: string): string {
+  let out = "";
+  let inside = false;
+  for (let i = 0; i < json.length; i++) {
+    const c = json[i];
+    if (inside && c === "\\") {
+      out += c + (json[++i] ?? "");
+      continue;
+    }
+    if (c === '"') {
+      if (inside && !/^\s*(?:[}\]:]|,\s*["{[\d]|$)/.test(json.slice(i + 1, i + 40))) {
+        out += '\\"';
+        continue;
+      }
+      inside = !inside;
+    }
+    out += c;
+  }
+  return out;
+}
+
 export function parseJson(content: string): unknown {
   const text = content.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
-  for (const candidate of [text, text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)]) {
+  const body = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
+  for (const candidate of [text, body, escapeInner(body)]) {
     try {
       return JSON.parse(candidate);
     } catch {
