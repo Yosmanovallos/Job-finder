@@ -40,15 +40,15 @@ export function requirementsPrompt(job: { title: string; text: string }, lang: L
   // Sin decirlo, el modelo traducía los requisitos de una vacante en inglés y se perdían.
   const own = lang === "en" ? "La vacante está en INGLÉS: cada \"term\" va en inglés, con sus palabras («onboarding», «strong SQL» → «SQL», «handle escalations» → «escalations», «lead product training» → «product training»). Nunca lo traduzcas." : "Cada \"term\" va en el idioma en que la vacante lo escribe: no traduzcas ninguno.";
   return {
-    id: "cv_requirements", version: 4, maxInputTokens: 6000, maxOutputTokens: 1900, schema: requirementsSchema,
+    id: "cv_requirements", version: 5, maxInputTokens: 6000, maxOutputTokens: 1900, schema: requirementsSchema,
     system: `Eres reclutador en Colombia y Venezuela. ${DATA_RULE}
 
 Lee la vacante y saca lo que pide de verdad.
 "title": el cargo, limpio, sin ciudad, códigos ni salario. "company": la empresa, o vacío.
-"requirements": de 6 a 16, de lo más a lo menos importante. Sin beneficios, salario ni frases de la empresa. Cada uno:
+"requirements": de 6 a 18. Primero lo que esta persona haría en el cargo: lo que nombra el título («Analista de Cuentas por Cobrar» → «cuentas por cobrar») y cada función principal, una por una, aunque sean técnicas («construir agentes con LLM», «RAG», «evals» son tres). Después lo que piden saber, tener o haber hecho. No gastes lugares en repetir una función como conocimiento. Sin beneficios, salario ni frases de la empresa. Cada uno:
   "term": con las palabras de la vacante, en su idioma, como SUSTANTIVO de 1 a 5 palabras que se pueda poner en una lista de habilidades: «Crear tableros en Power BI» → «tableros en Power BI»; «Own our Instagram channel» → «Instagram»; «Liderar la brigada» → «brigada». Nada de verbos en infinitivo, artículos ni frases sobre la empresa («SaaS company», «portfolio of brands» no son habilidades). Si una frase pide varias cosas, sepáralas: «Excel, SAP y Siigo» son tres; «picking y packing de pedidos» son dos; «recepción y verificación de mercancía» puede quedar en uno. ${own}
   "ask": lo mismo que pide la vacante, completo y corto, como se lo dirías a la persona: con su nivel, sus años y sus alternativas («Excel avanzado», «Inglés B2 o superior», «2 años en compras», «React o Vue», «liderar la brigada de cocina»). Si son varias opciones y basta una, cada una va en su propio "term", pero todas con el MISMO "ask".
-  "kind": "tarea" (algo que se hace), "herramienta" (programa, máquina, equipo), "conocimiento" (tema, método, norma, sector), "estudio" (título), "licencia" (licencia, tarjeta, matrícula o certificado obligatorio), "idioma", "anos" (años de experiencia: en "term" di en qué, y en "years" el número mínimo), "condicion" (horario, viaje, ciudad, moto propia, disponibilidad) o "personal" (cualidades: liderazgo, actitud, orden).
+  "kind": "tarea" (algo que se hace), "herramienta" (programa, máquina, equipo), "conocimiento" (tema, método, norma, sector), "estudio" (título), "licencia" (licencia, tarjeta, matrícula o certificado obligatorio), "idioma", "anos" (años de experiencia: en "term" di en qué, y en "years" el número mínimo), "condicion" (horario, viaje, moto propia, disponibilidad; y si el trabajo es presencial o híbrido en una ciudad, «trabajar en Bucaramanga») o "personal" (cualidades: liderazgo, actitud, orden).
   "must": true si es obligatorio.
 Si pide años y un tema («3 años en ventas B2B»), usa kind "anos" con "term":"ventas B2B", "years":3 y "ask":"3 años en ventas B2B".
 No dejes por fuera ningún requisito con nivel, años, título, licencia o idioma.

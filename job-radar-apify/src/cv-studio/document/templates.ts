@@ -26,8 +26,6 @@ const study = (name: string, rest: string, detail = "") => [p(rest ? `${name},` 
 const studies = (v: CvView, size: number, more: Partial<Block> = {}): Block[] => v.education.map((e) => ({ tag: "P", runs: study(e.name, join([e.place, e.date], ", "), e.detail), size, after: size * 0.28, id: e.id, ...more }));
 const courses = (v: CvView, size: number, more: Partial<Block> = {}): Block[] => v.credentials.map((e) => ({ tag: "P", runs: study(e.name, join([e.place, e.date], ", ")), size, after: size * 0.2, id: e.id, ...more }));
 const line = (text: string, size: number, more: Partial<Block> = {}): Block[] => (text ? [{ tag: "P", runs: [p(text)], size, ...more }] : []);
-/** Lo que pide la vacante y dónde lo hizo: se busca con los ojos, por eso el término va en negrita. */
-const strong = (v: CvView, size: number, more: Partial<Block> = {}): Block[] => v.strengths.map((x) => ({ tag: "LI", runs: x.where ? [p(`${x.text}:`, { bold: true }), p(` ${x.where}`)] : [p(x.text, { bold: true })], size, bullet: "•", indent: 11, after: size * 0.22, id: x.id, ...more }));
 const place = (j: JobView) => join([j.company, j.city], ", ");
 
 function clasica(v: CvView, t: Text): Sheet {
@@ -45,7 +43,6 @@ function clasica(v: CvView, t: Text): Sheet {
       ...line(v.headline.text, 11.6, { align: "center", before: 3, id: "headline" }),
       ...line(v.contact.join("  ·  "), 9.8, { id: "contact", align: "center", before: 4, color: soft }),
       ...section(h(t.summary), line(v.summary, 10.4, { id: "summary" })),
-      ...section(h(t.strengths), strong(v, 10.3)),
       ...section(h(t.experience), v.jobs.flatMap(job)),
       ...section(h(t.projects), v.projects.flatMap(job)),
       ...section(h(t.education), studies(v, 10.3)),
@@ -74,7 +71,6 @@ function tiempo(v: CvView, t: Text): Sheet {
       ...line(v.headline.text, 11.4, { color: green, before: 2, id: "headline" }),
       ...line(v.contact.join("   "), 9.4, { id: "contact", before: 5, color: soft, after: 4 }),
       ...line(v.summary, 10.2, { before: 9, id: "summary" }),
-      ...section(h(t.strengths), strong(v, 9.9)),
       ...(v.jobs.length ? [h(t.experience), { rail: v.jobs.flatMap(job), color: green }] : []),
       ...(v.projects.length ? [h(t.projects), { rail: v.projects.flatMap(job), color: green }] : []),
       ...(v.education.length ? [h(t.education), { rail: v.education.flatMap((e): Block[] => [...line(e.date, 8.9, { color: green, before: 5, keep: true, dot: true }), { tag: "P", runs: study(e.name, e.place, e.detail), size: 10, id: e.id, dot: !e.date, before: e.date ? 1 : 5 }]), color: green }] : []),
@@ -104,7 +100,6 @@ function habilidades(v: CvView, t: Text): Sheet {
       ...line(v.headline.text, 11.6, { before: 2, id: "headline" }),
       ...line(v.contact.join("  |  "), 9.5, { id: "contact", before: 4, color: soft, after: 9 }),
       ...row(t.summary, line(v.summary, 10.1, { id: "summary" })),
-      ...row(t.key, strong(v, 10)),
       ...row(t.skills, known),
       ...row(t.courses, courses(v, 10)),
       ...row(t.experience, v.jobs.flatMap(job)),
@@ -140,7 +135,6 @@ function banda(v: CvView, t: Text): Sheet {
         ...line(v.contact.join("   |   "), 9.4, { id: "contact", color: "#DCE6EE", before: 6 })
       ], fill: navy, pad: 26 },
       ...line(v.summary, 10.4, { before: 14, id: "summary" }),
-      ...section(h(t.strengths), strong(v, 9.9)),
       ...(card.length ? [{ ...card[0], before: 13 }, ...card.slice(1)] : []),
       ...section(h(t.experience), v.jobs.flatMap(job)),
       ...section(h(t.projects), v.projects.flatMap(job)),
@@ -184,7 +178,6 @@ function logros(v: CvView, t: Text): Sheet {
       ...line(v.headline.text, 12, { before: 1, id: "headline" }),
       ...line(v.contact.join("  /  "), 9.6, { id: "contact", before: 5, color: soft }),
       ...line(v.summary, 10.6, { before: 12, id: "summary" }),
-      ...section(h(t.strengths), strong(v, 10)),
       ...(best.length ? [h(t.highlights), { rail: best, color: red }] : []),
       ...section(h(t.experience), v.jobs.flatMap(job)),
       ...section(h(t.projects), v.projects.flatMap(job)),
@@ -218,7 +211,6 @@ function compacta(v: CvView, t: Text): Sheet {
       ...line(v.headline.text, 10.2, { id: "headline" }),
       ...line(v.contact.join("  |  "), 9.2, { id: "contact", before: 1, color: soft }),
       ...section(h(t.summary), line(v.summary, 9.6, { id: "summary" })),
-      ...section(h(t.strengths), strong(v, 9.5, { after: 1, indent: 9 })),
       ...section(h(t.experience), v.jobs.flatMap(job)),
       ...section(h(t.projects), v.projects.flatMap(job)),
       ...section(h(t.training), more)

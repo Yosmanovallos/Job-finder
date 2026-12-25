@@ -78,7 +78,9 @@ export function languageNeeds(job: string, lines: SourceLine[], jobLang: Lang): 
     // La vacante ya viene en ese idioma o lo nombra de paso: sin nivel ni mención en el CV no se acusa nada.
     if (!line) return asked ? [{ term: label, state: "missing", quote: "", line: 0, name: re }] : [];
     const quote = line.text.length > 70 ? (line.text.split(/[,;.|]\s*/).find((p) => re.test(norm(p))) ?? line.text) : line.text;
-    const state = !asked ? "covered" : own && own.level >= asked.level ? "covered" : "near";
+    // «Inglés lectura intermedia» no es «inglés intermedio».
+    const onlyReads = /\b(?:lectura|reading|lee|leo)\b/.test(norm(quote)) && !/\b(?:conversa|habla|escri|oral|speak|writ)/.test(norm(quote)) && !/\b(?:lectura|reading)\b/.test(norm(job));
+    const state = !asked ? "covered" : own && own.level >= asked.level && !onlyReads ? "covered" : "near";
     return [{ term: label, state, quote, line: line.id, name: re }];
   });
 }
@@ -92,6 +94,7 @@ const LABEL = /^(?:ciudad|fechas?|tiempo|funciones|cargo|empresa|idiomas?|estudi
  * Cada parte de cada línea que el CV nuevo no cuenta en ninguna sección.
  * `clean` trae la línea ya corregida o traducida: con esa se compara.
  */
+const COUNT = /^(?:contar|conte|conteos?|cuento|contando|contaba)$/;
 export function untold(lines: SourceLine[], clean: Map<number, string>, cv: string, heading: RegExp): { line: number; text: string }[] {
   // Se mira frase por frase: tres palabras sueltas en tres sitios no cuentan una tarea.
   const units = cv.split(/\n|(?<=[.;])\s+/).map(contentWords).filter((u) => u.length);
@@ -105,7 +108,7 @@ export function untold(lines: SourceLine[], clean: Map<number, string>, cv: stri
     const lost = parts.filter((p) => {
       const words = contentWords(p).filter((w) => !/^(?:ano|anos|years?|mes|meses|cargo|empresa|vigente|current)$/.test(w));
       if (!words.length || !/\p{L}/u.test(p) || LABEL.test(norm(p).replace(/:$/, "")) || (heading.test(norm(p)) && words.length < 2) || /^(?:\p{L}+ )?(?:19|20)\d\d$/u.test(p)) return false;
-      const here = (unit: string[]) => words.filter((w) => (/^\d/.test(w) ? numbersIn(w).every((n) => figures.has(n)) : unit.some((x) => sameWord(w, x)))).length;
+      const here = (unit: string[]) => words.filter((w) => (/^\d/.test(w) ? numbersIn(w).every((n) => figures.has(n)) : unit.some((x) => sameWord(w, x) || (COUNT.test(w) && COUNT.test(x))))).length;
       // Dicho con otras palabras cuenta como dicho; que falte la mitad o más, no.
       return Math.max(0, ...units.map(here)) / words.length < 0.5;
     });

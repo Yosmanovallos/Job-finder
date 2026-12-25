@@ -10,8 +10,8 @@ export type Block =
   | { kind: "entry"; text: string; rest: string };
 
 const TITLES = {
-  es: { summary: "Perfil", strengths: "Experiencia clave para el cargo", experience: "Experiencia", projects: "Proyectos", education: "Educación", credentials: "Cursos y certificaciones", skills: "Habilidades", languages: "Idiomas", extra: "Información adicional" },
-  en: { summary: "Summary", strengths: "Relevant experience for this role", experience: "Experience", projects: "Projects", education: "Education", credentials: "Courses and certifications", skills: "Skills", languages: "Languages", extra: "Additional information" }
+  es: { summary: "Perfil", experience: "Experiencia", projects: "Proyectos", education: "Educación", credentials: "Cursos y certificaciones", skills: "Habilidades", languages: "Idiomas", extra: "Información adicional" },
+  en: { summary: "Summary", experience: "Experience", projects: "Projects", education: "Education", credentials: "Courses and certifications", skills: "Skills", languages: "Languages", extra: "Additional information" }
 };
 
 const join = (parts: string[], by: string) => parts.map((p) => p.trim()).filter(Boolean).join(by);
@@ -22,7 +22,6 @@ export function cvBlocks(cv: TailoredCv): Block[] {
   if (cv.headline) out.push({ kind: "headline", text: cv.headline });
   if (cv.contact.length) out.push({ kind: "contact", text: join(cv.contact, " | ") });
   if (cv.summary) out.push({ kind: "section", text: t.summary }, { kind: "text", text: cv.summary });
-  if (cv.strengths?.length) out.push({ kind: "section", text: t.strengths }, ...cv.strengths.filter((x) => x.text).map((x) => ({ kind: "bullet" as const, text: x.where ? `${x.text}: ${x.where}` : x.text })));
   const projects = cv.experience.filter((e) => e.kind === "project");
   for (const e of [...cv.experience.filter((x) => x.kind !== "project"), ...projects]) {
     if (e === projects[0]) out.push({ kind: "section", text: t.projects });

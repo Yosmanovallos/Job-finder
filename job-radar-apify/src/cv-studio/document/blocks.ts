@@ -53,8 +53,8 @@ export interface Sheet {
 export const PAGE = { width: 612, height: 792 };
 
 export const LABELS = {
-  es: { summary: "Perfil", strengths: "Experiencia clave para el cargo", key: "Lo clave", experience: "Experiencia", projects: "Proyectos", education: "Educación", credentials: "Cursos y certificaciones", skills: "Habilidades", languages: "Idiomas", extra: "Información adicional", highlights: "Logros", more: "Más experiencia", training: "Formación", courses: "Cursos" },
-  en: { summary: "Summary", strengths: "Relevant experience for this role", key: "Key match", experience: "Experience", projects: "Projects", education: "Education", credentials: "Courses and certifications", skills: "Skills", languages: "Languages", extra: "Additional information", highlights: "Key results", more: "Other experience", training: "Training", courses: "Certificates" }
+  es: { summary: "Perfil", experience: "Experiencia", projects: "Proyectos", education: "Educación", credentials: "Cursos y certificaciones", skills: "Habilidades", languages: "Idiomas", extra: "Información adicional", highlights: "Logros", more: "Más experiencia", training: "Formación", courses: "Cursos" },
+  en: { summary: "Summary", experience: "Experience", projects: "Projects", education: "Education", credentials: "Courses and certifications", skills: "Skills", languages: "Languages", extra: "Additional information", highlights: "Key results", more: "Other experience", training: "Training", courses: "Certificates" }
 };
 
 /** Cada texto del CV con su identificador, igual al que usa el motor en `trace`. */
@@ -77,7 +77,6 @@ export interface CvView {
   contact: string[];
   headline: Piece;
   summary: string;
-  strengths: { id: string; text: string; where: string }[];
   jobs: JobView[];
   projects: JobView[];
   education: { id: string; name: string; place: string; date: string; detail: string }[];
@@ -94,7 +93,6 @@ export function viewOf(cv: TailoredCv): CvView {
   }));
   return {
     lang: cv.lang, name: cv.name, contact: cv.contact, headline: { id: "headline", text: cv.headline }, summary: cv.summary,
-    strengths: (cv.strengths ?? []).map((x, i) => ({ id: `q${i}`, ...x })).filter((x) => x.text),
     jobs: all.filter((j) => j.kind === "job"), projects: all.filter((j) => j.kind === "project"),
     education: cv.education.map((e, i) => ({ id: `e${i}`, name: e.name, place: e.place, date: e.date, detail: e.detail ?? "" })),
     credentials: cv.credentials.map((e, i) => ({ id: `c${i}`, ...e })),

@@ -100,7 +100,6 @@ export interface TailoredCv {
   headline: string;
   summary: string;
   /** Lo que pide la vacante y la persona ya hizo, con el lugar donde lo hizo. */
-  strengths?: { text: string; where: string }[];
   experience: { kind?: "job" | "project"; role: string; company: string; city: string; dates: string; bullets: string[] }[];
   education: { name: string; place: string; date: string; detail?: string }[];
   credentials: { name: string; place: string; date: string }[];

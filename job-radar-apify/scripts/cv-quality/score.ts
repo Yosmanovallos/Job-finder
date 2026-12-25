@@ -20,7 +20,7 @@ export function scoreCv(pair: QualityPair, cv: TailoredCv) {
   const n = norm(text);
   // Las fechas con mes escrito cambian de forma («mar. 2020»), por eso se comparan solo cifras.
   const own = new Set([...numbersIn(pair.cv), ...numbersIn(pair.cv.replace(/[-/→]/g, " "))]);
-  const body = [cv.headline, cv.summary, ...(cv.strengths ?? []).map((x) => `${x.text}: ${x.where}`), ...cv.experience.flatMap((e) => [e.role, e.company, e.dates, ...e.bullets]), ...cv.education.flatMap((e) => [e.name, e.date]), ...cv.credentials.flatMap((e) => [e.name, e.date]), ...cv.skills, ...cv.languages].join("\n");
+  const body = [cv.headline, cv.summary, ...cv.experience.flatMap((e) => [e.role, e.company, e.dates, ...e.bullets]), ...cv.education.flatMap((e) => [e.name, e.date]), ...cv.credentials.flatMap((e) => [e.name, e.date]), ...cv.skills, ...cv.languages].join("\n");
   const written = [cv.summary, ...cv.experience.flatMap((e) => e.bullets)].filter(Boolean);
   const originals = pair.cv.split(/\r?\n|(?<=\.)\s+/).filter((l) => l.trim());
   const same = written.length ? written.reduce((sum, t) => sum + Math.max(...originals.map((o) => similarity(t, o))), 0) / written.length : 1;

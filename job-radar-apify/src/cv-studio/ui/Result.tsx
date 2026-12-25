@@ -20,7 +20,6 @@ function pieceOf(run: RunState, id: string): { title: string; text: string; from
   const join = (list: EditedTrace[]) => [...new Set(list.flatMap((t) => t.from.map((f) => bare(f.text))))].join(" / ");
   if (id === "summary") return { title: "Tu perfil", text: cv.summary, from: join(trace.filter((t) => /^s\d/.test(t.id))), terms: trace.filter((t) => /^s\d/.test(t.id)).flatMap((t) => t.terms), note: "" };
   if (id === "skills") return { title: "Tus habilidades", text: cv.skills.join(", "), from: join(trace.filter((t) => /^k\d/.test(t.id))), terms: [], note: "Sepáralas con comas." };
-  if (/^q\d/.test(id) && own) return { title: "Lo que pide la vacante y ya hiciste", text: own.text, from: source(own), terms: own.terms, note: "" };
   if (id === "name") return { title: "Tu nombre", text: cv.name, from: "", terms: [], note: "" };
   if (id === "contact") return { title: "Tus datos de contacto", text: cv.contact.join("\n"), from: "", terms: [], note: "Un dato por renglón." };
   if (/^r\d+$/.test(id)) return { title: "Tu cargo", text: cv.experience[Number(id.slice(1))]?.role ?? "", from: "", terms: [], note: "Escribe el cargo que de verdad tuviste." };
@@ -71,7 +70,6 @@ function Changes({ run, onPiece }: { run: RunState; onPiece: (id: string) => voi
   const [all, setAll] = useState(false);
   const groups = [
     { key: "top", title: "Perfil", list: trace.filter((t) => /^(s\d)/.test(t.id) && t.text) },
-    { key: "key", title: "Lo clave para el cargo", list: trace.filter((t) => /^q\d/.test(t.id) && t.text) },
     ...cv.experience.map((e, i) => ({ key: `j${i}`, title: [e.role, e.company].filter(Boolean).join(", "), list: trace.filter((t) => t.id.startsWith(`b${i}.`) && t.text) }))
   ].filter((g) => g.list.length);
   const shown = all ? groups : groups.slice(0, 2);

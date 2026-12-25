@@ -92,3 +92,34 @@ export function lostItems(text: string, line: string): string[] {
   const brands = line === line.toUpperCase() ? [] : line.match(/(?<![\p{L}\d])(?:\p{Lu}\p{Ll}+\p{Lu}[\p{L}\d]*|[A-Z][a-z]+\.js|\p{Lu}{3,7})(?![\p{L}\d])/gu) ?? [];
   return [...new Set([...out, ...brands.filter((b) => !norm(text).includes(norm(b)))])];
 }
+
+const VAGUE = /^(?:dia|dias|mes|meses|semana|ano|anos|turno|area|empresa|persona|personas|punto|parte|tipo|trabajo|medio|forma|nivel|day|days|week|month|year|years|team|company|area|type|people)$/;
+/** «Clientes de un operador móvil» que queda en «clientes»: el sector, el producto o el lugar es muchas veces lo que decide. */
+export function lostDetail(text: string, line: string): string[] {
+  const kept = (w: string) => contentWords(text).some((x) => sameWord(w, x));
+  const out: string[] = [];
+  const phrase = /(\p{L}{4,})(?: \p{L}{4,})? (?:de|del|para|sobre|for|of|from|about) (?:(?:un|una|unos|unas|el|la|los|las|a|an|the|my|our|mi|mis) )?(\p{L}{4,}(?: \p{L}{5,})?)/giu;
+  for (let m = phrase.exec(line); m; m = phrase.exec(line)) {
+    phrase.lastIndex = m.index + m[1].length;
+    const words = contentWords(m[2]).filter((w) => !VAGUE.test(w));
+    if (!contentWords(m[1]).some(kept) || words.some(kept) || !words.length) continue;
+    // «Pedidos de los clientes» se entiende sin decirlo; «clientes de un operador móvil», no.
+    const whose = /^(?:clientes?|usuarios?|customers?|clients?|users?)\b/i.test(m[2]) ? / (?:de|del|of|from) (?:(?:un|una|el|la|los|las|a|an|the) )?(\p{L}{4,}(?: \p{L}{4,})?)/iu.exec(line.slice(m.index + m[0].length - m[2].length))?.[1] : m[2];
+    if (whose && !contentWords(whose).some(kept)) out.push(whose === m[2] ? m[0].trim() : `clientes de ${whose}`);
+  }
+  return [...new Set(out)];
+}
+
+/** «La app móvil de pagos» no son «mobile apps», y «5 grupos de 39 estudiantes» no son 39 estudiantes en total. */
+export function rescaled(text: string, line: string): string {
+  const one = /\b(?:la|el|una?|the|an?) (?:\p{L}+ )?(app|aplicaci[oó]n|application|plataforma|platform|p[aá]gina|website|tienda|store|sede|bodega|restaurante|planta|equipo|team|marca|brand|proyecto|project)(?!\p{L})/iu.exec(line)?.[1];
+  if (one) {
+    const root = norm(one).replace(/(?:cion|cation)$/, "");
+    const many = new RegExp(`\\b(${root}\\p{L}*s)\\b`, "u").exec(norm(text))?.[1];
+    if (many && !new RegExp(`\\b${many}\\b`).test(norm(line)) && !(root === "app" && /\bapp\b/.test(norm(text)))) return `«${many}» son varios y la línea habla de uno solo.`;
+  }
+  const each = /\b(\d+) (\p{L}+) (?:de|of) (\d+) (\p{L}+)/u.exec(norm(line));
+  if (each && new RegExp(`\\b${each[1]}\\b`).test(text) && new RegExp(`\\b${each[3]}\\b`).test(text) && !new RegExp(`${each[1]} ${each[2].slice(0, 4)}\\p{L}* (?:\\p{L}+ ){0,2}(?:de|of|con|with|each|cada).{0,12}${each[3]}`, "u").test(norm(text))) return `Son «${each[0]}»: ${each[3]} en cada uno. Escríbelo igual.`;
+  if (/\bmensajeria\b/.test(norm(text)) && !/\bmensajeri/.test(norm(line)) && /\bmensajes?\b/.test(norm(line))) return "«Mensajería» es otro oficio. Di «mensajes», como la línea.";
+  return "";
+}

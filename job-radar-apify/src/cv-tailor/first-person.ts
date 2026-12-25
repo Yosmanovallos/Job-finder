@@ -102,6 +102,8 @@ export function toNow(text: string): string {
   return upper(lead + text.slice(first.length).replace(/( y | e )(\p{L}+[éí]|hice|sostuve|mantuve|tuve|puse|reduje)(?!\p{L})/gu, (all, by: string, w: string) => (one(w) ? `${by}${one(w)}` : all)));
 }
 
+/** Sustantivos que, después de «Hice», suenan a formulario porque su verbo dice lo mismo. */
+const DIRECT: Record<string, string> = { toma: "tomar", manejo: "manejar", apoyo: "apoyar", mejoramiento: "mejorar", elaboracion: "elaborar", organizacion: "organizar", control: "controlar", administracion: "administrar", preparacion: "preparar", limpieza: "limpiar", digitacion: "digitar", registro: "registrar", coordinacion: "coordinar", supervision: "supervisar", implementacion: "implementar", diseno: "diseñar", conteo: "contar", recepcion: "recibir", instalacion: "instalar", reparacion: "reparar" };
 /** Verbos de formulario por el que usaría la persona: «Realicé la limpieza» → «Hice la limpieza». */
 export function plainer(text: string): string {
   return text
@@ -110,6 +112,13 @@ export function plainer(text: string): string {
     .replace(/^((?:\p{L}+[éí]|Hice|Tuve|Puse|Di) .*? y (?:l[oae]s?|les?) )(\p{L}{2,}(?:aba|ía))(?= (?:en|a|al|con|de|para|por|cada|junto) | (?:el|la|los|las) \p{L}+ (?:a|al|en) |$)/u, (all, by: string, w: string) => (usedTo(w) ? `${by}${conjugate(usedTo(w)!, false)}` : all))
     .replace(/^(?:Realicé|Efectué|Llevé a cabo)(?= )/u, "Hice").replace(/^(?:Realizo|Efectúo|Llevo a cabo)(?= )/u, "Hago")
     .replace(/^((?:Atiendo|Atendí) .{3,60}) y respuesta a (?=\p{L}|\d)/u, "$1 y respondí ")
+    // «Hice toma de signos», «Ejecuté el manejo de comunidades»: la tarea ya tiene su verbo.
+    .replace(/^(Hice|Ejecuté|Realicé|Hago|Ejecuto|Realizo) (?:(?:la|el|las|los) )?(\p{L}+) (de|del|en|a) (?=\p{L}|\d)/u, (all, by: string, noun: string, link: string) => {
+      const verb = DIRECT[bare(noun)];
+      const said = verb && conjugate(verb, /o$/.test(by));
+      return !said || (link === "en" && verb !== "apoyar") || link === "a" ? all : `${upper(said)}${link === "del" ? " el" : ""} `;
+    })
+    .replace(/^Ejecuté (?=(?:curaciones|cambios?|turnos?|aseo) )/u, "Hice ").replace(/^Ejecuto (?=(?:curaciones|cambios?|turnos?|aseo) )/u, "Hago ")
     .replace(/^(Cumpl[íi]\p{L}*)(?: con)? el ([\d.,]+ ?%) del presupuesto promedio/u, "$1 en promedio el $2 del presupuesto")
     .replace(/ y realicé(?= )/gu, " e hice").replace(/ y realizo(?= )/gu, " y hago")
     .replace(/ (?:correspondientes?|respectiv[oa]s?)(?=[.,;]|$)/gu, "").replace(/ que present(?:an|aban) /gu, " con ");
@@ -123,7 +132,7 @@ export function verbFor(text: string, current: boolean): string {
 }
 
 /** Verbos que en primera persona no se confunden con un sustantivo. Lo que no está aquí («baño», «desayuno», «empaque») no se conjuga si le sigue un nombre. */
-const VERBS = new Set("alistar preparar organizar revisar verificar elaborar digitar archivar instalar reparar limpiar cocinar programar publicar aplicar entrevistar negociar coordinar supervisar capacitar atender vender recibir emitir visitar conciliar causar liquidar manejar administrar desarrollar implementar ejecutar gestionar realizar documentar escalar resolver reportar redactar escribir crear editar facturar cobrar recaudar surtir repartir entregar conducir operar cortar soldar pintar coser diseñar planear planificar tomar llevar usar utilizar mantener hacer dictar enseñar acompañar apoyar registrar controlar analizar presentar filtrar seleccionar reclutar contactar llamar responder contestar cotizar comprar despachar descargar cargar automatizar probar integrar configurar desplegar migrar optimizar construir reducir producir medir pesar empacar clasificar inspeccionar lavar desinfectar tramitar radicar auditar evaluar orientar asesorar abrir cerrar cuadrar contar ayudar colaborar participar armar anotar mirar mandar buscar pasar sacar pagar ofrecer dirigir marcar ordenar separar trasladar pegar enchapar calificar explicar reforzar informar avisar actualizar confirmar agendar alquilar cambiar comparar completar comunicar corregir costear decorar ensamblar etiquetar firmar guardar hablar investigar levantar montar notificar pactar parquear pesar picar plantar procesar promocionar rotar trapear tratar validar vigilar".split(" ").map(bare));
+const VERBS = new Set("saludar explicar alistar preparar organizar revisar verificar elaborar digitar archivar instalar reparar limpiar cocinar programar publicar aplicar entrevistar negociar coordinar supervisar capacitar atender vender recibir emitir visitar conciliar causar liquidar manejar administrar desarrollar implementar ejecutar gestionar realizar documentar escalar resolver reportar redactar escribir crear editar facturar cobrar recaudar surtir repartir entregar conducir operar cortar soldar pintar coser diseñar planear planificar tomar llevar usar utilizar mantener hacer dictar enseñar acompañar apoyar registrar controlar analizar presentar filtrar seleccionar reclutar contactar llamar responder contestar cotizar comprar despachar descargar cargar automatizar probar integrar configurar desplegar migrar optimizar construir reducir producir medir pesar empacar clasificar inspeccionar lavar desinfectar tramitar radicar auditar evaluar orientar asesorar abrir cerrar cuadrar contar ayudar colaborar participar armar anotar mirar mandar buscar pasar sacar pagar ofrecer dirigir marcar ordenar separar trasladar pegar enchapar calificar explicar reforzar informar avisar actualizar confirmar agendar alquilar cambiar comparar completar comunicar corregir costear decorar ensamblar etiquetar firmar guardar hablar investigar levantar montar notificar pactar parquear pesar picar plantar procesar promocionar rotar trapear tratar validar vigilar".split(" ").map(bare));
 export const isVerb = (word: string) => {
   const w = bare(word);
   return Boolean(fromPresent(w)) || [`${w.slice(0, -1)}ar`, `${w.slice(0, -1)}er`, `${w.slice(0, -1)}ir`].some((v) => VERBS.has(v));
