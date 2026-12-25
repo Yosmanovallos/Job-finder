@@ -104,6 +104,14 @@ las palabras y 6 con algún fallo, uno de ellos serio (B0125: tareas de todo el 
 de seis meses). Frente a la segunda tanda, los mejores son los mismos 9 de 20 y los que tienen fallo pasan de 7 a 6:
 con tan pocos casos, no hay diferencia. Términos nuevos escritos: 22 de 32. El informe exagera menos: en 2 CV, antes en 5.
 
+## Cuarta tanda con IA real (2026-12-25, versión d1cfb8c, 25 CV que nadie había visto)
+
+Leídos completos con la misma escala. 19 encajaban: 2 claramente mejor, 6 algo mejor, 4 casi solo cambian las palabras
+y 7 con algún fallo, dos de ellos serios (B0151 perdió los dos cargos; B0162 convirtió «Tecnólogo» en «Técnico»).
+Mejores: 8 de 19, antes 9 de 20. Términos nuevos escritos: 18 de 30, antes 22 de 32.
+El perfil ahora muestra un logro real, pero lleva menos términos de la vacante (11 de 57, antes 22 de 57)
+y repite una viñeta en 18 de 19 CV (antes en 6 de 20). El informe exagera en 1 CV, antes en 2.
+
 ## Qué no prueba
 
 - La simulación no dice nada de la calidad de un modelo real. Prueba el código.

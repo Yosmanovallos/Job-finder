@@ -170,6 +170,7 @@ export function slips(c: BankCase, cv: TailorResult["cv"], covered: TailorResult
   const problems: Problem[] = [];
   const add = (kind: string, detail: string) => problems.push({ id: c.pair.id, layout: c.layout, kind, detail });
   for (const e of cv.experience) if (e.dates && !/actualidad|present/i.test(e.dates)) for (const b of e.bullets) if (PRESENT.test(b)) add("presente en un trabajo terminado", b);
+  for (const e of cv.experience) if (/^\p{Ll}/u.test(e.company ?? "")) add("empresa en minúscula", e.company!);
   if (/refrigerad/i.test(cv.summary) && !cv.summary.includes("2022")) add("el perfil perdió el año", cv.summary);
   for (const x of covered) for (const trap of c.pair.traps) if (` ${flat(x.term)} `.includes(` ${flat(trap)} `)) add("el informe da por cumplido lo que no está", `${x.term} ⇐ ${x.quote}`);
   return problems;
