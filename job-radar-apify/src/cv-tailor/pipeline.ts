@@ -280,7 +280,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     for (const l of literal) fallbacks.push({ id: `${index}:L${l.src[0]}`, action: safe.some((s) => s.id === l.id) ? "original" : "removed", reason: back.find((g) => g.id === l.src[0])!.message });
     // Un término comprobado que no quedó dicho se pone de rótulo sobre la tarea que lo prueba: «Retention: renewal rate went from…».
     for (const t of usable.filter((x) => terms.some((y) => y.term === x.term) && !revoked.has(x.term) && labelled(x) && !final.some((o) => mentions(o.text, x.term)))) {
-      const home = final.find((o) => o.from[0]?.line === t.src[0] && !/^[^.]{3,40}:/.test(o.text));
+      // Si la viñeta ya usa alguna de sus palabras, el rótulo repetiría («Diagnóstico de fallas: realicé el diagnóstico…»).
+      const home = final.find((o) => o.from[0]?.line === t.src[0] && !o.text.includes(":") && !contentWords(t.term).some((w) => contentWords(o.text).some((x) => sameWord(w, x))));
       if (!home) continue;
       // Un nombre propio o una sigla al comienzo conserva su mayúscula.
       const rest = /^\p{Lu}\p{Ll}/u.test(home.text) ? home.text[0].toLowerCase() + home.text.slice(1) : home.text;
@@ -371,7 +372,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     // Un año no es un logro, y la empresa ya la nombra la primera frase.
     const worth = (b: Trace) => 3 * b.terms.length + (verdict.near.some((n) => b.from.some((f) => norm(f.text).includes(norm(n.quote)) || norm(n.quote).includes(norm(f.text)))) ? 2 : 0) + Math.min(2, numbersIn(b.text).filter((n) => !/^(19|20)\d\d$/.test(n)).length);
     const named = (b: Trace) => structure.jobs.some((j) => j.company && norm(profile[0]?.text ?? "").includes(norm(j.company)) && norm(b.text).includes(norm(j.company)));
-    const best = bullets.flat().filter((b) => b.how === "adapted" && b.text.length <= 170 && !named(b)).sort((a, b) => worth(b) - worth(a)).slice(0, 2);
+    const best = bullets.flat().filter((b) => b.how === "adapted" && b.text.length <= 170 && !b.text.includes(":") && !named(b)).sort((a, b) => worth(b) - worth(a)).slice(0, 2);
     profile = [...profile, ...best.map((b, i) => ({ ...b, id: `s${i + 1}` }))];
   }
 
