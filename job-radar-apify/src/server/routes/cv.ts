@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
-import { setText, adjustCv, canEdit } from "../../cv-tailor/edit.js";
+import { adjustCv, canEdit, confirmPoint, setText, settlePoint } from "../../cv-tailor/edit.js";
+import { openingOf } from "../../cv-tailor/opening.js";
 import { ModelClient, ModelFailure } from "../../cv-tailor/model.js";
 import { parseCvFile, readBodyCapped, multipartBoundary, extractFilePart, CV_UPLOAD_BODY_MAX_BYTES } from "../../cv-studio/cv-file/cv-file-import.js";
 import { CV_FILE_MESSAGES, CV_TEXT_MAX_CHARS, CvFileError, normalizeExtractedText } from "../../cv-studio/cv-file/cv-file-types.js";
@@ -263,7 +264,7 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
       if (!(await store.saveEdit(owner.id, id, row.data, encrypt(next, config.secret, owner.token, id)))) return no(409, "Este CV cambió en otra pestaña. Recarga para seguir.", "conflict");
       return json(200, { ...stateOf(row, next), steps: undefined });
     };
-    const before = { cv: doc.cv, trace: doc.trace };
+    const before = { cv: doc.cv, trace: doc.trace, covered: doc.covered, near: doc.near, missing: doc.missing, confirm: doc.confirm };
     if (method === "PATCH" && !what) {
       const input = await body(16 * 1024);
       if (isTemplate(input?.template)) return save({ ...vault, template: input.template });
@@ -272,9 +273,17 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
         const back = past.pop();
         return back ? save({ ...vault, past, result: { ...doc, ...back } }) : no(409, "No hay nada que deshacer.", "nothing");
       }
+      const kept = (next: Partial<typeof before>) => save({ ...vault, past: [...(vault.past ?? []), before].slice(-20), result: { ...doc, ...next } });
+      if (typeof input?.confirm === "string" && typeof input.yes === "boolean") {
+        const next = confirmPoint(before, input.confirm, input.yes);
+        return next ? kept(next) : no(409, "Ese punto ya lo respondiste.", "nothing");
+      }
       if (typeof input?.id !== "string" || typeof input.text !== "string" || !canEdit(input.id)) return no(400, "No se pudo cambiar ese texto.");
       const next = setText(before, input.id, input.text);
-      return next ? save({ ...vault, past: [...(vault.past ?? []), before].slice(-20), result: { ...doc, ...next } }) : no(422, "Ese texto no puede quedar vacío.");
+      if (!next) return no(422, "Ese texto no puede quedar vacío.");
+      // Lo que contó sobre un punto de la vacante también cuenta en el resumen.
+      const settled = typeof input.term === "string" && input.text.trim() ? settlePoint({ ...before, ...next }, input.term, input.text.trim().slice(0, 400)) : null;
+      return kept(settled ?? next);
     }
     if (method === "POST" && what === "adjust") {
       if (!checkRateLimit(clientIp, 10, 60_000, "cv-adjust")) return no(429, "Vas muy rápido. Espera un minuto.", "slow_down");
@@ -305,7 +314,7 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
   }
 
   function stateOf(row: store.RunRow, v: Vaulted) {
-    return { id: row.id, status: isLive(row.id) ? "running" : row.status, createdAt: row.createdAt, expiresAt: row.expiresAt, job: v.input.job, steps: v.steps, result: v.result ?? null, template: v.template ?? null, chat: v.chat ?? [], canUndo: (v.past?.length ?? 0) > 0 };
+    return { id: row.id, status: isLive(row.id) ? "running" : row.status, createdAt: row.createdAt, expiresAt: row.expiresAt, job: v.input.job, steps: v.steps, result: v.result ?? null, template: v.template ?? null, chat: v.chat ?? [], opening: v.result ? openingOf(v.input.cv) : "", canUndo: (v.past?.length ?? 0) > 0 };
   }
 
   /** Avance en vivo. Al reconectar, el navegador dice cuál fue el último paso que vio. */

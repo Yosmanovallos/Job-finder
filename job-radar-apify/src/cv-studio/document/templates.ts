@@ -6,7 +6,7 @@ import { join, LABELS, viewOf, type Block, type CvView, type JobView, type Run, 
 // de lectura, sin tablas, íconos ni barras de nivel.
 
 export const TEMPLATES = [
-  { id: "clasica", name: "Clásica", hint: "Sobria y segura para cualquier empresa" },
+  { id: "clasica", name: "Clásica", hint: "Sobria y fácil de leer" },
   { id: "tiempo", name: "Línea de tiempo", hint: "Muestra cómo ha crecido tu carrera" },
   { id: "habilidades", name: "Por habilidades", hint: "Lo que sabes hacer va primero" },
   { id: "banda", name: "Encabezado fuerte", hint: "Tu nombre resalta y los datos van a mano" },

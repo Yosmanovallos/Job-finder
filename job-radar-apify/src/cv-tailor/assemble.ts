@@ -32,7 +32,7 @@ export const ENGLISH_VERB = /^(?:track|manage|handle|drive|create|analy[sz]e|neg
 export const WEAK = /^(vehiculos?|conocimientos?|manejo|experiencia|apoyo|labores|actividades|normas?|rutas?|transportadoras?|escalamientos?|renta|iva|ica|retencion|presupuestos?|pruebas|neveras?|planos|bachiller|linkedin|excel|word|office|knowledge|experience|cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
 
 /** Solas no dicen nada: «Experiencia en presupuesto, renta y pruebas». */
-export const VAGUE = /^(?:renta|iva|ica|retefuente|almacenamiento|recepcion|presupuestos?|pruebas|recibo|despacho|higiene|planos|ventas|clientes|informes|inventarios?|escalamientos?|csat|fcr|tmo|nps|otif|copy|reports?|testing|sales)$/;
+export const VAGUE = /^(?:renta|iva|ica|retefuente|almacenamiento|recepcion|presupuestos?|costos?|pruebas|recibo|despacho|higiene|planos|ventas|clientes|informes|inventarios?|escalamientos?|csat|fcr|tmo|nps|otif|copy|reports?|testing|sales)$/;
 
 /** Un curso va en su sección; «SaaS company» no es una habilidad. */
 export const COURSE = /^(cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
@@ -40,6 +40,7 @@ export const COURSE = /^(cursos?|diplomados?|licencias?|certificad\w+|courses?|s
 /** Programas de todos los días: no distinguen a nadie. */
 export const WEAK_TOOL = /^(?:word|office|linkedin|whatsapp|waze|internet|correo|windows)\b/;
 export const INTERN = /\b(?:practicante|pasante|aprendiz|intern|internship|trainee)\b/;
+const DEGREE = /^(?:t\.? ?s\.? ?u\b|bachiller\b|estudiante\b)/;
 /** Su oficio real y hasta tres cosas comprobadas que pide la vacante. */
 /** El título de quien ya se graduó y solo ha trabajado como practicante, si él mismo lo escribió. */
 const graduateOf = (heads: Heads, worked: string): string =>
@@ -55,7 +56,9 @@ export function chooseHeadline(heads: Heads, terms: Term[], s: Structure, more: 
   const main = best && today && best !== today && best.job.kind === "job" && trades(best.index).length > 0 && trades(best.index).every((w) => trades(today.index).some((x) => sameWord(w, x))) ? today : best;
   const worked = main ? heads.jobs[main.index].role : "";
   // Como la persona se presenta, si eso es lo que hizo; un título de estudio no reemplaza el cargo.
-  const own = heads.title && heads.title.length <= 60 && (!worked || !main?.hits || alike(heads.title, worked)) ? heads.title : "";
+  // «T.S.U. en Administración» es un estudio: quien ya tuvo un cargo de eso abre con el cargo.
+  const degree = worked !== "" && Boolean(main?.hits) && !INTERN.test(norm(worked)) && DEGREE.test(norm(heads.title));
+  const own = heads.title && !degree && heads.title.length <= 60 && (!worked || !main?.hits || alike(heads.title, worked)) ? heads.title : "";
   const { bilingual, lang = "es", studies = [] } = more;
   // Un graduado no se presenta como practicante: su título, si él mismo lo escribió, va primero.
   const graduate = graduateOf(heads, worked);
@@ -111,10 +114,11 @@ export function ownOpening(about: { id: number; text: string }[], title: string,
 }
 
 /** «Auxiliar de bodega con 5 años de experiencia en A y B.»: oficio, tiempo y empresas, todo calculado con las fechas del CV. */
-export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: Date, lang: Lang, own: { id: number; text: string }[] = []): Trace | null {
+export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: Date, lang: Lang, own: { id: number; text: string }[] = [], shownAs = ""): Trace | null {
   const jobs = relevant(s, terms).filter((j) => heads.jobs[j.index].role);
   const useful = jobs.filter((j) => j.hits > 0);
-  const main = useful[0] ?? jobs[0];
+  // El titular ya dice con qué cargo se presenta: los años son de ese, si lo tuvo.
+  const main = jobs.find((j) => shownAs !== "" && norm(heads.jobs[j.index].role) === norm(shownAs)) ?? useful[0] ?? jobs[0];
   if (!main) return null;
   // Los años de un cargo son solo los de los trabajos con ese cargo.
   const role = heads.jobs[main.index].role;

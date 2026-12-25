@@ -3,7 +3,7 @@ import { checkClaim, unproven } from "./evidence.js";
 import type { ModelClient } from "./model.js";
 import { adjustPrompt, verifyPrompt } from "./prompts.js";
 import type { TailoredCv } from "./schema.js";
-import type { Trace } from "./pipeline.js";
+import type { TailorResult, Trace } from "./pipeline.js";
 
 // Cambios después de entregar: a mano (la persona responde por lo que
 // escribe) o pedidos por chat (pasan por las mismas pruebas que el resto).
@@ -50,6 +50,33 @@ export function setText(doc: EditableCv, id: string, value: string, how: "yours"
     job.role = text.slice(0, 120);
   } else return null;
   return { cv, trace };
+}
+
+/** Lo que la persona responde sobre un punto de la vacante, que solo ella sabe. */
+export interface Standing extends Pick<TailorResult, "covered" | "near" | "missing" | "confirm"> {
+  cv: TailoredCv;
+}
+const MAX_EXTRA = 12;
+
+/** `proof`: la frase de la persona que ahora está en su CV; null si dijo que no lo tiene. null si ese punto no existe. */
+export function settlePoint<T extends Standing>(doc: T, term: string, proof: string | null): T | null {
+  const other = (x: { term: string }) => x.term !== term;
+  const point = [...doc.near, ...doc.missing].find((x) => !other(x));
+  if (!point && !doc.confirm.includes(term)) return null;
+  const must = point?.must ?? true;
+  const rest = { ...doc, near: doc.near.filter(other), missing: doc.missing.filter(other), confirm: doc.confirm.filter((c) => c !== term) };
+  return proof === null
+    ? { ...rest, missing: [...rest.missing, { term, must }] }
+    : { ...rest, covered: [...rest.covered, { term, kind: "conocimiento" as const, must, src: [], quote: proof }] };
+}
+
+/** «Sí, lo tengo vigente»: queda escrito en la información adicional, con las palabras de la vacante. */
+export function confirmPoint<T extends Standing>(doc: T, term: string, yes: boolean): T | null {
+  if (!yes) return settlePoint(doc, term, null);
+  const text = term.charAt(0).toUpperCase() + term.slice(1);
+  const extra = doc.cv.extra ?? [];
+  if (extra.length >= MAX_EXTRA) return null;
+  return settlePoint({ ...doc, cv: { ...doc.cv, extra: [...extra.filter((x) => x !== text), text] } }, term, text);
 }
 
 export interface Adjusted {

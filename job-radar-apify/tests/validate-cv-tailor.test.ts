@@ -5,7 +5,9 @@ import { alternatives, languageNeeds, untold } from "../src/cv-tailor/gaps.js";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
-import { fitOf, honestNote, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
+import { openingOf } from "../src/cv-tailor/opening.js";
+import { fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
@@ -765,4 +767,31 @@ test("lo que encontró la lectura de la tanda 30 no se repite", () => {
   assert.equal(verbFor("Cero accidentes en 8 años", false), "Completé 8 años sin accidentes");
   assert.equal(verbFor("25 entregas diarias", true), "Hago 25 entregas diarias");
   assert.equal(verbFor("Baño, alimentación y acompañamiento de adultos mayores", false), "Ayudé con el baño, la alimentación y el acompañamiento de adultos mayores");
+});
+
+test("la persona responde por lo que solo ella sabe, y se puede ver qué cambió", () => {
+  const cv = { lang: "es" as const, name: "Ana Prueba", contact: [], headline: "", summary: "", experience: [], education: [], credentials: [], skills: [], languages: [] };
+  const doc: Standing = { cv, covered: [], near: [{ term: "BLS vigente", must: true, quote: "BLS, 2023" }], missing: [{ term: "Inglés B2", must: false }], confirm: ["disponibilidad de turnos"] };
+  const yes = confirmPoint(doc, "BLS vigente", true)!;
+  assert.deepEqual([yes.cv.extra, yes.near, yes.covered.map((c) => [c.term, c.quote])], [["BLS vigente"], [], [["BLS vigente", "BLS vigente"]]]);
+  const no = confirmPoint(doc, "disponibilidad de turnos", false)!;
+  assert.deepEqual([no.cv.extra, no.confirm, no.missing.map((m) => m.term)], [undefined, [], ["Inglés B2", "disponibilidad de turnos"]]);
+  assert.equal(confirmPoint(doc, "algo que nadie pidió", true), null, "no se agrega al CV lo que no estaba en la lista");
+  assert.deepEqual(settlePoint(doc, "Inglés B2", "Hablé inglés con clientes")!.covered[0].quote, "Hablé inglés con clientes");
+
+  // Lo primero que se leía, sin datos personales ni títulos de sección.
+  assert.equal(openingOf("Ana Prueba\nCelular: 300 000 0000\nPERFIL\nSoy responsable,\nhonesta y puntual.\nExperiencia\nVendí ropa"), "Soy responsable, honesta y puntual. Vendí ropa");
+});
+
+test("lo que encontró la tanda 32 no se repite", () => {
+  const cv = readCv("Ana Prueba\nControl de signos vitales de adultos mayores\nAtendí 80 clientes diarios");
+  assert.equal(unsaidIn({ term: "Toma de signos vitales a pacientes crónicos y adulto mayor", quote: "Control de signos vitales" }, cv), "No vi «pacientes» ni «crónicos» en tu CV.");
+  assert.equal(unsaidIn({ term: "take vital signs of chronic patients", quote: "Control de signos vitales" }, cv), "", "en otro idioma no se puede afirmar que falta");
+  // El CV sí dice un tamaño: no se le niega.
+  const kitchen = readCv("Pedro Prueba\nCocinero, Hotel Bahía, 2020 a 2024\nServicio de 120 cubiertos por noche");
+  const id = kitchen.lines.find((l) => l.text.includes("120"))!.id;
+  const head = kitchen.lines.find((l) => l.text.includes("Hotel"))!.id;
+  const job = { kind: "job" as const, role: "Cocinero", company: "Hotel Bahía", city: "", start: "2020", end: "2024", head: [head], body: [id] };
+  const report = settleReport(pointsOf({ title: "", company: "", requirements: [{ term: "restaurantes de alto volumen", ask: "restaurantes de alto volumen", kind: "tarea", must: true, years: 0 }] }), [{ id: "p0", state: "cumple", quote: "Cocinero, Hotel Bahía, 2020 a 2024", note: "" }], { covered: [], near: [], missing: [], confirm: [] }, "restaurantes de alto volumen", kitchen, { title: { text: "", src: [] }, jobs: [job], education: [], credentials: [], skills: [], tools: [], languages: [], about: [] }, new Date("2026-12-25"));
+  assert.match(report.near[0].note!, /120 cubiertos/);
 });
