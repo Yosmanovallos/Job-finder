@@ -21,6 +21,7 @@ const suites: Record<string, string[]> = {
     "validate-cv-job-link.test.ts",
     "validate-cv-ssrf.test.ts",
     "validate-cv-files.test.ts",
+    "validate-cv-document.test.ts",
     "validate-google-readiness.test.ts",
     "validate-indexing-scheduler.test.ts",
     "validate-analytics.test.ts",
@@ -138,7 +139,7 @@ const suites: Record<string, string[]> = {
     "validate-cv-studio-http.ts"
   ],
   "cv-studio-http": ["validate-cv-studio-http.ts"],
-  "cv-studio": ["validate-cv-tailor.test.ts", "validate-cv-files.test.ts", "validate-cv-job-link.test.ts", "validate-cv-ssrf.test.ts", "validate-cv-studio-http.ts"],
+  "cv-studio": ["validate-cv-tailor.test.ts", "validate-cv-files.test.ts", "validate-cv-document.test.ts", "validate-cv-job-link.test.ts", "validate-cv-ssrf.test.ts", "validate-cv-studio-http.ts"],
   "partner-api": ["validate-partner-api.test.ts", "validate-partner-api-http.ts", "validate-partner-api-account.ts", "validate-partner-api-plans.ts", "validate-partner-api-attacks.ts"],
   "partner-api-bench": ["bench-partner-api.ts"],
     direct: ["validate-direct-employers.test.ts", "validate-direct-discovery.test.ts", "validate-direct-d5.test.ts", "validate-direct-d5-workday.test.ts", "validate-direct-d5-phenom.test.ts", "validate-direct-d5-eightfold.test.ts", "validate-direct-d5-magneto.test.ts", "validate-direct-d5-google.test.ts", "validate-direct-tp.test.ts", "validate-direct-frisby.test.ts", "validate-direct-altipal.test.ts", "validate-direct-workeando.test.ts", "validate-direct-workable.test.ts", "validate-direct-inventory.test.ts", "validate-direct-inventory-probe.test.ts", "validate-computrabajo-backlog.test.ts", "validate-source-focus.test.ts", "validate-direct-employers.ts", "validate-direct-discovery.ts", "validate-direct-projection.ts", "validate-direct-inventory.ts", "validate-direct-inventory-probe.ts"],

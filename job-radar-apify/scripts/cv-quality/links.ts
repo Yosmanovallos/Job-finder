@@ -9,6 +9,7 @@
  *
  *   npx tsx scripts/cv-quality/links.ts                        (solo muestra el plan)
  *   npx tsx scripts/cv-quality/links.ts --allow-live-sources   (en vivo)
+ *   … --only "Portal oficial"                                  (una sola fuente)
  *
  * Deja en BT_CV_OUT/links.json el resultado y el texto leído, para revisarlo.
  */
@@ -24,15 +25,16 @@ import { OUT_DIR } from "./common.js";
 import { safeFetchHtml } from "../../src/cv-studio/job-link/safe-fetch.js";
 
 const API = "https://buscotrabajo.co/api/v1/jobs";
+const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] : "";
 const PLAN: { source: string; take: number }[] = [
   { source: "Computrabajo", take: 12 },
   { source: "Elempleo", take: 12 },
   { source: "Magneto", take: 12 },
   { source: "Portal oficial", take: 12 }
-];
+].filter((p) => !only || p.source === only);
 const PAUSE_MS = 2_000;
 const live = process.argv.includes("--allow-live-sources");
-const outFile = join(OUT_DIR, "links.json");
+const outFile = join(OUT_DIR, only ? `links-${only.toLowerCase().replace(/\W+/g, "-")}.json` : "links.json");
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -44,7 +46,7 @@ interface Candidate {
 // The public API returns 3 vacancies per call, 5 calls/min and 25/day per
 // client (src/lib/public-api-policy.ts): different searches, one call every
 // 13 s, at most 16 calls (some of the day's quota went to checking the API).
-const SEARCHES = ["", "auxiliar", "vendedor", "analista", "asesor", "operario", "ingeniero", "conductor"];
+const SEARCHES = ["", "auxiliar", "vendedor", "analista", "asesor", "operario", "ingeniero", "conductor", "enfermera", "contador", "tecnico", "coordinador", "practicante", "gerente"];
 const MAX_API_CALLS = 22;
 const API_PAUSE_MS = 13_000;
 

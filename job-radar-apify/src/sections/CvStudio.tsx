@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "../auth/auth-provider.js";
+import { PrivacyNote } from "../cv-studio/ui/Privacy.js";
 import { api, ApiError, type Home, type RunState } from "../cv-studio/ui/api.js";
 import { Live } from "../cv-studio/ui/Live.js";
 import { MyPass, PassOffer } from "../cv-studio/ui/Pass.js";
@@ -29,7 +30,7 @@ export default function CvStudio() {
   const [draft, keepDraft] = useState<Draft>(loadDraft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [sheet, setSheet] = useState<"offer" | "pass" | null>(null);
+  const [sheet, setSheet] = useState<"offer" | "pass" | "privacy" | null>(null);
   const [pay, setPay] = useState<Pay | null>(() => {
     const reference = new URLSearchParams(location.search).get("pago");
     return reference ? { reference, state: "checking" } : null;
@@ -189,7 +190,7 @@ export default function CvStudio() {
       {view.at === "down" && <div className="mx-auto max-w-md px-5 py-20"><h1 className="text-[28px] font-bold leading-tight">No pude abrir la página</h1><Notice>{view.message}</Notice><button type="button" onClick={() => void load()} className={`${primary} mt-5`}>Intentar otra vez</button></div>}
       {view.at === "start" && home && (
         <>
-          <Start home={home} draft={draft} setDraft={setDraft} onStart={(d) => void start(d)} busy={busy} error={error} link={link} />
+          <Start home={home} draft={draft} setDraft={setDraft} onStart={(d) => void start(d)} busy={busy} error={error} link={link} onPrivacy={() => setSheet("privacy")} />
           {done.length > 0 && (
             <section className="mx-auto max-w-[1180px] px-5 pb-16 lg:px-8" aria-labelledby="cvs-mine">
               <h2 id="cvs-mine" className="text-[22px] font-bold">Tus CV de hoy</h2>
@@ -201,12 +202,13 @@ export default function CvStudio() {
       )}
       {view.at === "live" && <Live key={view.run.id} run={view.run} startedAt={Date.parse(home?.runs.find((r) => r.id === view.run.id)?.createdAt ?? "") || Date.now()} onReady={() => void finish(view.run.id)} onFailed={(why) => gone(why ? FAILED[why] : "")} onGone={() => gone("Ese CV ya no está.")} onCancel={() => void api.remove(view.run.id).then(() => gone()).catch((e: ApiError) => setError(e.message))} />}
       {view.at === "result" && home && <Result key={view.run.id} run={view.run} home={home} onRun={(run) => setView({ at: "result", run })} onAgain={again} onGone={() => gone("Ese CV ya se borró.")} onPass={() => setSheet("offer")} />}
-      {sheet && home && (
+      {sheet === "privacy" && <PrivacyNote hours={home?.hours ?? 24} onClose={() => setSheet(null)} />}
+      {sheet && sheet !== "privacy" && home && (
         <Dialog label={sheet === "pass" ? "Tu pase" : home.balance.freeLeft || pass?.left ? "El pase" : "Sigue con el pase"} onClose={() => setSheet(null)}>
           {sheet === "pass" && pass ? <MyPass balance={home.balance} /> : <PassOffer home={home} onBalance={(balance) => { setHome({ ...home, balance }); setSheet(null); }} />}
         </Dialog>
       )}
-      {view.at !== "live" && <footer className="border-t border-border px-5 py-6 text-[13px] text-muted-foreground lg:px-8"><a href="/legal/privacidad#cv-adaptado" className="mr-5 underline underline-offset-4">Privacidad</a><a href="/legal/terminos" className="mr-5 underline underline-offset-4">Términos</a><a href="/contact" className="underline underline-offset-4">Ayuda</a></footer>}
+      {view.at !== "live" && <footer className="border-t border-border px-5 py-6 text-[13px] text-muted-foreground lg:px-8"><button type="button" onClick={() => setSheet("privacy")} className="mr-5 underline underline-offset-4">Privacidad</button><a href="/legal/terminos" className="mr-5 underline underline-offset-4">Términos</a><a href="/contact" className="underline underline-offset-4">Ayuda</a></footer>}
     </div>
   );
 }

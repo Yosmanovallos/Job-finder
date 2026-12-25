@@ -44,7 +44,7 @@ const Tile = ({ done, icon: Icon, title, detail, action, onAction }: { done: boo
   </div>
 );
 
-export function Start({ home, draft, setDraft, onStart, busy, error, link }: { home: Home; draft: Draft; setDraft: (d: Draft | ((d: Draft) => Draft)) => void; onStart: (d: Draft) => void; busy: boolean; error: string; link: string }) {
+export function Start({ home, draft, setDraft, onStart, busy, error, link, onPrivacy }: { home: Home; draft: Draft; setDraft: (d: Draft | ((d: Draft) => Draft)) => void; onStart: (d: Draft) => void; busy: boolean; error: string; link: string; onPrivacy: () => void }) {
   const [url, setUrl] = useState(link);
   const [job, setJob] = useState<JobState>({ at: "empty" });
   const [file, setFile] = useState<FileState>({ at: "empty" });
@@ -238,7 +238,7 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link }: { h
           {error && <Notice>{error}</Notice>}
           <p className="mt-3 text-[14px] font-semibold">{left}</p>
           <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
-            Al tocar el botón autorizas que BuscoTrabajo y su proveedor de inteligencia artificial, que está fuera de Colombia, lean tu CV solo para adaptarlo. Se borra solo a las {home.hours} horas, o antes si tú quieres. <a href="/legal/privacidad#cv-adaptado" className="font-semibold underline underline-offset-2">Cómo cuidamos tus datos</a>
+            Al tocar el botón autorizas que BuscoTrabajo y su proveedor de inteligencia artificial, que está fuera de Colombia, lean tu CV solo para adaptarlo. Se borra solo a las {home.hours} horas, o antes si tú quieres. <button type="button" onClick={onPrivacy} className="font-semibold underline underline-offset-2">Cómo cuidamos tus datos</button>
           </p>
         </form>
       </div>
