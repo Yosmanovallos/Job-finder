@@ -128,6 +128,8 @@ export function plainer(text: string): string {
 export function verbFor(text: string, current: boolean): string {
   const first = bare(/^\p{L}+/u.exec(text)?.[0] ?? "");
   const does = current ? "Hago" : "Hice";
+  const fixed = fixedPhrase(text, current);
+  if (fixed) return fixed;
   // «Presupuestos y análisis de precios», «25 entregas diarias», «Baño, alimentación y acompañamiento de adultos mayores».
   if (/^presupuestos (?:y|de) /i.test(text) || /^\d[\d.]* (?:entregas|pedidos|visitas|llamadas|domicilios|viajes|ventas) (?:diari|semanal|mensual|al |por )/i.test(text)) return `${does} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   if (/^baño, /i.test(text)) return `${current ? "Ayudo" : "Ayudé"} con el ${text.charAt(0).toLowerCase()}${text.slice(1).replace(/, alimentación/, ", la alimentación").replace(/ y (acompañamiento|vestido|aseo)/, " y el $1")}`;
@@ -183,8 +185,18 @@ export function spell(text: string): string {
     });
 }
 
+/** Frases que en primera persona suenan mal con la regla general. */
+function fixedPhrase(text: string, current: boolean): string | null {
+  if (/^entrega de turnos?\b/i.test(text)) return `${current ? "Hago" : "Hice"} la e${text.slice(1)}`;
+  // «Cero accidentes en 8 años» se dice «8 años sin accidentes».
+  const clean = /^cero accidentes en (\d+) años\.?$/i.exec(text)?.[1];
+  return clean ? `${current ? "Llevo" : "Completé"} ${clean} años sin accidentes` : null;
+}
+
 /** «Recibir la mercancía y revisar» → «Recibí la mercancía y revisé»; «Aseo del punto» → «Hice aseo del punto». */
 export function firstPerson(text: string, current: boolean): string {
+  const fixed = fixedPhrase(text.trim(), current);
+  if (fixed) return fixed;
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   if (usedTo(first)) {
     const told = text.replace(/(^|,\s+(?:y |e )?| y | e )((?:l[oae]s? |les? |me |se l[oae]s? )?)(\p{L}+(?:aba|ía))(?=\s|$|,|\.)/gu, (all, by: string, who: string, verb: string) => {

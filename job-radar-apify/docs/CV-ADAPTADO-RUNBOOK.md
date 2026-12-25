@@ -15,6 +15,14 @@ del resto del sitio cambia.
 4. `src/cv-studio/service/` guarda el avance cifrado y lo cuenta en vivo.
 5. `src/cv-studio/document/` dibuja las seis plantillas en pantalla, PDF y Word.
 
+### Qué portales se leen
+
+Medido el 24 de diciembre de 2026, con una sola visita por vacante: Elempleo 12
+de 12, Magneto 12 de 12 y páginas de empresas 12 de 13. Computrabajo rechaza la
+lectura (0 de 12) y LinkedIn no se lee: para esas dos se busca la vacante en
+nuestra base y, si no está, la página pide pegar el texto y lo explica. No se
+intenta saltar ningún bloqueo. Para repetirlo: `scripts/cv-quality/links.ts`.
+
 ## Encenderlo (lo hace el dueño, en este orden)
 
 1. Revisar y unir el PR. Unirlo no enciende nada.

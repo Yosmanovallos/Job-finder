@@ -5,7 +5,7 @@ import { alternatives, languageNeeds, untold } from "../src/cv-tailor/gaps.js";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
-import { fitOf, honestNote, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { fitOf, honestNote, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
@@ -758,6 +758,11 @@ test("lo que encontró la lectura de la tanda 30 no se repite", () => {
   assert.equal(fitOf("mismo", mostly), "yes");
   assert.equal(strangeVerb("Controlo cuentas por cobrar de 60 clientes", "Hago el control de cuentas por cobrar de 60 clientes"), null);
 
+  assert.equal(honestNote("Controlas temperatura; falta mencionar HACCP completo.", kitchen), "Controlas temperatura; no mencionas HACCP.");
+  assert.deepEqual(sharedPeople("Pacientes crónicos y adulto mayor", [{ id: 4, text: "Baño y alimentación de adultos mayores" }]), { term: "adultos mayores", line: 4 });
+  assert.equal(sharedPeople("Atención de niños", [{ id: 4, text: "Alimentación de adultos mayores" }]), null);
+  assert.equal(verbFor("Entrega de turno", false), "Hice la entrega de turno");
+  assert.equal(verbFor("Cero accidentes en 8 años", false), "Completé 8 años sin accidentes");
   assert.equal(verbFor("25 entregas diarias", true), "Hago 25 entregas diarias");
   assert.equal(verbFor("Baño, alimentación y acompañamiento de adultos mayores", false), "Ayudé con el baño, la alimentación y el acompañamiento de adultos mayores");
 });

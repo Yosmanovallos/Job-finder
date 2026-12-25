@@ -44,6 +44,7 @@ export function PassOffer({ home, onBalance }: { home: Home; onBalance: (b: Home
             <p className="font-heading text-[34px] font-bold leading-none tracking-tight">{pesos(offer.amountInCents)}</p>
             <p className="mt-2 text-[16px] font-semibold">{offer.runs} CV adaptados durante {offer.days} días</p>
             <p className="mt-1 text-[14px] text-muted-foreground">Pagas una sola vez. No se renueva ni guardamos tu tarjeta.</p>
+            <p className="mt-1 text-[14px] text-muted-foreground">No gastan pase los cambios que le hagas a un CV, ni las vacantes que no encajan contigo.</p>
           </div>
           <button type="button" disabled={busy} onClick={() => void pay()} className={`${primary} mt-4 w-full`}>{busy && code === null ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}Pagar con Wompi</button>
           <p className="mt-2.5 text-center text-[13px] text-muted-foreground">{offer.test ? "Modo de prueba: no se cobra dinero real." : "Tarjeta, PSE, Nequi y otros medios."}</p>

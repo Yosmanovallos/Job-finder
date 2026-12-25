@@ -105,8 +105,9 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
     } catch (e) {
       if (mine !== fileTurn.current) return;
       setArmed(false);
-      setFile({ at: "empty" });
-      setSay({ where: "cv", text: (e as ApiError).message });
+      // La salida queda abierta: pegar el texto, o subir otro archivo.
+      setFile({ at: "paste" });
+      setSay({ where: "cv", text: `${f.name}: ${(e as ApiError).message}` });
     } finally {
       if (picker.current) picker.current.value = "";
     }

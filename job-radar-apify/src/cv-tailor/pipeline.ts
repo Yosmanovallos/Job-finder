@@ -204,6 +204,10 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   const revoked = new Set<string>();
   // Un término en otro idioma que el del CV se le muestra a la persona, pero no se escribe.
   let usable = verdict.covered.filter((t) => ["tarea", "herramienta", "conocimiento"].includes(t.kind) && !foreignLine(t.term, lang)).map((t, i) => ({ t, i })).sort((a, b) => card(a.t) - card(b.t) || a.i - b.i).map((x) => x.t);
+  // «Pacientes crónicos y adulto mayor» y trabajó en un hogar con adultos mayores: con quién ha trabajado también se anuncia.
+  const whom = sharedPeople(job.text, source.lines.filter((l) => structure.jobs.some((j) => j.body.includes(l.id))));
+  if (whom && !focus.lines.slice(0, 3).includes(whom.line)) focus.lines = [...focus.lines.slice(0, 2), whom.line, ...focus.lines.slice(2).filter((id) => id !== whom.line)];
+  if (whom && !translate && !usable.some((t) => mentions(t.term, whom.term))) usable.unshift({ term: whom.term, kind: "conocimiento", must: true, quote: whom.term, src: [whom.line] });
   // «Apoyé la facturación»: ayudar en algo es cierto, pero no se anuncia como si fuera suyo.
   for (const t of usable) if (t.src.length && t.src.every((id) => /^[^a-z0-9]*(?:apoy|ayud|colabor|asist[io]|helped|assisted|supported)/.test(norm(line.get(id) ?? "")))) t.modest = true;
   // «NIIF para pymes» no es toda la NIIF: el límite se queda en su tarea.
@@ -622,8 +626,10 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   // El titular está justo encima: el perfil nombra lo que él no dijo, si alcanza para una frase.
   const unnamed = named.filter((t) => !mentions(headline.text, t.term));
   const figured = bullets.flat().some((b) => b.text.length <= 170 && !/^\d/.test(b.text) && numbersIn(b.text).some((n) => !/^(19|20)\d\d$/.test(n)) && !b.from.some((f) => UNNAMED.test(norm(f.text))));
+  // «De 94 % a 99 %», «14 tableros para 40 gerentes» es un logro; «turnos de 12 pacientes» es el día a día.
+  const strong = figured && bullets.flat().some((b) => numbersIn(b.text).filter((n) => !/^(19|20)\d\d$/.test(n)).length >= 2 || /%|mill[oó]n/.test(b.text));
   // Con una sola cosa nueva que nombrar, dice más un logro con su cifra que repetir el titular.
-  if (unnamed.length >= 2 || (unnamed.length === 1 && figured)) named.splice(0, named.length, ...unnamed);
+  if (unnamed.length >= 2 || (unnamed.length === 1 && (strong || (figured && named.length < 3)))) named.splice(0, named.length, ...unnamed);
   // Con uno solo, «Experiencia en SQL.» dice menos que un logro con su cifra.
   const lone = named.length === 1 && (profile.length >= 2 || figured);
   /** «Cargue y descargue, verificación de mercancía y picking»: los que ya llevan «y» van primero, para que la lista se lea bien. */
@@ -634,7 +640,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   };
   const summed = (from: Term[]) => {
     const joint = (x: string) => / (?:y|e|and) |, /.test(x);
-    const list = from.map((t) => inline(t.term, lang).replace(/^(?=clientes )/, "manejo de ")).sort((a, b) => Number(joint(b)) - Number(joint(a)));
+    const list = from.map((t) => inline(t.term, lang).replace(/^(?=clientes )/, "manejo de ").replace(/^(?=(?:adultos mayores|niñ[oa]s|primera infancia|pacientes|personas) ?)/, "trabajo con ")).sort((a, b) => Number(joint(b)) - Number(joint(a)));
     const many = list.length > 1 && joint(list[list.length - 1]);
     return `${lang === "es" ? "Experiencia en" : "Experience with"} ${many ? `${list.slice(0, -1).join(", ")}${lang === "es" ? ", y en " : ", and "}${list[list.length - 1]}` : listed(list, lang)}`;
   };
@@ -1377,7 +1383,7 @@ export function settleReport(points: Point[], said: { id: string; state: string;
     const scale = /\b(?:alto volumen|masiv[ao]s?|a gran escala|high.volume|large.scale)\b/;
     if (state === "cumple" && scale.test(norm(term)) && !source.lines.some((l) => scale.test(norm(l.text)))) {
       state = "parte";
-      note = "";
+      note = "Tu CV no dice de qué tamaño era la operación.";
     }
     // «Cuidar indicadores de FCR» con «soluciono en el primer contacto»: la sigla no está en ninguna parte.
     if (state === "cumple" && !/ (?:o|or|u) |\bSQL\b/.test(term) && newInitials(term, source.lines.map((l) => l.text).join("\n")) && !tongueOf(term) && !["estudio", "licencia"].includes(p.kind ?? "")) {
@@ -1502,6 +1508,8 @@ const COMMON = /^(?:experiencia|experience|manejo|manejar|trabajo|trabajar|reali
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 export function honestNote(note: string, source: CvSource, quote = ""): string {
   const all = norm(source.lines.map((l) => l.text).join("\n"));
+  // «Falta mencionar HACCP» empuja a escribir algo que quizá no hizo.
+  if (/\bfalta(?:n|ría)? (?:mencionar|decir|nombrar|agregar|incluir)\b/i.test(note)) note = note.replace(/\bfalta(?:n|ría)? (?:mencionar|decir|nombrar|agregar|incluir)\b/i, "no mencionas").replace(/ (?:completo|explícitamente|explícita|explícito)(?=[.;]|$)/i, "");
   // «No lo aplicaste en un trabajo», «no diseñas modelos»: el CV calla, y callar no es negarlo.
   if (/\bno (?:lo |la |los |las |te )?(?!mencion|dice|aparece|lo dice|se ve|nombra|especifica)\p{L}+(?:s|ste)\b/iu.test(note)) return "";
   // «Haces órdenes de compra, pero en Siigo»: que estén en el mismo CV no quiere decir que las hiciera ahí.
@@ -1515,6 +1523,20 @@ export function honestNote(note: string, source: CvSource, quote = ""): string {
   if (said.some((w) => !own.some((x) => sameWord(w, x)))) return "";
   const claims = [...numbersIn(mine), ...(mine.match(/\b[A-Z]{2,6}\b/g) ?? []).map((x) => x.toLowerCase())];
   return claims.every((c) => new RegExp(`(?<![a-z0-9])${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`).test(all)) ? note : "";
+}
+
+/** Grupos de personas con los que se trabaja; se compara la palabra de la vacante con la del CV. */
+const PEOPLE = [/\badultos? mayor(?:es)?\b/, /\bprimera infancia\b/, /\bnin[oa]s\b/, /\bpacientes? (?:cronic|pediatric|oncologic|psiquiatric|renal)\w*/, /\bpersonas? (?:con|en condicion de) discapacidad\b/];
+export function sharedPeople(posting: string, lines: { id: number; text: string }[]): { term: string; line: number } | null {
+  for (const who of PEOPLE) {
+    if (!who.test(norm(posting))) continue;
+    for (const l of lines) {
+      const at = who.exec(norm(l.text));
+      const own = at && norm(l.text).length === l.text.length ? l.text.slice(at.index, at.index + at[0].length) : null;
+      if (own) return { term: own.toLowerCase(), line: l.id };
+    }
+  }
+  return null;
 }
 
 const groupsOf = <T>(items: T[], size: number): T[][] => {

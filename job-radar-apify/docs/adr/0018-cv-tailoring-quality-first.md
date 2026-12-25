@@ -83,7 +83,32 @@ reemplaza los puntos 1, 3 y 5 de la decisión; los demás siguen.
 - **Un solo modelo** (`qwen3.8-flash`) para escribir y revisar, con textos
   distintos para cada papel. Subir de modelo no quitó inventos; las reglas sí.
 
-RESULTADOS_AQUI
+Medido en los 29 pares de ajuste, con IA real y dos lectores independientes que
+no conocían las razones del diseño (tanda 30, `69f4a60`):
+
+| | Tanda 26 | Tanda 28 | Tanda 30 |
+|---|---|---|---|
+| CV completos | 29/29 | 29/29 | 29/29 |
+| Segundos, p50 / máx | — | 36 / 49 | 37 / 55 |
+| Afirmaciones falsas (CV e informe) | 9 | 8 | 5 (2 en el CV, 3 en el informe) |
+| Gana al original a ciegas | 21/29 | no vale: el exportador dañó palabras | 20, 9 empates, 0 pierde |
+| Términos respaldados | — | — | 171/173 |
+| Datos valiosos conservados | — | — | 198/198 |
+
+- La meta de ganar 8 de cada 10 **no se cumple todavía** (69 %). Cinco de los
+  nueve empates son personas a las que les falta lo central de la vacante.
+- La versión siguiente corrige esas cinco afirmaciones con reglas y pruebas. Le
+  falta otra lectura independiente y los 30 pares reservados.
+
+Lo que se probó y se descartó, con su motivo:
+
+- **Escribir con `qwen3.7-plus`**: no salió mejor, costó cerca de la mitad más y
+  tardó unas tres veces más.
+- **Un repaso final del CV entero por otro modelo**: sumaba 12 segundos y
+  señalaba cosas ciertas.
+- **Un repaso solo del informe**: en diez casos no encontró nada. En su lugar hay
+  reglas: el volumen («alto volumen», «masiva») y las siglas necesitan prueba, y
+  una nota que atribuye algo que el CV no dice no se muestra.
 
 ## Piezas anteriores
 

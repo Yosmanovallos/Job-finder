@@ -149,8 +149,8 @@ export function Needs({ needs }: { needs: Scene["needs"] }) {
   return (
     <ul ref={rail} tabIndex={0} aria-label="Lo que pide la vacante" className="cvs-rail relative flex gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible lg:px-0">
       {needs.map((n, i) => (
-        <li key={n.term} data-state={n.state} data-last={n === order[order.length - 1] || undefined} style={{ animationDelay: `${i * 55}ms` }} className={`cvs-need flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-semibold ${n.state === "yes" || n.state === "near" ? "cvs-pop" : ""}`}>
-          {n.state === "yes" && <Check size={13} strokeWidth={3} aria-hidden="true" />}
+        <li key={n.term} data-state={n.state} data-last={n === order[order.length - 1] || undefined} style={{ animationDelay: `${i * 55}ms` }} className={`cvs-need flex shrink-0 items-center lg:max-w-full lg:shrink gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-semibold ${n.state === "yes" || n.state === "near" ? "cvs-pop" : ""}`}>
+          {n.state === "yes" && <Check size={13} strokeWidth={3} className="shrink-0" aria-hidden="true" />}
           <span className="inline-block first-letter:uppercase">{n.term}</span>
           <span className="sr-only">: {STATE[n.state]}</span>
         </li>

@@ -230,7 +230,7 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
   });
   const range = (a: string, b: string) => [a, a === b ? "" : b].filter(Boolean).map((d) => formatDate(d, lang)).join(" – ");
   // Una frase larga de tarea se cuenta en su trabajo, no en la lista de habilidades.
-  const wanted = terms.filter((t) => !t.modest && !VAGUE.test(norm(t.term)) && t.term.length <= 45 && !COURSE.test(norm(t.term)) && !(contentWords(t.term).length > 3 && /^\p{L}+(ar|er|ir)\s/iu.test(t.term))).map((t) => capital(t.term));
+  const wanted = terms.filter((t) => !t.modest && !/^(?:adultos? mayor(?:es)?|ninos|ninas|primera infancia|pacientes?|personas?)\b/.test(norm(t.term)) && !VAGUE.test(norm(t.term)) && t.term.length <= 45 && !COURSE.test(norm(t.term)) && !(contentWords(t.term).length > 3 && /^\p{L}+(ar|er|ir)\s/iu.test(t.term))).map((t) => capital(t.term));
   const all: string[] = [];
   // «Scrum» sobra si ya está «Agile/Scrum»: queda la forma que más dice.
   const tokens = (t: string) => norm(t).split(/[^a-z0-9+#.]+/).filter(Boolean).map((w) => (/^[a-z]{5,}s$/.test(w) ? w.replace(/s$/, "") : w));

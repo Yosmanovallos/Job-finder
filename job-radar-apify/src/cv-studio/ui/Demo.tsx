@@ -11,10 +11,10 @@ const LINES: { was: string; now: string; term: string }[] = [
 const trace = (l: (typeof LINES)[number], i: number): Trace => ({ id: `x${i}`, text: l.now, terms: [l.term], from: [{ line: i, text: l.was }], how: "adapted" });
 
 export function Demo() {
-  const [n, setN] = useState(0);
+  const [n, setN] = useState(1);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setN(LINES.length);
-    const t = window.setInterval(() => !document.hidden && setN((v) => (v >= LINES.length + 2 ? 0 : v + 1)), 2100);
+    const t = window.setInterval(() => !document.hidden && setN((v) => (v >= LINES.length + 2 ? 1 : v + 1)), 2100);
     return () => window.clearInterval(t);
   }, []);
   return (

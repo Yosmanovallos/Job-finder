@@ -77,7 +77,7 @@ export function beatsOf(e: RunEvent): Beat[] {
     case "job":
       return one(1500, (s) => ({
         ...s, phase: 1, title: e.title, company: e.company, needs: e.needs.map((n) => ({ ...n, state: "new" as const })),
-        dock: { tone: "read", title: `La vacante pide ${plural(e.needs.length, "cosa", "cosas")}`, note: s.name ? undefined : "Ahora leo tu CV, línea por línea." }
+        dock: { tone: "read", title: "Ya sé qué pide la vacante", note: s.name ? undefined : "Ahora leo tu CV, línea por línea." }
       }));
     case "cv":
       return one(1500, (s) => {
@@ -94,7 +94,6 @@ export function beatsOf(e: RunEvent): Beat[] {
         };
       });
     case "match": {
-      const total = e.covered.length + e.near.length + e.missing.length;
       return [
         ...e.covered.slice(0, 7).map((c): Beat => ({
           ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "yes"), line: c.line, dock: { tone: "find", title: `«${c.term}»: mira esta línea`, quote: short(bare(c.quote)) } })
@@ -111,7 +110,7 @@ export function beatsOf(e: RunEvent): Beat[] {
             return {
               ...s, phase: 3, line: null,
               needs: s.needs.map((n) => ({ ...n, state: yes.has(n.term) ? "yes" : near.has(n.term) ? "near" : no.has(n.term) ? "no" : "ask" })),
-              dock: { tone: "find", title: total ? `Encontré ${e.covered.length} de ${total} en tu CV` : "Ya comparé tu CV con la vacante", note: e.fit === "no" ? "Esta vacante pide otra experiencia. Igual ordeno lo tuyo, sin inventar." : e.missing.length ? "Lo que no está en tu CV no lo voy a escribir." : "Ahora lo escribo con las palabras de la vacante." }
+              dock: { tone: "find", title: "Ya comparé tu CV con la vacante", note: e.fit === "no" ? "Esta vacante pide otra experiencia. Igual ordeno lo tuyo, sin inventar." : e.missing.length ? "Lo que no está en tu CV no lo voy a escribir." : "Ahora lo escribo con las palabras de la vacante." }
             };
           }
         }
