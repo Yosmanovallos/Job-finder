@@ -41,6 +41,13 @@ test("un verbo en presente pasa bien a pasado y vuelve", () => {
   assert.equal(toPast("Hago la limpieza y registro de equipos"), "Hice la limpieza y registro de equipos");
 });
 
+test("dos verbos unidos en un trabajo que terminó quedan los dos en pasado", () => {
+  assert.equal(toPast("Administré las redes y controlo el inventario"), "Administré las redes y controlé el inventario");
+  assert.equal(toPast("Hice el aseo y organizo la bodega"), "Hice el aseo y organicé la bodega");
+  assert.equal(toPast("Diseño y mantengo 9 microservicios"), "Diseñé y mantuve 9 microservicios");
+  assert.equal(toPast("Revisé 3 bases y el control diario"), "Revisé 3 bases y el control diario");
+});
+
 test("los datos personales no llegan al modelo y las líneas de trabajo sí", () => {
   const read = (line: string) => readCv(`Ana Gómez Ruiz\nBogotá\nEXPERIENCIA\nVendedora\n${line}\nVentas`).lines.map((l) => l.text).join(", ");
   assert.deepEqual(PERSONAL.filter((p) => read(p.line).includes(p.leak)).map((p) => p.line), []);

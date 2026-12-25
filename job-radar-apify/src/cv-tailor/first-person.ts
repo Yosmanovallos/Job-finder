@@ -116,7 +116,7 @@ export function plainer(text: string): string {
 /** «Mensajería entre servicios con Kafka»: una tarea sin verbo entre frases que sí lo llevan. */
 export function verbFor(text: string, current: boolean): string {
   const first = bare(/^\p{L}+/u.exec(text)?.[0] ?? "");
-  if (!/(?:cion|sion|eria|aje|miento|despliegue|soporte|empaque|ensamble)$/.test(first) || /^\p{L}+(?:é|í|o)(?!\p{L})/u.test(text) || /\b(?:del|de) [\d.,]+ ?%/.test(text)) return text;
+  if (!/(?:cion|sion|eria|aje|miento|despliegue|soporte|empaque|ensamble|auditorias|conciliaciones|medios)$/.test(first) || /^\p{L}+(?:é|í|o)(?!\p{L})/u.test(text) || /\b(?:del|de) [\d.,]+ ?%/.test(text)) return text;
   return `${current ? "Trabajo" : "Trabajé"} en ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 }
 
@@ -135,12 +135,23 @@ const alsoPast = (rest: string) =>
     return next ? `${by}${who}${next}` : all;
   });
 
+/** «Diseño y mantengo 9 microservicios»: el segundo verbo dice que el primero también lo es. */
+export const joinedVerbs = (text: string) => {
+  const m = /^(\p{L}{3,}o) (?:y|e) (\p{L}{3,}o)(?= )/iu.exec(text);
+  return m && isVerb(m[1]) && isVerb(m[2]) ? [m[1], m[2]] : null;
+};
+
 /** «Ejecuto entrevistas» en un trabajo que ya terminó → «Ejecuté entrevistas». */
 export function toPast(text: string): string {
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   const verb = bare(first);
   const short = ({ soy: "Fui", doy: "Di", voy: "Fui", estoy: "Estuve" } as Record<string, string>)[verb];
   if (short) return short + alsoPast(text.slice(first.length));
+  // «Administré las bases y controlo el acceso»: el primero ya estaba en pasado y el segundo se quedaba atrás.
+  if (/[éí]$/.test(first) || Object.values(PAST).includes(first.toLowerCase())) return first + alsoPast(text.slice(first.length));
+  // «Diseño y mantengo 9 microservicios» → «Diseñé y mantuve 9 microservicios».
+  const both = joinedVerbs(text)?.map((v) => conjugate(fromPresent(v) || `${v.toLowerCase().slice(0, -1)}ar`, false));
+  if (both?.every(Boolean)) return text.replace(/^(\p{L}+)( (?:y|e) )\p{L}+/u, (_, _first: string, by: string) => `${upper(both[0]!)}${by}${both[1]}`);
   if (!/o$/.test(verb) || /^\p{L}+\s*[,;:]/u.test(text) || /^(bano|desayuno|almuerzo|cero|como|bajo|cuando)$/.test(verb) || (/^(apoyo|manejo|control|registro|trabajo|cargo|aseo|recaudo|reparto|diseno)$/.test(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|cada|a|en|con)\s|\d)/u.test(text)) || /(miento|cio|rio)$/.test(verb) || (!isVerb(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|unos|unas|cada|a|al|con|que|mi|sus?)\s|\d)/u.test(text))) return text;
   const past = conjugate(fromPresent(verb) || `${first.toLowerCase().slice(0, -1)}ar`, false);
   return past ? upper(past) + alsoPast(text.slice(first.length)) : text;

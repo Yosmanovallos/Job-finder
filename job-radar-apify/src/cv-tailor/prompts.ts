@@ -116,13 +116,13 @@ JSON: {"trade":"mismo","matches":[{"id":"r0","status":"si","src":[1],"quote":""}
 /** Lo que la persona va a leer: qué cumple, qué se acerca y qué falta. Se lee aparte de los términos que se escriben en el CV. */
 export function reportPrompt(points: { id: string; ask: string; must: boolean }[], posting: string, lines: SourceLine[], jobs: string): Prompt<typeof reportSchema> {
   return {
-    id: "cv_report", version: 1, maxInputTokens: 14000, maxOutputTokens: 1500, think: 500, schema: reportSchema,
+    id: "cv_report", version: 2, maxInputTokens: 14000, maxOutputTokens: 1000, think: 300, schema: reportSchema,
     system: `Eres un reclutador justo. Le explicas a una persona, punto por punto, cómo se ve su CV frente a una vacante. ${DATA_RULE}
 
 Para cada PUNTO lee todo el CV y decide "state":
   "cumple": el CV lo muestra, aunque lo diga con otras palabras, en otro idioma, o como un caso concreto de lo que piden: «Baño, alimentación y acompañamiento» cumple «higiene y confort»; «Retención en la fuente» cumple «retefuente»; «45 tickets al día en Zendesk» cumple «herramienta de tickets»; «app en Android e iOS» cumple «mobile apps»; «Computrabajo, LinkedIn» cumple «reclutamiento por portales»; tener más de lo que piden cumple. Si el punto da alternativas («A o B», «A, B u otro similar»), con una basta.
-  "parte": tiene una parte o un nivel menor. Un nivel, un número o unos años por debajo de lo pedido SIEMPRE es "parte", nunca "cumple": «Excel intermedio» frente a «Excel avanzado»; B1 frente a B2; 7 meses frente a 2 años; coordinar 5 personas frente a 6; ayudar frente a liderar; vender a tiendas de barrio frente a ventas B2B a industrias.
-  "falta": nada del CV se acerca.
+  "parte": tiene una parte o un nivel menor. Un nivel, un número o unos años por debajo de lo pedido SIEMPRE es "parte", nunca "cumple": «Excel intermedio» frente a «Excel avanzado»; B1 frente a B2; 7 meses frente a 2 años; coordinar 5 personas frente a 6; ayudar frente a liderar; tomar pedidos en un restaurante frente a registrar productos en caja; manejar una cuenta de TikTok frente a pautar en TikTok Ads; tableros en Power BI frente a DAX; vender a tiendas de barrio frente a ventas B2B a industrias.
+  "falta": nada del CV se acerca. Que alguien del oficio suela hacerlo no es prueba: «25 entregas diarias» no dice que haga cargue y descargue.
   "pregunta": solo la persona lo sabe y el CV no lo dice (horario, viajar, mudarse). Si el CV ya lo responde, no es pregunta.
 Los años cuentan solo los trabajos de ese tema: usa los MESES que trae cada trabajo.
 No regales ni quites: decir que falta algo que está en el CV es tan grave como decir que cumple algo que no está.
@@ -237,11 +237,11 @@ JSON: {"bullets":[{"text":"","src":[1]}]}`,
 export function summaryPrompt(input: { role: string; facts: SourceLine[]; terms: string[]; lang: Lang }): Prompt<typeof summarySchema> {
   const { role, facts, terms, lang } = input;
   return {
-    id: "cv_summary", version: 4, maxInputTokens: 6000, maxOutputTokens: 700, schema: summarySchema,
+    id: "cv_summary", version: 5, maxInputTokens: 6000, maxOutputTokens: 700, schema: summarySchema,
     system: `Eres redactor de hojas de vida. ${DATA_RULE}
 
 El perfil ya empieza con la frase de OFICIO. Escribe las 2 frases que siguen, en ${LANGUAGE[lang]}, de máximo 180 caracteres cada una, solo con los HECHOS numerados.
-Los hechos vienen del más al menos importante para la vacante: usa el 1 en la primera frase y el 2 en la segunda, salvo que no se entiendan solos. Cada frase cuenta uno solo, con su cifra, y usa los TÉRMINOS cuando nombran ese hecho. No copies la línea: dilo más corto. Que se lea natural y seguido con la frase de OFICIO.
+Los hechos vienen del más al menos importante para la vacante: la primera frase cuenta el hecho 1 y la segunda el hecho 2. Cambia el 2 por el 3 solo si el 3 trae una cifra y el 2 no. Cada frase cuenta uno solo, con su cifra, y usa los TÉRMINOS cuando nombran ese hecho. No copies la línea: dilo más corto. Que se lea natural y seguido con la frase de OFICIO.
 Prohibido: repetir el oficio, la empresa o los años; repetir un hecho en las dos frases; adjetivos sobre la persona (proactivo, dinámico, apasionado, orientado a), «amplia experiencia», lo que busca, propósitos («para garantizar»), mezclar dos trabajos en un mismo hecho, decir que un hecho se hizo «con», «mediante» o «gracias a» otro (júntalos solo con «y», máximo dos por frase) y cualquier dato que no esté en los hechos.
 Sin pronombres y sin tercera persona: ${lang === "es" ? "«Alisté», no «Alistó» ni «Cuenta con»" : '"Built", not "He built"'}.
 "src": números de los hechos que prueban cada frase.
