@@ -138,6 +138,16 @@ Términos nuevos escritos: 20 de 29, antes 15 de 32.
 El perfil ya no repite viñetas, pero ninguno de los 25 muestra un resultado (antes 23 de 25): 7 son una sola frase
 y 11 terminan con «Con habilidades en…», que repite la lista de habilidades.
 
+## Octava tanda con IA real (2026-12-25, versión b3359e4, 25 CV que nadie había visto)
+
+Leídos completos. 20 encajaban: 2 claramente mejor, 4 algo mejor, 8 casi solo cambian las palabras y 6 con algún
+fallo, ninguno serio (B0243, B0245, B0246, B0247, B0248, B0252). Entre los que no encajaban, B0263 mezcla español e inglés,
+un fallo serio. Frente al original, lo preferiría un reclutador en 14 y da igual en 6 (B0241, B0245, B0246, B0252, B0261,
+B0265). Términos nuevos escritos: 14 de 28.
+Afirmaciones claramente falsas: 3. Una en un CV (B0246, «Reported to 3 managers») y dos en el texto para la persona (B0245
+da por cumplida la experiencia como asistente ejecutivo; B0244 avisa que dejó por fuera algo que sí está).
+El perfil vuelve a mostrar un hecho concreto en 23 de 25, pero en 17 es la misma frase de una viñeta.
+
 ## Qué no prueba
 
 - La simulación no dice nada de la calidad de un modelo real. Prueba el código.
