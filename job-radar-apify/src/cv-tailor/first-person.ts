@@ -97,6 +97,13 @@ export function plainer(text: string): string {
     .replace(/ (?:correspondientes?|respectiv[oa]s?)(?=[.,;]|$)/gu, "").replace(/ que present(?:an|aban) /gu, " con ");
 }
 
+/** «Mensajería entre servicios con Kafka»: una tarea sin verbo entre frases que sí lo llevan. */
+export function verbFor(text: string, current: boolean): string {
+  const first = bare(/^\p{L}+/u.exec(text)?.[0] ?? "");
+  if (!/(?:cion|sion|eria|aje|miento|despliegue|soporte|empaque|ensamble)$/.test(first) || /^\p{L}+(?:é|í|o)(?!\p{L})/u.test(text) || /\b(?:del|de) [\d.,]+ ?%/.test(text)) return text;
+  return `${current ? "Trabajo" : "Trabajé"} en ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+}
+
 /** Verbos que en primera persona no se confunden con un sustantivo. Lo que no está aquí («baño», «desayuno», «empaque») no se conjuga si le sigue un nombre. */
 const VERBS = new Set("alistar preparar organizar revisar verificar elaborar digitar archivar instalar reparar limpiar cocinar programar publicar aplicar entrevistar negociar coordinar supervisar capacitar atender vender recibir emitir visitar conciliar causar liquidar manejar administrar desarrollar implementar ejecutar gestionar realizar documentar escalar resolver reportar redactar escribir crear editar facturar cobrar recaudar surtir repartir entregar conducir operar cortar soldar pintar coser diseñar planear planificar tomar llevar usar utilizar mantener hacer dictar enseñar acompañar apoyar registrar controlar analizar presentar filtrar seleccionar reclutar contactar llamar responder contestar cotizar comprar despachar descargar cargar automatizar probar integrar configurar desplegar migrar optimizar construir reducir producir medir pesar empacar clasificar inspeccionar lavar desinfectar tramitar radicar auditar evaluar orientar asesorar abrir cerrar cuadrar contar ayudar colaborar participar".split(" ").map(bare));
 export const isVerb = (word: string) => {

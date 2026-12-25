@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { adjustSchema, bulletsSchema, versionsSchema, cleanSchema, matchSchema, requirementsSchema, structureSchema, summarySchema, termCheckSchema, verdictSchema, type JobNeeds, type Lang } from "./schema.js";
+import { adjustSchema, bulletsSchema, focusSchema, reportSchema, versionsSchema, cleanSchema, matchSchema, requirementsSchema, structureSchema, summarySchema, termCheckSchema, verdictSchema, type JobNeeds, type Lang } from "./schema.js";
 import type { SourceLine } from "./source.js";
 import { clip } from "./text.js";
 
@@ -40,18 +40,20 @@ export function requirementsPrompt(job: { title: string; text: string }, lang: L
   // Sin decirlo, el modelo traducía los requisitos de una vacante en inglés y se perdían.
   const own = lang === "en" ? "La vacante está en INGLÉS: cada \"term\" va en inglés, con sus palabras («onboarding», «strong SQL» → «SQL», «handle escalations» → «escalations», «lead product training» → «product training»). Nunca lo traduzcas." : "Cada \"term\" va en el idioma en que la vacante lo escribe: no traduzcas ninguno.";
   return {
-    id: "cv_requirements", version: 3, maxInputTokens: 6000, maxOutputTokens: 1300, schema: requirementsSchema,
+    id: "cv_requirements", version: 4, maxInputTokens: 6000, maxOutputTokens: 1900, schema: requirementsSchema,
     system: `Eres reclutador en Colombia y Venezuela. ${DATA_RULE}
 
 Lee la vacante y saca lo que pide de verdad.
 "title": el cargo, limpio, sin ciudad, códigos ni salario. "company": la empresa, o vacío.
 "requirements": de 6 a 16, de lo más a lo menos importante. Sin beneficios, salario ni frases de la empresa. Cada uno:
   "term": con las palabras de la vacante, en su idioma, como SUSTANTIVO de 1 a 5 palabras que se pueda poner en una lista de habilidades: «Crear tableros en Power BI» → «tableros en Power BI»; «Own our Instagram channel» → «Instagram»; «Liderar la brigada» → «brigada». Nada de verbos en infinitivo, artículos ni frases sobre la empresa («SaaS company», «portfolio of brands» no son habilidades). Si una frase pide varias cosas, sepáralas: «Excel, SAP y Siigo» son tres; «picking y packing de pedidos» son dos; «recepción y verificación de mercancía» puede quedar en uno. ${own}
+  "ask": lo mismo que pide la vacante, completo y corto, como se lo dirías a la persona: con su nivel, sus años y sus alternativas («Excel avanzado», «Inglés B2 o superior», «2 años en compras», «React o Vue», «liderar la brigada de cocina»). Si son varias opciones y basta una, cada una va en su propio "term", pero todas con el MISMO "ask".
   "kind": "tarea" (algo que se hace), "herramienta" (programa, máquina, equipo), "conocimiento" (tema, método, norma, sector), "estudio" (título), "licencia" (licencia, tarjeta, matrícula o certificado obligatorio), "idioma", "anos" (años de experiencia: en "term" di en qué, y en "years" el número mínimo), "condicion" (horario, viaje, ciudad, moto propia, disponibilidad) o "personal" (cualidades: liderazgo, actitud, orden).
   "must": true si es obligatorio.
-Si pide años y un tema («3 años en ventas B2B»), usa kind "anos" con "term":"ventas B2B" y "years":3.
+Si pide años y un tema («3 años en ventas B2B»), usa kind "anos" con "term":"ventas B2B", "years":3 y "ask":"3 años en ventas B2B".
+No dejes por fuera ningún requisito con nivel, años, título, licencia o idioma.
 
-JSON: {"title":"","company":"","requirements":[{"term":"","kind":"tarea","must":true,"years":0}]}`,
+JSON: {"title":"","company":"","requirements":[{"term":"","ask":"","kind":"tarea","must":true,"years":0}]}`,
     user: fence("VACANTE", `Cargo: ${job.title}\n${clip(job.text, 9000)}`)
   };
 }
@@ -111,17 +113,38 @@ JSON: {"trade":"mismo","matches":[{"id":"r0","status":"si","src":[1],"quote":""}
   };
 }
 
-/** Antes de decir «no está en tu CV»: otra búsqueda, hecha aparte, solo para encontrar. */
-export function secondLookPrompt(needs: JobNeeds, lines: SourceLine[]): Prompt<typeof matchSchema> {
+/** Lo que la persona va a leer: qué cumple, qué se acerca y qué falta. Se lee aparte de los términos que se escriben en el CV. */
+export function reportPrompt(points: { id: string; ask: string; must: boolean }[], posting: string, lines: SourceLine[], jobs: string): Prompt<typeof reportSchema> {
   return {
-    id: "cv_second_look", version: 1, maxInputTokens: 11000, maxOutputTokens: 1600, schema: matchSchema,
-    system: `Buscas en una hoja de vida. ${DATA_RULE}
+    id: "cv_report", version: 1, maxInputTokens: 14000, maxOutputTokens: 1500, think: 500, schema: reportSchema,
+    system: `Eres un reclutador justo. Le explicas a una persona, punto por punto, cómo se ve su CV frente a una vacante. ${DATA_RULE}
 
-A la persona le van a decir que cada PUNTO le falta. Evita que se lo digan por error: para cada uno busca la línea que más se le acerca, aunque use otras palabras u otro idioma («app en Android e iOS» para «mobile apps»; «calls our order endpoints» para «internal APIs»).
-"status": "si" si la línea habla de lo mismo; "cerca" si apenas se relaciona; "no" si nada se acerca. "quote": palabras EXACTAS de esa línea (máximo 20). Vacío si es "no".
+Para cada PUNTO lee todo el CV y decide "state":
+  "cumple": el CV lo muestra, aunque lo diga con otras palabras, en otro idioma, o como un caso concreto de lo que piden: «Baño, alimentación y acompañamiento» cumple «higiene y confort»; «Retención en la fuente» cumple «retefuente»; «45 tickets al día en Zendesk» cumple «herramienta de tickets»; «app en Android e iOS» cumple «mobile apps»; «Computrabajo, LinkedIn» cumple «reclutamiento por portales»; tener más de lo que piden cumple. Si el punto da alternativas («A o B», «A, B u otro similar»), con una basta.
+  "parte": tiene una parte o un nivel menor. Un nivel, un número o unos años por debajo de lo pedido SIEMPRE es "parte", nunca "cumple": «Excel intermedio» frente a «Excel avanzado»; B1 frente a B2; 7 meses frente a 2 años; coordinar 5 personas frente a 6; ayudar frente a liderar; vender a tiendas de barrio frente a ventas B2B a industrias.
+  "falta": nada del CV se acerca.
+  "pregunta": solo la persona lo sabe y el CV no lo dice (horario, viajar, mudarse). Si el CV ya lo responde, no es pregunta.
+Los años cuentan solo los trabajos de ese tema: usa los MESES que trae cada trabajo.
+No regales ni quites: decir que falta algo que está en el CV es tan grave como decir que cumple algo que no está.
+"quote": las palabras EXACTAS de una sola línea del CV que mejor lo prueban, copiadas sin cambiar nada (máximo 18 palabras). Vacío en "falta" y "pregunta".
+"note": en español sencillo, hablándole de «tú», máximo 14 palabras. En "parte": qué tienes y qué falta («Tienes Excel intermedio; piden avanzado»). En lo demás, vacío.
 
-JSON: {"trade":"cercano","matches":[{"id":"r0","status":"si","src":[1],"quote":""}]}`,
-    user: `${fence("PUNTOS", needs.requirements.map((r, i) => `r${i}: ${r.term}`).join("\n"))}\n\n${fence("CV", numbered(lines))}`
+JSON: {"points":[{"id":"p0","state":"cumple","quote":"","note":""}]}`,
+    user: `${fence("VACANTE", clip(posting, 7000))}\n\n${fence("PUNTOS", points.map((p) => `${p.id}: ${p.ask}${p.must ? "" : " (deseable)"}`).join("\n"))}\n\n${fence("TRABAJOS", jobs || "sin trabajos")}\n\n${fence("CV", numbered(lines))}`
+  };
+}
+
+/** Quien decide mira el CV unos segundos: qué debe ver primero. Solo devuelve números; el texto no sale de aquí. */
+export function focusPrompt(needs: JobNeeds, posting: string, lines: SourceLine[]): Prompt<typeof focusSchema> {
+  return {
+    id: "cv_focus", version: 1, maxInputTokens: 12000, maxOutputTokens: 400, schema: focusSchema,
+    system: `Eres el reclutador de esta vacante y miras cada CV diez segundos. ${DATA_RULE}
+
+"lines": los números de las líneas del CV que harían que llames a esta persona para ESTA vacante, de la más fuerte a la menos fuerte (hasta 14). Arriba, las que prueban la función principal del cargo con una escala o un resultado («9 microservicios con 1,2 millones de transacciones» para un backend; «renovación de 81% a 90%» para retención de clientes; «180 casos automatizados» para automatización). Un resultado fuerte de su oficio va antes que una tarea corriente. Solo líneas que cuentan algo que hizo: nada de datos personales, títulos, fechas ni listas de programas.
+"cards": los requisitos (r0, r1…) que esta persona sí puede mostrar y que mejor la presentan para el cargo, del más al menos importante (hasta 6). Primero lo central del cargo, después herramientas. Nada genérico.
+
+JSON: {"lines":[1],"cards":["r0"]}`,
+    user: `${fence("VACANTE", clip(posting, 7000))}\n\n${fence("REQUISITOS", needs.requirements.map((r, i) => `r${i}: ${r.term}`).join("\n"))}\n\n${fence("CV", numbered(lines))}`
   };
 }
 
@@ -214,11 +237,11 @@ JSON: {"bullets":[{"text":"","src":[1]}]}`,
 export function summaryPrompt(input: { role: string; facts: SourceLine[]; terms: string[]; lang: Lang }): Prompt<typeof summarySchema> {
   const { role, facts, terms, lang } = input;
   return {
-    id: "cv_summary", version: 3, maxInputTokens: 6000, maxOutputTokens: 700, schema: summarySchema,
+    id: "cv_summary", version: 4, maxInputTokens: 6000, maxOutputTokens: 700, schema: summarySchema,
     system: `Eres redactor de hojas de vida. ${DATA_RULE}
 
 El perfil ya empieza con la frase de OFICIO. Escribe las 2 frases que siguen, en ${LANGUAGE[lang]}, de máximo 180 caracteres cada una, solo con los HECHOS numerados.
-Cada frase da una prueba fuerte para la vacante, distinta de la otra: primero un logro o cifra, después lo que mejor domina, usando los TÉRMINOS cuando nombran ese hecho. Que se lea natural y seguido con la frase de OFICIO.
+Los hechos vienen del más al menos importante para la vacante: usa el 1 en la primera frase y el 2 en la segunda, salvo que no se entiendan solos. Cada frase cuenta uno solo, con su cifra, y usa los TÉRMINOS cuando nombran ese hecho. No copies la línea: dilo más corto. Que se lea natural y seguido con la frase de OFICIO.
 Prohibido: repetir el oficio, la empresa o los años; repetir un hecho en las dos frases; adjetivos sobre la persona (proactivo, dinámico, apasionado, orientado a), «amplia experiencia», lo que busca, propósitos («para garantizar»), mezclar dos trabajos en un mismo hecho, decir que un hecho se hizo «con», «mediante» o «gracias a» otro (júntalos solo con «y», máximo dos por frase) y cualquier dato que no esté en los hechos.
 Sin pronombres y sin tercera persona: ${lang === "es" ? "«Alisté», no «Alistó» ni «Cuenta con»" : '"Built", not "He built"'}.
 "src": números de los hechos que prueban cada frase.
