@@ -57,6 +57,10 @@ export function lostActions(text: string, line: string): string[] {
   return [...now, ...line.normalize("NFC").split(/[.;:,•()]+|\s+(?:y|e|and)\s+/u).flatMap((part) => /^\s*(\p{L}{4,}(?:aba|ía|é|í))(?!\p{L})/iu.exec(part)?.[1] ?? []).filter((v) => !PLAIN.test(norm(v)) && !said.some((w) => same(norm(v), w)))];
 }
 
+/** «Python scripts to classify…», «Notes search tool: …»: una cosa hecha, contada sin verbo. Decir que la hizo no agrega nada. */
+const MADE = /^[^a-z0-9]*(?:(?!(?:to|for|que|para|the|an?|our|el|la|los|las|mi) |[a-z]+(?:ed|ing) )[a-z0-9+#.]+ ){0,3}(?:scripts?|tool|app|bot|website|dashboards?|macros?|herramienta|aplicacion|buscador|pagina web|tableros?)\b(?! (?:de trabajo|support))/;
+const MAKE = /^(?:built|build|developed|develop|created|create|wrote|write|cre[eo]|desarroll[eo]|constru\w+|program[eo]|escrib\w+|hice)$/;
+
 /** El verbo que el CV no respalda, o null. Con otro idioma decide el verificador: aquí no se adivina. */
 export function strangeVerb(text: string, lines: string): string | null {
   const [mine, theirs] = [detectLanguage(text, 1), detectLanguage(lines, 2)];
@@ -67,6 +71,7 @@ export function strangeVerb(text: string, lines: string): string | null {
   const joined = [...text.matchAll(/(?:,| y| e) (\p{L}{3,}[éí])(?![\p{L}])/gu)].map((m) => m[1]);
   for (const raw of [first, ...joined]) {
     const verb = norm(raw);
+    if (raw === first && MAKE.test(verb) && lines.split("\n").some((l) => MADE.test(norm(l)))) continue;
     if (!verb || PLAIN.test(verb) || source.some((w) => same(verb, w))) continue;
     return raw;
   }

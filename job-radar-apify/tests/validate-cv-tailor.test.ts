@@ -485,3 +485,19 @@ test("the opening line is the person's own, and helping a relative is not a job 
   assert.equal(own("Tengo 21 años de edad y soy bachiller"), undefined);
   assert.ok(CASUAL.test("ayude a mi tia en su restaurante los fines de semana"));
 });
+
+test("lecturas de la tanda 20: cifras con su dueño, cosas hechas y tiempos", () => {
+  const facts = (text: string, line: string) => claimIssues("b0", text, line, line).filter((i) => i.kind === "fact").map((i) => i.code);
+  assert.ok(facts("Developed 5 client projects using Python and FastAPI", "Built REST APIs in Python (FastAPI) for 5 client projects.").includes("object"));
+  assert.deepEqual(facts("Built REST APIs in Python (FastAPI) for 5 client projects", "Built REST APIs in Python (FastAPI) for 5 client projects."), []);
+  assert.ok(facts("Coordiné recibo y despacho de 34 personas en 3 turnos", "Coordino 34 personas en 3 turnos (recepción y despacho).").includes("object"));
+  assert.deepEqual(facts("Coordino un equipo de 34 personas en 3 turnos", "Coordino 34 personas en 3 turnos."), []);
+  assert.ok(facts("Entregué a tiempo del 88% al 96% en dos años", "Entregas a tiempo del 88% al 96% en dos años.").includes("result"));
+  assert.ok(facts("Tracked defects in Jira within Scrum teams", "Reporto y sigo defectos en Jira con el equipo de desarrollo (Scrum).").includes("number"));
+  // Una cosa hecha y contada sin verbo se puede presentar como hecha; una tarea sin verbo, no como «implementada».
+  assert.equal(strangeVerb("Wrote Python scripts to classify support emails", "Python scripts to classify support emails"), null);
+  assert.equal(strangeVerb("Implemento mensajería entre servicios con Kafka", "Mensajería entre servicios con Kafka."), "Implemento");
+  assert.equal(strangeVerb("Built the reporting tool", "Maintained the reporting tool"), "Built");
+  assert.equal(plainer("Cumplí el 104% del presupuesto promedio en 2024"), "Cumplí en promedio el 104% del presupuesto en 2024");
+  assert.equal(toNow("Controlé la programación y sostuve comités semanales"), "Controlo la programación y sostengo comités semanales");
+});

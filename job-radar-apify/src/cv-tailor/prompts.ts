@@ -263,7 +263,7 @@ JSON: {"words":[{"id":"","word":"","quote":""}],"bad":[{"id":"","fragment":"","p
 export function versionsPrompt(input: { header: string; current: boolean; lines: SourceLine[]; terms: TermForJob[]; near: string[]; lang: Lang }): Prompt<typeof versionsSchema> {
   const { header, current, lines, terms, near, lang } = input;
   return {
-    id: "cv_versions", version: 2, maxInputTokens: 5000, maxOutputTokens: 1800, schema: versionsSchema,
+    id: "cv_versions", version: 3, maxInputTokens: 5000, maxOutputTokens: 1800, schema: versionsSchema,
     system: `Eres editor de hojas de vida. ${DATA_RULE}
 
 La persona ya escribió bien sus tareas, pero no para ESTA vacante. Por cada línea escribe 2 versiones de verdad distintas de la línea y entre sí, en ${LANGUAGE[lang]}, que cuenten exactamente el mismo hecho.
@@ -275,6 +275,8 @@ Ejemplo. Línea: "Answered customer emails and chats, about 60 a day". Versión 
 VERDAD
 - Un tiempo o una frecuencia sigue pegado a la misma cifra: «45 tiendas al día en una ruta de 260» no es «recorro a diario 260».
 - El mismo hecho y nada más: sin propósitos, resultados, cualidades, destinatarios ni herramientas que la línea no diga. Si algo «subió» o «went from», no digas que la persona lo subió.
+- Si la línea empieza por un sustantivo, sin verbo («Mensajería entre servicios con Kafka»), usa uno que no afirme de más: «Trabajo con Kafka en la mensajería entre servicios», «Worked on…», «Used…». «Implementé» o «configuré», solo si la línea lo dice.
+- Un cambio sin dueño se cuenta en otro orden, sin decir quién lo logró: "Renewal rate of my accounts went from 81% to 90% in 2024" → "In 2024, the renewal rate across my accounts went from 81% to 90%".
 - No subas el mando ni el nivel: ayudar no es gestionar, dar un taller no es liderar.
 - Todas las cifras, nombres y matices («algo de», «básico», «unos») siguen ahí, con la misma cosa y la misma frecuencia.
 - Una palabra de la vacante que la línea no respalda no se usa. Escribe siempre las 2: ninguna puede ser copia de la línea ni empezar con sus mismas dos palabras.

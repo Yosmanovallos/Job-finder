@@ -140,6 +140,15 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
   if (/\breubic\w+/.test(t) && !/\breubic\w+/.test(e)) add("fact", "level", "Reubicar no es lo que dice la línea. Usa sus palabras.");
   // «Cumplí un presupuesto de 104%»: el porcentaje es el cumplimiento, no el presupuesto.
   if (/\bcumpl\w+ (?:un|el|con|con el|con un)? ?presupuesto\b.{0,20}\bde (?:un )?[\d.,]+ ?%/.test(t)) add("fact", "result", "El porcentaje es el cumplimiento, no el presupuesto. Di «Cumplí el N% del presupuesto».");
+  // «APIs para 5 proyectos» no es «desarrollé 5 proyectos».
+  for (const m of e.matchAll(/\b(?:for|para) (\d[\d.,]*) /g)) {
+    if (new RegExp(`(?:^|[.;,] |\\b(?:y|and) )[a-z]+ ${m[1].replace(/[.,]/g, "\\$&")} `).test(t) && !new RegExp(`(?:^|\\n)[^a-z0-9]*[a-z]+ ${m[1].replace(/[.,]/g, "\\$&")} `).test(e)) add("fact", "object", `La línea dice «${m[0].trim()}»: el trabajo fue para ellos. Conserva ese orden.`);
+  }
+  // «Recibo y despacho de 34 personas» cuando coordina a 34 personas.
+  const crew = /\b([a-z]+) de (\d+) (?:personas|empleados|trabajadores)\b/.exec(t);
+  if (crew && !/^(?:equipos?|grupos?|cuadrillas?|total|nomina|social|planta|plantilla|mas|menos|cerca|alrededor|cargo)$/.test(crew[1]) && !new RegExp(`\\bde ${crew[2]} `).test(e)) add("fact", "object", `«${crew[0]}» cambia a quién se refiere la cifra. Deja las ${crew[2]} personas junto a su verbo, como en la línea.`);
+  if (/^(?:entregue|despache|atendi|llegue|cumpli)(?: a tiempo)? del? [\d.,]+ ?%/.test(t)) add("fact", "result", "Así no se entiende qué cambió. Di «Las entregas a tiempo pasaron del N% al N%», con las palabras de la línea.");
+  if (/\bteams\b/.test(t) && !/\b(?:teams|equipos)\b/.test(e) && /\b(?:team|equipo)\b/.test(e)) add("fact", "number", "La línea habla de un solo equipo. Dilo en singular.");
   // «…para garantizar la continuidad del cuidado»: un propósito que nadie escribió.
   const purpose = PURPOSE.exec(t);
   if (purpose && detectLanguage(whole) === detectLanguage(text)) {

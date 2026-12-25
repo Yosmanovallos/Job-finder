@@ -211,6 +211,22 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     return { pass: pass.sort((a, b) => order.get(a.id)! - order.get(b.id)!), wrong };
   };
 
+  /** El tiempo verbal de cada tarea: lo que sigue haciendo va en presente y lo que ya terminó, en pasado. */
+  const tense = (e: Job, src: number[], first: string): string => {
+    /** Su línea está en presente («Coordino…») y no habla de un año pasado: lo sigue haciendo. */
+    const ongoing = () => e.end === "actual" && src.length > 0 && src.every((id) => {
+      const own = trim(clean.get(id) ?? line.get(id) ?? "");
+      return toPast(own) !== own && pastYear(own, now.getFullYear()) === own;
+    });
+    const lines = (list: number[]) => list.map((id) => norm(clean.get(id) ?? line.get(id) ?? "").replace(/^[^a-z0-9]+/, ""));
+    /** «Control de la cadena de frío» en el trabajo de hoy: una tarea que sigue haciendo. */
+    const habit = () => e.end === "actual" && src.length > 0 && lines(src).every((t) => /^(?:control|manejo|programacion|atencion|lectura|interpretacion|revision|inspeccion|organizacion|archivo|facturacion|administracion|actualizacion|monitoreo|alistamiento|coordinacion|elaboracion|preparacion|seguimiento|recepcion|liquidacion|causacion|conciliaci\w+|digitacion|registro|supervision|diagnostico|cobro|toma|pruebas|validacion|cierre|curaciones|notas|limpieza|mantenimiento)\b/.test(t) && !/\b(?:19|20)\d\d\b/.test(t));
+    /** «Dirección de la torre» y, debajo, «Entrega 3 semanas antes»: esa obra ya se entregó. */
+    const handed = () => e.end === "actual" && lines(src).some((t) => /^(?:direccion|construccion|diseno) /.test(t)) && lines(e.body).some((t) => /^entrega\b.*\b(?:antes|a tiempo|plazo|dentro)\b/.test(t));
+    const said = handed() ? toPast(first) : habit() ? toNow(first) : first;
+    return Boolean(e.end) && e.end !== "actual" ? toPast(said) : ongoing() ? toNow(said) : said;
+  };
+
   // 3. Escribir. Cada trabajo por su lado y el perfil a la vez.
   const writeJob = async (e: Job, index: number): Promise<Trace[]> => {
     const ids = [...new Set(e.body)].filter((id) => contentWords(line.get(id) ?? "").length > 0);
@@ -226,22 +242,10 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const named = heads.jobs[index].role;
     /** «Buscador de notas: separa…» debajo del título «Buscador de notas» repite el nombre. */
     const body = (t: string) => trim((named && norm(t).startsWith(`${norm(named)}:`) ? t.slice(t.indexOf(":") + 1) : t).replace(/^\s*(?:también|tambien|además|ademas|also)\s+/i, ""));
-    const ended = Boolean(e.end) && e.end !== "actual";
-    /** Su línea está en presente («Coordino…») y no habla de un año pasado: lo sigue haciendo. */
-    const ongoing = (src: number[]) => e.end === "actual" && src.length > 0 && src.every((id) => {
-      const own = trim(clean.get(id) ?? line.get(id) ?? "");
-      return toPast(own) !== own && pastYear(own, now.getFullYear()) === own;
-    });
-    const lines = (src: number[]) => src.map((id) => norm(clean.get(id) ?? line.get(id) ?? "").replace(/^[^a-z0-9]+/, ""));
-    /** «Control de la cadena de frío» en el trabajo de hoy: una tarea que sigue haciendo. */
-    const habit = (src: number[]) => e.end === "actual" && src.length > 0 && lines(src).every((t) => /^(?:control|manejo|programacion|atencion|coordinacion|elaboracion|preparacion|seguimiento|recepcion|liquidacion|causacion|conciliaci\w+|digitacion|registro|supervision|diagnostico|cobro|toma|pruebas|validacion|cierre|curaciones|notas|limpieza|mantenimiento)\b/.test(t) && !/\b(?:19|20)\d\d\b/.test(t));
-    /** «Dirección de la torre» y, debajo, «Entrega 3 semanas antes»: esa obra ya se entregó. */
-    const handed = (src: number[]) => e.end === "actual" && lines(src).some((t) => /^(?:direccion|construccion|diseno) /.test(t)) && lines(ids).some((t) => /^entrega\b.*\b(?:antes|a tiempo|plazo|dentro)\b/.test(t));
     const voice = (t: string, src: number[]) => {
       if (lang !== "es") return t.replace(/\bdoubts\b/g, "questions");
       const first = pastYear(firstPerson(spell(t).replace(/\brastreador\b/g, "registro"), e.end === "actual"), now.getFullYear());
-      const said = handed(src) ? toPast(first) : habit(src) ? toNow(first) : first;
-      return plainer(ended ? toPast(said) : ongoing(src) ? toNow(said) : said);
+      return plainer(tense(e, src, first));
     };
     const claims = (items: Sourced[]): Claim[] => items.map((b) => ({ id: `b${n++}`, text: voice(body(b.text), b.src), src: b.src.filter((id) => ids.includes(id)).slice(0, 3) }));
     // Otra pluma, a la vez: otras formas de decir cada línea, por si la primera la deja casi igual.
@@ -268,7 +272,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
         const lost = lostNumbers(text, own);
         if (!cited.has(id) && contentWords(own).length >= 2) out.push({ id, message: `L${id} no se cuenta: ${clean.get(id) ?? own}` });
         else if (pass.some((p) => p.src.includes(id)) && lostFrequencies(text, own).length) out.push({ id, message: `De L${id} se perdió «${lostFrequencies(text, own).join("», «")}»: ${clean.get(id) ?? own}` });
-        else if (!translate && pass.some((p) => p.src.includes(id)) && lostActions(text, clean.get(id) ?? own).length) out.push({ id, message: `De L${id} se perdió «${lostActions(text, clean.get(id) ?? own).join("», «")}»: ${clean.get(id) ?? own}` });
+        else if ((!translate || detectLanguage(clean.get(id) ?? "", 1) === lang) && pass.some((p) => p.src.includes(id)) && lostActions(text, clean.get(id) ?? own).length) out.push({ id, message: `De L${id} se perdió «${lostActions(text, clean.get(id) ?? own).join("», «")}»: ${clean.get(id) ?? own}` });
         else if (!translate && missed(text, clean.get(id) ?? own)) out.push({ id, message: `De L${id} se perdió casi todo: ${clean.get(id) ?? own}` });
         else if (lost.length) out.push({ id, message: `De L${id} se perdió «${lost.join("», «")}»: ${clean.get(id) ?? own}` });
       }
@@ -380,7 +384,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const from = src.flatMap((id) => origin.get(id) ?? []);
       const jobs = structure.jobs.filter((e) => from.some((id) => e.body.includes(id)));
       const said = pastYear(firstPerson(spell(t), jobs.length > 0 && jobs.every((e) => e.end === "actual")), now.getFullYear());
-      return jobs.length && jobs.every((e) => e.end && e.end !== "actual") ? plainer(toPast(said)) : plainer(said);
+      return plainer(jobs.length === 1 ? tense(jobs[0], from.filter((id) => jobs[0].body.includes(id)), said) : jobs.length && jobs.every((e) => e.end && e.end !== "actual") ? toPast(said) : said);
     };
     /** Cada frase del perfil cuenta un solo hecho: si une dos, uno parece parte del otro. */
     const mixed = (src: number[]) => new Set(src.flatMap((id) => origin.get(id) ?? [])).size > 1 || structure.jobs.filter((e) => e.kind === "job" && src.flatMap((id) => origin.get(id) ?? []).some((id) => e.body.includes(id))).length > 1;
@@ -463,7 +467,26 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   }
   // «Conozco muy bien las rutas»: es una frase, no una habilidad. No se pierde: va aparte.
   const phrases = structure.skills.flatMap((id) => (clean.get(id) ?? line.get(id) ?? "").split(/[,;|]\s*/)).map(trim).filter((x) => SKILL_PHRASE.test(norm(x)) && contentWords(x).length > 2);
-  const cv = assemble({ source, structure, heads, headline: headline.text, summary: profile, bullets, terms: usable, skills, lang, extra: [...phrases, ...extraLines(structure, source, clean)] });
+  const build = () => assemble({ source, structure, heads, headline: headline.text, summary: profile, bullets, terms: usable, skills, lang, extra: [...phrases, ...extraLines(structure, source, clean)] });
+  let cv = build();
+  // Una tarea a la que se le perdió una parte vuelve completa, con las palabras de la persona.
+  if (!translate) {
+    const short = untold(source.lines, clean, phrasesOf(cv), HEADING);
+    let restored = false;
+    structure.jobs.forEach((j, i) => {
+      bullets[i] = bullets[i].map((b) => {
+        const id = b.from[0]?.line;
+        const gap = short.find((u) => u.line === id && j.body.includes(id));
+        if (!gap || b.from.length !== 1 || b.how === "original") return b;
+        restored = true;
+        fallbacks.push({ id: `${i}:L${id}`, action: "original", reason: `Se perdió «${gap.text}»` });
+        const own = trim(clean.get(id) ?? line.get(id) ?? "");
+        const text = lang === "es" ? plainer(tense(j, [id], pastYear(firstPerson(own, j.end === "actual"), now.getFullYear()))) : own;
+        return { ...b, text, how: "original" as const, terms: b.terms.filter((t) => mentions(text, t)) };
+      });
+    });
+    if (restored) cv = build();
+  }
   keepLoose(cv, source, clean, structure);
   // «Auxiliar de enfermería, servicio de hospitalización»: el área que va junto al cargo se queda con el cargo.
   structure.jobs.forEach((j, i) => {
@@ -740,7 +763,11 @@ async function translateNames(s: Structure, lang: Lang, client: ModelClient, mod
   };
   let at = 1 + s.jobs.length;
   const entry = (e: Entry): Entry => ({ ...e, name: get(at++), detail: get(at++) });
-  return { ...s, title: { ...s.title, text: get(0) }, jobs: s.jobs.map((j, i) => ({ ...j, role: get(i + 1) })), education: s.education.map(entry), credentials: s.credentials.map(entry) };
+  return { ...s, title: { ...s.title, text: get(0) }, jobs: s.jobs.map((j, i) => ({ ...j, role: get(i + 1) })), education: s.education.map(entry), credentials: s.credentials.map((e) => {
+    const named = entry(e);
+    // «Google IT Support Certificate»: el nombre oficial de una certificación no se traduce.
+    return lang === "es" && /\b(?:certificate|certified|certification|professional|associate|practitioner)\b/i.test(e.name) ? { ...named, name: e.name } : named;
+  }) };
 }
 
 /** Cargos, estudios y cursos: si traen una palabra que el CV no dice, se prueban; si no pasan, queda el texto del CV. */
