@@ -28,7 +28,7 @@ del resto del sitio cambia.
 | `CV_STUDIO_ENABLED` | `true` para encender |
 | `CV_STUDIO_SECRET` | 32 caracteres o más, al azar. Si cambia, los CV guardados dejan de abrirse |
 | `CV_AI_API_KEY`, `CV_AI_WORKSPACE_ID` | Llave de Qwen, región de EE. UU. |
-| `CV_MODEL_WRITER`, `CV_MODEL_JUDGE`, `CV_MODEL_SECOND`, `CV_MODEL_AUDITOR` | Solo para cambiar de modelo. Sin definir, se usan los que se midieron |
+| `CV_MODEL_WRITER`, `CV_MODEL_JUDGE`, `CV_MODEL_SECOND` | Solo para cambiar de modelo. Sin definir, se usan los que se midieron |
 | `CV_FREE_RUNS` | CV gratis por persona (1) |
 | `CV_FREE_PER_IP_DAY` | Gratis por conexión y día (8) |
 | `CV_DAILY_BUDGET_USD` | Tope diario de gasto en IA (1). Al llegar, se avisa y no se cobra |

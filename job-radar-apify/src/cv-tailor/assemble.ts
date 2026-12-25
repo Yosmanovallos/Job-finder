@@ -37,6 +37,8 @@ export const VAGUE = /^(?:renta|iva|ica|retefuente|almacenamiento|recepcion|pres
 /** Un curso va en su sección; «SaaS company» no es una habilidad. */
 export const COURSE = /^(cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
 
+/** Programas de todos los días: no distinguen a nadie. */
+export const WEAK_TOOL = /^(?:word|office|linkedin|whatsapp|waze|internet|correo|windows)\b/;
 export const INTERN = /\b(?:practicante|pasante|aprendiz|intern|internship|trainee)\b/;
 /** Su oficio real y hasta tres cosas comprobadas que pide la vacante. */
 /** El título de quien ya se graduó y solo ha trabajado como practicante, si él mismo lo escribió. */
@@ -76,6 +78,11 @@ export function chooseHeadline(heads: Heads, terms: Term[], s: Structure, more: 
     if (picked.length === 3 || t.term.length > 42 || VAGUE.test(norm(t.term)) || /^\p{L}{3,}(?:ar|er|ir)\s/iu.test(t.term) || ENGLISH_VERB.test(t.term) || WEAK.test(norm(t.term)) || alike(role, t.term) || picked.some((p) => mentions(p.term, t.term) || mentions(t.term, p.term))) continue;
     if ([role, trade, ...picked.map((p) => p.term), t.term].join("   ").length > 100) continue;
     picked.push(t);
+  }
+  // Sin nada más que anunciar, el programa suyo que la vacante nombra.
+  if (!picked.length && !trade) {
+    const tool = s.tools.find((t) => more.posting && t.name.length <= 24 && !WEAK_TOOL.test(norm(t.name)) && !/^excel/i.test(t.name) && mentions(more.posting, t.name));
+    if (tool) picked.push({ term: tool.name, kind: "herramienta", must: false, src: tool.src, quote: tool.name });
   }
   const text = [capital(role), trade, picked.map((p) => capital(p.term)).join(", ")].filter(Boolean).join(" | ");
   return { text, role, terms: picked.map((p) => p.term), src: [...new Set([...(own || trade ? heads.titleSrc : (main?.job.head ?? [])), ...picked.map((p) => p.src[0])])] };
@@ -213,7 +220,14 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
   // «TOOLS: Intercom, Notion» que quedó suelta es la lista de habilidades, no un dato aparte.
   const loose = input.extra.filter((x) => /^(tools|software|skills|stack|herramientas|sistemas|programas|habilidades)\s*:/i.test(x));
   const skills = [...input.skills, ...splitSkills(loose)];
-  const extra = input.extra.filter((x) => !loose.includes(x));
+  const studied = [...heads.education, ...heads.credentials].map((e) => [e.name, e.place, e.date, e.detail].join(" "));
+  const extra = input.extra.filter((x) => !loose.includes(x) && !/\b(?:looking for|seeking|en busca de|busco|buscando)\b/i.test(x)).flatMap((x) => {
+    // «Administración de Empresas, Universidad…, 2024. Promedio 4.3»: el estudio ya está; queda solo lo que no se ha dicho.
+    const known = (part: string) => studied.some((e) => { const w = contentWords(part); return w.length > 0 && w.filter((a) => contentWords(e).some((b) => sameWord(a, b))).length >= w.length * 0.7; });
+    if (!known(x)) return [x];
+    const rest = x.split(/[,.;] /).filter((part) => /\d/.test(part) && !known(part)).join(". ");
+    return rest ? [rest] : [];
+  });
   const range = (a: string, b: string) => [a, a === b ? "" : b].filter(Boolean).map((d) => formatDate(d, lang)).join(" – ");
   // Una frase larga de tarea se cuenta en su trabajo, no en la lista de habilidades.
   const wanted = terms.filter((t) => !t.modest && !VAGUE.test(norm(t.term)) && t.term.length <= 45 && !COURSE.test(norm(t.term)) && !(contentWords(t.term).length > 3 && /^\p{L}+(ar|er|ir)\s/iu.test(t.term))).map((t) => capital(t.term));

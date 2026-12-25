@@ -5,7 +5,7 @@ import { alternatives, languageNeeds, untold } from "../src/cv-tailor/gaps.js";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
-import { absent, honestNote, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { fitOf, honestNote, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "../src/cv-tailor/first-person.js";
@@ -715,14 +715,6 @@ test("un hallazgo contado en pasado no vuelve al presente", () => {
   assert.equal(englishNow("Worked on the internal portal", "Work on the internal portal"), "Work on the internal portal");
 });
 
-test("el informe solo cede ante una palabra que de verdad no está en el CV", () => {
-  const source = readCv("Marta Prueba\nEXPERIENCIA\nAuxiliar de compras, 2020 - 2023\nHice las órdenes de compra de insumos\nCuraciones en hospitalización");
-  assert.ok(absent("SAP", "manejar órdenes de compra en SAP", source));
-  assert.ok(absent("en domicilio", "Realizar curaciones en domicilio", source));
-  assert.ok(!absent("órdenes de compra", "manejar órdenes de compra", source));
-  assert.ok(!absent("Mínimo 1 año", "Mínimo 1 año de experiencia en compras", source));
-});
-
 test("lo que se respondió una vez no sigue pasando", () => {
   assert.equal(answered("Atiendo la revisoría y respondo a 4 requerimientos", "respuesta a 4 requerimientos de la dian sin sancion"), "Atiendo la revisoría y respondí a 4 requerimientos");
   assert.equal(answered("Respondo a 40 correos", "respuesta a 40 correos diarios"), "Respondo a 40 correos");
@@ -730,10 +722,6 @@ test("lo que se respondió una vez no sigue pasando", () => {
 
 test("lo que se vio en la tanda 30 no vuelve a pasar", () => {
   assert.equal(englishNow("Fix bugs and attend daily meetings", "Fixed bugs and attended daily meetings."), "Fixed bugs and attended daily meetings");
-  const source = readCv("Rosa Prueba\nEXPERIENCIA\nAuxiliar, 2020 - 2023\nCargue y descargue de camiones\nRegistro en Siigo");
-  assert.ok(!absent("vehículos", "Apoyar en cargue y descargue de vehículos", source));
-  assert.ok(!absent("sistema contable", "Manejo de un sistema contable", source));
-  assert.ok(absent("montacargas", "Manejo de montacargas", source));
 });
 
 test("lo que encontró la lectura de la tanda 30 no se repite", () => {
@@ -759,6 +747,16 @@ test("lo que encontró la lectura de la tanda 30 no se repite", () => {
   const read = (ask: string, kind: "licencia" | "tarea", quote: string, posting: string) => settleReport([{ ...pointsOf({ title: "", company: "", requirements: [{ term: ask, ask, kind, must: true, years: 0 }] })[0], ...point(ask, kind) }], [{ id: "p0", state: "cumple", quote, note: "" }], empty, posting, nurse, { ...none, jobs: [] }, new Date("2026-12-25"));
   assert.deepEqual(read("BLS", "licencia", "Curso BLS, 2021", "Requisitos: BLS vigente.").covered, []);
   assert.deepEqual(read("Cuidar indicadores de FCR", "tarea", "Soluciono en el primer contacto", "Cuidar indicadores de FCR").covered, []);
+
+  // «Pero en Siigo» solo si esa línea habla de Siigo; y el volumen que piden también se prueba.
+  assert.equal(honestNote("Haces órdenes de compra, pero en Siigo, no en SAP.", readCv("Ana\nHice las órdenes de compra\nSiigo básico"), "Hice las órdenes de compra"), "");
+  assert.deepEqual(read("Experiencia en restaurantes de alto volumen", "tarea", "Soluciono en el primer contacto", "alto volumen").covered, []);
+  // Oficio cercano y la experiencia central sin ver: en parte, aunque sume lo general.
+  const some = (terms: string[]) => terms.map((term) => ({ term, kind: "herramienta" as const, must: true, quote: "", src: [1] }));
+  const mostly = { covered: some(["Python", "Docker", "SQL", "AWS", "Git"]), near: some(["Experiencia con LLM en producción"]), missing: [], confirm: [] };
+  assert.equal(fitOf("cercano", mostly), "partial");
+  assert.equal(fitOf("mismo", mostly), "yes");
+  assert.equal(strangeVerb("Controlo cuentas por cobrar de 60 clientes", "Hago el control de cuentas por cobrar de 60 clientes"), null);
 
   assert.equal(verbFor("25 entregas diarias", true), "Hago 25 entregas diarias");
   assert.equal(verbFor("Baño, alimentación y acompañamiento de adultos mayores", false), "Ayudé con el baño, la alimentación y el acompañamiento de adultos mayores");

@@ -2,7 +2,7 @@
 /**
  * Corre el banco. Necesita el puente abierto (bridge.ts) salvo lo ya guardado.
  *   npx tsx scripts/cv-quality/run.ts --split dev --variants v2:qwen3.8-flash:qwen3.7-plus:2
- * Variante: «actual» (r4f) o nombre:lector:juez:reparaciones:razonamiento:redactor:segundo juez:auditor. El nombre solo separa carpetas.
+ * Variante: «actual» (r4f) o nombre:lector:juez:reparaciones:razonamiento:redactor:segundo juez. El nombre solo separa carpetas.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -33,10 +33,10 @@ await pool(tasks, Number(arg("parallel", "4")), async ({ variant, pair }) => {
       variant === "actual"
         ? await runBaseline(pair.cv, pair.job, transport)
         : await (() => {
-            const [, writer, judge, repairs, think, author, second, auditor] = variant.split(":");
+            const [, writer, judge, repairs, think, author, second] = variant.split(":");
             return tailorCv({ cv: normalizeExtractedText(pair.cv).text, job: pair.job }, new ModelClient(transport, 0.4), {
               onEvent: (e) => events.push({ at: Date.now() - began, e }),
-              writer, judge, maxRepairs: Number(repairs ?? 2), ...(think ? { think: Number(think) } : {}), ...(author ? { author } : {}), ...(second ? { second } : {}), ...(auditor ? { auditor } : {})
+              writer, judge, maxRepairs: Number(repairs ?? 2), ...(think ? { think: Number(think) } : {}), ...(author ? { author } : {}), ...(second ? { second } : {})
             });
           })();
     const seconds = result.calls.reduce((n: number, c: any) => n + c.latencyMs, 0) / 1000;

@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { adjustSchema, bulletsSchema, focusSchema, reportSchema, versionsSchema, cleanSchema, matchSchema, requirementsSchema, structureSchema, summarySchema, termCheckSchema, verdictSchema, auditSchema, type JobNeeds, type Lang } from "./schema.js";
+import { adjustSchema, bulletsSchema, focusSchema, reportSchema, versionsSchema, cleanSchema, matchSchema, requirementsSchema, structureSchema, summarySchema, termCheckSchema, verdictSchema, type JobNeeds, type Lang } from "./schema.js";
 import type { SourceLine } from "./source.js";
 import { clip } from "./text.js";
 
@@ -191,25 +191,6 @@ Ejemplos: «sacar los pedidos con la lista» → «picking»: "si". «cocino los
 
 JSON: {"results":[{"id":"r0","ok":"si","why":""}]}`,
     user: fence("CASOS", pairs.map((p) => `${p.id}\n  LÍNEA: ${p.line}\n  TÉRMINO: ${p.term}`).join("\n"))
-  };
-}
-
-/** Todo lo que se le va a decir a la persona que «coincide», contra su CV entero y por otro modelo. */
-export function auditPrompt(lines: SourceLine[], items: { id: string; text: string }[], today: string): Prompt<typeof auditSchema> {
-  return {
-    id: "cv_audit", version: 3, maxInputTokens: 9000, maxOutputTokens: 1800, think: 1000, schema: auditSchema,
-    system: `Eres auditor de hojas de vida. No escribiste estos pares y buscas lo que una persona no podría sostener en una entrevista. ${DATA_RULE}
-Hoy es ${today}.
-
-PARES trae lo que PIDE una vacante y la línea del CV que lo probaría. Señala un par si el requisito nombra algo que el CV COMPLETO no muestra:
-- un programa, un lugar, un tipo de paciente o cliente, un sector, un nivel o un documento («en SAP», «en domicilio», «portafolio»);
-- dirigir, planear o revisar, cuando el CV solo dice hacer, ayudar o atender.
-NO es un problema: un sinónimo, una traducción, el nombre técnico de la misma tarea, algo más general, los años que ya suman sus trabajos ni el estilo. Un nombre propio de la misma clase prueba lo general («Zendesk» → «herramienta de tickets»).
-"fragment": SOLO las palabras del requisito que el CV no muestra, copiadas. "problem": qué dice de verdad el CV, en máximo 15 palabras.
-Devuelve solo los que tienen problema. Casi siempre son pocos.
-
-JSON: {"bad":[{"id":"","fragment":"","problem":""}]}`,
-    user: `${fence("CV", numbered(lines))}\n\n${fence("PARES", items.map((i) => `${i.id}: ${i.text}`).join("\n"))}`
   };
 }
 

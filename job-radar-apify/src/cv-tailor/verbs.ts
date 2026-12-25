@@ -47,7 +47,9 @@ const share = (a: string, b: string) => {
 export function actions(lines: string): string[] {
   const heads = norm(lines).replace(/\([^)]*\)/g, " ").split(/[.;:,•\n]+|\s+(?:y|e|and|o)\s+/).flatMap((part) => part.replace(/^[\s*•·–—-]+/, "").split(/\s+/).slice(0, 1));
   const forms = lines.normalize("NFC").toLowerCase().split(/[^\p{L}]+/u).filter((w) => /(?:ando|iendo|yendo|ing|ed|aba|aban|ía|é|í|ar|er|ir|arlo|arlos|arla|arlas)$/u.test(w)).map(norm);
-  return [...new Set([...heads, ...forms])].filter((w) => w.length > 2 && !/^(con|por|para|del|los|las|una|the|and|for|with|que)$/.test(w));
+  // «Hago el control de…» es controlar.
+  const done = [...norm(lines).matchAll(/\b(?:hago|hice|hacia|realizo|realice|llevo|lleve) (?:el |la |los |las )?([a-z]{5,})/g)].map((m) => m[1]);
+  return [...new Set([...heads, ...forms, ...done])].filter((w) => w.length > 2 && !/^(con|por|para|del|los|las|una|the|and|for|with|que)$/.test(w));
 }
 const same = (a: string, b: string) => sameWord(a, b) || share(a, b) || (a.length <= 5 && a.length >= 4 && b.startsWith(a.slice(0, -1))) || SAME.some((c) => c.some((p) => a.startsWith(p)) && c.some((p) => b.startsWith(p)));
 

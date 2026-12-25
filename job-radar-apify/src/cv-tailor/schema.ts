@@ -86,7 +86,6 @@ export const verdictSchema = z.object({
   words: list(z.object({ id: text(8), word: text(60), quote: text(200) }), 80),
   bad: list(z.object({ id: text(8), fragment: text(200), problem: text(240) }).refine((b) => b.id !== "" && b.problem !== ""), 40)
 });
-export const auditSchema = z.object({ bad: list(z.object({ id: text(8), fragment: text(200), problem: text(240) }).refine((b) => b.id !== "" && b.problem !== ""), 24) });
 export type Verdict = z.output<typeof verdictSchema>;
 
 export const adjustSchema = z.object({ items: list(z.object({ id: text(12), text: text(420) }).refine((i) => i.id.length > 0), 12), reply: text(300) });

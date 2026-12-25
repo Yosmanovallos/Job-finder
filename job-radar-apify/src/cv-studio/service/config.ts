@@ -22,7 +22,7 @@ export interface CvStudioConfig {
   dailyBudgetUsd: number;
   freePerIpDay: number;
   hours: number;
-  models: { writer: string; judge: string; second: string; auditor: string };
+  models: { writer: string; judge: string; second: string };
 }
 
 export const RUN_CAP_USD = 0.06;
@@ -39,7 +39,7 @@ export function cvStudioConfig(env: Env = process.env): CvStudioConfig | null {
     dailyBudgetUsd: Math.min(Number(env.CV_DAILY_BUDGET_USD) || 1, 50),
     freePerIpDay: whole(env.CV_FREE_PER_IP_DAY, 8, 1, 1000),
     hours: whole(env.CV_KEEP_HOURS, 24, 1, 168),
-    models: { writer: env.CV_MODEL_WRITER || "qwen3.8-flash", judge: env.CV_MODEL_JUDGE || "qwen3.8-flash", second: env.CV_MODEL_SECOND || "qwen3.8-flash", auditor: env.CV_MODEL_AUDITOR || "qwen3.8-flash" }
+    models: { writer: env.CV_MODEL_WRITER || "qwen3.8-flash", judge: env.CV_MODEL_JUDGE || "qwen3.8-flash", second: env.CV_MODEL_SECOND || "qwen3.8-flash" }
   };
 }
 

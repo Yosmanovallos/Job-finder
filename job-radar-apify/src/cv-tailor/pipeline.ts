@@ -1,9 +1,9 @@
-import { CASUAL, COURSE, VAGUE, courseOf, listed, ownOpening, assemble, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads } from "./assemble.js";
+import { CASUAL, COURSE, VAGUE, courseOf, listed, ownOpening, assemble, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads, WEAK_TOOL } from "./assemble.js";
 import { mentions, supportedDate, standing } from "./checks.js";
 import { checkClaim, lostFrequencies, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
 import { englishNow, englishPast, firstPerson, joinedVerbs, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "./first-person.js";
 import { type ModelClient, ModelFailure, type CallRecord } from "./model.js";
-import { bulletsPrompt, cleanPrompt, matchPrompt, focusPrompt, reportPrompt, repairPrompt, versionsPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, termDoubtPrompt, auditPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
+import { bulletsPrompt, cleanPrompt, matchPrompt, focusPrompt, reportPrompt, repairPrompt, versionsPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, termDoubtPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
 import type { Entry, Focus, Job, JobNeeds, Kind, Lang, Match, Sourced, Structure, TailoredCv } from "./schema.js";
 import { readCv, readJob, type CvSource, type SourceLine } from "./source.js";
 import { calm, contentWords, detectLanguage, norm, numbersIn, foreignLine, similarity, withAccents } from "./text.js";
@@ -33,7 +33,6 @@ export interface TailorOptions {
   /** Segundo juez, distinto: relee solo lo que va a salir. Lo que rechace vuelve al texto original. */
   second?: string;
   /** Otro modelo, que no escribió: repasa lo que se le dice a la persona contra su CV entero. */
-  auditor?: string;
   /** Tokens de razonamiento del juez; si falta, los que trae cada prompt. */
   think?: number;
   /** Rondas de corrección por texto (0 a 2). */
@@ -181,13 +180,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const said = all.flat().find((x) => x.id === `r${i}`);
     return !(said?.ok === "si" || (said?.ok === "cerca" && onlyOmits(said.why, c.term)));
   }).map((c) => [c, all.flat().find((x) => x.id === `r${unsure.indexOf(c)}`)?.why ?? ""] as const)));
-  const today = now.toISOString().slice(0, 10);
-  // Mientras se escribe, otro modelo repasa el informe entero contra el CV entero.
-  const rereading = options.auditor && report.covered.length
-    ? Promise.all(groupsOf(report.covered.map((c, i) => ({ id: `r${i}`, text: `PIDE «${c.term}» | PRUEBA: ${c.src.map((id) => line.get(id) ?? "").join(" ") || c.quote}` })), 7).map((x) => client.complete(auditPrompt(source.lines, x, today), options.auditor!).then((r) => r.bad, () => []))).then((all) => all.flat())
-    : Promise.resolve([]);
   // Dos lecturas independientes, y vale la más prudente: decir que encaja a quien le falta lo central es engañarlo.
-  const fits = [fitOf(match.trade, report), fitOf(match.trade, verdict)];
+  const fits = [report, verdict].map((r) => fitOf(match.trade, r, source.lines.map((l) => l.text)));
   const least = (["no", "partial", "yes"] as const).find((f) => fits.includes(f))!;
   const fit = least === "yes" && leadsUnproven(report, source.lines.map((l) => l.text)) ? "partial" : least;
   emit({
@@ -563,12 +557,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
 
   // Lo que la segunda lectura no confirmó se le cuenta a la persona como cercano, no como cumplido.
   const inflated = await doubting;
-  for (const b of await rereading) {
-    const c = report.covered.find((x, i) => `r${i}` === b.id);
-    // El que señala propone; vale solo si la palabra de verdad no está en ninguna parte del CV.
-    if (c && absent(b.fragment, c.term, source)) inflated.set(c, b.problem);
-  }
-  for (const c of report.covered.filter((x) => inflated.has(x))) report.near.push({ term: c.term, must: c.must, quote: c.quote, });
+  for (const c of report.covered.filter((x) => inflated.has(x))) report.near.push({ term: c.term, must: c.must, quote: c.quote });
   report.covered = report.covered.filter((c) => !inflated.has(c)).map(({ unsure: _, ...c }) => c);
   // Un término que un juez rechazó no queda en ningún otro lado.
   const dirty = (t: Trace) => [...revoked].some((x) => mentions(t.text, x) && !t.from.some((f) => mentions(f.text, x)));
@@ -645,7 +634,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   };
   const summed = (from: Term[]) => {
     const joint = (x: string) => / (?:y|e|and) |, /.test(x);
-    const list = from.map((t) => inline(t.term, lang)).sort((a, b) => Number(joint(b)) - Number(joint(a)));
+    const list = from.map((t) => inline(t.term, lang).replace(/^(?=clientes )/, "manejo de ")).sort((a, b) => Number(joint(b)) - Number(joint(a)));
     const many = list.length > 1 && joint(list[list.length - 1]);
     return `${lang === "es" ? "Experiencia en" : "Experience with"} ${many ? `${list.slice(0, -1).join(", ")}${lang === "es" ? ", y en " : ", and "}${list[list.length - 1]}` : listed(list, lang)}`;
   };
@@ -1358,7 +1347,7 @@ export function settleReport(points: Point[], said: { id: string; state: string;
     const src = where?.l ? [where.l.id] : (old.yes?.src ?? []);
     if (state === "cumple" && !quote) state = "falta";
     if (state === "falta" && old.yes) state = "cumple";
-    let note = honestNote(own?.note ?? "", source);
+    let note = honestNote(own?.note ?? "", source, quote);
     // Un horario o un viaje lo confirma la persona, aunque su CV dé una pista.
     if (old.ask && state !== "falta") state = "pregunta";
     // «Trabajar en Bucaramanga» y vive en Bucaramanga: no hay nada que preguntar.
@@ -1381,6 +1370,12 @@ export function settleReport(points: Point[], said: { id: string; state: string;
     const told = [quote, ...source.lines.filter((l) => s.about.includes(l.id) || s.jobs.some((j) => [...j.head, ...j.body].includes(l.id))).map((l) => l.text)];
     const named = told.some((t, i) => contentWords(term).some((w) => w.length > (i ? 8 : 4) && !COMMON.test(w) && contentWords(t).some((x) => sameWord(w, x))));
     if (state === "cumple" && old.no && !old.yes && !old.near && (newInitials(term, quote) || !named)) {
+      state = "parte";
+      note = "";
+    }
+    // «Restaurantes de alto volumen», «selección masiva»: el tamaño también lo piden.
+    const scale = /\b(?:alto volumen|masiv[ao]s?|a gran escala|high.volume|large.scale)\b/;
+    if (state === "cumple" && scale.test(norm(term)) && !source.lines.some((l) => scale.test(norm(l.text)))) {
       state = "parte";
       note = "";
     }
@@ -1505,10 +1500,13 @@ const COMMON = /^(?:experiencia|experience|manejo|manejar|trabajo|trabajar|reali
 
 /** «Tienes 8 años»: las cifras y las siglas que la nota le atribuye a la persona tienen que estar en su CV. */
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-export function honestNote(note: string, source: CvSource): string {
+export function honestNote(note: string, source: CvSource, quote = ""): string {
   const all = norm(source.lines.map((l) => l.text).join("\n"));
   // «No lo aplicaste en un trabajo», «no diseñas modelos»: el CV calla, y callar no es negarlo.
   if (/\bno (?:lo |la |los |las |te )?(?!mencion|dice|aparece|lo dice|se ve|nombra|especifica)\p{L}+(?:s|ste)\b/iu.test(note)) return "";
+  // «Haces órdenes de compra, pero en Siigo»: que estén en el mismo CV no quiere decir que las hiciera ahí.
+  const place = /\bpero (?:en|con) ([\p{L}\d .]+?)(?:,|;|$)/iu.exec(note)?.[1];
+  if (place && !contentWords(place).every((w) => contentWords(quote).some((x) => sameWord(w, x)))) return "";
   const mine = note.split(/;|,? pero |, falta|\. /)[0];
   if (!/^(?:ya )?\p{L}+(?:s|ste)\b/iu.test(mine)) return note;
   // «Tienes control básico» de inventarios: cada palabra que se le atribuye tiene que estar en su CV.
@@ -1534,11 +1532,19 @@ export const leadsUnproven = (r: Pick<Report, "near" | "missing">, lines: string
   !lines.some((l) => /\b(?:lider|dirig|dirij|coordin|supervis|jefe|jefa|encargad|a cargo|lead|led|manage)/.test(norm(l)));
 
 /** El encaje sale de lo que se comprobó, no de la impresión del modelo. */
-export function fitOf(trade: Match["trade"], { covered, near, missing }: Report): Fit {
+export function fitOf(trade: Match["trade"], { covered, near, missing }: Report, lines: string[] = []): Fit {
   const weight = (list: { must: boolean }[], nice = 1) => list.reduce((n, x) => n + (x.must ? 2 : nice), 0);
   // Lo deseable que falta pesa poco: no tenerlo no descarta a nadie.
   const total = weight(covered) + weight(near) + weight(missing, 0.5);
   const share = total ? (weight(covered) + weight(near) * 0.5) / total : 0;
+  const known = contentWords(lines.join("\n"));
+  const strange = (term: string) => {
+    const words = contentWords(term).filter((w) => !/^(?:\d+|anos?|years?|meses|minimo|experiencia|experience)$/.test(w));
+    return words.filter((w) => !known.some((x) => sameWord(w, x))).length * 2 >= words.length;
+  };
+  // Viene de un oficio cercano y la experiencia que piden no se ve: por mucho que sume lo demás, encaja en parte.
+  const unproven = [...near, ...missing].some((x) => x.must && /^(?:\d+\+? (?:anos|years)|(?:minimo|al menos) \d+ (?:anos?|meses)|experiencia|experience)\b/.test(norm(x.term)) && strange(x.term));
+  if (trade === "cercano" && unproven && share >= 0.12) return "partial";
   return trade === "otro" ? (share >= 0.2 ? "partial" : "no") : share >= (trade === "mismo" ? 0.47 : 0.65) ? "yes" : share >= 0.12 || trade === "mismo" ? "partial" : "no";
 }
 
@@ -1561,7 +1567,6 @@ export function distinct<T extends { text: string }>(bullets: T[]): T[] {
 }
 
 const NAME_EN: Record<string, string> = { espanol: "spanish", ingles: "english", frances: "french", portugues: "portuguese", italiano: "italian", aleman: "german", mandarin: "mandarin" };
-const WEAK_TOOL = /^(?:word|office|linkedin|whatsapp|waze|internet|correo|windows)\b/;
 
 /** «Basic Canva» no es «Canva»: el nivel que la persona escribió va con el programa. */
 export function levelled(name: string, lines: string): string {
@@ -1620,24 +1625,6 @@ export function answered(text: string, own: string): string {
   const done = own.split("\n").some((l) => /\brespuesta a (?:\w+ )?\d+ /.test(l) && !/\b(?:diari\w+|semanal\w*|mensual\w*|anual\w*|(?:al|por|cada) (?:dia|semana|mes|ano))\b/.test(l));
   return done ? text.replace(/(?<!\p{L})([Rr])espondo(?= (?:a )?(?:los )?\d)/gu, "$1espondí") : text;
 }
-
-/** El nombre de una clase, y las cosas de esa clase que la prueban. */
-const CLASSES: [string, RegExp][] = [
-  ["vehiculos automotores", /\b(?:camion\w*|camioneta\w*|furgon\w*|motos?|taxis?|bus|buses|turbo)\b/],
-  ["sistema software contable contables accounting", /\b(?:siigo|world office|helisa|profit plus|saint|sap|contapyme|quickbooks)\b/],
-  ["herramienta tickets ticketing", /\b(?:zendesk|freshdesk|jira|intercom|glpi|servicenow)\b/],
-  ["nube cloud", /\b(?:aws|azure|gcp|google cloud)\b/],
-  ["bases datos relacionales database databases", /\b(?:postgresql|mysql|oracle|sql server|mariadb)\b/]
-];
-
-/** Una palabra que el requisito pide («SAP», «domicilio», «portafolio») y que el CV entero no nombra. */
-export function absent(fragment: string, term: string, source: CvSource): boolean {
-  const asked = contentWords(fragment).filter((w) => w.length > 2 && !COMMON.test(w) && !/^\d|^(?:anos?|meses|years?|months?|minimo|deseable|requisito)$/.test(w) && contentWords(term).some((x) => sameWord(w, x)));
-  const whole = norm(source.lines.map((l) => l.text).join("\n"));
-  const own = [...contentWords(whole), ...CLASSES.filter(([, named]) => named.test(whole)).flatMap(([kind]) => contentWords(kind))];
-  return asked.some((w) => !own.some((x) => sameWord(w, x)));
-}
-
 
 /** «Manejo waze y excel»: los nombres propios, como se escriben. */
 const PROPER: Record<string, string> = { icfes: "ICFES", waze: "Waze", whatsapp: "WhatsApp", excel: "Excel", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", siigo: "Siigo", canva: "Canva" };

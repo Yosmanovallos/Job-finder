@@ -315,6 +315,8 @@ async function main(): Promise<void> {
         CV_AI_BRIDGE_FILE: bridgeFile,
         CV_FREE_RUNS: process.env.CV_FREE_RUNS || "1",
         CV_FREE_PER_IP_DAY: "500",
+        // Los 40 recorridos seguidos caben en el tope del día; la IA de aquí es de mentira.
+        CV_DAILY_BUDGET_USD: process.env.CV_DAILY_BUDGET_USD || "1",
         // Un precio cualquiera, solo para ver la pantalla de compra.
         CV_PASS_PRICE_COP: "10000",
         WOMPI_PUBLIC_KEY: "pub_test_admin_preview_synthetic"
