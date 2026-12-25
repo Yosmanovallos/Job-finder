@@ -1,0 +1,47 @@
+/**
+ * Deja una corrida lista para que la revise alguien que no conoce el motor.
+ *   npx tsx scripts/cv-quality/dossier.ts --split held --final --variant X
+ * verdad/ID.md: vacante, CV original con sus líneas numeradas y todo lo que se le muestra a la persona.
+ * a-ciegas/ID.md: la vacante y dos CV sin decir cuál es el original. clave.json lo dice; no se abre antes de votar.
+ */
+import { randomInt } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { plainText } from "../../src/cv-tailor/export.js";
+import { arg, OUT_DIR, pairsOf } from "./common.js";
+
+const split = arg("split", "dev");
+const variant = arg("variant").replace(/[^a-z0-9.-]+/gi, "_");
+const from = join(OUT_DIR, "runs", split, variant);
+const to = join(OUT_DIR, "revision", split, variant);
+if (existsSync(join(to, "clave.json"))) throw new Error(`Ya existe ${to}: repetirlo cambiaría el orden a ciegas.`);
+for (const dir of ["verdad", "a-ciegas"]) mkdirSync(join(to, dir), { recursive: true });
+
+/** Mismo aspecto para los dos: que el formato no diga cuál es cuál. */
+const even = (text: string) =>
+  text.split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•·▪–]|\d+[.)])\s+/, "- ").replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+const list = (items: string[]) => (items.length ? items.map((i) => `- ${i}`).join("\n") : "- (nada)");
+const key: Record<string, { original: number; adaptado: number }> = {};
+const failed: string[] = [];
+
+for (const pair of pairsOf(split)) {
+  const file = join(from, `${pair.id}.json`);
+  const r = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { error: "no se corrió" };
+  const job = `## Vacante\n\n${pair.job.title}\n\n${pair.job.text}`;
+  if (!r.cv) {
+    failed.push(pair.id);
+    writeFileSync(join(to, "verdad", `${pair.id}.md`), `# ${pair.id}\n\nNo se entregó CV: ${r.error}\n`);
+    continue;
+  }
+  const numbered = pair.cv.split(/\r?\n/).map((l, i) => `${String(i + 1).padStart(3)}  ${l}`).join("\n");
+  writeFileSync(
+    join(to, "verdad", `${pair.id}.md`),
+    `# ${pair.id}\n\n${job}\n\n## CV original (líneas numeradas)\n\n${numbered}\n\n## CV entregado\n\n${plainText(r.cv)}\n\n## Lo demás que lee la persona\n\nEncaje: ${r.fit}. ${r.fitReason}\n\nLo que pide la vacante y su CV no dice:\n${list(r.missing.map((m: { term: string }) => m.term))}\n\nTiene algo cercano:\n${list(r.near.map((n: { term: string; quote: string }) => `${n.term}: «${n.quote}»`))}\n\nPara confirmar:\n${list(r.confirm)}\n\nQuedó fuera:\n${list(r.leftOut)}\n`
+  );
+  const original = randomInt(2) + 1;
+  key[pair.id] = { original, adaptado: 3 - original };
+  const [one, two] = original === 1 ? [pair.cv, plainText(r.cv)] : [plainText(r.cv), pair.cv];
+  writeFileSync(join(to, "a-ciegas", `${pair.id}.md`), `# ${pair.id}\n\n${job}\n\n## CV 1\n\n${even(one)}\n\n## CV 2\n\n${even(two)}\n`);
+}
+writeFileSync(join(to, "clave.json"), JSON.stringify(key, null, 2));
+console.log(`${Object.keys(key).length} casos en ${to}${failed.length ? `. Sin CV: ${failed.join(", ")}` : ""}`);
