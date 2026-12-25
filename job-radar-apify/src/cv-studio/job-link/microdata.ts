@@ -1,4 +1,4 @@
-import { decodeEntities, htmlToText } from "./ats-text.js";
+import { closedTags, decodeEntities, htmlToText } from "./ats-text.js";
 import { isoOrNull, type SnapshotDraft } from "./job-snapshot.js";
 
 // schema.org JobPosting written as MICRODATA
@@ -11,6 +11,8 @@ import { isoOrNull, type SnapshotDraft } from "./job-snapshot.js";
 // regex-and-depth scanning of the posting's own element.
 
 const MAX_HTML = 2 * 1024 * 1024;
+/** Characters read again inside nested elements, per page. A real posting needs a few times its size. */
+const MAX_REREAD = 12 * 1024 * 1024;
 const VOID = new Set(["meta", "link", "img", "br", "hr", "input", "source", "area", "base", "col", "embed", "param", "track", "wbr"]);
 
 interface Tag {
@@ -52,12 +54,14 @@ function closeOf(html: string, tag: Tag, limit: number): number {
 const isJobPosting = (t: Tag) => "itemscope" in t.attrs && /schema\.org\/JobPosting\b/i.test(t.attrs.itemtype ?? "");
 
 /** Each property of the posting: «content»/«datetime» attribute, else the element's own text. */
-function properties(html: string, start: number, end: number): Map<string, { text: string; html: string }[]> {
+function properties(html: string, start: number, end: number, budget: { left: number }): Map<string, { text: string; html: string }[]> {
   const props = new Map<string, { text: string; html: string }[]>();
   for (const t of tags(html, start, end)) {
     const names = (t.attrs.itemprop ?? "").split(/\s+/).filter(Boolean);
     if (!names.length) continue;
+    if (budget.left <= 0) break;
     const close = closeOf(html, t, end);
+    budget.left -= 2 * (close - t.start);
     const inner = close > t.end ? html.slice(t.end, Math.max(t.end, html.lastIndexOf("<", close - 1))) : "";
     const attrValue = t.attrs.content ?? t.attrs.datetime ?? (t.name === "meta" ? "" : null);
     const value = attrValue !== null ? { text: attrValue.trim(), html: attrValue } : { text: htmlToText(inner), html: inner };
@@ -71,12 +75,16 @@ function first(props: Map<string, { text: string; html: string }[]>, name: strin
 }
 
 /** The first usable microdata JobPosting on the page as a snapshot draft, or null. */
-export function jobPostingFromMicrodata(html: string): Partial<SnapshotDraft> | null {
-  if (!html || html.length > MAX_HTML) return null;
+export function jobPostingFromMicrodata(page: string): Partial<SnapshotDraft> | null {
+  if (!page || page.length > MAX_HTML) return null;
+  const html = closedTags(page);
+  const budget = { left: MAX_REREAD };
   for (const t of tags(html)) {
     if (!isJobPosting(t)) continue;
+    if (budget.left <= 0) return null;
     const end = closeOf(html, t, html.length);
-    const props = properties(html, t.end, end);
+    budget.left -= 2 * (end - t.start);
+    const props = properties(html, t.end, end, budget);
     const title = first(props, "title") ?? first(props, "name");
     const description =
       ["description", "responsibilities", "qualifications", "skills", "experienceRequirements", "educationRequirements"]

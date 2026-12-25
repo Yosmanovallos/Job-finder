@@ -1,4 +1,4 @@
-import { htmlToText } from "./ats-text.js";
+import { htmlBlocks, htmlToText } from "./ats-text.js";
 import { httpUrlOrNull, isoOrNull, type SnapshotDraft } from "./job-snapshot.js";
 
 // schema.org JobPosting from a page's JSON-LD (doc 11
@@ -19,11 +19,11 @@ function typesOf(node: Record<string, unknown>): string[] {
 /** Every JobPosting node in the JSON-LD blocks, @graph and nested arrays included. */
 export function findJobPostings(html: string): Record<string, unknown>[] {
   const found: Record<string, unknown>[] = [];
-  const blocks = html.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi);
   let seenBlocks = 0;
-  for (const block of blocks) {
+  for (const block of htmlBlocks(html, "script")) {
+    if (!/\stype\s*=\s*["']?application\/ld\+json/i.test(block.open)) continue;
     if (++seenBlocks > MAX_BLOCKS) break;
-    const raw = block[1].trim().replace(/^<!--|-->$/g, "").trim();
+    const raw = block.inner.trim().replace(/^<!--|-->$/g, "").trim();
     if (!raw || raw.length > MAX_BLOCK_CHARS) continue;
     let data: unknown;
     try {

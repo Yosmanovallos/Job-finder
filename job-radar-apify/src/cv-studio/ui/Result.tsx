@@ -100,14 +100,20 @@ function Changes({ run, onPiece }: { run: RunState; onPiece: (id: string) => voi
   );
 }
 
-/** Lo que la vacante pide y no se escribió. Honestidad, no regaño. */
+/** Punto por punto, lo que la vacante pide frente a lo que el CV dice. Honestidad, no regaño. */
 function Honest({ run }: { run: RunState }) {
   const r = run.result!;
   const missing = r.missing.map((m) => m.term);
-  if (!missing.length && !r.near.length && !r.confirm.length && !r.caught.length && !r.leftOut?.length) return null;
+  if (!r.covered.length && !missing.length && !r.near.length && !r.confirm.length && !r.caught.length && !r.leftOut?.length) return null;
   return (
     <section aria-labelledby="cvs-honest">
-      <h2 id="cvs-honest" className="text-[24px] font-bold tracking-tight">Lo que no escribí</h2>
+      <h2 id="cvs-honest" className="text-[24px] font-bold tracking-tight">Tú frente a la vacante</h2>
+      {r.covered.length > 0 && (
+        <details className="mt-3 text-[14px]">
+          <summary className="min-h-11 cursor-pointer content-center text-[15px] font-semibold">{r.covered.length === 1 ? "Cumples 1 punto" : `Cumples ${r.covered.length} puntos`} de lo que pide</summary>
+          <ul className="mt-1 space-y-2">{r.covered.map((c) => <li key={c.term} className="leading-snug"><span data-state="yes" className="cvs-need mr-2 inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold first-letter:uppercase">{c.term}</span>{c.quote && <span className="text-muted-foreground">Tu CV dice «{c.quote}»</span>}</li>)}</ul>
+        </details>
+      )}
       {missing.length > 0 && (
         <div className="mt-3">
           <p className="text-[15px] leading-snug">La vacante lo pide y no lo vi en tu CV. Si lo tienes, agrégalo tú a una línea.</p>
@@ -116,8 +122,8 @@ function Honest({ run }: { run: RunState }) {
       )}
       {r.near.length > 0 && (
         <div className="mt-4">
-          <p className="text-[15px] leading-snug">Tienes algo parecido, pero no es lo mismo. Cuéntalo en la entrevista:</p>
-          <ul className="mt-2 space-y-2">{r.near.map((n) => <li key={n.term} className="text-[14px] leading-snug"><span data-state="near" className="cvs-need mr-2 inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold">{n.term}</span><span className="text-muted-foreground">Tu CV dice «{n.quote}»</span></li>)}</ul>
+          <p className="text-[15px] leading-snug">Lo cumples en parte. Prepáralo para la entrevista:</p>
+          <ul className="mt-2 space-y-2">{r.near.map((n) => <li key={n.term} className="text-[14px] leading-snug"><span data-state="near" className="cvs-need mr-2 inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold first-letter:uppercase">{n.term}</span><span className="text-muted-foreground">{n.quote && `Tu CV dice «${n.quote}». `}{n.note && `${n.note.replace(/\.$/, "")}.`}</span></li>)}</ul>
         </div>
       )}
       {r.confirm.length > 0 && <p className="mt-4 text-[15px] leading-snug"><span className="font-bold">Mira si cumples: </span>{r.confirm.join(", ")}.</p>}
