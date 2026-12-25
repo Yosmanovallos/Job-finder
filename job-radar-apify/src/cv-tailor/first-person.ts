@@ -5,14 +5,18 @@
 
 const PAST: Record<string, string> = {
   hacer: "hice", poner: "puse", tener: "tuve", mantener: "mantuve", dar: "di", traer: "traje", conducir: "conduje", reducir: "reduje", producir: "produje", traducir: "traduje", introducir: "introduje",
-  ir: "fui", ver: "vi", obtener: "obtuve", proponer: "propuse", componer: "compuse", disponer: "dispuse", reponer: "repuse", estar: "estuve", sostener: "sostuve", leer: "leí", construir: "construí"
+  ir: "fui", ver: "vi", obtener: "obtuve", proponer: "propuse", componer: "compuse", disponer: "dispuse", reponer: "repuse", estar: "estuve", sostener: "sostuve", leer: "leí", construir: "construí",
+  ser: "fui", deducir: "deduje", inducir: "induje", contener: "contuve", retener: "retuve", detener: "detuve", exponer: "expuse", imponer: "impuse", suponer: "supuse", decir: "dije", querer: "quise", saber: "supe", poder: "pude", venir: "vine", andar: "anduve", creer: "creí", proveer: "proveí", freir: "freí"
 };
 const NOW: Record<string, string> = {
   hacer: "hago", poner: "pongo", tener: "tengo", mantener: "mantengo", dar: "doy", traer: "traigo", conducir: "conduzco", reducir: "reduzco", producir: "produzco", traducir: "traduzco", ir: "voy", ver: "veo", obtener: "obtengo",
   atender: "atiendo", contar: "cuento", mostrar: "muestro", probar: "pruebo", cerrar: "cierro", pedir: "pido", servir: "sirvo", medir: "mido", seguir: "sigo", mover: "muevo", resolver: "resuelvo", entender: "entiendo", encender: "enciendo", encontrar: "encuentro",
   acordar: "acuerdo", dirigir: "dirijo", recoger: "recojo", proteger: "protejo", ofrecer: "ofrezco", construir: "construyo", distribuir: "distribuyo", contribuir: "contribuyo", instruir: "instruyo", enviar: "envío", evaluar: "evalúo", actuar: "actúo", efectuar: "efectúo",
   empezar: "empiezo", comenzar: "comienzo", regar: "riego", soldar: "sueldo", sembrar: "siembro", calentar: "caliento", despertar: "despierto", vestir: "visto", preferir: "prefiero", sugerir: "sugiero", requerir: "requiero", invertir: "invierto", devolver: "devuelvo", volver: "vuelvo",
-  proponer: "propongo", componer: "compongo", disponer: "dispongo", reponer: "repongo", sostener: "sostengo", estar: "estoy", conocer: "conozco", establecer: "establezco", corregir: "corrijo", elegir: "elijo", exigir: "exijo", convencer: "convenzo", moler: "muelo", tostar: "tuesto", colgar: "cuelgo", hervir: "hiervo"
+  proponer: "propongo", componer: "compongo", disponer: "dispongo", reponer: "repongo", sostener: "sostengo", estar: "estoy", conocer: "conozco", establecer: "establezco", corregir: "corrijo", elegir: "elijo", exigir: "exijo", convencer: "convenzo", moler: "muelo", tostar: "tuesto", colgar: "cuelgo", hervir: "hiervo",
+  continuar: "continúo", graduar: "gradúo", guiar: "guío", vaciar: "vacío", coser: "coso", cocer: "cuezo", oler: "huelo", extender: "extiendo", defender: "defiendo", tender: "tiendo", perder: "pierdo", convertir: "convierto", divertir: "divierto", transferir: "transfiero", referir: "refiero", herir: "hiero", sentir: "siento", conseguir: "consigo", perseguir: "persigo",
+  despedir: "despido", repetir: "repito", competir: "compito", expedir: "expido", impedir: "impido", rendir: "rindo", concluir: "concluyo", incluir: "incluyo", sustituir: "sustituyo", destruir: "destruyo", excluir: "excluyo", introducir: "introduzco", deducir: "deduzco", inducir: "induzco", exponer: "expongo", imponer: "impongo", contener: "contengo", retener: "retengo", detener: "detengo",
+  nacer: "nazco", crecer: "crezco", agradecer: "agradezco", abastecer: "abastezco", permanecer: "permanezco", ejercer: "ejerzo", decir: "digo", saber: "sé", venir: "vengo", salir: "salgo", freir: "frío"
 };
 /** Sustantivos de tarea con un verbo claro. Lleva la preposición que pide el verbo. */
 const NOUNS: Record<string, string> = {
@@ -20,6 +24,9 @@ const NOUNS: Record<string, string> = {
   venta: "vender", entrega: "entregar", alistamiento: "alistar", verificacion: "verificar", coordinacion: "coordinar", supervision: "supervisar", digitacion: "digitar", facturacion: "facturar", clasificacion: "clasificar", archivo: "archivar", implementacion: "implementar", seleccion: "seleccionar", creacion: "crear", diseno: "diseñar", ejecucion: "ejecutar", programacion: "programar", negociacion: "negociar", capacitacion: "capacitar", planeacion: "planear", analisis: "analizar", conciliacion: "conciliar", reduccion: "reducir", liquidacion: "liquidar", seguimiento: "", apoyo: "", atencion: "atender", lectura: "leer", recaudo: "recaudar", reparto: "repartir", diagnostico: "diagnosticar", administracion: "administrar", aplicacion: "aplicar", presentacion: "presentar"
 };
 const HICE: RegExp = /^(causacion|programacion|seleccion|capacitacion|instalacion|revision|verificacion|aseo|cargue|cargue y descargue|descargue|mantenimiento|seguimiento|inventarios?|arqueos?|turnos?|domicilios|notas|reportes|informes|visitas|conteos?|cierres?|cobros?|pedidos|trabajos?|labores|curaciones|encuestas|llamadas|empalmes?|acabados?|mezcla)\b/;
+
+/** Verbos en «-er» e «-ir» que se conjugan sin sorpresas: «subo» es de «subir», no de «subar». */
+const ER_IR = "vender recibir escribir barrer repartir impartir compartir cumplir responder surtir asistir emitir subir abrir correr recorrer batir partir suplir añadir permitir remitir transmitir admitir omitir transcribir describir inscribir suscribir prescribir suspender comprender aprender emprender depender comer beber coser meter prometer comprometer someter vivir cubrir descubrir recubrir unir reunir definir discutir debatir percibir exhibir prohibir decidir dividir coincidir residir presidir interrumpir pulir fundir difundir hundir confundir sacudir acudir aplaudir asumir resumir consumir presumir imprimir invadir evadir persuadir insistir existir consistir resistir desistir corresponder esconder proceder conceder exceder acceder suceder tejer proteger recoger escoger coger dirigir exigir corregir elegir surgir restringir fingir temer deber romper creer leer proveer poseer".split(" ");
 
 const bare = (w: string) => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -70,14 +77,23 @@ export function pastYear(text: string, year: number): string {
   return past ? upper(past) + text.slice(first.length) : toPast(text);
 }
 
+/** «subo» → «subir», «incluyo» → «incluir». Vacío si no es un verbo en «-er» o «-ir» conocido. */
+const presentOf = new Map<string, string>();
+const fromPresent = (word: string): string => {
+  if (!presentOf.size) for (const v of [...Object.keys(NOW), ...ER_IR]) if (!presentOf.has(bare(conjugate(v, true) ?? ""))) presentOf.set(bare(conjugate(v, true) ?? ""), v);
+  return presentOf.get(bare(word)) ?? "";
+};
+
 /** «Documenté los casos» en un trabajo donde la línea dice «Registro…»: sigue haciéndolo, va en presente. */
 export function toNow(text: string): string {
   const one = (word: string) => {
     const w = word.toLowerCase();
+    // «Fui» es de «ser» y de «ir», y «di» también es de «decir»: no se adivina.
+    if (w === "fui" || w === "di") return null;
     const known = Object.keys(PAST).find((v) => PAST[v] === w);
     const ar = /é$/.test(w) ? w.replace(/qué$/, "car").replace(/gué$/, "gar").replace(/cé$/, "zar").replace(/é$/, "ar") : "";
     // «-í» puede ser «-er» o «-ir»: solo si el verbo se conoce.
-    const ir = /í$/.test(w) ? [`${w.slice(0, -1)}er`, `${w.slice(0, -1)}ir`].find((v) => NOW[bare(v)]) ?? "" : "";
+    const ir = /í$/.test(w) ? [`${w.slice(0, -1)}er`, `${w.slice(0, -1)}ir`].find((v) => NOW[bare(v)] || ER_IR.includes(v)) ?? "" : "";
     return known || ar || ir ? conjugate(known ?? (ar || ir), true) : null;
   };
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
@@ -96,21 +112,29 @@ export function plainer(text: string): string {
 }
 
 /** Verbos que en primera persona no se confunden con un sustantivo. Lo que no está aquí («baño», «desayuno», «empaque») no se conjuga si le sigue un nombre. */
-const VERBS = new Set("alistar preparar organizar revisar verificar elaborar digitar archivar instalar reparar limpiar cocinar programar publicar aplicar entrevistar negociar coordinar supervisar capacitar atender vender recibir emitir visitar conciliar causar liquidar manejar administrar desarrollar implementar ejecutar gestionar realizar documentar escalar resolver reportar redactar escribir crear editar facturar cobrar recaudar surtir repartir entregar conducir operar cortar soldar pintar coser diseñar planear planificar tomar llevar usar utilizar mantener hacer dictar enseñar acompañar apoyar registrar controlar analizar presentar filtrar seleccionar reclutar contactar llamar responder contestar cotizar comprar despachar descargar cargar automatizar probar integrar configurar desplegar migrar optimizar construir reducir producir medir pesar empacar clasificar inspeccionar lavar desinfectar tramitar radicar auditar evaluar orientar asesorar abrir cerrar cuadrar contar ayudar colaborar participar".split(" ").map(bare));
+const VERBS = new Set("alistar preparar organizar revisar verificar elaborar digitar archivar instalar reparar limpiar cocinar programar publicar aplicar entrevistar negociar coordinar supervisar capacitar atender vender recibir emitir visitar conciliar causar liquidar manejar administrar desarrollar implementar ejecutar gestionar realizar documentar escalar resolver reportar redactar escribir crear editar facturar cobrar recaudar surtir repartir entregar conducir operar cortar soldar pintar coser diseñar planear planificar tomar llevar usar utilizar mantener hacer dictar enseñar acompañar apoyar registrar controlar analizar presentar filtrar seleccionar reclutar contactar llamar responder contestar cotizar comprar despachar descargar cargar automatizar probar integrar configurar desplegar migrar optimizar construir reducir producir medir pesar empacar clasificar inspeccionar lavar desinfectar tramitar radicar auditar evaluar orientar asesorar abrir cerrar cuadrar contar ayudar colaborar participar armar anotar mirar mandar buscar pasar sacar pagar ofrecer dirigir marcar ordenar separar trasladar pegar enchapar calificar explicar reforzar informar avisar actualizar confirmar agendar alquilar cambiar comparar completar comunicar corregir costear decorar ensamblar etiquetar firmar guardar hablar investigar levantar montar notificar pactar parquear pesar picar plantar procesar promocionar rotar trapear tratar validar vigilar".split(" ").map(bare));
 export const isVerb = (word: string) => {
   const w = bare(word);
-  const known = Object.keys(NOW).find((v) => bare(NOW[v]) === w);
-  return Boolean(known) || [`${w.slice(0, -1)}ar`, `${w.slice(0, -1)}er`, `${w.slice(0, -1)}ir`].some((v) => VERBS.has(v));
+  return Boolean(fromPresent(w)) || [`${w.slice(0, -1)}ar`, `${w.slice(0, -1)}er`, `${w.slice(0, -1)}ir`].some((v) => VERBS.has(v));
 };
+
+/** «Pido los documentos y armo la carpeta» → «… y armé la carpeta»; «limpieza y registro de…» queda igual. */
+const alsoPast = (rest: string) =>
+  rest.replace(/( y | e |, (?:y )?)((?:l[oae]s? |les? |me |se l[oae]s? )?)(\p{L}{2,}o)(?= (?:el|la|los|las|un|una|unos|unas|cada|a|al|con|que|mi|mis|sus?|\d))/giu, (all, by: string, who: string, w: string) => {
+    if (!isVerb(w) || /^(?:como|cuando|bajo|cargo|cero|bano|turno)$/.test(bare(w))) return all;
+    const next = conjugate(fromPresent(w) || `${w.toLowerCase().slice(0, -1)}ar`, false);
+    return next ? `${by}${who}${next}` : all;
+  });
 
 /** «Ejecuto entrevistas» en un trabajo que ya terminó → «Ejecuté entrevistas». */
 export function toPast(text: string): string {
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   const verb = bare(first);
+  const short = ({ soy: "Fui", doy: "Di", voy: "Fui", estoy: "Estuve" } as Record<string, string>)[verb];
+  if (short) return short + alsoPast(text.slice(first.length));
   if (!/o$/.test(verb) || /^\p{L}+\s*[,;:]/u.test(text) || /^(bano|desayuno|almuerzo|cero|como|bajo|cuando)$/.test(verb) || (/^(apoyo|manejo|control|registro|trabajo|cargo|aseo|recaudo|reparto|diseno)$/.test(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|cada|a|en|con)\s|\d)/u.test(text)) || /(miento|cio|rio)$/.test(verb) || (!isVerb(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|unos|unas|cada|a|al|con|que|mi|sus?)\s|\d)/u.test(text))) return text;
-  const known = Object.keys(NOW).find((v) => bare(NOW[v]) === verb) ?? ({ vendo: "vender", recibo: "recibir", escribo: "escribir", barro: "barrer", reparto: "repartir", imparto: "impartir", cumplo: "cumplir", leo: "leer", respondo: "responder", surto: "surtir", asisto: "asistir", emito: "emitir" } as Record<string, string>)[verb];
-  const past = conjugate(known ?? `${first.toLowerCase().slice(0, -1)}ar`, false);
-  return past ? upper(past) + text.slice(first.length) : text;
+  const past = conjugate(fromPresent(verb) || `${first.toLowerCase().slice(0, -1)}ar`, false);
+  return past ? upper(past) + alsoPast(text.slice(first.length)) : text;
 }
 
 const IRREGULAR: Record<string, string> = { reducí: "reduje", conducí: "conduje", producí: "produje", traducí: "traduje", introducí: "introduje", hací: "hice", poní: "puse", obtení: "obtuve", mantení: "mantuve" };
