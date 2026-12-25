@@ -80,4 +80,8 @@ Quitar `CV_STUDIO_ENABLED`. Para dejar de vender y seguir entregando, quitar
 - `npx tsx scripts/run-isolated-tests.ts cv-studio-http`: cupos, pagos de prueba,
   cifrado, borrado y reinicios, con una base desechable.
 - `scripts/cv-quality/`: medición con IA real, por un puente que abre el dueño con
-  tope de gasto.
+  tope de gasto. El puente también acepta Gemini, OpenAI y Anthropic si el dueño
+  tiene esas claves en su archivo, solo para comparar modelos con los mismos
+  casos: el producto sigue con Qwen. Cambiarlo en el producto exige ganar esa
+  comparación, sumar el proveedor a `src/cv-studio/service/ai.ts` y al aviso de
+  privacidad, y no usar una cuenta gratuita que entrene con los datos.

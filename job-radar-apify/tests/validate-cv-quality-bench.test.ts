@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { even } from "../scripts/cv-quality/blind.js";
+import { modelsFor, outputLimit, readKeys, readReply, requestFor } from "../scripts/cv-quality/providers.js";
 import { DEV_PAIRS, HELD_PAIRS } from "./fixtures/cv-quality/index.js";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
@@ -51,4 +52,24 @@ test("la comparación a ciegas no cambia ni una palabra de ningún CV", () => {
     assert.deepEqual(seen.filter((w) => !titles.test(w)), [], `${p.id}: palabras de más`);
   }
   assert.equal(even("• Presenté hallazgos mensuales a la directora.\n• Present monthly findings to the board.\n• Actualicé inventarios.\nAnalista\nEnero 2020 – Presente"), "- Presenté hallazgos mensuales a la directora.\n- Present monthly findings to the board.\n- Actualicé inventarios.\nAnalista\n01/2020 - actual");
+});
+
+test("cada proveedor recibe su formato y solo se leen las claves previstas", () => {
+  const keys = readKeys("DATABASE_URL=postgres://x\nRESUME_AI_API_KEY='q'\nRESUME_AI_WORKSPACE_ID=ws-uno\nGEMINI_API_KEY=g\nOPENAI_API_KEY=o\nANTHROPIC_API_KEY=a\n");
+  assert.deepEqual(keys, { qwen: "q", workspace: "ws-uno", gemini: "g", openai: "o", anthropic: "a" });
+  assert.deepEqual(modelsFor({ gemini: "g" }), ["gemini-2.5-flash-lite", "gemini-3.1-flash-lite"]);
+  assert.deepEqual(modelsFor({ qwen: "q" }), [], "Qwen necesita también el espacio de trabajo");
+  const ask = (model: string, think = 0) => ({ model, system: "s", user: "u", maxTokens: 100, think });
+  const qwen = requestFor(ask("qwen3.8-flash", 250), keys);
+  assert.deepEqual([qwen.body.max_tokens, qwen.body.enable_thinking, qwen.body.thinking_budget, qwen.body.response_format], [350, true, 250, undefined]);
+  assert.equal(new URL(qwen.url).hostname, "ws-uno.us-east-1.maas.aliyuncs.com");
+  assert.equal(requestFor(ask("gemini-2.5-flash-lite"), keys).body.reasoning_effort, "none");
+  assert.equal(requestFor(ask("gemini-3.1-flash-lite"), keys).body.reasoning_effort, "minimal");
+  const luna = requestFor(ask("gpt-6-luna"), keys).body;
+  assert.deepEqual([luna.max_completion_tokens, luna.max_tokens, luna.temperature, luna.reasoning_effort], [100, undefined, undefined, "none"]);
+  const haiku = requestFor(ask("claude-haiku-5-5"), keys);
+  assert.deepEqual([haiku.body.thinking, haiku.body.temperature, haiku.headers.Authorization], [{ type: "disabled" }, undefined, undefined]);
+  assert.equal(outputLimit(ask("gpt-6-luna", 250)), 2100);
+  assert.deepEqual(readReply(ask("gemini-2.5-flash-lite", 250), { choices: [{ message: { content: "{}" } }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 45 } }), { content: "{}", inputTokens: 10, outputTokens: 35 }, "el razonamiento también cuenta");
+  assert.deepEqual(readReply(ask("claude-haiku-5-5"), { content: [{ type: "thinking" }, { type: "text", text: "{}" }], usage: { input_tokens: 7, output_tokens: 3 } }), { content: "{}", inputTokens: 7, outputTokens: 3 });
 });
