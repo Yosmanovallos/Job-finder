@@ -1641,7 +1641,8 @@ export function settleReport(points: Point[], said: { id: string; state: string;
     }
     // «3 años como Data Engineer» con «Data analyst»: los años son de otro cargo.
     const post = p.kind === "anos" ? contentWords(/\b(?:como|as an?) (.+?)(?= en | in |[,.;(]|$)/.exec(norm(term))?.[1] ?? "").filter((w) => !RANK.test(w)) : [];
-    if (state === "cumple" && !translated && post.length && !post.every((w) => [s.title.text, ...s.jobs.map((j) => j.role)].some((r) => contentWords(r).some((x) => sameWord(w, x))))) {
+    const native = (detectLanguage(jobText) ?? "es") === (detectLanguage(source.lines.map((l) => l.text).join("\n")) ?? "es") && post.every((w) => contentWords(jobText).some((x) => sameWord(w, x)));
+    if (state === "cumple" && native && post.length && !post.every((w) => [s.title.text, ...s.jobs.map((j) => j.role)].some((r) => contentWords(r).some((x) => sameWord(w, x))))) {
       state = "parte";
       note = "Tus trabajos tienen otro cargo.";
     }
