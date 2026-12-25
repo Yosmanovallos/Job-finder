@@ -1,5 +1,5 @@
 import { sameWord } from "./evidence.js";
-import { isVerb, toPast } from "./first-person.js";
+import { isVerb, joinedVerbs, toPast } from "./first-person.js";
 import { detectLanguage, norm } from "./text.js";
 
 // La acción es lo que más se infla en un CV: «atiendo» que pasa a «resuelvo»,
@@ -50,10 +50,10 @@ export function lostActions(text: string, line: string): string[] {
       .filter((v) => !PLAIN.test(norm(v)) && !said.some((w) => same(norm(v), w)));
   }
   // En presente también: «publico vacantes, entrevisto y aplico pruebas».
-  const now = line.normalize("NFC").split(/[.;:,•()]+|\s+(?:y|e)\s+/u).flatMap((part) => {
+  const now = [...(joinedVerbs(line.normalize("NFC").trim()) ?? []), ...line.normalize("NFC").split(/[.;:,•()]+|\s+(?:y|e)\s+/u).flatMap((part) => {
     const w = /^\s*(\p{L}{4,}o)\s+(?!de\b|del\b)/iu.exec(`${part} `)?.[1];
     return w && toPast(`${w[0].toUpperCase()}${w.slice(1)} la`) !== `${w[0].toUpperCase()}${w.slice(1)} la` && isVerb(w) ? [w] : [];
-  }).filter((v) => !PLAIN.test(norm(v)) && !said.some((w) => same(norm(v), w)));
+  })].filter((v) => !PLAIN.test(norm(v)) && !said.some((w) => same(norm(v), w)));
   return [...now, ...line.normalize("NFC").split(/[.;:,•()]+|\s+(?:y|e|and)\s+/u).flatMap((part) => /^\s*(\p{L}{4,}(?:aba|ía|é|í))(?!\p{L})/iu.exec(part)?.[1] ?? []).filter((v) => !PLAIN.test(norm(v)) && !said.some((w) => same(norm(v), w)))];
 }
 

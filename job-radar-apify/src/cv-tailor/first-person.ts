@@ -100,7 +100,7 @@ export function plainer(text: string): string {
 /** «Mensajería entre servicios con Kafka»: una tarea sin verbo entre frases que sí lo llevan. */
 export function verbFor(text: string, current: boolean): string {
   const first = bare(/^\p{L}+/u.exec(text)?.[0] ?? "");
-  if (!/(?:cion|sion|eria|aje|miento|despliegue|soporte|empaque|ensamble)$/.test(first) || /^\p{L}+(?:é|í|o)(?!\p{L})/u.test(text) || /\b(?:del|de) [\d.,]+ ?%/.test(text)) return text;
+  if (!/(?:cion|sion|eria|aje|miento|despliegue|soporte|empaque|ensamble|auditorias|conciliaciones|medios)$/.test(first) || /^\p{L}+(?:é|í|o)(?!\p{L})/u.test(text) || /\b(?:del|de) [\d.,]+ ?%/.test(text)) return text;
   return `${current ? "Trabajo" : "Trabajé"} en ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 }
 
@@ -110,6 +110,12 @@ export const isVerb = (word: string) => {
   const w = bare(word);
   const known = Object.keys(NOW).find((v) => bare(NOW[v]) === w);
   return Boolean(known) || [`${w.slice(0, -1)}ar`, `${w.slice(0, -1)}er`, `${w.slice(0, -1)}ir`].some((v) => VERBS.has(v));
+};
+
+/** «Diseño y mantengo 9 microservicios»: el segundo verbo dice que el primero también lo es. */
+export const joinedVerbs = (text: string) => {
+  const m = /^(\p{L}{3,}o) (?:y|e) (\p{L}{3,}o)(?= )/iu.exec(text);
+  return m && isVerb(m[1]) && isVerb(m[2]) ? [m[1], m[2]] : null;
 };
 
 /** «Ejecuto entrevistas» en un trabajo que ya terminó → «Ejecuté entrevistas». */
