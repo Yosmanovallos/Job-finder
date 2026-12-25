@@ -90,14 +90,14 @@ export function clip(text: string, max: number): string {
 }
 
 const KEEP_UPPER = /^(sena|sas|s\.a\.s\.?|s\.a\.?|ltda|eps|ips|dian|soat|runt|erp|crm|wms|sap|iso|bpm|sql|qa|ti|it|rrhh|sst|niif|pos|glp|gps|epp|c[123]|b[123]|a[12])$/i;
-const SMALL = /^(de|del|la|las|los|el|y|e|o|en|para|con|por|a|al)$/i;
+const SMALL = /^(de|del|la|las|los|el|y|e|o|en|para|con|por|a|al|my|the|of|in|on|to|and|for|by|at|with|an|is|as|or|from|que|se|le|les|un|una|mi|su)$/i;
 
 export const shouting = (text: string) => {
   const letters = text.replace(/[^\p{L}]/gu, "");
   return letters.length > 9 && /\s/.test(text.trim()) && letters.replace(/[^\p{Lu}]/gu, "").length > letters.length * 0.85;
 };
 
-const PLACES = new Set("bogota medellin cali barranquilla cartagena cucuta bucaramanga pereira manizales ibague villavicencio monteria popayan valledupar itagui envigado caracas maracaibo colombia venezuela antioquia tolima".split(" "));
+export const PLACES = new Set("bogota medellin cali barranquilla cartagena cucuta bucaramanga pereira manizales ibague villavicencio monteria popayan valledupar itagui envigado caracas maracaibo colombia venezuela antioquia tolima".split(" "));
 /** «CONOZCO LAS RUTAS» → «Conozco las rutas»; con `title`, como un nombre: «Transportes La Montañera». Las siglas quedan igual. */
 export function calm(text: string, title = false): string {
   if (!shouting(text)) return text;

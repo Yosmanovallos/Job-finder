@@ -42,8 +42,15 @@ const ENGLISH = "write wrote written writing|run ran running|keep kept keeping|b
 const regular = (w: string) => /^[a-z]{3,}(?:ed|ing|es|s)$/.exec(w) ? w.replace(/(?:ed|ing|es|s)$/, "").replace(/e$/, "").replace(/([bdglmnprt])\1$/, "$1") : w.replace(/e$/, "");
 
 /** ¿La misma palabra, contando plural, conjugación, abreviatura y error de escritura? */
+/** Se escriben parecido y no son lo mismo: sacar el pedido y empacarlo, un furgón y una furgoneta. */
+const APART = [/^pick/, /^pack/, /^furgon(?:es)?$/, /^furgoneta/];
+const distinctWords = (a: string, b: string) => {
+  const [x, y] = [a, b].map((w) => APART.findIndex((re) => re.test(w)));
+  return x >= 0 && y >= 0 && x !== y;
+};
 export function sameWord(a: string, b: string): boolean {
   if (a === b) return true;
+  if (distinctWords(a, b)) return false;
   if (ENGLISH.has(a) && ENGLISH.get(a) === ENGLISH.get(b)) return true;
   if (/(?:ed|ing)$/.test(a) && regular(a).length >= (/(?:ed|ing)$/.test(b) ? 3 : 4) && regular(a) === regular(b)) return true;
   if (/(?:ed|ing)$/.test(b) && regular(b).length >= 4 && regular(a) === regular(b)) return true;

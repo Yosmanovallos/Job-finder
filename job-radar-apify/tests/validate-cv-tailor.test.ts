@@ -11,14 +11,14 @@ import { namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
-import { halfMissing, lostActions, lostDetail, lostItems, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
+import { halfMissing, lostActions, lostDetail, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { rule, trueLack, type Doubt, type Ruling } from "../src/cv-tailor/arbiter.js";
 import { plainlySaid, whyNear } from "../src/cv-tailor/said.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
 import { cleanSchema, type JobNeeds, type Structure } from "../src/cv-tailor/schema.js";
 import { jobCity, readCv, readJob } from "../src/cv-tailor/source.js";
-import { numbersIn } from "../src/cv-tailor/text.js";
+import { calm, numbersIn } from "../src/cv-tailor/text.js";
 import { agree, fakeModel, fakeReply } from "./fixtures/cv-fake-model.js";
 import { DEV_PAIRS, HELD_PAIRS } from "./fixtures/cv-quality/index.js";
 
@@ -707,7 +707,7 @@ test("corregir la escritura no cambia la palabra, y el año y el nivel no se pie
   assert.deepEqual(lostFrequencies("Transporté productos refrigerados en 2022", "En 2022 llevé productos refrigerados"), []);
   assert.equal(levelled("Canva", "Posters in basic Canva and Word"), "basic Canva");
   assert.equal(levelled("Canva", "Canva, Figma"), "Canva");
-  assert.equal(englishPast("Manage calendars of 2 founders and move meetings when they clash"), "Managed calendars of 2 founders and moved meetings when they clash");
+  assert.equal(englishPast("Manage calendars of 2 founders and move meetings when they clash"), "Managed calendars of 2 founders and moved meetings when they clashed");
   assert.equal(englishPast("Grew an account from 1 to 2"), "Grew an account from 1 to 2");
 });
 
@@ -963,4 +963,18 @@ test("con los programas centrales ausentes el encaje no es un «sí» a secas", 
   const point = (term: string) => ({ term, must: true, quote: "" });
   assert.equal(namesMissing({ covered: [], near: [], missing: [point("React"), point("Node.js")] }, lines), true);
   assert.equal(namesMissing({ covered: [{ ...point("Docker"), kind: "herramienta", src: [1] }, { ...point("AWS"), kind: "herramienta", src: [1] }, { ...point("Python"), kind: "herramienta", src: [1] }], near: [], missing: [point("React"), point("Node.js")] }, lines), false);
+});
+
+test("nombres que dicen otra cosa que la línea no pasan, y las faltas que vieron los lectores se corrigen", () => {
+  assert.equal(misnamed("The retention rate for my accounts rose from 81% to 90%", "Renewal rate of my accounts went from 81% to 90%"), "retention");
+  assert.equal(misnamed("Reported to 3 managers every week", "Share a weekly report with 3 managers"), "reported to");
+  assert.equal(misnamed("Hice crecer una cuenta de 1.366 a 4.574 seguidores", "una cuenta paso de 1366 a 4574 seguidores"), "hice crecer");
+  assert.equal(misnamed("Hice crecer una cuenta de 1.366 a 4.574 seguidores", "Hice crecer una cuenta: paso de 1366 a 4574"), null);
+  assert.equal(sameWord("picking", "packing"), false);
+  assert.equal(sameWord("furgon", "furgoneta"), false);
+  assert.equal(spell("Diagnostizo fallas"), "Diagnostico fallas");
+  assert.equal(spell("Recibia la plata"), "Recibía la plata");
+  assert.equal(verbFor("Director de grupo de 9B", false), "Fui director de grupo de 9B");
+  assert.equal(verbFor("Jurado en la feria de ciencias de 2023", true), "Fui jurado en la feria de ciencias de 2023");
+  assert.equal(calm("LEARNING NEXT.JS IN MY FREE TIME"), "Learning next.js in my free time");
 });

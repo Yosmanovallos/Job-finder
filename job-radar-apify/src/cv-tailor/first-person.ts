@@ -136,6 +136,9 @@ export function verbFor(text: string, current: boolean): string {
   // «Entregas a tiempo del 88% al 96%»: una medida, contada sin decir quién la movió.
   const moved = /^(entregas|devoluciones|ventas|quejas) (.*?)(?:del?|desde) ([\d.,]+ ?%?) (?:al?|hasta) ([\d.,]+ ?%)/i.exec(text);
   if (moved) return `Las ${text.charAt(0).toLowerCase()}${text.slice(1, moved[1].length + 1)}${moved[2]}pasaron del ${moved[3]} al ${moved[4]}${text.slice(moved[0].length)}`;
+  // «Director de grupo de 9B», «Jurado en la feria»: un papel que tuvo, sin decir que lo tuvo.
+  if (/^(?:director|directora|jurado|monitor|monitora|lider|representante|miembro|vocer[oa]|capitan|capitana|tesorer[oa]|secretari[oa])$/.test(first) && /^\p{L}+ (?:de|del|en) /u.test(text)) return `${current && !/\b(?:19|20)\d\d\b/.test(text) ? "Soy" : "Fui"} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+  if (first === "instalaciones") return `${does} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   if (first === "mejoramiento") return `${current ? "Trabajo" : "Trabajé"} en el ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   // «Presupuestos y análisis de precios», «25 entregas diarias», «Baño, alimentación y acompañamiento de adultos mayores».
   if (/^presupuestos (?:y|de) /i.test(text) || /^\d[\d.]* (?:entregas|pedidos|visitas|llamadas|domicilios|viajes|ventas) (?:diari|semanal|mensual|al |por )/i.test(text)) return `${does} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
@@ -191,6 +194,9 @@ const IRREGULAR: Record<string, string> = { reducí: "reduje", conducí: "conduj
 /** Faltas de conjugación que dejan los modelos: «automatizé», «reducí», «cargé». */
 export function spell(text: string): string {
   return text.normalize("NFC")
+    .replace(/(?<!\p{L})([Dd])iagnostiz(o|amos)(?!\p{L})/gu, "$1iagnostic$2")
+    // «Recibia», «Atendia»: la tilde del pasado.
+    .replace(/^(Recib|Atend|Vend|Hac|Ten|Manten|Escrib|Le|Sub|Le|Conduc|Repart|Cos|Barr|Constru|Pon|Sal|Ped|Dec|Med)ia(?= )/u, "$1ía")
     .replace(/(?<!\p{L})panet(e|é|o|ar|ando)(?!\p{L})/gu, (_, end: string) => `pañet${end === "e" ? "é" : end}`).replace(/(\p{L})zé(?!\p{L})/gu, "$1cé").replace(/(\p{L})gé(?!\p{L})/gu, "$1gué")
     .replace(/\p{L}+cí(?!\p{L})|\p{L}+ní(?!\p{L})/giu, (w) => {
       const right = IRREGULAR[w.toLowerCase()];
@@ -287,6 +293,7 @@ const past = (w: string) => ENGLISH_PAST[w] ?? (/e$/.test(w) ? `${w}d` : /[^aeio
 export function englishPast(text: string): string {
   return text.replace(ENGLISH_NOW, (w) => upper(past(w.toLowerCase()))).replace(/( and )(\p{Ll}+)(?= )/gu, (all, by: string, w: string) => (ENGLISH_NOW.test(`${w} `) && !/^(?:report|review|support|design|plan|test|record|update|post|book|file|process|work|cover|use|track|train|lead|cut|set)$/.test(w) ? `${by}${past(w)}` : all))
     // «Moved cards when a task is done»: la segunda parte también ya pasó.
+    .replace(/ (when|if) (they|i|we) (\p{Ll}+)(?=[ .,]|$)/giu, (all, by: string, who: string, w: string) => (/(?:ed|d|t)$/.test(w) || ENGLISH_PAST[w] === undefined && !/^(?:clash|need|ask|call|want|fail|arrive|finish|change|order|request|open|close)$/.test(w) ? all : ` ${by} ${who} ${past(w)}`))
     .replace(/ when (?:(?:an?|the|\p{Ll}+) ){1,2}(?:is|are|arise)(?=[ .,]|$)/gu, (part) => part.replace(/is$/, "was").replace(/are$/, "were").replace(/arise$/, "arose"));
 }
 

@@ -93,6 +93,16 @@ export function strangeVerb(text: string, lines: string): string | null {
   return null;
 }
 
+/** Nombres que dicen otra cosa que la línea: retener no es renovar, compartir un informe con alguien no es rendirle cuentas, y «pasó de… a…» no dice quién lo logró. */
+export function misnamed(text: string, line: string): string | null {
+  const [t, l] = [norm(text), norm(line)];
+  const found = (re: RegExp) => re.exec(t)?.[0] ?? null;
+  if (/\b(?:renewal|renovacion)/.test(l) && !/\b(?:retention|retencion|retain|retuv|churn)/.test(l)) return found(/\b(?:retention|retencion|churn)\b/);
+  if (/\bshared? .*\b(?:with|to)\b|\bsend\b|\bsent\b/.test(l) && !/\breport(?:ed|ing)? to\b/.test(l)) return found(/\breport(?:ed|ing)? to\b/);
+  if (/\b(?:paso|pasaron|subio|subieron|bajo|bajaron) (?:de|del) |\bwent (?:from|up|down)\b/.test(l) && !/\b(?:hice|logre|aument|increment|hacer|creci|grew|increased|achieved|reduje|reduced|improved|mejore)/.test(l)) return found(/\b(?:hice crecer|logre|aumente|incremente|mejore|reduje|grew|increased|achieved|reduced|improved)\b/);
+  return null;
+}
+
 /** De «recepción, almacenamiento, alistamiento y despacho» se quedó uno por fuera, o «PostgreSQL» se volvió «bases de datos». */
 export function lostItems(text: string, line: string): string[] {
   const t = contentWords(text);
