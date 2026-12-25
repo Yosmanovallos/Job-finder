@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
-import { newestFirst, newInitials, oncePerLine, options, outranks, reasonOf, statedYears, tailorCv, type TailorEvent, type TailorOptions } from "../src/cv-tailor/pipeline.js";
+import { newestFirst, newInitials, oncePerLine, options, outranks, reasonOf, statedYears, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { checkClaim } from "../src/cv-tailor/evidence.js";
 import { firstPerson, pastYear, plainVerbs, spell, toPast } from "../src/cv-tailor/first-person.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
@@ -306,4 +306,14 @@ test("en un trabajo terminado el verbo va en pasado", () => {
   assert.equal(toPast("Vendo a 40 tiendas"), "Vendí a 40 tiendas");
   assert.equal(toPast("Apoyo administrativo en sede"), "Apoyo administrativo en sede");
   assert.equal(toPast("Registré pedidos"), "Registré pedidos");
+});
+
+test("small readings a person would notice", () => {
+  assert.equal(firstPerson("Entregas a tiempo del 88% al 96% en dos años", false), "Entregas a tiempo del 88% al 96% en dos años");
+  assert.equal(firstPerson("Entrega de facturas y recaudo", false), "Entregué facturas y recaudé");
+  assert.equal(unsaid("Tuve cero accidentes en 8 años como conductor de camión turbo en Transportes La Montañera.", "Conductor de camión turbo con 8 años de experiencia en Transportes La Montañera"), "Tuve cero accidentes en 8 años.");
+  assert.equal(unsaid("Trabajé como cajera en Farmacia Sol.", "Conductor con 8 años de experiencia"), "Trabajé como cajera en Farmacia Sol.");
+  assert.deepEqual(options("ingeniero civil o arquitecto"), ["ingeniero civil", "arquitecto"]);
+  assert.deepEqual(options("contaduría pública o carreras afines"), ["contaduría pública"]);
+  assert.ok(claimIssues("s", "Managed purchase orders", "Practicante administrativo. Hice las órdenes de compra", "Practicante administrativo. Hice las órdenes de compra").some((i) => i.code === "level"));
 });

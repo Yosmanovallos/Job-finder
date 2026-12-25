@@ -113,11 +113,15 @@ export function firstPerson(text: string, current: boolean): string {
     return upper(`${lead}${rest}`);
   }
   const noun = bare(first);
+  // «Entregas a tiempo del 88% al 96%» es una medida, no algo que se entregó.
+  if (/^\p{L}+s (?:a tiempo|perfectas|completas)\b/iu.test(text)) return text;
   const verb = NOUNS[noun];
   const after = /^\p{L}+\s+(?:de|del)\s+(la |las |los |el )?/u.exec(text);
   if (verb && after && !/^\p{L}+ y /u.test(text)) {
     const contracted = /^\p{L}+\s+del\s/u.test(text) ? "el " : (after[1] ?? "");
-    return upper(`${conjugate(verb, current)} ${contracted}${text.slice(after[0].length)}`);
+    // «Entrega de facturas y recaudo»: lo segundo es otra tarea, no algo que se entrega.
+    const rest = text.slice(after[0].length).replace(/ y (recaudo|cargue|descargue|reparto|aseo|limpieza|cobro|inventarios?)(?=[.,;]|$)/iu, (_, w: string) => /^recaudo$/i.test(w) ? (current ? " y recaudo" : " y recaudé") : current ? ` y hago ${w}` : ` e hice ${w}`);
+    return upper(`${conjugate(verb, current)} ${contracted}${rest}`);
   }
   if (noun === "atencion" && /^\p{L}+\s+(al?|a)\s/u.test(text)) return upper(`${current ? "atiendo" : "atendí"} ${text.slice(first.length).trimStart()}`);
   if (noun === "entrega" && /^\p{L}+\s+(\d|antes|a tiempo)/u.test(text)) return `Entregué${text.slice(first.length)}`;

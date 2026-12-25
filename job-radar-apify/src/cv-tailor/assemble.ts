@@ -27,7 +27,10 @@ const relevant = (s: Structure, terms: Term[]) => s.jobs.map((job, index) => ({ 
 
 const alike = (a: string, b: string) => contentWords(a).some((w) => contentWords(b).some((x) => sameWord(w, x)));
 /** Términos ciertos que no dicen nada en un encabezado. */
-const WEAK = /^(vehiculos?|conocimientos?|manejo|experiencia|apoyo|labores|actividades|normas?|rutas?|knowledge|experience)\b/;
+const WEAK = /^(vehiculos?|conocimientos?|manejo|experiencia|apoyo|labores|actividades|normas?|rutas?|knowledge|experience|cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
+
+/** Un curso va en su sección; «SaaS company» no es una habilidad. */
+const COURSE = /^(cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
 
 /** Su oficio real y hasta tres cosas comprobadas que pide la vacante. */
 export function chooseHeadline(heads: Heads, terms: Term[], s: Structure): { text: string; role: string; src: number[]; terms: string[] } {
@@ -146,10 +149,14 @@ export function formatDate(value: string, lang: Lang): string {
 }
 
 export function assemble(input: { source: CvSource; structure: Structure; heads: Heads; headline: string; summary: Trace[]; bullets: Trace[][]; terms: Term[]; skills: string[]; lang: Lang; extra: string[] }): TailoredCv {
-  const { source, structure, heads, headline, summary, bullets, terms, skills, lang, extra } = input;
+  const { source, structure, heads, headline, summary, bullets, terms, lang } = input;
+  // «TOOLS: Intercom, Notion» que quedó suelta es la lista de habilidades, no un dato aparte.
+  const loose = input.extra.filter((x) => /^(tools|software|skills|stack|herramientas|sistemas|programas|habilidades)\s*:/i.test(x));
+  const skills = [...input.skills, ...splitSkills(loose)];
+  const extra = input.extra.filter((x) => !loose.includes(x));
   const range = (a: string, b: string) => [a, a === b ? "" : b].filter(Boolean).map((d) => formatDate(d, lang)).join(" – ");
   // Una frase larga de tarea se cuenta en su trabajo, no en la lista de habilidades.
-  const wanted = terms.filter((t) => t.term.length <= 45 && !(contentWords(t.term).length > 3 && /^\p{L}+(ar|er|ir)\s/iu.test(t.term))).map((t) => capital(t.term));
+  const wanted = terms.filter((t) => t.term.length <= 45 && !COURSE.test(norm(t.term)) && !(contentWords(t.term).length > 3 && /^\p{L}+(ar|er|ir)\s/iu.test(t.term))).map((t) => capital(t.term));
   const all: string[] = [];
   // «Scrum» sobra si ya está «Agile/Scrum»: queda la forma que más dice.
   const tokens = (t: string) => norm(t).split(/[^a-z0-9+#.]+/).filter(Boolean);

@@ -278,7 +278,9 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     // Si la línea completa volvió, sobra la versión que perdió una cifra.
     const final = out.filter((o) => o.how === "original" || !safe.some((s) => o.from.length === 1 && o.from[0].line === s.src[0]));
     for (const l of literal) fallbacks.push({ id: `${index}:L${l.src[0]}`, action: safe.some((s) => s.id === l.id) ? "original" : "removed", reason: back.find((g) => g.id === l.src[0])!.message });
-    const rank = (t: Trace) => Math.min(...t.terms.map((x) => usable.findIndex((u) => u.term === x)), 50) - (numbersIn(t.text).length ? 0.5 : 0) + (t.how === "original" ? 60 : 0);
+    // Lo que se acerca a lo que piden va antes que lo que no tiene que ver.
+    const close = (t: Trace) => verdict.near.some((n) => t.from.some((f) => norm(f.text).includes(norm(n.quote)) || norm(n.quote).includes(norm(f.text))));
+    const rank = (t: Trace) => Math.min(...t.terms.map((x) => usable.findIndex((u) => u.term === x)), close(t) ? 40 : 50) - (numbersIn(t.text).length ? 0.5 : 0) + (t.how === "original" ? 60 : 0);
     const sorted = final.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(({ t }, j) => ({ ...t, id: `b${index}.${j}` }));
     emit({ type: "bullets", job: index, role: heads.jobs[index].role, company: e.company, bullets: sorted });
     return sorted;
@@ -327,7 +329,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     }
     let fresh = distinct(oncePerLine(pass, evidence, () => 0)).filter((p) => !clumsy(p.text, lang) && !/\b(con|with) \d+ (años|meses|years?|months?)/i.test(p.text));
     if (options.second && fresh.length) fresh = (await judge(fresh, evidence, facts, terms, "", true)).pass;
-    const rest = fresh.slice(0, 2).map((p, i): Trace => ({ id: `s${i + 1}`, text: p.text, how: "adapted", terms: near(p.src).filter((t) => mentions(p.text, t.term)).map((t) => t.term), from: cite(p.src.flatMap((id) => origin.get(id) ?? [])) }));
+    const rest = fresh.slice(0, 2).map((p, i): Trace => ({ id: `s${i + 1}`, text: unsaid(p.text, opening?.text ?? ""), how: "adapted", terms: near(p.src).filter((t) => mentions(p.text, t.term)).map((t) => t.term), from: cite(p.src.flatMap((id) => origin.get(id) ?? [])) }));
     return opening ? [opening, ...rest] : rest;
   };
 
@@ -356,7 +358,10 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   let profile = summary.filter((s) => !dirty(s));
   // Si el perfil se quedó sin pruebas, usa las viñetas más fuertes, que ya pasaron la revisión.
   if (profile.length < 2) {
-    const best = bullets.flat().filter((b) => b.how === "adapted" && b.text.length <= 170).sort((a, b) => numbersIn(b.text).length - numbersIn(a.text).length || b.terms.length - a.terms.length).slice(0, 2);
+    // Un año no es un logro, y la empresa ya la nombra la primera frase.
+    const worth = (b: Trace) => 3 * b.terms.length + (verdict.near.some((n) => b.from.some((f) => norm(f.text).includes(norm(n.quote)) || norm(n.quote).includes(norm(f.text)))) ? 2 : 0) + Math.min(2, numbersIn(b.text).filter((n) => !/^(19|20)\d\d$/.test(n)).length);
+    const named = (b: Trace) => structure.jobs.some((j) => j.company && norm(profile[0]?.text ?? "").includes(norm(j.company)) && norm(b.text).includes(norm(j.company)));
+    const best = bullets.flat().filter((b) => b.how === "adapted" && b.text.length <= 170 && !named(b)).sort((a, b) => worth(b) - worth(a)).slice(0, 2);
     profile = [...profile, ...best.map((b, i) => ({ ...b, id: `s${i + 1}` }))];
   }
 
@@ -386,10 +391,24 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   return {
     cv, fit: verdict.fit, fitReason: reasonOf(verdict, headline.role), covered: verdict.covered, near: verdict.near, missing: verdict.missing, confirm: verdict.confirm,
     trace, caught, fallbacks, removedFromCv: source.removed, job: { title: needs.title || job.title, company: needs.company },
-    leftOut: source.lines.filter((l) => !placed.has(l.id) && !HEADING.test(norm(l.text)) && !(source.city && norm(l.text).startsWith(norm(source.city).slice(0, 6)) && l.text.length < 45) && !cv.extra?.some((x) => norm(x) === norm(trim(clean.get(l.id) ?? "")))).map((l) => l.text),
+    leftOut: source.lines.filter((l) => !placed.has(l.id) && !/^(?:[\p{L} ]{2,20}:\s*[\p{L} ]{0,20}){1,3}$/u.test(l.text.trim()) && !HEADING.test(norm(l.text)) && !(source.city && norm(l.text).startsWith(norm(source.city).slice(0, 6)) && l.text.length < 45) && !cv.extra?.some((x) => norm(x) === norm(trim(clean.get(l.id) ?? "")))).map((l) => l.text),
     calls: client.calls
   };
 }
+
+/** «…como conductor en Transportes X» sobra cuando la primera frase ya lo dijo. */
+export function unsaid(text: string, opening: string): string {
+  const tail = / (?:como|as an?) (\p{L}.{3,90}?)\.?$/iu.exec(text);
+  const said = new Set(contentWords(opening));
+  return tail && opening && contentWords(tail[1]).every((w) => said.has(w)) ? `${text.slice(0, tail.index)}.` : text;
+}
+
+/** Tipos de herramienta que una marca del CV ya demuestra: tener PostgreSQL es tener una base de datos SQL. */
+const BRANDS: [RegExp, RegExp][] = [
+  [/^(?:sql databases?|relational databases?|bases? de datos (?:relacional(?:es)?|sql)|sql)$/, /\b(?:postgresql|postgres|mysql|mariadb|sql server|oracle database)\b/i],
+  [/^(?:crm|sistemas? crm|herramientas? crm|crm (?:tools?|systems?))$/, /\b(?:salesforce|hubspot|zoho crm|pipedrive)\b/i],
+  [/^(?:hojas? de calculo|spreadsheets?)$/, /\b(?:excel|google sheets)\b/i]
+];
 
 /** Forma, no verdad: el verificador ya lo aprobó, pero no se lee como un CV. */
 function clumsy(text: string, lang: Lang): string {
@@ -457,6 +476,9 @@ const COMMANDS = /\b(?:gesti|admin|manej|dirig|direcc|geren|coordin|supervis|lid
 export function options(term: string): string[] {
   const m = /^(\p{L}+)\s+(?:o|u|or)\s+(\p{L}+)(\s.+)?$/u.exec(term.trim());
   if (m) return [`${m[1]}${m[3] ?? ""}`, `${m[2]}${m[3] ?? ""}`];
+  // «Ingeniero civil o arquitecto»: cada lado se vale por sí solo, menos «afines» y parecidos.
+  const sides = /^([^,;()]{4,40}?)\s+(?:o|u|or)\s+([^,;()]{4,40})$/u.exec(term.trim());
+  if (sides) return [sides[1], sides[2]].filter((x) => !/\b(?:afines|similares|relacionad[oa]s|carreras|equivalente|related|similar)\b/i.test(x));
   const slash = /^([\p{L}+#.]{3,})\/([\p{L}+#.]{3,})$/u.exec(term.trim());
   return slash ? [slash[1], slash[2]] : [];
 }
@@ -666,6 +688,9 @@ async function settleMatch(needs: JobNeeds, match: Match, s: Structure, source: 
       return;
     }
     const m = match.matches.find((x) => x.id === `r${i}`);
+    const brand = BRANDS.find(([kind]) => kind.test(norm(r.term)))?.[1];
+    const owned = brand && source.lines.find((l) => brand.test(l.text) && standing(l.text, brand.exec(l.text)![0]) === "has");
+    if (owned) return void covered.push({ term: r.term, kind: r.kind, must: r.must, src: [owned.id], quote: brand.exec(owned.text)![0] });
     for (const option of r.kind === "anos" ? [] : options(r.term)) {
       const has = source.lines.find((l) => ` ${flat(l.text)} `.includes(` ${flat(option)} `) && standing(l.text, option) === "has");
       if (has && flat(option).length > 2) return void covered.push({ term: r.kind === "estudio" ? r.term : option, kind: r.kind, must: r.must, src: [has.id], quote: option });
