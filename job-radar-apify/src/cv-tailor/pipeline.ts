@@ -289,7 +289,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const near = (ids: number[]) => usable.filter((t) => ids.some((id) => (origin.get(id) ?? []).some((x) => t.src.includes(x))));
     const evidence = (ids: number[]) => ids.map((id) => `${facts[id - 1]?.text ?? ""}\n${both(origin.get(id) ?? [])}`).join("\n");
     let n = 0;
-    const claims = (items: Sourced[]): Claim[] => items.map((s) => ({ id: `s${n++}`, text: s.text, src: s.src.filter((id) => id <= facts.length).slice(0, 5) }));
+    const claims = (items: Sourced[]): Claim[] => items.map((s) => ({ id: `s${n++}`, text: s.text, src: s.src.filter((id) => id <= facts.length).slice(0, 2) }));
     const terms: TermForJob[] = facts.flatMap((f) => near([f.id]).map((t) => ({ term: t.term, quote: t.quote, src: [f.id] })));
     const first = await client.complete(summaryPrompt({ role: opening?.text ?? headline.role, facts, terms: usable.map((t) => t.term), lang }), author);
     // La primera frase (oficio y tiempo) la arma el código: ahí es donde más se inventaba.

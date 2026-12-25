@@ -180,12 +180,12 @@ JSON: {"bullets":[{"text":"","src":[1]}]}`,
 export function summaryPrompt(input: { role: string; facts: SourceLine[]; terms: string[]; lang: Lang }): Prompt<typeof summarySchema> {
   const { role, facts, terms, lang } = input;
   return {
-    id: "cv_summary", version: 2, maxInputTokens: 6000, maxOutputTokens: 700, schema: summarySchema,
+    id: "cv_summary", version: 3, maxInputTokens: 6000, maxOutputTokens: 700, schema: summarySchema,
     system: `Eres redactor de hojas de vida. ${DATA_RULE}
 
 El perfil ya empieza con la frase de OFICIO. Escribe las 2 frases que siguen, en ${LANGUAGE[lang]}, de máximo 180 caracteres cada una, solo con los HECHOS numerados.
 Cada frase da una prueba fuerte para la vacante, distinta de la otra: primero un logro o cifra, después lo que mejor domina, usando los TÉRMINOS cuando nombran ese hecho. Que se lea natural y seguido con la frase de OFICIO.
-Prohibido: repetir el oficio, la empresa o los años; repetir un hecho en las dos frases; adjetivos sobre la persona (proactivo, dinámico, apasionado, orientado a), «amplia experiencia», lo que busca, propósitos («para garantizar»), mezclar dos trabajos en un mismo hecho y cualquier dato que no esté en los hechos.
+Prohibido: repetir el oficio, la empresa o los años; repetir un hecho en las dos frases; adjetivos sobre la persona (proactivo, dinámico, apasionado, orientado a), «amplia experiencia», lo que busca, propósitos («para garantizar»), mezclar dos trabajos en un mismo hecho, decir que un hecho se hizo «con», «mediante» o «gracias a» otro (júntalos solo con «y», máximo dos por frase) y cualquier dato que no esté en los hechos.
 Sin pronombres y sin tercera persona: ${lang === "es" ? "«Alisté», no «Alistó» ni «Cuenta con»" : '"Built", not "He built"'}.
 "src": números de los hechos que prueban cada frase.
 
