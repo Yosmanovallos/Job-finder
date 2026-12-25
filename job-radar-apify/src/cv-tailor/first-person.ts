@@ -240,16 +240,18 @@ export function plainVerbs(text: string): string {
 const ENGLISH_PAST: Record<string, string> = { run: "ran", keep: "kept", build: "built", write: "wrote", lead: "led", teach: "taught", make: "made", take: "took", sell: "sold", hold: "held", send: "sent", give: "gave", drive: "drove", grow: "grew", meet: "met", pay: "paid", set: "set", cut: "cut", do: "did", find: "found", speak: "spoke", bring: "brought", win: "won", oversee: "oversaw", buy: "bought", get: "got", plan: "planned", ship: "shipped", tag: "tagged", refer: "referred", handle: "handled" };
 const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hold|send|give|drive|grow|meet|pay|set|cut|do|find|speak|bring|win|oversee|buy|get|plan|ship|tag|refer|handle|answer|book|check|clean|close|coordinate|cover|create|deliver|design|develop|draft|edit|file|fix|help|maintain|move|organize|own|post|prepare|process|publish|reconcile|record|reply|report|resolve|review|schedule|serve|support|test|track|train|translate|update|use|work)(?= )/i;
 /** El primer verbo en presente, en pasado. Solo verbos conocidos: lo demás queda igual. */
+const past = (w: string) => ENGLISH_PAST[w] ?? (/e$/.test(w) ? `${w}d` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ied` : `${w}ed`);
 export function englishPast(text: string): string {
-  const past = (w: string) => ENGLISH_PAST[w] ?? (/e$/.test(w) ? `${w}d` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ied` : `${w}ed`);
   return text.replace(ENGLISH_NOW, (w) => upper(past(w.toLowerCase()))).replace(/( and )(\p{Ll}+)(?= )/gu, (all, by: string, w: string) => (ENGLISH_NOW.test(`${w} `) && !/^(?:report|review|support|design|plan|test|record|update|post|book|file|process|work|cover|use|track|train|lead|cut|set)$/.test(w) ? `${by}${past(w)}` : all));
 }
 
 /** «Conducted calls» en un trabajo que sigue y cuya línea está en presente: vuelve al presente. */
 export function englishNow(text: string, line: string): string {
-  if (!ENGLISH_NOW.test(line.trim())) return text;
   const verb = /^\p{L}+/u.exec(text)?.[0].toLowerCase() ?? "";
+  // «Presented monthly findings» en el trabajo de hoy sigue siendo «Presented», no «Present».
+  if (verb.length > 2 && past(verb) === /^[^\p{L}]*(\p{L}+)/u.exec(line)?.[1].toLowerCase()) return upper(past(verb)) + text.slice(verb.length);
+  if (!ENGLISH_NOW.test(line.trim())) return text;
   const irregular = Object.keys(ENGLISH_PAST).find((v) => ENGLISH_PAST[v] === verb);
-  const bare = irregular ?? ["conduct", "perform", "manage", "support", "answer", "deliver", "assist", "provide", "maintain", "refund", "train", "track", "process", "review", "use", "share", "handle", "resolve", "report", "create"].find((v) => (/e$/.test(v) ? `${v}d` : `${v}ed`) === verb);
+  const bare = irregular ?? ["work", "conduct", "perform", "manage", "support", "answer", "deliver", "assist", "provide", "maintain", "refund", "train", "track", "process", "review", "use", "share", "handle", "resolve", "report", "create"].find((v) => (/e$/.test(v) ? `${v}d` : `${v}ed`) === verb);
   return bare && bare !== verb ? upper(bare) + text.slice(verb.length) : text;
 }

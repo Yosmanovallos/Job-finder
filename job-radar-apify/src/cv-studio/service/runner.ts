@@ -119,7 +119,7 @@ async function work(id: string, run: Live, token: string, vault: Vaulted, config
       saving ??= new Promise<void>((r) => setTimeout(r, 700)).then(() => saveProgress(id, sealed())).catch(() => undefined).finally(() => (saving = null));
     };
     const result = await tailorCv({ cv: vault.input.cv, job: vault.input.job }, client, {
-      writer: config.models.writer, judge: config.models.judge, second: config.models.second, maxRepairs: 2,
+      writer: config.models.writer, judge: config.models.judge, second: config.models.second, auditor: config.models.auditor, maxRepairs: 2,
       onEvent: (e) => {
         say(e);
         save();

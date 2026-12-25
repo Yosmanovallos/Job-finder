@@ -40,26 +40,30 @@ export const INTERN = /\b(?:practicante|pasante|aprendiz|intern|internship|train
 const graduateOf = (heads: Heads, worked: string): string =>
   INTERN.test(norm(worked)) && heads.title && !INTERN.test(norm(heads.title)) && heads.education.some((e) => /\b(?:19|20)\d\d\b/.test(`${e.date} ${e.detail}`) && (alike(heads.title, e.name) || contentWords(e.name).some((w) => w.length > 7 && norm(heads.title).includes(w.slice(0, 8))))) ? heads.title.replace(/\s+recién graduad[oa]$/i, "") : "";
 
-export function chooseHeadline(heads: Heads, terms: Term[], s: Structure, more: { bilingual?: number; lang?: Lang; studies?: Term[]; closest?: number } = {}): { text: string; role: string; src: number[]; terms: string[] } {
+export function chooseHeadline(heads: Heads, terms: Term[], s: Structure, more: { bilingual?: number; lang?: Lang; studies?: Term[]; closest?: number; posting?: string } = {}): { text: string; role: string; src: number[]; terms: string[] } {
   const jobs = relevant(s, terms);
   // El trabajo más reciente que sirve; si ninguno sirve, el más reciente.
-  const main = jobs.find((j) => j.hits >= 2 && heads.jobs[j.index].role) ?? jobs.find((j) => j.hits > 0 && heads.jobs[j.index].role) ?? jobs.find((j) => heads.jobs[j.index].role);
+  const main = jobs.find((j) => j.hits > 0 && j.job.end === "actual" && heads.jobs[j.index].role) ?? jobs.find((j) => j.hits >= 2 && heads.jobs[j.index].role) ?? jobs.find((j) => j.hits > 0 && heads.jobs[j.index].role) ?? jobs.find((j) => heads.jobs[j.index].role);
   const worked = main ? heads.jobs[main.index].role : "";
   // Como la persona se presenta, si eso es lo que hizo; un título de estudio no reemplaza el cargo.
   const own = heads.title && heads.title.length <= 60 && (!worked || !main?.hits || alike(heads.title, worked)) ? heads.title : "";
   const { bilingual, lang = "es", studies = [] } = more;
   // Un graduado no se presenta como practicante: su título, si él mismo lo escribió, va primero.
   const graduate = graduateOf(heads, worked);
-  const role = graduate || own || worked || heads.education[0]?.name || heads.title;
+  const usual = graduate || own || worked || heads.education[0]?.name || heads.title;
   const picked: Term[] = bilingual ? [{ term: lang === "es" ? "Bilingüe" : "Bilingual", kind: "idioma", must: true, src: [bilingual], quote: "" }] : [];
   const near = more.closest === undefined ? "" : heads.jobs[more.closest]?.role ?? "";
-  const other = near && near.length <= 40 && s.jobs[more.closest!].kind === "job" && !INTERN.test(norm(near)) && !alike(role, near) ? near : "";
+  const other = near && near.length <= 40 && s.jobs[more.closest!].kind === "job" && !INTERN.test(norm(near)) && !alike(usual, near) ? near : "";
+  // La vacante pide «surtidor» y la persona lo fue: ese cargo abre, y el último va después.
+  const asked = (name: string) => Boolean(more.posting) && contentWords(name).length > 0 && contentWords(name).every((w) => contentWords(more.posting!).some((x) => sameWord(w, x)));
+  const first = !graduate && !own && other !== "" && asked(other) && !asked(usual);
+  const role = first ? other : usual;
   // «Psicóloga» cuando la vacante pide psicóloga: su profesión va junto al cargo.
   const trade = heads.title && role !== heads.title && heads.title.length <= 45 && studies.some((t) => (t.kind === "estudio" || t.kind === "licencia") && alike(heads.title, `${t.term} ${t.quote}`)) ? heads.title
     // Y al revés: quien se presenta como ingeniero y hoy es director de obra dice las dos cosas.
     : own && worked && !alike(own, worked) && main?.job.end === "actual" ? worked
     // Otro cargo suyo que se parece más a la vacante que el último: «Auxiliar de bodega | Surtidor».
-    : other;
+    : first ? usual : other;
   // «Excel básico» no se anuncia como «Excel» en la primera línea.
   for (const t of terms.filter((x) => !x.modest)) {
     if (picked.length === 3 || t.term.length > 42 || /^\p{L}{3,}(?:ar|er|ir)\s/iu.test(t.term) || ENGLISH_VERB.test(t.term) || WEAK.test(norm(t.term)) || alike(role, t.term) || picked.some((p) => mentions(p.term, t.term) || mentions(t.term, p.term))) continue;

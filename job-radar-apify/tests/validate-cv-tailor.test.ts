@@ -693,3 +693,12 @@ test("una etapa con sus fechas dentro de un trabajo no se vuelve otro trabajo", 
   assert.deepEqual(settled.jobs.map((j) => j.role), ["Auxiliar contable", "Auxiliar contable"]);
   assert.deepEqual(settled.jobs[0].body, [id("Practicante"), id("Apoyé")]);
 });
+
+test("lo que se vio en la tanda 28 no vuelve a pasar", () => {
+  const codes = (text: string, line: string) => checkClaim({ id: "b0", text, src: [1] }, line, [], line).facts.map((f) => f.code);
+  assert.ok(codes("Increase renewal rate from 81% to 90% across my accounts in 2024", "Renewal rate of my accounts went from 81% to 90% in 2024.").includes("agency"));
+  assert.ok(codes("Leo planos eléctricos para la ejecución de los trabajos", "Lectura de planos eléctricos.").includes("purpose"));
+  assert.ok(!codes("Leo planos para la instalación de tableros", "Lectura de planos para instalar tableros").includes("purpose"));
+  assert.ok(codes("Manejé quejas de clientes difíciles", "Manejo de clientes molestos sin escalar el caso").includes("object"));
+  assert.equal(outranks("Realizar curaciones en domicilio", "Curaciones y cambio de posición"), true);
+});

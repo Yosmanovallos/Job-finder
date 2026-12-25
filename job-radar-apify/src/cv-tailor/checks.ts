@@ -138,6 +138,11 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
   if (/\baudit(?:e|o|ando|ed|ing)\b/.test(t) && !/\baudit(?:e|o|ar|ando|ed|ing|or|ora)\b/.test(e)) add("fact", "agency", "La línea habla de auditorías sin decir que la persona las hiciera. Di «Atendí auditorías» o usa sus palabras.");
   if (/\bsuites\b/.test(t) && !/\b(?:suites|sets)\b/.test(e)) add("fact", "level", "La línea habla de una sola serie. Dilo en singular.");
   if (/\breubic\w+/.test(t) && !/\breubic\w+/.test(e)) add("fact", "level", "Reubicar no es lo que dice la línea. Usa sus palabras.");
+  // «Manejo de clientes molestos» no dice que fueran quejas.
+  if (/\b(?:quejas?|reclamos?|reclamaciones|pqrs?|complaints?)\b/.test(t) && !/\b(?:quej|reclam|pqr|complain|claim|garantia)/.test(e)) add("fact", "object", "La línea no habla de quejas ni reclamos. Usa sus palabras.");
+  // «Leo planos para la ejecución de los trabajos»: el para qué lo puso quien escribió.
+  const use = /\bpara (?:la|el|los|las) ([a-z]{4,}(?:cion|sion|miento))\b/.exec(t);
+  if (use && detectLanguage(whole, 1) !== "en" && !contentWords(evidence).some((x) => x.slice(0, 5) === use[1].slice(0, 5))) add("fact", "purpose", `La línea no dice «${use[0]}». Quítalo.`);
   if (/\blevantamiento\b/.test(t) && !/\blevant/.test(e)) add("fact", "level", "Un levantamiento es medir un terreno. Usa la palabra de la línea.");
   // «…en el proceso de costura»: el área o el proceso que nadie escribió.
   const field = /\b(?:en|dentro de|durante|in|within) (?:(?:el|la|los|the) )?(?:procesos?|areas?|sector|departamento|ambito|department|industry) (?:de|del|of) (?:la |los |las |the )?([a-z]{4,})/.exec(t);
@@ -185,7 +190,7 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
     const free = e.replace(/\bse [a-z]+(?:eron|o)\b/g, "");
     if (own && !issues.some((i) => i.code === "agency") && !RESULT.test(free) && !DID.test(free)) add("fact", "agency", `El CV da las dos cifras sin decir que la persona lo logró. Di el dato sin «${own[0]}».`);
   }
-  const claimed = /\b(?:increased|improved|raised|boosted|reduced|cut|grew|lifted|increasing|improving|raising|reducing|subi|baje|aumente|incremente|mejore|reduje|eleve|logre|elevando|subiendo|aumentando|mejorando|incrementando|reduciendo|logrando)\b/.exec(t);
+  const claimed = /\b(?:increased?|improved?|raised?|boost(?:ed)?|reduced?|cut|grew|grow|lift(?:ed)?|driv(?:e|ing)|drove|increasing|improving|raising|reducing|subi|baje|aumente|incremente|mejore|reduje|eleve|logre|elevando|subiendo|aumentando|mejorando|incrementando|reduciendo|logrando)\b/.exec(t);
   if (drift && claimed && !RESULT.test(e.replace(drift[0], "")) && !e.includes(claimed[0])) add("fact", "agency", `El CV dice que la cifra «${drift[0]}…», no que la persona lo logró. Dilo igual: «${drift[0]}…».`);
   const fluff = FLUFF.exec(t);
   if (fluff) add("quality", "fluff", `«${fluff[0]}» es relleno. Cámbialo por un hecho o quítalo.`);

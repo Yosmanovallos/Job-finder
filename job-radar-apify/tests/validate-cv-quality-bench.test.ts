@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { even } from "../scripts/cv-quality/blind.js";
 import { DEV_PAIRS, HELD_PAIRS } from "./fixtures/cv-quality/index.js";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
@@ -35,4 +36,19 @@ test("solo datos inventados: correos .test y teléfonos con ceros", () => {
     for (const mail of p.cv.match(/\S+@\S+/g) ?? []) assert.match(mail, /@ejemplo\.test/);
     for (const phone of p.cv.match(/\b3\d{2} \d{3} \d{2} \d{2}\b/g) ?? []) assert.match(phone, /^300 000 00/);
   }
+});
+
+test("la comparación a ciegas no cambia ni una palabra de ningún CV", () => {
+  const dates = /^(?:ene|jan|feb|mar|abr|apr|may|jun|jul|ago|aug|sep|oct|nov|dic|dec)\p{L}*$|^(?:de|del|a|al|to|hasta|la|fecha|hoy|actual|actualidad|presente|present)$/u;
+  const words = (t: string) => (norm(t).match(/[\p{L}\d%+#]+/gu) ?? []).filter((w) => !/^\d+$/.test(w) && !dates.test(w));
+  const titles = /^(?:perfil|resumen|experiencia|esperiencia|trayectoria|trabajos|educacion|estudios?|formacion|cursos|certificaci\p{L}+|certifications?|courses|habilidades|conocimientos|herramientas|skills|tools|competencias|software|sistemas|stack|idiomas?|languages?|otros|datos|informacion|adicional|summary|profile|about|me|professional|profesional|laboral|academica|work|experience|employment|history|education|sobre|mi|acerca|and|licencias|certificados|additional|information|other|clave|para|el|cargo|relevant|for|this|role|y)$/u;
+  for (const p of ALL) {
+    const seen = words(even(p.cv));
+    for (const w of words(p.cv)) if (!titles.test(w)) {
+      assert.ok(seen.includes(w), `${p.id}: se perdió «${w}»`);
+      seen.splice(seen.indexOf(w), 1);
+    }
+    assert.deepEqual(seen.filter((w) => !titles.test(w)), [], `${p.id}: palabras de más`);
+  }
+  assert.equal(even("• Presenté hallazgos mensuales a la directora.\n• Present monthly findings to the board.\n• Actualicé inventarios.\nAnalista\nEnero 2020 – Presente"), "- Presenté hallazgos mensuales a la directora.\n- Present monthly findings to the board.\n- Actualicé inventarios.\nAnalista\n01/2020 - actual");
 });

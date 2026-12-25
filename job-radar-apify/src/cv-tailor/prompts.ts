@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { adjustSchema, bulletsSchema, focusSchema, reportSchema, versionsSchema, cleanSchema, matchSchema, requirementsSchema, structureSchema, summarySchema, termCheckSchema, verdictSchema, type JobNeeds, type Lang } from "./schema.js";
+import { adjustSchema, bulletsSchema, focusSchema, reportSchema, versionsSchema, cleanSchema, matchSchema, requirementsSchema, structureSchema, summarySchema, termCheckSchema, verdictSchema, auditSchema, type JobNeeds, type Lang } from "./schema.js";
 import type { SourceLine } from "./source.js";
 import { clip } from "./text.js";
 
@@ -191,6 +191,35 @@ Ejemplos: «sacar los pedidos con la lista» → «picking»: "si". «cocino los
 
 JSON: {"results":[{"id":"r0","ok":"si","why":""}]}`,
     user: fence("CASOS", pairs.map((p) => `${p.id}\n  LÍNEA: ${p.line}\n  TÉRMINO: ${p.term}`).join("\n"))
+  };
+}
+
+/** La última lectura: el documento terminado entero, frente al CV original entero. Las anteriores miran frase por frase. */
+export function auditPrompt(lines: SourceLine[], items: { id: string; text: string }[], kind: "cv" | "informe", today: string): Prompt<typeof auditSchema> {
+  const how = kind === "cv"
+    ? `DOCUMENTO es la hoja de vida nueva, texto por texto. Señala un texto si, leído junto con los demás, haría creer algo que el ORIGINAL no dice:
+- TIEMPO: algo que ya terminó o que se contó una sola vez («respuesta a 4 requerimientos», «subió en 2024») dicho como si siguiera pasando, o al revés.
+- CAUSA: el original dice que algo cambió («went from 81% to 90%») y el texto dice que la persona lo logró.
+- PAPEL: atender, ayudar, acompañar o participar, dicho como dirigir, hacer solo o saber hacerlo. Una HABILIDAD suelta también afirma: «atención de la revisoría fiscal» no da la habilidad «Revisoría fiscal», porque el revisor es otro.
+- ALCANCE: una cifra, un cliente, un lugar, una herramienta o un límite («para pymes», «básico») pasado a otra cosa, quitado o ampliado.
+- UNIÓN: dos hechos separados contados como uno.`
+    : `DOCUMENTO son pares: lo que PIDE una vacante y la línea del original que lo probaría. Señala un par si una persona que tenga SOLO lo que dice el ORIGINAL completo no puede decir que ya cumple TODO lo que pide:
+- pide un programa, un lugar, un tipo de paciente o cliente, un sector, un nivel o un documento que el ORIGINAL no nombra («en SAP», «en domicilio», «portafolio»);
+- pide dirigir, planear o revisar y el original solo dice hacer, ayudar o atender;
+- la prueba solo toca una parte.`;
+  return {
+    id: "cv_audit", version: 1, maxInputTokens: 9000, maxOutputTokens: 1500, think: 500, schema: auditSchema,
+    system: `Eres auditor de hojas de vida. No escribiste estos textos y buscas lo que una persona no podría sostener en una entrevista. ${DATA_RULE}
+Hoy es ${today}.
+
+${how}
+
+NO es un problema: un sinónimo, una traducción fiel, el nombre técnico de la misma tarea, algo más general, resumir, omitir, el orden ni el estilo. Un nombre propio de la misma clase prueba lo general («Zendesk» → «herramienta de tickets»). Si dudas de verdad, no lo señales; si puedes decir qué palabra sobra, sí.
+"id": el del texto. "fragment": las palabras del texto que sobran, copiadas. "problem": qué dice de verdad el original, en máximo 15 palabras.
+Devuelve solo los que tienen problema. Casi siempre son pocos.
+
+JSON: {"bad":[{"id":"","fragment":"","problem":""}]}`,
+    user: `${fence("ORIGINAL", numbered(lines))}\n\n${fence("DOCUMENTO", items.map((i) => `${i.id}: ${i.text}`).join("\n"))}`
   };
 }
 
