@@ -90,7 +90,7 @@ export function beatsOf(e: RunEvent): Beat[] {
           ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "yes"), line: c.line, dock: { tone: "find", title: `«${c.term}»: sí lo tienes`, quote: short(c.quote) } })
         })),
         ...e.near.slice(0, 2).map((c): Beat => ({
-          ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "near"), line: null, dock: { tone: "find", title: `«${c.term}»: tienes algo parecido`, quote: short(c.quote) } })
+          ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "near"), line: null, dock: { tone: "find", title: `«${c.term}»: lo tienes en parte`, quote: c.note ? undefined : short(c.quote), note: c.note }  })
         })),
         {
           ms: 1500,
