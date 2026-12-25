@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readAtsPosting, type JsonGet } from "../src/cv-studio/job-link/ats.js";
-import { jobSnapshotSchema, type JobSnapshot, type SnapshotDraft } from "../src/cv-studio/job-link/job-snapshot.js";
+import { buildSnapshot, jobSnapshotSchema, type JobSnapshot, type SnapshotDraft } from "../src/cv-studio/job-link/job-snapshot.js";
 import { jobPostingFromHtml } from "../src/cv-studio/job-link/jsonld.js";
 import { canonicalizeJobUrl, classifyLink, hintFromUrl, urlKey } from "../src/cv-studio/job-link/link-kind.js";
-import { jobPostingFromPageText } from "../src/cv-studio/job-link/page-text.js";
+import { jobPostingFromPageText, siteCompany, withoutCity } from "../src/cv-studio/job-link/page-text.js";
 import { resolveJobLink, resolvePastedJob, type ResolverDeps } from "../src/cv-studio/job-link/resolve.js";
 import { SafeFetchError, type SafeFetchResult } from "../src/cv-studio/job-link/safe-fetch.js";
 
@@ -263,4 +263,19 @@ test("RS2-LINK-T the site's own name for the page is never taken as the vacancy"
   assert.equal(jobPostingFromPageText(page("<div>Vacante Disponible</div><div>AUXILIAR DE ASEO</div>"))?.title, "AUXILIAR DE ASEO");
   assert.equal(jobPostingFromPageText(page("<div>Cargo: Auxiliar de aseo</div>"))?.title, "Auxiliar de aseo");
   assert.equal(jobPostingFromPageText(page("")), null, "sin nombre de la vacante se pide pegar el texto");
+});
+
+test("RS2-LINK-C company from the site and the city out of the title", () => {
+  assert.equal(siteCompany('<meta property="og:site_name" content="Acme SAS">', "https://acme.test/jobs/1"), "Acme SAS");
+  assert.equal(siteCompany('<meta property="og:site_name" content="SmartRecruiters">', "https://jobs.smartrecruiters.com/Sutherland/744-x"), "Sutherland");
+  assert.equal(siteCompany("", "https://acme.test/jobs/1"), null);
+  assert.equal(withoutCity("Bogotá | Bilingual Specialist", "Bogota, Colombia"), "Bilingual Specialist");
+  assert.equal(withoutCity("Ventas | Asesor externo", "Bogotá"), "Ventas | Asesor externo");
+});
+
+test("RS2-LINK-G glued sentences are split, and «confidential» is not a company", () => {
+  const made = buildSnapshot({ title: "Vendedor", company: "CONFIDENTIAL", description: "Vende en tiendas.Requisitos:Bachiller.Un año de experiencia.Condiciones:Contrato fijo." }, { via: "jsonld", sourceUrl: null, canonicalUrl: null })!;
+  assert.equal(made.company, null);
+  assert.ok(made.description.includes("tiendas.\nRequisitos:\nBachiller"));
+  assert.equal(buildSnapshot({ title: "Dev", description: "Usas Node.Js y Vue.Js a diario." }, { via: "jsonld", sourceUrl: null, canonicalUrl: null })!.description, "Usas Node.Js y Vue.Js a diario.");
 });

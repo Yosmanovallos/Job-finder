@@ -81,12 +81,18 @@ export function httpUrlOrNull(value: unknown): string | null {
 export type SnapshotDraft = Omit<JobSnapshot, "version" | "untrusted" | "fetchedAt" | "sourceUrl" | "canonicalUrl" | "via">;
 
 /** Builds and validates a snapshot; null when the source didn't give a title and a description. */
+/** Hay portales que pegan las frases («…pedidos.Requisitos:Bachiller»). Se separan solo si pasa varias veces. */
+function unglue(text: string | null): string | null {
+  const glued = /([\p{Ll}\d)][.:?!;])(?=[\p{Lu}¿¡])/gu;
+  return text && (text.match(glued)?.length ?? 0) >= 4 ? text.replace(glued, "$1\n") : text;
+}
+
 export function buildSnapshot(
   draft: Partial<SnapshotDraft>,
   meta: { via: SnapshotVia; sourceUrl: string | null; canonicalUrl: string | null; now?: Date }
 ): JobSnapshot | null {
   const title = cleanExternalText(draft.title ?? null, SNAPSHOT_TITLE_MAX)?.replace(/\n/g, " ") ?? null;
-  const description = cleanExternalText(draft.description ?? null, SNAPSHOT_TEXT_MAX);
+  const description = unglue(cleanExternalText(draft.description ?? null, SNAPSHOT_TEXT_MAX));
   if (!title || !description) return null;
   const one = (value: string | null | undefined, max: number) => cleanExternalText(value ?? null, max)?.replace(/\n/g, " ") ?? null;
   const candidate = {
@@ -97,7 +103,7 @@ export function buildSnapshot(
     canonicalUrl: meta.canonicalUrl,
     fetchedAt: (meta.now ?? new Date()).toISOString(),
     title,
-    company: one(draft.company, 200),
+    company: /^(empresa )?confiden(cial|tial)$/i.test(draft.company?.trim() ?? "") ? null : one(draft.company, 200),
     location: one(draft.location, 300),
     remote: draft.remote ?? null,
     employmentType: one(draft.employmentType, 100),

@@ -108,3 +108,21 @@ export function jobPostingFromPageText(html: string): Partial<SnapshotDraft> | n
     applyUrl: null
   };
 }
+
+const PLATFORM = /^(smart ?recruiters|workday|teamtailor|greenhouse|lever|ashby|workable|jobs?|careers?|empleos?|trabaja con nosotros)$/i;
+
+/** La empresa, cuando la página no la da como dato: el nombre del sitio o, en SmartRecruiters, el del link. */
+export function siteCompany(html: string, url: string): string | null {
+  const site = metaContent(html, "og:site_name");
+  if (site && !PLATFORM.test(site.trim())) return site.trim();
+  const { hostname, pathname } = new URL(url);
+  const own = hostname === "jobs.smartrecruiters.com" ? decodeURIComponent(pathname.split("/")[1] ?? "") : "";
+  return /^[\p{L}\d][\p{L}\d &.-]{1,60}$/u.test(own) ? own : null;
+}
+
+/** «Bogotá | Bilingual Specialist» → «Bilingual Specialist», si la primera parte es la ciudad. */
+export function withoutCity<T extends string | null | undefined>(title: T, location: string | null | undefined): T | string {
+  const flat = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const m = /^([^|]{3,30})\|\s*(.{4,})$/.exec(title ?? "");
+  return m && location && flat(location).includes(flat(m[1])) ? m[2].trim() : title;
+}

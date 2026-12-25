@@ -150,7 +150,7 @@ function shape(snapshot: JobSnapshot) {
 }
 
 async function main() {
-  console.log(`[links] ${live ? "EN VIVO" : "--dry-run"}: ${PLAN.map((p) => `${p.take} ${p.source}`).join(", ")}.`);
+  console.log(`[links] ${live ? "EN VIVO" : "--dry-run"}: ${arg("urls") ? `los de ${arg("urls")}` : PLAN.map((p) => `${p.take} ${p.source}`).join(", ")}.`);
   if (!live) {
     console.log("[links] Nada se descarga sin --allow-live-sources.");
     return;
