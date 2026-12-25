@@ -115,6 +115,12 @@ export interface BankCase {
   asks: { term: string; fact: Fact | null }[];
 }
 
+/**
+ * Términos que la vacante pide y la línea señalada NO alcanza a probar: ayudar a leer pruebas A/B no es hacerlas y
+ * reunir papeles no es liquidar impuestos. Se vio al leer los 90 CV del 2026-12-25. Omitirlos es lo correcto.
+ */
+export const STRETCH = new Set(["cadena de frío", "manejo de insumos", "acabados", "manejo de caja", "orden y aseo", "impuestos", "causación de facturas", "bookkeeping", "A/B testing", "posventa"]);
+
 export const LAYOUTS = ["viñetas", "mayúsculas", "sin tildes", "párrafo", "fechas primero"] as const;
 
 /** Un CV inventado y su vacante. Lo que se sabe de él (trabajos, hechos, trampas) queda junto. */

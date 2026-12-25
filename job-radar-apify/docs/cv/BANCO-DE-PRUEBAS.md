@@ -59,6 +59,21 @@ viene de cambios hechos a la vez en otra rama del motor.
 En 2.280 CV simulados con respuestas fieles, ninguno perdió, repitió ni
 cambió de trabajo una frase.
 
+## Primera tanda con IA real (2026-12-25, versión a122cbf)
+
+- El revisor: 6 de 606 mentiras pasaron todos los controles (1 %), y ninguna de
+  las 46 nuevas. 40 de 245 frases ciertas (16 %) fueron rechazadas, 36 por el código.
+- El motor: 90 de 90 CV terminados. El programa marcó 34 posibles fallos. Tras leer
+  todo, 16 eran verdaderos y 18 eran falsas alarmas del programa.
+- La lectura encontró otros que el programa no vio: dos hechos unidos en uno
+  (B0021), «Ayudé a armar» vuelto «Armé» (B0029), «pañeté» vuelto «panele»
+  (B0043) y años perdidos (B0020, B0039).
+- Términos de la vacante: 150 de 245. Los que ya decía el CV, 83 de 83. Los que
+  había que nombrar por primera vez, 67 de 119. Otros 43 los exigía mal el banco:
+  la línea no los probaba, y el motor hizo bien en no escribirlos.
+
+Estos números son de esa versión. Lo corregido después hay que medirlo con casos nuevos (`--from 90`).
+
 ## Qué no prueba
 
 - La simulación no dice nada de la calidad de un modelo real. Prueba el código.
