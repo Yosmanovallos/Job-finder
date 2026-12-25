@@ -8,7 +8,7 @@ import type { Entry, Job, JobNeeds, Kind, Lang, Match, Sourced, Structure, Tailo
 import { readCv, readJob, type CvSource, type SourceLine } from "./source.js";
 import { calm, contentWords, detectLanguage, norm, numbersIn, foreignLine, similarity, withAccents } from "./text.js";
 
-import { strangeVerb } from "./verbs.js";
+import { lostActions, strangeVerb } from "./verbs.js";
 
 // CV + vacante → CV adaptado, en pasos fijos y sin bucles abiertos:
 //
@@ -252,6 +252,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
         const lost = lostNumbers(text, own);
         if (!cited.has(id) && contentWords(own).length >= 2) out.push({ id, message: `L${id} no se cuenta: ${clean.get(id) ?? own}` });
         else if (pass.some((p) => p.src.includes(id)) && lostFrequencies(text, own).length) out.push({ id, message: `De L${id} se perdió «${lostFrequencies(text, own).join("», «")}»: ${clean.get(id) ?? own}` });
+        else if (!translate && pass.some((p) => p.src.includes(id)) && lostActions(text, clean.get(id) ?? own).length) out.push({ id, message: `De L${id} se perdió «${lostActions(text, clean.get(id) ?? own).join("», «")}»: ${clean.get(id) ?? own}` });
         else if (lost.length) out.push({ id, message: `De L${id} se perdió «${lost.join("», «")}»: ${clean.get(id) ?? own}` });
       }
       for (const t of terms) if (!revoked.has(t.term) && !mentions(text, t.term) && !out.some((g) => t.src.includes(g.id))) out.push({ id: t.src[0], message: `Falta el término «${t.term}» en la viñeta de L${t.src[0]}: ${clean.get(t.src[0]) ?? ""}` });
@@ -293,7 +294,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const worth = (p: Claim) =>
         (own(p) > 0.65 ? 1 : 0) + (p.src.some((id) => opens(line.get(id) ?? "") === opens(p.text)) ? 0.15 : 0) + 0.1 * newWords(p.text, both(p.src)).length +
         Math.max(0, p.text.length / Math.max(30, both([p.src[0]]).length / 2) - 1.15) - 0.15 * terms.filter((t) => mentions(p.text, t.term)).length;
-      const whole = (v: Claim, than: string) => !lostNumbers(v.text, than).length && !v.src.some((id) => lostFrequencies(v.text, line.get(id) ?? "").length);
+      const whole = (v: Claim, than: string) => !lostNumbers(v.text, than).length && !v.src.some((id) => lostFrequencies(v.text, line.get(id) ?? "").length || lostActions(v.text, clean.get(id) ?? line.get(id) ?? "").length);
       const spare = await versions;
       const rivals = written.filter((w) => own(w) > 0.65).flatMap((w) =>
         spare.filter((v) => [...new Set(v.src)].sort().join() === [...new Set(w.src)].sort().join() && worth(v) < worth(w) - 0.05 && whole(v, w.text) && terms.every((t) => !mentions(w.text, t.term) || mentions(v.text, t.term)))
@@ -462,6 +463,7 @@ function clumsy(text: string, lang: Lang): string {
   const verb = /[éí]$/.test(raw) || /^(hice|puse|tuve|mantuve|estuve|obtuve|traje|di|fui|vi|supe|pude|conduje|reduje|produje|traduje|introduje|dije|propuse|dispuse|compuse|repuse|contuve|sostuve|soy|doy|voy|estoy|mantengo|hago|pongo)$/.test(raw) || (/[a-z]o$/.test(raw) && !/(miento|cio|rio|ado|ido|to|ajo|ipo|uno|empo|eso|icio|ulo|ogo|smo)$/.test(raw)) || /^(atiendo|vendo|surto|remito|emito|visito|audito|edito|gestiono|tramito|inserto|ejecuto|oriento|presento|levanto|monto|pinto|corto|trabajo|redacto|facturo|completo|reparto|imparto|dicto|limito|solicito|recluto|contacto|capacito|ajusto|asisto|registro|administro|suministro)$/.test(raw);
   if (lang === "es" && !verb) return `Empieza con el verbo en primera persona, no con «${first}».`;
   if (lang === "en" && /^\p{L}+ing of /iu.test(text)) return `Start with a past or present verb, not with «${first}».`;
+  if (/^(induzco|induje) /.test(norm(text))) return "Di «Hago la inducción de…».";
   if (/vehiculos en camiones/.test(norm(text))) return "«vehículos en camiones» no se dice. Di «Cargué y descargué camiones».";
   if (lang === "es" && /^(posicione|posiciono|destaque|destaco|ubique) en /.test(norm(text))) return "Le falta el «me». Di «Quedé en…» o «Estuve en…», según lo que dice la línea.";
   const long = contentWords(text).filter((w) => w.length > 5);

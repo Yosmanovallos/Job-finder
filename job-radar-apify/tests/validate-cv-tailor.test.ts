@@ -6,7 +6,7 @@ import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
 import { newestFirst, newInitials, oncePerLine, options, outranks, reasonOf, statedYears, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast } from "../src/cv-tailor/first-person.js";
-import { strangeVerb } from "../src/cv-tailor/verbs.js";
+import { lostActions, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
 import { numbersIn } from "../src/cv-tailor/text.js";
@@ -399,4 +399,16 @@ test("the verb is the person's own, one that says the same, or one that claims n
   ]) assert.equal(strangeVerb(text, line), null, text);
   assert.equal(movedNumbers("Built 5 client project REST APIs", "Built REST APIs in Python for 5 client projects.").length, 1);
   assert.deepEqual(movedNumbers("Built REST APIs for 5 client projects", "Built REST APIs in Python for 5 client projects."), []);
+});
+
+test("an action is what a line starts with, and none of them is dropped", () => {
+  assert.ok(strangeVerb("Cierro casos en Salesforce", "Registro cada caso en Salesforce y hago seguimiento hasta el cierre"));
+  assert.ok(strangeVerb("Configuro CI/CD para despliegue en AWS", "Despliegue en AWS (ECS, RDS) con GitHub Actions"));
+  assert.equal(strangeVerb("Manage 55 small-business accounts in Mexico", "Own 55 small-business accounts in Mexico"), null);
+  assert.equal(strangeVerb("Ajusté consultas y bajé el tiempo", "Bajé el tiempo de respuesta ajustando consultas"), null);
+  assert.deepEqual(lostActions("Hice el arqueo de caja al final del día", "cobraba y cuadraba la caja al final del día"), ["cobraba", "cuadraba"]);
+  assert.deepEqual(lostActions("Cobré y cuadré la caja", "cobraba y cuadraba la caja"), []);
+  assert.equal(firstPerson("Control de signos vitales y administración de medicamentos", false), "Controlé signos vitales y administré medicamentos");
+  assert.equal(firstPerson("Desayuno buffet para 200 huéspedes", false), "Preparé desayuno buffet para 200 huéspedes");
+  assert.equal(plainer("Hice el manejo de agenda y programaba las citas"), "Hice el manejo de agenda y programé las citas");
 });

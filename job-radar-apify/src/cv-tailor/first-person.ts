@@ -17,7 +17,7 @@ const NOW: Record<string, string> = {
 /** Sustantivos de tarea con un verbo claro. Lleva la preposición que pide el verbo. */
 const NOUNS: Record<string, string> = {
   manejo: "manejar", control: "controlar", elaboracion: "elaborar", preparacion: "preparar", revision: "revisar", recepcion: "recibir", registro: "registrar", organizacion: "organizar", limpieza: "limpiar", instalacion: "instalar", mantenimiento: "", reparacion: "reparar",
-  venta: "vender", entrega: "entregar", alistamiento: "alistar", verificacion: "verificar", coordinacion: "coordinar", supervision: "supervisar", digitacion: "digitar", facturacion: "facturar", clasificacion: "clasificar", archivo: "archivar", implementacion: "implementar", seleccion: "seleccionar", creacion: "crear", diseno: "diseñar", ejecucion: "ejecutar", programacion: "programar", negociacion: "negociar", capacitacion: "capacitar", planeacion: "planear", analisis: "analizar", conciliacion: "conciliar", reduccion: "reducir", liquidacion: "liquidar", seguimiento: "", apoyo: "", atencion: "atender", lectura: "leer", recaudo: "recaudar", reparto: "repartir", diagnostico: "diagnosticar"
+  venta: "vender", entrega: "entregar", alistamiento: "alistar", verificacion: "verificar", coordinacion: "coordinar", supervision: "supervisar", digitacion: "digitar", facturacion: "facturar", clasificacion: "clasificar", archivo: "archivar", implementacion: "implementar", seleccion: "seleccionar", creacion: "crear", diseno: "diseñar", ejecucion: "ejecutar", programacion: "programar", negociacion: "negociar", capacitacion: "capacitar", planeacion: "planear", analisis: "analizar", conciliacion: "conciliar", reduccion: "reducir", liquidacion: "liquidar", seguimiento: "", apoyo: "", atencion: "atender", lectura: "leer", recaudo: "recaudar", reparto: "repartir", diagnostico: "diagnosticar", administracion: "administrar", aplicacion: "aplicar", presentacion: "presentar"
 };
 const HICE: RegExp = /^(causacion|programacion|seleccion|capacitacion|instalacion|revision|verificacion|aseo|cargue|cargue y descargue|descargue|mantenimiento|seguimiento|inventarios?|arqueos?|turnos?|domicilios|notas|reportes|informes|visitas|conteos?|cierres?|cobros?|pedidos|trabajos?|labores|curaciones|encuestas|llamadas|empalmes?|acabados?|mezcla)\b/;
 
@@ -89,6 +89,7 @@ export function toNow(text: string): string {
 /** Verbos de formulario por el que usaría la persona: «Realicé la limpieza» → «Hice la limpieza». */
 export function plainer(text: string): string {
   return text
+    .replace(/( y | e )(\p{L}{3,}(?:aba|ía))(?= )/gu, (all, by: string, w: string) => (usedTo(w) ? `${by}${conjugate(usedTo(w)!, false)}` : all))
     .replace(/^(?:Realicé|Efectué|Llevé a cabo)(?= )/u, "Hice").replace(/^(?:Realizo|Efectúo|Llevo a cabo)(?= )/u, "Hago")
     .replace(/ y realicé(?= )/gu, " e hice").replace(/ y realizo(?= )/gu, " y hago")
     .replace(/ (?:correspondientes?|respectiv[oa]s?)(?=[.,;]|$)/gu, "").replace(/ que present(?:an|aban) /gu, " con ");
@@ -98,7 +99,7 @@ export function plainer(text: string): string {
 export function toPast(text: string): string {
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   const verb = bare(first);
-  if (!/o$/.test(verb) || /^\p{L}+\s*[,;:]/u.test(text) || /^(bano|cero|como|bajo|cuando)$/.test(verb) || (/^(apoyo|manejo|control|registro|trabajo|cargo|aseo|recaudo|reparto|diseno)$/.test(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|cada|a|en|con)\s|\d)/u.test(text)) || /(miento|cio|rio)$/.test(verb)) return text;
+  if (!/o$/.test(verb) || /^\p{L}+\s*[,;:]/u.test(text) || /^(bano|desayuno|almuerzo|cero|como|bajo|cuando)$/.test(verb) || (/^(apoyo|manejo|control|registro|trabajo|cargo|aseo|recaudo|reparto|diseno)$/.test(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|cada|a|en|con)\s|\d)/u.test(text)) || /(miento|cio|rio)$/.test(verb)) return text;
   const known = Object.keys(NOW).find((v) => bare(NOW[v]) === verb) ?? ({ vendo: "vender", recibo: "recibir", escribo: "escribir", barro: "barrer", reparto: "repartir", imparto: "impartir", cumplo: "cumplir", leo: "leer", respondo: "responder", surto: "surtir", asisto: "asistir", emito: "emitir" } as Record<string, string>)[verb];
   const past = conjugate(known ?? `${first.toLowerCase().slice(0, -1)}ar`, false);
   return past ? upper(past) + text.slice(first.length) : text;
@@ -125,6 +126,7 @@ export function firstPerson(text: string, current: boolean): string {
     });
     return upper(told);
   }
+  if (/^(desayuno|almuerzo|cena|refrigerio)s?$/.test(bare(first))) return `${current ? "Preparo" : "Preparé"} ${text[0].toLowerCase()}${text.slice(1)}`;
   const lead = conjugate(first, current) ?? (THIRD_ES[bare(first)] ? conjugate(THIRD_ES[bare(first)], current) : null);
   if (lead) {
     // Los verbos unidos («, revisar», «y archivar») cambian igual; «para revisar» queda como está.
@@ -148,7 +150,9 @@ export function firstPerson(text: string, current: boolean): string {
     const contracted = /^\p{L}+\s+del\s/u.test(text) ? "el " : (after[1] ?? "");
     // «Entrega de facturas y recaudo»: lo segundo es otra tarea, no algo que se entrega.
     const rest = text.slice(after[0].length).replace(/ y (recaudo|cargue|descargue|reparto|aseo|limpieza|cobro|inventarios?)(?=[.,;]|$)/iu, (_, w: string) => /^recaudo$/i.test(w) ? (current ? " y recaudo" : " y recaudé") : current ? ` y hago ${w}` : ` e hice ${w}`);
-    return upper(`${conjugate(verb, current)} ${contracted}${rest}`);
+    // «Control de signos y administración de medicamentos» → «Controlé signos y administré medicamentos».
+    const whole = rest.replace(/ y (\p{L}+) de(l)? (?:(la|las|los|el) )?/gu, (all, w: string, l?: string, art?: string) => (NOUNS[bare(w)] ? ` y ${conjugate(NOUNS[bare(w)], current)} ${l ? "el " : art ? `${art} ` : ""}` : all));
+    return upper(`${conjugate(verb, current)} ${contracted}${whole}`);
   }
   if (noun === "atencion" && /^\p{L}+\s+(al?|a)\s/u.test(text)) return upper(`${current ? "atiendo" : "atendí"} ${text.slice(first.length).trimStart()}`);
   if (noun === "entrega" && /^\p{L}+\s+(\d|antes|a tiempo)/u.test(text)) return `Entregué${text.slice(first.length)}`;

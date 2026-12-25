@@ -1,5 +1,5 @@
 import { sameWord } from "./evidence.js";
-import { contentWords, detectLanguage, norm } from "./text.js";
+import { detectLanguage, norm } from "./text.js";
 
 // La acción es lo que más se infla en un CV: «atiendo» que pasa a «resuelvo»,
 // «coordino» a «dirijo», «usado por 40 gerentes» a «permití a 40 gerentes». En
@@ -20,7 +20,7 @@ const SAME = [
   "recib recep recib receiv", "instal mont arm install mount assembl", "seg sig segu track follow monitor", "diagnost diagnos", "carg cargu load", "descarg descargu unload",
   "public post", "filtr preselec seleccion screen", "entrevist interview", "encontr identific detect hall found find identif spot", "ejecut realiz hice hago aplic hizo run ran perform execut conduct",
   "concili cuadr reconcil", "caus caus", "liquid liquid", "visit recorr", "cumpl alcanc meet met", "lider dirig dirij direcc encabez lead led", "supervis supervis", "coordin coordinat",
-  "desplieg despleg desplieg deploy", "ajust optimiz tun adjust", "limpi un clean join", "resum sintetiz summar", "marc senal flag", "bana ban", "mezcl mix", "cubr cobert cover", "maneg run ran manag"
+  "desplieg despleg desplieg deploy", "ajust optimiz tun adjust", "limpi un clean join", "resum sintetiz summar", "marc senal flag", "bana ban", "mezcl mix", "cubr cobert cover", "own manag handl run ran", "prepar cocin desayun almuerz comid"
 ].map((c) => c.split(" "));
 
 /** Verbos que solo dicen que se trabajó en algo. */
@@ -32,18 +32,31 @@ const share = (a: string, b: string) => {
   return n >= 4 && n >= Math.min(a.length, b.length) - 3 ? true : a === b;
 };
 
+/** Donde una línea dice qué se hizo: lo primero de cada parte, y cualquier palabra con forma de verbo. «Hasta el cierre» no es «cerré». */
+export function actions(lines: string): string[] {
+  const heads = norm(lines).replace(/\([^)]*\)/g, " ").split(/[.;:,•\n]+|\s+(?:y|e|and|o)\s+/).flatMap((part) => part.replace(/^[\s*•·–—-]+/, "").split(/\s+/).slice(0, 1));
+  const forms = lines.normalize("NFC").toLowerCase().split(/[^\p{L}]+/u).filter((w) => /(?:ando|iendo|yendo|ing|ed|aba|aban|ía|é|í|ar|er|ir|arlo|arlos|arla|arlas)$/u.test(w)).map(norm);
+  return [...new Set([...heads, ...forms])].filter((w) => w.length > 2 && !/^(con|por|para|del|los|las|una|the|and|for|with|que)$/.test(w));
+}
+const same = (a: string, b: string) => sameWord(a, b) || share(a, b) || (a.length <= 5 && a.length >= 4 && b.startsWith(a.slice(0, -1))) || SAME.some((c) => c.some((p) => a.startsWith(p)) && c.some((p) => b.startsWith(p)));
+
+/** Lo que la persona dijo que hacía y el texto calló: «cobraba y cuadraba la caja» no es solo «hice el arqueo». */
+export function lostActions(text: string, line: string): string[] {
+  const said = norm(text).split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+  return line.normalize("NFC").split(/[.;:,•()]+|\s+(?:y|e|and)\s+/u).flatMap((part) => /^\s*(\p{L}{4,}(?:aba|ía|é|í))(?!\p{L})/iu.exec(part)?.[1] ?? []).filter((v) => !PLAIN.test(norm(v)) && !said.some((w) => same(norm(v), w)));
+}
+
 /** El verbo que el CV no respalda, o null. Con otro idioma decide el verificador: aquí no se adivina. */
 export function strangeVerb(text: string, lines: string): string | null {
-  const [mine, theirs] = [detectLanguage(text, 1), detectLanguage(lines, 1)];
+  const [mine, theirs] = [detectLanguage(text, 1), detectLanguage(lines, 2)];
   if (mine && theirs && mine !== theirs) return null;
-  const source = [...new Set([...norm(lines).split(/[^a-z0-9]+/).filter((w) => w.length > 1), ...contentWords(lines)])];
+  const source = actions(lines);
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   // También los verbos unidos: «Atendí llamadas y resolví casos».
   const joined = [...text.matchAll(/(?:,| y| e) (\p{L}{3,}[éí])(?![\p{L}])/gu)].map((m) => m[1]);
   for (const raw of [first, ...joined]) {
     const verb = norm(raw);
-    if (!verb || PLAIN.test(verb) || source.some((w) => sameWord(verb, w) || share(verb, w) || (verb.length <= 5 && verb.length >= 4 && w.startsWith(verb.slice(0, -1))))) continue;
-    if (SAME.some((c) => c.some((p) => verb.startsWith(p)) && source.some((w) => c.some((p) => w.startsWith(p))))) continue;
+    if (!verb || PLAIN.test(verb) || source.some((w) => same(verb, w))) continue;
     return raw;
   }
   return null;
