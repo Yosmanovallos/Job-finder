@@ -160,6 +160,21 @@ export function inspect(c: BankCase, out: TailorResult, sent: ModelRequest[]): {
   return { problems, lies };
 }
 
+const PRESENT = /^(?:Keep|Move|Type|Tag|Answer|Write|Share|Review|Use|Create|Work|Manage|Track|Help|Enter|Perform|Reply|Handle|Vendo|Llamo|Busco|Mando|Hago|Propongo|Escucho|Dicto|Subo|Refuerzo|Soy|Doy|Manejo|Diseño|Contesto|Leo|Publico|Pido|Aplico|Saludo|Entrevisto|Tengo|Respondo|Uso)\b/;
+
+/**
+ * Lo que solo aparece con IA real, y se vio al leer los 25 CV del 2026-12-25: un trabajo que terminó contado
+ * en presente, un año que el perfil olvida y un requisito que la persona no tiene dado por cumplido en el informe.
+ */
+export function slips(c: BankCase, cv: TailorResult["cv"], covered: TailorResult["covered"]): Problem[] {
+  const problems: Problem[] = [];
+  const add = (kind: string, detail: string) => problems.push({ id: c.pair.id, layout: c.layout, kind, detail });
+  for (const e of cv.experience) if (e.dates && !/actualidad|present/i.test(e.dates)) for (const b of e.bullets) if (PRESENT.test(b)) add("presente en un trabajo terminado", b);
+  if (/refrigerad/i.test(cv.summary) && !cv.summary.includes("2022")) add("el perfil perdió el año", cv.summary);
+  for (const x of covered) for (const trap of c.pair.traps) if (` ${flat(x.term)} `.includes(` ${flat(trap)} `)) add("el informe da por cumplido lo que no está", `${x.term} ⇐ ${x.quote}`);
+  return problems;
+}
+
 if (process.argv[1]?.endsWith("bank-sim.ts")) {
   const writer = arg("writer", "fiel") as Writer;
   const total = Number(arg("cases", "200"));

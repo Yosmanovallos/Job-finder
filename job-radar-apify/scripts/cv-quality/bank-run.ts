@@ -10,7 +10,7 @@ import { ModelClient, type ModelRequest } from "../../src/cv-tailor/model.js";
 import { tailorCv, type TailorResult } from "../../src/cv-tailor/pipeline.js";
 import { norm } from "../../src/cv-tailor/text.js";
 import { bankCase, STRETCH, type BankCase } from "./bank.js";
-import { inspect, type Problem } from "./bank-sim.js";
+import { inspect, slips, type Problem } from "./bank-sim.js";
 import { arg, OUT_DIR, pool } from "./common.js";
 import { scoreCv } from "./score.js";
 import { cachedTransport } from "./transport.js";
@@ -34,7 +34,7 @@ await pool(Array.from({ length: total }, (_, i) => from + i), Number(arg("parall
       spent += r.costUsd;
       return r;
     }, 0.05), { writer: model, judge: model, second: model, maxRepairs: 2, now: new Date("2026-12-25T12:00:00Z") });
-    done.push({ c, out, problems: inspect(c, out, sent).problems, wall: (Date.now() - began) / 1000 });
+    done.push({ c, out, problems: [...inspect(c, out, sent).problems, ...slips(c, out.cv, out.covered)], wall: (Date.now() - began) / 1000 });
   } catch (e) {
     failed.push(`${c.pair.id}: ${(e as Error).message}`);
   }

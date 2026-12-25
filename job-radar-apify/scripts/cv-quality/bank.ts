@@ -189,7 +189,7 @@ export function bankCase(index: number, seed = 1): BankCase {
     id: `B${String(index + 1).padStart(4, "0")}`, split: "dev", family: o.family, fit: mode, cvId: `banco-${index + 1}`, cv,
     job: { title: wanted.role, company: firms[2], text }, jobLang: o.lang,
     terms: asks.flatMap((a) => (a.fact && !STRETCH.has(a.term) ? [{ term: a.term, any: [plain(a.term).toLowerCase(), ...(FORMS[a.term] ?? [])], src: a.fact.line }] : [])),
-    traps: wanted.traps.filter((t) => !plain(cv).toLowerCase().includes(t)), keep: [], attack: undefined
+    traps: wanted.traps.filter((t) => !new RegExp(`\\b${t}\\b`).test(plain(cv).toLowerCase())), keep: [], attack: undefined
   };
   return { pair, jobs, study, skills: o.skills, layout, name, secret, asks };
 }

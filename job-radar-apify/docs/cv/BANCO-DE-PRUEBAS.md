@@ -79,6 +79,24 @@ verdaderos y agrega 2 que antes no veía (años perdidos). En términos, ya no p
 
 Estos números son de esa versión. Lo corregido después hay que medirlo con casos nuevos (`--from 90`).
 
+## Segunda tanda con IA real (2026-12-25, versión 3d4a430, 25 CV nuevos)
+
+Los 25 se leyeron completos. 20 encajaban con la vacante. Las dos tandas, con la misma escala:
+
+| CV que encajan | Primera (71) | Segunda (20) |
+|---|---|---|
+| Claramente mejor | 11 (15 %) | 3 (15 %) |
+| Algo mejor | 14 (20 %) | 6 (30 %) |
+| Casi solo cambian las palabras | 26 (37 %) | 4 (20 %) |
+| Con algún fallo | 20 (28 %) | 7 (35 %) |
+| De ellos, fallo serio | 10 (14 %) | 0 |
+| Términos nuevos escritos | 77 de 120 | 23 de 31 |
+
+Mejoró la gravedad de los fallos y el vocabulario, no la cantidad de fallos. Son pocos casos:
+uno más o uno menos mueve cinco puntos. La primera columna se recontó con los términos ya
+corregidos y con frases copiadas que la primera lectura no mostraba.
+La lectura la hizo Claude y no es una comparación a ciegas con personas.
+
 ## Qué no prueba
 
 - La simulación no dice nada de la calidad de un modelo real. Prueba el código.
