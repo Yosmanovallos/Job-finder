@@ -3,9 +3,9 @@ import { test } from "node:test";
 import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, type Transport } from "../src/cv-tailor/model.js";
-import { newestFirst, oncePerLine, outranks, reasonOf, statedYears, tailorCv, type TailorEvent, type TailorOptions } from "../src/cv-tailor/pipeline.js";
+import { newestFirst, newInitials, oncePerLine, options, outranks, reasonOf, statedYears, tailorCv, type TailorEvent, type TailorOptions } from "../src/cv-tailor/pipeline.js";
 import { checkClaim } from "../src/cv-tailor/evidence.js";
-import { firstPerson, pastYear, plainVerbs, spell } from "../src/cv-tailor/first-person.js";
+import { firstPerson, pastYear, plainVerbs, spell, toPast } from "../src/cv-tailor/first-person.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { readCv, readJob } from "../src/cv-tailor/source.js";
 import { numbersIn } from "../src/cv-tailor/text.js";
@@ -257,6 +257,8 @@ test("un CV que niega el término no lo muestra en ningún lado", async () => {
 
 test("un término que agrega un grupo o un mando, o que uno de los dos lectores duda, no se escribe", async () => {
   assert.equal(outranks("brigada de cocina caliente", "Preparo platos calientes y mariscos"), true);
+  assert.equal(newInitials("rotación (PEPS)", "rotar producto por fecha de vencimiento"), true);
+  assert.equal(newInitials("tickets en el CRM (Salesforce)", "Registro cada caso en Salesforce"), false);
   assert.equal(outranks("brigada de emergencia", "Fui parte de la brigada de emergencia"), false);
   const { transport } = fakeModel({ cv_term_doubt: { results: [{ id: "r0", ok: "si" }, { id: "r1", ok: "cerca" }, { id: "r3", ok: "cerca" }] } });
   const r = await run(transport);
@@ -276,4 +278,32 @@ test("la explicación del encaje sale de lo comprobado", () => {
   const text = reasonOf({ fit: "partial", covered: [t("picking")], near: [t("inventarios cíclicos")], missing: [t("WMS")] }, "Auxiliar de bodega");
   assert.equal(text, "No vi pruebas de «WMS» y «inventarios cíclicos».");
   assert.match(reasonOf({ fit: "no", covered: [], near: [], missing: [t("React")] }, "Contadora"), /^Vienes de «Contadora» y esta vacante pide «React»\.$/);
+});
+
+test("dos opciones: basta con una, y solo se escribe la que tiene", () => {
+  assert.deepEqual(options("Técnico o tecnólogo en cocina"), ["Técnico en cocina", "tecnólogo en cocina"]);
+  assert.deepEqual(options("Agile/Scrum"), ["Agile", "Scrum"]);
+  assert.deepEqual(options("cargue y descargue"), []);
+});
+
+test("cómo hablan los CV: «tomaba», «cargué y descargué», «tiempo de respuesta»", () => {
+  assert.equal(firstPerson("cobraba y cuadraba la caja al final del día", false), "Cobré y cuadré la caja al final del día");
+  assert.equal(firstPerson("Cargué y descargué camiones", false), "Cargué y descargué camiones");
+  assert.equal(firstPerson("Tiempo de primera respuesta inferior a 10 minutos en 2024", false), "Tuve un tiempo de primera respuesta inferior a 10 minutos en 2024");
+  assert.ok(facts("Managed purchase orders for supplies", "Hice órdenes de compra de insumos").includes("level"));
+  assert.ok(!facts("Gestioné 45 tickets diarios", "Manejo 45 tickets por día").includes("level"));
+});
+
+test("un cambio que el CV cuenta sin dueño no se le atribuye a la persona", () => {
+  assert.ok(facts("Increased account retention from 81% to 90% in 2024", "Renewal rate of my accounts went from 81% to 90% in 2024").includes("agency"));
+  assert.ok(facts("Escribí pruebas con JUnit, elevando la cobertura del 35% al 78%", "Escribí pruebas unitarias con JUnit; la cobertura subió de 35% a 78%").includes("agency"));
+  assert.ok(!facts("Bajé el tiempo de respuesta de 900 ms a 210 ms", "Bajé el tiempo de respuesta del servicio de 900 ms a 210 ms").includes("agency"));
+  assert.ok(!facts("Reduje el cierre de 12 a 5 días", "Cierre contable en 5 días; antes tomaba 12.").includes("agency"));
+});
+
+test("en un trabajo terminado el verbo va en pasado", () => {
+  assert.equal(toPast("Ejecuto entrevistas por competencias"), "Ejecuté entrevistas por competencias");
+  assert.equal(toPast("Vendo a 40 tiendas"), "Vendí a 40 tiendas");
+  assert.equal(toPast("Apoyo administrativo en sede"), "Apoyo administrativo en sede");
+  assert.equal(toPast("Registré pedidos"), "Registré pedidos");
 });

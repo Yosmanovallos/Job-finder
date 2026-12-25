@@ -40,7 +40,7 @@ export function chooseHeadline(heads: Heads, terms: Term[], s: Structure): { tex
   const role = own || worked || heads.education[0]?.name || heads.title;
   const picked: Term[] = [];
   for (const t of terms) {
-    if (picked.length === 3 || t.term.length > 32 || WEAK.test(norm(t.term)) || alike(role, t.term) || picked.some((p) => mentions(p.term, t.term) || mentions(t.term, p.term))) continue;
+    if (picked.length === 3 || t.term.length > 32 || /^\p{L}{3,}(?:ar|er|ir)\s/iu.test(t.term) || WEAK.test(norm(t.term)) || alike(role, t.term) || picked.some((p) => mentions(p.term, t.term) || mentions(t.term, p.term))) continue;
     if ([role, ...picked.map((p) => p.term), t.term].join("   ").length > 100) continue;
     picked.push(t);
   }

@@ -17,7 +17,7 @@ const NOW: Record<string, string> = {
 /** Sustantivos de tarea con un verbo claro. Lleva la preposición que pide el verbo. */
 const NOUNS: Record<string, string> = {
   manejo: "manejar", control: "controlar", elaboracion: "elaborar", preparacion: "preparar", revision: "revisar", recepcion: "recibir", registro: "registrar", organizacion: "organizar", limpieza: "limpiar", instalacion: "instalar", mantenimiento: "", reparacion: "reparar",
-  venta: "vender", entrega: "entregar", alistamiento: "alistar", verificacion: "verificar", coordinacion: "coordinar", supervision: "supervisar", digitacion: "digitar", facturacion: "facturar", clasificacion: "clasificar", archivo: "archivar", implementacion: "implementar", seleccion: "seleccionar", creacion: "crear", diseno: "diseñar", ejecucion: "ejecutar", programacion: "programar", negociacion: "negociar", capacitacion: "capacitar", planeacion: "planear", analisis: "analizar", conciliacion: "conciliar", reduccion: "reducir", liquidacion: "liquidar", seguimiento: "", apoyo: "", atencion: "atender", lectura: "leer", recaudo: "recaudar", diagnostico: "diagnosticar"
+  venta: "vender", entrega: "entregar", alistamiento: "alistar", verificacion: "verificar", coordinacion: "coordinar", supervision: "supervisar", digitacion: "digitar", facturacion: "facturar", clasificacion: "clasificar", archivo: "archivar", implementacion: "implementar", seleccion: "seleccionar", creacion: "crear", diseno: "diseñar", ejecucion: "ejecutar", programacion: "programar", negociacion: "negociar", capacitacion: "capacitar", planeacion: "planear", analisis: "analizar", conciliacion: "conciliar", reduccion: "reducir", liquidacion: "liquidar", seguimiento: "", apoyo: "", atencion: "atender", lectura: "leer", recaudo: "recaudar", reparto: "repartir", diagnostico: "diagnosticar"
 };
 const HICE: RegExp = /^(causacion|programacion|seleccion|capacitacion|instalacion|revision|verificacion|aseo|cargue|cargue y descargue|descargue|mantenimiento|seguimiento|inventarios?|arqueos?|turnos?|domicilios|notas|reportes|informes|visitas|conteos?|cierres?|cobros?|pedidos|trabajos?|labores|curaciones|encuestas|llamadas|empalmes?|acabados?|mezcla)\b/;
 
@@ -48,6 +48,13 @@ const THIRD_ES: Record<string, string> = {
   escala: "escalar", maneja: "manejar", realiza: "realizar", atiende: "atender", elabora: "elaborar", supervisa: "supervisar", registra: "registrar", apoya: "apoyar", hace: "hacer", presenta: "presentar",
   revisa: "revisar", prepara: "preparar", coordina: "coordinar", organiza: "organizar", instala: "instalar", controla: "controlar", desarrolla: "desarrollar", gestiona: "gestionar"
 };
+/** «Tomaba los pedidos y cuadraba la caja» → «Tomé los pedidos y cuadré la caja». */
+const USED_TO: Record<string, string> = { hacia: "hacer", atendia: "atender", recibia: "recibir", vendia: "vender", repartia: "repartir", mantenia: "mantener", surtia: "surtir", conducia: "conducir", escribia: "escribir", tenia: "tener", ponia: "poner", recogia: "recoger", servia: "servir", barria: "barrer", cosia: "coser" };
+const usedTo = (word: string) => {
+  const w = bare(word);
+  return USED_TO[w] ?? (/^[a-z]{3,}aba$/.test(w) ? `${w.slice(0, -3)}ar` : null);
+};
+
 const DONE_YEAR = /\b(?:en|durante|del?)\s+(?:el\s+)?(?:ano\s+)?((?:19|20)\d{2})\b/;
 
 /** Un logro con año cerrado va en pasado aunque siga en ese trabajo: «Mantengo … durante 2024» → «Mantuve». */
@@ -57,6 +64,16 @@ export function pastYear(text: string, year: number): string {
   if (!said || Number(said[1]) >= year || /\b(desde|hasta|a partir)\b/.test(bare(text))) return text;
   const verb = Object.keys(NOW).find((v) => NOW[v] === first.toLowerCase()) ?? ["lograr", "alcanzar", "superar", "cumplir", "liderar", "realizar", "aumentar", "bajar", "implementar", "manejar"].find((v) => conjugate(v, true) === first.toLowerCase());
   const past = verb && conjugate(verb, false);
+  return past ? upper(past) + text.slice(first.length) : text;
+}
+
+/** «Ejecuto entrevistas» en un trabajo que ya terminó → «Ejecuté entrevistas». */
+export function toPast(text: string): string {
+  const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
+  const verb = bare(first);
+  if (!/o$/.test(verb) || /^(cero|como|bajo|cuando)$/.test(verb) || (/^(apoyo|manejo|control|registro|trabajo|cargo|aseo|recaudo|reparto|diseno)$/.test(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|a|en|con)\s|\d)/u.test(text)) || /(miento|cio|rio)$/.test(verb)) return text;
+  const known = Object.keys(NOW).find((v) => bare(NOW[v]) === verb) ?? ({ vendo: "vender", recibo: "recibir", escribo: "escribir", barro: "barrer", reparto: "repartir", imparto: "impartir", cumplo: "cumplir", leo: "leer", respondo: "responder", surto: "surtir", asisto: "asistir", emito: "emitir" } as Record<string, string>)[verb];
+  const past = conjugate(known ?? `${first.toLowerCase().slice(0, -1)}ar`, false);
   return past ? upper(past) + text.slice(first.length) : text;
 }
 
@@ -74,6 +91,13 @@ export function spell(text: string): string {
 /** «Recibir la mercancía y revisar» → «Recibí la mercancía y revisé»; «Aseo del punto» → «Hice aseo del punto». */
 export function firstPerson(text: string, current: boolean): string {
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
+  if (usedTo(first)) {
+    const told = text.replace(/(^|,\s+(?:y |e )?| y | e )(\p{L}+(?:aba|ía))(?=\s|$|,|\.)/gu, (all, by: string, verb: string) => {
+      const next = usedTo(verb) ? conjugate(usedTo(verb)!, false) : null;
+      return next ? `${by}${next}` : all;
+    });
+    return upper(told);
+  }
   const lead = conjugate(first, current) ?? (THIRD_ES[bare(first)] ? conjugate(THIRD_ES[bare(first)], current) : null);
   if (lead) {
     // Los verbos unidos («, revisar», «y archivar») cambian igual; «para revisar» queda como está.
@@ -97,7 +121,9 @@ export function firstPerson(text: string, current: boolean): string {
   }
   if (noun === "atencion" && /^\p{L}+\s+(al?|a)\s/u.test(text)) return upper(`${current ? "atiendo" : "atendí"} ${text.slice(first.length).trimStart()}`);
   if (noun === "entrega" && /^\p{L}+\s+(\d|antes|a tiempo)/u.test(text)) return `Entregué${text.slice(first.length)}`;
-  if (HICE.test(bare(text))) return `${current ? "Hago" : "Hice"} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+  if (/^cero \p{L}/iu.test(text)) return `${current ? "Tengo" : "Tuve"} cero${text.slice(4)}`;
+  if (/^tiempo (?:de|promedio)/.test(bare(text))) return `${current ? "Tengo" : "Tuve"} un ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+  if (!/[éíó]$/.test(first) && HICE.test(bare(text))) return `${current ? "Hago" : "Hice"} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   return text;
 }
 

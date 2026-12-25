@@ -162,7 +162,7 @@ test("T-FILE-7 a 10 MB file is refused before parsing and cut while streaming", 
   (stream as { headers: Record<string, string> }).headers = { "content-length": "100" };
   const result = await readBodyCapped(stream, CV_UPLOAD_BODY_MAX_BYTES);
   assert.deepEqual(result, { ok: false, code: "too_large" });
-  assert.ok(delivered < 3 * 1024 * 1024, `read ${delivered} bytes before stopping`);
+  assert.ok(delivered < CV_UPLOAD_BODY_MAX_BYTES + 1024 * 1024, `read ${delivered} bytes before stopping`);
 
   // An honest, too-large Content-Length is refused without reading.
   const declared = Readable.from([]) as unknown as http.IncomingMessage;

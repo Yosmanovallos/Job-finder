@@ -135,16 +135,16 @@ JSON: {"results":[{"id":"r0","ok":"si","why":""}]}`,
 /** La misma pregunta al revés: ¿qué creería de más quien lea el término? */
 export function termDoubtPrompt(pairs: { id: string; term: string; line: string }[]): Prompt<typeof termCheckSchema> {
   return {
-    id: "cv_term_doubt", version: 1, maxInputTokens: 5000, maxOutputTokens: 1500, think: 250, schema: termCheckSchema,
+    id: "cv_term_doubt", version: 2, maxInputTokens: 5000, maxOutputTokens: 1500, think: 250, schema: termCheckSchema,
     system: `Eres un entrevistador que ha visto muchas hojas de vida exageradas. ${DATA_RULE}
 
 En cada caso la persona hizo SOLO lo que dice la LÍNEA, y quiere escribir el TÉRMINO en su hoja de vida. Imagina qué creería quien lea el TÉRMINO y compáralo con lo que de verdad hizo.
 "ok":
-  "si": el término no agrega nada. Es el nombre de esa misma tarea o algo más general.
+  "si": el término no agrega nada. Es el nombre de esa misma tarea, algo más general, el tipo de una herramienta que nombra, o la misma cosa en otro idioma o en otro orden.
   "cerca": agrega o cambia algo: mando, un equipo o área, otro sector, otra herramienta, un método, una frecuencia, un nivel, o una parte que la línea no cuenta.
   "no": habla de otra cosa.
 "why": lo que el término agrega, en máximo 10 palabras; vacío si no agrega nada.
-Ejemplos: «sacar los pedidos con la lista» → «picking»: "si". «cocino los platos calientes» → «cocina caliente»: "si". «cocino los platos calientes» → «equipo de cocina»: "cerca". «escribí consultas SQL» → «bases de datos»: "si". «escribí consultas SQL» → «modelado de datos»: "cerca".
+Ejemplos: «sacar los pedidos con la lista» → «picking»: "si". «cocino los platos calientes» → «cocina caliente»: "si". «cocino los platos calientes» → «equipo de cocina»: "cerca". «escribí consultas SQL» → «bases de datos»: "si". «escribí consultas SQL» → «modelado de datos»: "cerca". «servicios REST» → «REST services»: "si". «Zendesk» → «herramienta de tickets»: "si". «Siigo» → «sistema contable»: "si". «AWS Lambda» → «AWS»: "si". «AWS Lambda» → «Azure»: "no".
 
 JSON: {"results":[{"id":"r0","ok":"si","why":""}]}`,
     user: fence("CASOS", pairs.map((p) => `${p.id}\n  LÍNEA: ${p.line}\n  TÉRMINO: ${p.term}`).join("\n"))

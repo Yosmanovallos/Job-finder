@@ -1,7 +1,7 @@
 import { assemble, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads } from "./assemble.js";
 import { mentions, supportedDate, standing } from "./checks.js";
 import { checkClaim, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
-import { firstPerson, pastYear, plainVerbs, spell } from "./first-person.js";
+import { firstPerson, pastYear, plainVerbs, spell, toPast } from "./first-person.js";
 import { ModelClient, ModelFailure, type CallRecord } from "./model.js";
 import { bulletsPrompt, cleanPrompt, matchPrompt, repairPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, termDoubtPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
 import type { Entry, Job, JobNeeds, Kind, Lang, Match, Sourced, Structure, TailoredCv } from "./schema.js";
@@ -215,7 +215,12 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const named = heads.jobs[index].role;
     /** «Buscador de notas: separa…» debajo del título «Buscador de notas» repite el nombre. */
     const body = (t: string) => trim(named && norm(t).startsWith(`${norm(named)}:`) ? t.slice(t.indexOf(":") + 1) : t);
-    const voice = (t: string) => (lang === "es" ? pastYear(firstPerson(spell(t), e.end === "actual"), now.getFullYear()) : t);
+    const ended = Boolean(e.end) && e.end !== "actual";
+    const voice = (t: string) => {
+      if (lang !== "es") return t;
+      const said = pastYear(firstPerson(spell(t), e.end === "actual"), now.getFullYear());
+      return ended ? toPast(said) : said;
+    };
     const claims = (items: Sourced[]): Claim[] => items.map((b) => ({ id: `b${n++}`, text: voice(body(b.text)), src: b.src.filter((id) => ids.includes(id)).slice(0, 3) }));
     const first = await client.complete(bulletsPrompt({ header, current: e.end === "actual", lines: tidy(ids), terms, max: most, lang }), author, (d) => (d.bullets.length ? [] : ["bullets"]));
     let { pass, wrong } = await judge(claims(first.bullets), both, shown(ids), terms, header);
@@ -245,7 +250,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       }
       // Un término que falta se arregla reescribiendo la viñeta de su línea, no repitiéndola.
       const redo = round === 0 ? pass.filter((p) => copied.includes(p) || missing.some((g) => p.src.includes(g.id))) : [];
-      const COPIED = "Quedó igual a la línea. Cuenta lo mismo, con sus mismas palabras y cifras, en otro orden: empieza por el resultado o por lo que nombra un término comprobado. No agregues palabras de relleno.";
+      const COPIED = "Quedó igual a la línea. Cuenta lo mismo, con sus mismas palabras y cifras, en otro orden: empieza por el resultado o por lo que nombra un término comprobado. Ejemplo: «Bajé el tiempo de carga de 9 s a 3 s ajustando imágenes» → «Ajusté imágenes y bajé el tiempo de carga de 9 s a 3 s». No agregues palabras de relleno.";
       const fix = await client.complete(
         repairPrompt({ lines: tidy(ids), wrong: [...wrong, ...redo.map((p) => ({ ...p, problems: [...missing.filter((g) => p.src.includes(g.id)).map((g) => g.message), ...(copied.includes(p) ? [COPIED] : [])] }))], missing: missing.filter((g) => !redo.some((p) => p.src.includes(g.id))).map((g) => g.message), terms, lang, kind: "bullets" }),
         author
@@ -302,17 +307,23 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     let n = 0;
     const voice = (t: string, src: number[]) => {
       const from = src.flatMap((id) => origin.get(id) ?? []);
-      return pastYear(firstPerson(spell(t), from.length > 0 && from.every((id) => structure.jobs.some((e) => e.end === "actual" && e.body.includes(id)))), now.getFullYear());
+      const jobs = structure.jobs.filter((e) => from.some((id) => e.body.includes(id)));
+      const said = pastYear(firstPerson(spell(t), jobs.length > 0 && jobs.every((e) => e.end === "actual")), now.getFullYear());
+      return jobs.length && jobs.every((e) => e.end && e.end !== "actual") ? toPast(said) : said;
     };
+    /** Cada frase del perfil habla de un solo trabajo: si une dos, parece que todo pasó en el mismo lugar. */
+    const mixed = (src: number[]) => structure.jobs.filter((e) => e.kind === "job" && src.flatMap((id) => origin.get(id) ?? []).some((id) => e.body.includes(id))).length > 1;
     const claims = (items: Sourced[]): Claim[] => items.map((s) => ({ id: `s${n++}`, text: lang === "en" ? plainVerbs(s.text) : voice(s.text, s.src), src: s.src.filter((id) => id <= facts.length).slice(0, 2) }));
     const terms: TermForJob[] = facts.flatMap((f) => near([f.id]).map((t) => ({ term: t.term, quote: t.quote, src: [f.id] })));
     const first = await client.complete(summaryPrompt({ role: opening?.text ?? headline.role, facts, terms: usable.map((t) => t.term), lang }), author);
     // La primera frase (oficio y tiempo) la arma el código: ahí es donde más se inventaba.
     const body = first.sentences.filter((s) => !/\b(con|with) \d+ (años|meses|years?|months?)\b/i.test(s.text));
     let { pass, wrong } = await judge(claims(body.slice(0, 2)), evidence, facts, terms, "");
+    wrong.push(...pass.filter((p) => mixed(p.src)).map((p) => ({ ...p, problems: ["Une dos trabajos distintos en una frase. Deja solo lo de uno."] })));
+    pass = pass.filter((p) => !mixed(p.src));
     if (wrong.length && rounds && !late()) {
       const fix = await client.complete(repairPrompt({ lines: facts, wrong, missing: [], terms, lang, kind: "summary" }), author);
-      pass = [...pass, ...(await judge(claims(fix.bullets), evidence, facts, terms, "")).pass];
+      pass = [...pass, ...(await judge(claims(fix.bullets), evidence, facts, terms, "")).pass.filter((p) => !mixed(p.src))];
     }
     let fresh = distinct(oncePerLine(pass, evidence, () => 0)).filter((p) => !clumsy(p.text, lang) && !/\b(con|with) \d+ (años|meses|years?|months?)/i.test(p.text));
     if (options.second && fresh.length) fresh = (await judge(fresh, evidence, facts, terms, "", true)).pass;
@@ -384,8 +395,10 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
 function clumsy(text: string, lang: Lang): string {
   const [first = "", second = ""] = norm(text).split(/[^a-z]+/);
   const raw = /^\p{L}+/u.exec(text)?.[0].toLowerCase() ?? "";
-  const verb = /[éí]$/.test(raw) || /^(hice|puse|tuve|mantuve|estuve|obtuve|traje|di|fui|vi|supe|pude|conduje|reduje|produje|traduje|introduje|dije|propuse|dispuse|compuse|repuse|contuve|sostuve|soy|doy|voy|estoy|mantengo|hago|pongo)$/.test(raw) || (/[a-z]o$/.test(raw) && !/(miento|cio|rio|ado|ido|to|ajo|ipo)$/.test(raw)) || /^(atiendo|vendo|surto|remito|emito|visito|audito|edito|gestiono|tramito|inserto|ejecuto|oriento|presento|levanto|monto|pinto|corto|trabajo|redacto|facturo|completo|reparto|imparto|dicto|limito|solicito|recluto|contacto|capacito|ajusto|asisto|registro|administro|suministro)$/.test(raw);
+  const verb = /[éí]$/.test(raw) || /^(hice|puse|tuve|mantuve|estuve|obtuve|traje|di|fui|vi|supe|pude|conduje|reduje|produje|traduje|introduje|dije|propuse|dispuse|compuse|repuse|contuve|sostuve|soy|doy|voy|estoy|mantengo|hago|pongo)$/.test(raw) || (/[a-z]o$/.test(raw) && !/(miento|cio|rio|ado|ido|to|ajo|ipo|uno|empo|eso|icio|ulo|ogo|smo)$/.test(raw)) || /^(atiendo|vendo|surto|remito|emito|visito|audito|edito|gestiono|tramito|inserto|ejecuto|oriento|presento|levanto|monto|pinto|corto|trabajo|redacto|facturo|completo|reparto|imparto|dicto|limito|solicito|recluto|contacto|capacito|ajusto|asisto|registro|administro|suministro)$/.test(raw);
   if (lang === "es" && !verb) return `Empieza con el verbo en primera persona, no con «${first}».`;
+  if (lang === "en" && /^\p{L}+ing of /iu.test(text)) return `Start with a past or present verb, not with «${first}».`;
+  if (/vehiculos en camiones/.test(norm(text))) return "«vehículos en camiones» no se dice. Di «Cargué y descargué camiones».";
   if (lang === "es" && /^(posicione|posiciono|destaque|destaco|ubique) en /.test(norm(text))) return "Le falta el «me». Di «Quedé en…» o «Estuve en…», según lo que dice la línea.";
   const long = contentWords(text).filter((w) => w.length > 5);
   const twice = long.find((w, i) => long.indexOf(w) !== i);
@@ -440,9 +453,21 @@ export function statedYears(years: number, said: string): number {
 /** «Gestión de compras» es más que «hacer órdenes de compra»: sin una palabra de mando en su línea, es solo parecido. */
 const COMMAND = /^(?:gestion|administracion|direccion|gerencia|coordinacion|supervision|liderazgo|management|leadership)\b/;
 const COMMANDS = /\b(?:gesti|admin|manej|dirig|direcc|geren|coordin|supervis|lider|encarg|respons|control|llev|a cargo|jef|manag|lead|led|own|run|ran|head|oversaw|overs)/;
+/** «Técnico o tecnólogo en cocina» son dos opciones: basta tener una. «Agile/Scrum» también. */
+export function options(term: string): string[] {
+  const m = /^(\p{L}+)\s+(?:o|u|or)\s+(\p{L}+)(\s.+)?$/u.exec(term.trim());
+  if (m) return [`${m[1]}${m[3] ?? ""}`, `${m[2]}${m[3] ?? ""}`];
+  const slash = /^([\p{L}+#.]{3,})\/([\p{L}+#.]{3,})$/u.exec(term.trim());
+  return slash ? [slash[1], slash[2]] : [];
+}
+
 /** Un grupo que la línea no nombra («brigada de cocina») dice más que la tarea («preparo platos calientes»). */
 const GROUP = /\b(?:brigadas?|cuadrillas?|jefaturas?|gerencias?|teams?|crews?|squads?)\b/;
 export const outranks = (term: string, line: string) => (COMMAND.test(norm(term)) && !COMMANDS.test(norm(line))) || (GROUP.test(norm(term)) && !GROUP.test(norm(line)) && !/\bequipos? (?:de|a) /.test(norm(line)));
+
+/** «Rotación (PEPS)» o «HACCP»: una sigla de método que el CV no trae dice más que la tarea. Las que solo nombran un tipo de programa, no. */
+const KINDS = /^(?:CRM|ERP|POS|API|APIS|REST|BI|SST|TI|IT|QA|UX|UI|EPP|PQR|PQRS|SAAS|B2B|B2C|RRHH|TAT|PLC)$/;
+export const newInitials = (term: string, line: string) => (term.match(/\b[A-Z]{3,6}\b/g) ?? []).some((w) => term !== term.toUpperCase() && !KINDS.test(w) && !new RegExp(`\\b${w.toLowerCase()}\\b`).test(norm(line)));
 
 /** Por qué encaja o no, dicho solo con lo que se comprobó. */
 export function reasonOf(v: Pick<TailorResult, "covered" | "near" | "missing"> & { fit: Fit }, trade: string): string {
@@ -641,6 +666,10 @@ async function settleMatch(needs: JobNeeds, match: Match, s: Structure, source: 
       return;
     }
     const m = match.matches.find((x) => x.id === `r${i}`);
+    for (const option of r.kind === "anos" ? [] : options(r.term)) {
+      const has = source.lines.find((l) => ` ${flat(l.text)} `.includes(` ${flat(option)} `) && standing(l.text, option) === "has");
+      if (has && flat(option).length > 2) return void covered.push({ term: r.kind === "estudio" ? r.term : option, kind: r.kind, must: r.must, src: [has.id], quote: option });
+    }
     const src = (m?.src ?? []).filter((id) => line.has(id));
     const { term, kind, must } = r;
     if (kind === "anos") {
@@ -672,7 +701,7 @@ async function settleMatch(needs: JobNeeds, match: Match, s: Structure, source: 
       return;
     }
     if (same !== undefined) covered.push(same === at ? found : { ...found, src: [same], quote: term });
-    else doubt.push({ id: `r${i}`, term, quote: m.quote, line: line.get(at)!, to: { ...found, src: [at] }, near: m.status === "cerca" || outranks(term, line.get(at)!) });
+    else doubt.push({ id: `r${i}`, term, quote: m.quote, line: line.get(at)!, to: { ...found, src: [at] }, near: m.status === "cerca" || outranks(term, line.get(at)!) || newInitials(term, line.get(at)!) });
   });
   if (doubt.length) {
     // De a tres y a la vez: con menos que pensar, cada respuesta llega antes.
