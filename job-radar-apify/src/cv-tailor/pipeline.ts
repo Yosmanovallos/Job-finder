@@ -184,9 +184,13 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   };
   // Pensar el CV entero es la respuesta más larga. Solo necesita la vacante y el CV, así que se pide ya, sin esperar la comparación.
   const planning = options.composer
-    ? cleaning.then((tidied) => {
+    ? cleaning.then(async (tidied) => {
         const own = onlyTask(tidied);
-        return client.complete(composePrompt({ needs: points.map((p) => p.ask), posting, jobs: timed, lines: source.lines.map((l) => ({ ...l, text: own.get(l.id) ?? l.text })), lang }), options.composer!);
+        const ask = (only?: "top" | { role: string; lines: number[] }) => client.complete(composePrompt({ needs: points.map((p) => p.ask), posting, jobs: timed, lines: source.lines.map((l) => ({ ...l, text: own.get(l.id) ?? l.text })), lang, only }), options.composer!);
+        // Arriba por un lado y cada trabajo por el suyo, todo a la vez. Si una parte falla o se demora, las demás sirven igual.
+        const none = { headline: [], profile: [], bullets: [] };
+        const parts = await Promise.all([ask("top"), ...structure.jobs.filter((j) => j.body.length).map((j) => ask({ role: j.role, lines: j.body }).then((p) => ({ ...p, bullets: p.bullets.filter((b) => b.src.every((id) => j.body.includes(id))) })))].map((p) => inTime(p.catch(() => none), none)));
+        return { headline: parts[0].headline, profile: parts[0].profile, bullets: parts.slice(1).flatMap((p) => p.bullets) };
       })
     : null;
   planning?.catch(() => undefined);
@@ -666,7 +670,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   /** El CV pensado entero desde lo que pide la vacante. Cada frase pasa por las mismas dos revisiones; lo que no pase se queda como lo escribió el paso de siempre. */
   const composing = (async () => {
     if (!planning) return null;
-    const plan = await inTime(planning, null);
+    const plan = await planning;
     if (!plan) return null;
     const inJobs = new Set(structure.jobs.flatMap((j) => j.body));
     const known = (src: number[]) => [...new Set(src)].filter((id) => line.has(id));

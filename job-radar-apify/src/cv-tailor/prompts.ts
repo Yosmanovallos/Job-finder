@@ -341,10 +341,12 @@ JSON: {"bullets":[{"text":"","src":[1]}]}`,
 }
 
 /** Lo que decide si llaman: primero se eligen las necesidades de la vacante y su mejor prueba, y desde ahí se escribe todo el CV. */
-export function composePrompt(input: { needs: string[]; posting: string; jobs: string; lines: SourceLine[]; lang: Lang }): Prompt<typeof composeSchema> {
-  const { needs, posting, jobs, lines, lang } = input;
+/** «only»: el CV se piensa por partes y a la vez, para que la persona espere la más larga y no la suma. */
+export function composePrompt(input: { needs: string[]; posting: string; jobs: string; lines: SourceLine[]; lang: Lang; only?: "top" | { role: string; lines: number[] } }): Prompt<typeof composeSchema> {
+  const { needs, posting, jobs, lines, lang, only } = input;
+  const part = !only ? "" : only === "top" ? `\n\nEscribe ahora SOLO "headline" y "profile"; deja "bullets" en [].` : `\n\nEscribe ahora SOLO las "bullets" del trabajo «${clip(only.role, 80)}», con estas líneas: ${only.lines.map((n) => `L${n}`).join(", ")}. Ninguna otra línea. Deja "headline" y "profile" en [].`;
   return {
-    id: "cv_compose", version: 2, maxInputTokens: 14000, maxOutputTokens: 3500, think: 600, schema: composeSchema,
+    id: "cv_compose", version: 3, maxInputTokens: 14000, maxOutputTokens: !only ? 3500 : only === "top" ? 900 : Math.min(2400, 500 + only.lines.length * 130), think: only ? 300 : 600, schema: composeSchema,
     system: `Eres quien mejor adapta hojas de vida en Colombia. Un reclutador va a comparar este CV con el de siempre de la misma persona, y tiene un minuto. Los hechos son los mismos: gana si ve de inmediato que cubre lo que pide la vacante, y con qué prueba. ${DATA_RULE}
 
 Piensa primero, sin escribirlo: ¿cuáles son las 3 a 5 NECESIDADES que más pesan? Para cada una, ¿qué línea del CV es su mejor prueba, en cualquiera de los trabajos? Desde ahí escribe, en ${LANGUAGE[lang]}:
@@ -369,7 +371,7 @@ FORMA
 "src": los números de TODAS las líneas que prueban esa frase, y ninguna más. En "profile" y "bullets", todas del mismo trabajo.
 
 JSON: {"headline":[{"text":"","src":[1]}],"profile":[{"text":"","src":[1,2]}],"bullets":[{"label":"","text":"","src":[1]}]}`,
-    user: `${fence("VACANTE", clip(posting, 7000))}\n\n${fence("NECESIDADES", needs.map((n) => `- ${n}`).join("\n"))}\n\n${fence("TRABAJOS", jobs || "sin trabajos")}\n\n${fence("CV", numbered(lines))}`
+    user: `${fence("VACANTE", clip(posting, 7000))}\n\n${fence("NECESIDADES", needs.map((n) => `- ${n}`).join("\n"))}\n\n${fence("TRABAJOS", jobs || "sin trabajos")}\n\n${fence("CV", numbered(lines))}${part}`
   };
 }
 
