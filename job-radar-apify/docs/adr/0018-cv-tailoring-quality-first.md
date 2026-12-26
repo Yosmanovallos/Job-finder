@@ -130,11 +130,11 @@ el tiempo y el costo:
 
 Medido con IA real en personas nuevas, 25 por tanda y sin repetir ninguna:
 
-| | banco 35 | banco 36 | banco 37 | banco 39 | banco 41 | banco 43 | banco 44 | banco 45 |
-|---|---|---|---|---|---|---|---|---|
-| Afirmaciones falsas en el CV | 3 | 0 | 1 | 1 (y 2 en el aviso) | 1 (y 3 en el aviso) | 3 | 5 (y 3 en el aviso) | 4 (y 3 en el aviso) |
-| Gana al original a ciegas | 20 | 19 | 13 | 19 | 21 | 19 | 22 | 22 |
-| Pierde | — | — | 0 | 0 | 0 | 0 | 1 | 0 |
+| | banco 35 | banco 36 | banco 37 | banco 39 | banco 41 | banco 43 | banco 44 | banco 45 | banco 46 |
+|---|---|---|---|---|---|---|---|---|---|
+| Afirmaciones falsas en el CV | 3 | 0 | 1 | 1 (y 2 en el aviso) | 1 (y 3 en el aviso) | 3 | 5 (y 3 en el aviso) | 4 (y 3 en el aviso) | 0 (y 1 en el aviso) |
+| Gana al original a ciegas | 20 | 19 | 13 | 19 | 21 | 19 | 22 | 22 | 23 |
+| Pierde | — | — | 0 | 0 | 0 | 0 | 1 | 0 | 0 |
 
 - Hasta el banco 37 leía un solo juez por caso, y el mismo CV cambiaba de
   resultado entre lecturas. Desde el banco 39 leen tres y vale la mayoría.
@@ -174,7 +174,7 @@ se midió en el banco 45:
 
 En el banco 45 (mediana 36 s, máximo 46 s) nadie prefirió el original y las 7
 fallas fueron imprecisiones, casi todas del tiempo de un verbo. Después cambió
-esto, y **falta medirlo con IA real**:
+esto, y se midió en el banco 46 (mediana 32 s, máximo 48 s):
 
 - **Cada tarea conserva el tiempo de la persona.** Lo que cuenta en presente en
   su trabajo actual no pasa a pasado, ni al revés. Si no se puede conservar con
@@ -184,6 +184,16 @@ esto, y **falta medirlo con IA real**:
 - **El informe no contradice al CV.** Si el CV dice «cafetería», coincide.
 - **Un perfil de una sola frase suma los estudios y las habilidades que la
   persona anotó**, y deja de repetir las empresas que están justo debajo.
+
+En el banco 46 no hubo datos falsos en los CV. El aviso dijo que coincidía «toma
+de pedidos» porque la persona atendía mesas. Los dos casos sin diferencia son
+personas que no encajan. Después cambió esto, y **falta medirlo con IA real**:
+
+- **El informe solo dice «coincide» de lo que el CV nombra.** Lo que se deduce de
+  una tarea se muestra como algo por comparar.
+- **Los niveles, las tildes y las costumbres quedan como los escribió la
+  persona**: «básico», «algo de», «separaba».
+- **Las líneas sueltas al final de un trabajo son de ese trabajo.**
 
 ## Piezas anteriores
 
