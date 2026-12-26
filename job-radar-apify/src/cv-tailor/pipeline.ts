@@ -352,6 +352,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       // «Control de inventario» de quien contaba lo que quedaba en la nevera, «Excel intermedio»: arriba prometen más de lo que hay, o no dicen un oficio.
       if (i < 10 && ((/^control de /.test(norm(text)) && !/\bcontrol/.test(norm(own))) || /\b(?:basic[oa]?|intermedi[oa]|intermediate|avanzad[oa]|advanced)$/.test(norm(text)))) return "";
       if (from.some((id) => HELPING.test(norm(line.get(id) ?? "")))) return "";
+      // «Lean Construction» de quien solo dice Last Planner: el nombre propio de un método que el CV no nombra no va arriba.
+      if (i < 10 && coined(text, posting) && !contentWords(text).some((w) => contentWords(own).some((x) => sameWord(w, x)))) return "";
       // «Parrilla» de quien la cubría cuando faltaba el compañero, «Cadena de frío» por un solo año: en el titular promete más de lo que hay.
       if (i < 10 && from.every((id) => OCCASIONAL.test(norm(line.get(id) ?? "")))) return "";
       if (contentWords(text).every((w) => contentWords(own).some((x) => sameWord(w, x)))) return text;
@@ -452,6 +454,9 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   for (const t of usable) if (t.src.length && !/pymes/.test(norm(t.term)) && t.src.every((id) => /\bniif para pymes\b/.test(norm(line.get(id) ?? ""))) && /\bniif\b/.test(norm(t.term))) t.modest = true;
   // «Atención de la revisoría fiscal»: el revisor es otro; el término solo no es algo que la persona haga.
   for (const t of usable) if (t.src.length && t.src.every((id) => new RegExp(`\\b(?:atencion|relacion|respuesta|enlace|apoyo) (?:de|del|a|al|con) (?:(?:la|el|los|las) )?${norm(t.term).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(norm(line.get(id) ?? "")))) t.modest = true;
+
+  // Un método con nombre propio que el CV no nombra («Lean Construction» por Last Planner) puede ir junto a su línea, no en el titular.
+  for (const t of usable) if (coined(t.term.replace(/\s*\([^)]*\)/g, ""), posting) && !contentWords(t.term.replace(/\s*\([^)]*\)/g, "")).some((w) => t.src.some((id) => contentWords(line.get(id) ?? "").some((x) => sameWord(w, x))))) t.modest = true;
 
   // 3. Escribir. Cada trabajo por su lado y el perfil a la vez.
   let early: Awaited<typeof composing> = null;
@@ -1664,7 +1669,7 @@ export function settleStructure(s: Structure, source: CvSource): Structure {
 }
 
 /** Las líneas bien escritas. Si la corrección cambió algo más que la escritura, queda la original. */
-async function cleanLines(lines: SourceLine[], lang: Lang, translate: boolean, client: ModelClient, model: string, limitMs: number): Promise<Map<number, string>> {
+export async function cleanLines(lines: SourceLine[], lang: Lang, translate: boolean, client: ModelClient, model: string, limitMs: number): Promise<Map<number, string>> {
   const groups: SourceLine[][] = [[]];
   let size = 0;
   for (const l of lines) {
@@ -1686,9 +1691,12 @@ async function cleanLines(lines: SourceLine[], lang: Lang, translate: boolean, c
     // Es solo ortografía: si se queda pegada, esas líneas siguen como las escribió la persona.
     let timer: ReturnType<typeof setTimeout> | undefined;
     const done = await Promise.race([asked, new Promise<{ lines: [] }>((resolve) => { timer = setTimeout(() => resolve({ lines: [] }), limitMs); })]).finally(() => clearTimeout(timer));
+    // Con una sola línea en español, a veces el modelo devuelve el CV en inglés traducido entero, al idioma que nadie pidió.
+    const other = lang === "en" ? "es" : "en";
+    const wrongWay = translate && detectLanguage(done.lines.map((l) => l.text).join("\n"), 2) === other;
     for (const c of done.lines) {
       const own = group.find((l) => l.id === c.id)?.text;
-      if (!own) continue;
+      if (!own || wrongWay || (translate && foreignLine(c.text, lang) && !foreignLine(own, lang))) continue;
       const same = numbersIn(own).sort().join() === numbersIn(c.text).sort().join();
       const foreign = foreignLine(own, lang) || (detectLanguage(own, 2) ?? lang) !== lang;
       const faithful = translate && (foreign || detectLanguage(own, 2) === null) ? true : newWords(c.text, own).length === 0 && newWords(own, c.text).length === 0;
@@ -1744,6 +1752,14 @@ async function translateNames(s: Structure, lang: Lang, client: ModelClient, mod
     // «Google IT Support Certificate»: el nombre oficial de una certificación no se traduce.
     return lang === "es" && /\b(?:certificate|certified|certification|professional|associate|practitioner)\b/i.test(e.name) ? { ...named, name: e.name } : named;
   }) };
+}
+
+/** Nombre propio de la vacante: dos o más palabras con mayúscula en medio de una frase («metodología Lean Construction»). */
+export function coined(term: string, posting: string): boolean {
+  const words = term.trim().split(/\s+/);
+  if (words.length < 2) return false;
+  const at = new RegExp(`(?<=\\p{Ll},? )${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+")}(?!\\p{L})`, "giu");
+  return [...posting.matchAll(at)].some((m) => m[0].split(/\s+/).every((w) => /^\p{Lu}/u.test(w)));
 }
 
 /** Palabras que dicen el nivel de un cargo o de un estudio: cambiarlas o quitarlas cambia el hecho. */

@@ -7,7 +7,7 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { askNeeds, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { askNeeds, cleanLines, coined, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
@@ -1186,4 +1186,23 @@ test("lo que no se sabe conjugar queda como lo escribió la persona, nunca a med
   assert.equal(verbFor("Dirección de la torre residencial", true), "Dirección de la torre residencial");
   assert.equal(asTold("Diseñé en AutoCAD y EPANET de redes de acueducto", ["Diseño en AutoCAD y EPANET de redes de acueducto"], true, "es"), "Hice el diseño en AutoCAD y EPANET de redes de acueducto");
   assert.equal(asTold("Diseñé en AutoCAD y EPANET redes de acueducto", ["Diseño en AutoCAD y EPANET de redes de acueducto"], true, "es"), "Hice el diseño en AutoCAD y EPANET de redes de acueducto");
+});
+
+test("un método con nombre propio que el CV no nombra no se anuncia arriba", async () => {
+  assert.ok(coined("Lean Construction", "relación con interventoría, metodología Lean Construction, informes"));
+  assert.ok(!coined("Gestión de contratistas", "Funciones: gestión de contratistas, obra"));
+  assert.ok(!coined("Lean Construction", "Lean Construction. Informes"));
+  const line = pair("D01").cv;
+  const posting = `${pair("D01").job.text}\nManejo de la metodología Lean Logistics.`;
+  const { transport } = fakeModel({ cv_compose: { headline: [{ text: "Lean Logistics", src: [17] }], profile: [], bullets: [] } });
+  const r = await tailorCv({ cv: line, job: { ...pair("D01").job, text: posting } }, new ModelClient(transport, 1), { writer: "m", judge: "m", second: "m", composer: "m", compose: "whole", now: new Date("2026-12-25T12:00:00Z") });
+  assert.doesNotMatch(r.cv.headline, /Lean/);
+});
+
+test("un CV en inglés que vuelve traducido al español se queda como estaba", async () => {
+  const lines = ["Customer Success Specialist", "Own 55 small-business accounts in Mexico and Colombia.", "Answer escalated tickets in Intercom."].map((text, i) => ({ id: i + 1, text }));
+  const back = ["Especialista en Éxito del Cliente", "Gestiono 55 cuentas de pequeñas empresas en México y Colombia.", "Respondo tickets escalados en Intercom."];
+  const transport: Transport = async () => ({ content: JSON.stringify({ lines: back.map((text, i) => ({ id: i + 1, text })) }), inputTokens: 1, outputTokens: 1, costUsd: 0, latencyMs: 1 });
+  const out = await cleanLines(lines, "en", true, new ModelClient(transport, 1), "m", 1000);
+  assert.deepEqual([...out.values()], lines.map((l) => l.text));
 });
