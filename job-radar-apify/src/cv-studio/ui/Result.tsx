@@ -353,8 +353,7 @@ function Reader({ run, onPiece }: { run: RunState; onPiece: (id: string) => void
       <Tap id="name" className="text-[24px] font-bold leading-tight">{cv.name}</Tap>
       <Tap id="headline" className="mt-1 text-[16px] font-semibold leading-snug">{cv.headline}</Tap>
       <Tap id="contact" className="mt-1 break-words text-[14px] text-muted-foreground">{cv.contact.join(" · ")}</Tap>
-      <h3 className={title}>{L.summary}</h3>
-      <Tap id="summary" className="mt-2">{cv.summary}</Tap>
+      {cv.summary && <><h3 className={title}>{L.summary}</h3><Tap id="summary" className="mt-2">{cv.summary}</Tap></>}
       <h3 className={title}>{L.experience}</h3>
       {cv.experience.map((e, i) => (
         <div key={i} className="mt-3">
