@@ -3,6 +3,10 @@
 // solo cambia la forma del verbo, para que todo el CV hable igual; el
 // contenido no se toca.
 
+import { contentWords } from "./text.js";
+
+const WHEN = / cuando [^,;.]*?(?= y (?:\p{L}+[éí]|\p{L}+aba|\p{L}+ía)(?!\p{L})|[,;.]|$)/iu;
+
 const PAST: Record<string, string> = {
   intervenir: "intervine", prevenir: "previne", promover: "promoví", remover: "removí", adquirir: "adquirí", extraer: "extraje",
   hacer: "hice", poner: "puse", tener: "tuve", mantener: "mantuve", dar: "di", traer: "traje", conducir: "conduje", reducir: "reduje", producir: "produje", traducir: "traduje", introducir: "introduje",
@@ -307,7 +311,7 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   const nowOf = (w: string) => (lang === "en" ? [...Object.keys(ENGLISH_PAST).filter((v) => ENGLISH_PAST[v] === w), ...(/ied$/.test(w) ? [`${w.slice(0, -3)}y`] : /ed$/.test(w) ? [w.slice(0, -2), w.slice(0, -1)] : [])] : [toNow(`${upper(w)} la`).split(" ")[0].toLowerCase()]).filter((v) => v !== w);
   let out = text;
   // «Buscaba la falla y cambiaba la pieza» es lo que hacía siempre; «busqué la falla» suena a una sola vez. Se queda el tiempo de la persona.
-  const steady = lang === "es" && lines.length === 1;
+  const steady = lang === "es" && (lines.length === 1 || (lines.length > 1 && lines.every((l) => usedTo(/\p{L}+/u.exec(l)?.[0] ?? ""))));
   const ownWords_ = new Set(lines.flatMap((l) => l.toLowerCase().normalize("NFC").match(/\p{L}+/gu) ?? []));
   // «Unas 166 al mes» no se vuelve una cifra exacta.
   for (const l of lines) for (const m of l.matchAll(/(?<!\p{L})(unas|unos|casi|cerca de|alrededor de|aproximadamente|más de|about|around|nearly|almost|over|more than) (\d[\d.,]*\d|\d)(?![\d%])/giu)) {
@@ -395,12 +399,26 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   if (out !== once_ && [...out.matchAll(new RegExp(`${at}(?:l[oae]s? |les? |me |se l[oae]s? )?(\\p{L}+[éí]|hice|tuve|puse|di|fui)(?!\\p{L})`, "giu"))].some((m) => !ownWords_.has(m[1].toLowerCase()))) out = once_;
   // «Diseño en AutoCAD y EPANET de redes»: ahí «diseño» es la cosa, no el verbo; «diseñé en EPANET de redes» no se dice.
   if (steady) {
-    const thing = /^[^\p{L}]*(\p{L}+) en [^,;.]+? del? /iu.exec(lines[0])?.[1];
+    const [, thing, tools] = /^[^\p{L}]*(\p{L}+) en ([^,;.]+?) (?=del? )/iu.exec(lines[0]) ?? [];
     const verb = thing && NOUNS[bare(thing)];
-    if (verb) out = out.replace(new RegExp(`^(?:${conjugate(verb, false)}|${conjugate(verb, true)}) en (?=[^,;.]+? del? )`, "iu"), `${ended ? "Hice" : "Hago"} el ${thing.toLowerCase()} en `);
+    const told = verb && [conjugate(verb, false), conjugate(verb, true)].map((v) => `${upper(v ?? "")} en ${tools} `).find((v) => out.toLowerCase().startsWith(v.toLowerCase()));
+    // Si al reescribir se cayó el «de» («diseñé en EPANET redes»), vuelve con él.
+    if (told) out = `${ended ? "Hice" : "Hago"} el ${thing.toLowerCase()} en ${tools} ${/^del? /i.test(out.slice(told.length)) ? "" : "de "}${out.slice(told.length)}`;
+  }
+  if (lang === "es") {
+    // «Avisé cuando se acaban los productos»: esa parte se queda como la dijo la persona («cuando se estaban acabando»).
+    const said = lines.flatMap((l) => WHEN.exec(l.normalize("NFC"))?.[0] ?? []);
+    if (ended && said.length === 1 && /(?:aba|ía)n?(?!\p{L})/u.test(said[0])) {
+      const own = contentWords(said[0]).map((w) => w.slice(0, 4));
+      out = out.replace(WHEN, (w) => (contentWords(w).some((x) => own.includes(x.slice(0, 4))) ? said[0] : w));
+    }
+    if (ended) out = out.replace(/ antes de que se (l[ea]s? )?venza(n?)(?!\p{L})/giu, (_, who: string | undefined, n: string) => ` antes de que se ${who ?? ""}venciera${n}`);
+    // «Hice aseo de 3 pisos, y manejo de brilladora»: le falta su verbo.
+    out = out.replace(/^(Hice .+?, y|Hago .+?, y) manejo de (?=\p{Ll})/u, (_, a: string) => `${a} ${/^Hice/.test(a) ? "manejé" : "manejo"} `);
+    out = out.replace(/^Baño en cama y cambi[éo](?: de)? pañal(?:es)?/iu, `${ended ? "Hice" : "Hago"} baño en cama y cambio de pañales`);
   }
   // «y hice» se dice «e hice», y a un paciente no se le «cambia de pañal»: se le cambia el pañal.
-  return lang === "es" ? out.replace(/ y (?=h?i(?![aeo])\p{L})/giu, " e ").replace(/(?<=\bcambi)(?<!(?:el|un|del?|al|del) cambi)(é|o) de pañal(?:es)?(?!\p{L})/gu, "$1 pañales") : out;
+  return lang === "es" ? out.replace(/ y (?=h?i(?![aeo])\p{L})/giu, " e ").replace(/(?<=\bcambi)(?<!(?:el|un|del?|al) cambi)(?<!cama y cambi(?=o))(é|o) de pañal(?:es)?(?!\p{L})/gu, "$1 pañales") : out;
 }
 
 /** «Concilié 7 cuentas, digitación de facturas y reunión de papeles»: si la frase empieza con un verbo, lo demás también es algo que hizo. */

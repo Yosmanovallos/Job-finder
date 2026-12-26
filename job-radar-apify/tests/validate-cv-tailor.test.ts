@@ -1112,13 +1112,37 @@ test("a quien viene de otro oficio el perfil le dice a qué cargo se postula, y 
 test("con el proveedor lento la persona no espera de más, y nada sale sin comprobar", async () => {
   const { transport } = fakeModel();
   // Todo lo que revisa o piensa el CV se queda pegado: vuelven las palabras de la persona.
-  const stuck: Transport = (r) => (/^cv_(?:verify|compose|arbiter|repair|versions)$/.test(r.promptId) ? new Promise(() => undefined) : transport(r));
+  const stuck: Transport = (r) => (/^cv_(?:verify|compose|arbiter|repair|versions|clean)$/.test(r.promptId) ? new Promise(() => undefined) : transport(r));
   const began = Date.now();
   const r = await run(stuck, { second: "c", composer: "d", compose: "whole", hardMs: 700 });
   assert.ok(Date.now() - began < 4000);
   assert.ok(r.cv.experience[0].bullets.length > 2);
   const own = contentWords(pair("D01").cv);
   for (const b of r.trace.filter((t) => /^b/.test(t.id))) assert.ok(contentWords(b.text).filter((w) => !own.some((x) => sameWord(w, x))).length <= 1, b.text);
+});
+
+test("cada requisito queda en una sola lista del informe", async () => {
+  const { transport } = fakeModel();
+  for (const extra of [{}, { second: "m", composer: "m", compose: "whole" as const }]) {
+    const r = await run(transport, extra);
+    const all = [...r.covered, ...r.near, ...r.missing].map((x) => x.term.toLowerCase());
+    assert.ok(all.length > 0);
+    assert.equal(new Set(all).size, all.length);
+  }
+});
+
+test("lo que ya quedó escrito en el CV pensado entero no se escribe otra vez, y ninguna línea se pierde", async () => {
+  const { transport } = fakeModel();
+  const calls: string[] = [];
+  const spy: Transport = (r) => { calls.push(r.promptId); return transport(r); };
+  const count = async (extra: object) => { calls.length = 0; const r = await run(spy, extra); return { r, bullets: calls.filter((c) => c === "cv_bullets").length, summary: calls.filter((c) => c === "cv_summary").length }; };
+  const before = await count({});
+  const after = await count({ second: "m", composer: "m", compose: "whole" });
+  assert.equal(before.summary, 1);
+  assert.equal(after.summary, 0);
+  assert.ok(after.bullets <= before.bullets);
+  const seen = after.r.trace.filter((t) => /^b/.test(t.id)).flatMap((t) => t.from.map((f) => f.line));
+  for (const line of new Set(before.r.trace.filter((t) => /^b/.test(t.id)).flatMap((t) => t.from.map((f) => f.line)))) assert.ok(seen.includes(line), `se perdió la línea ${line}`);
 });
 
 test("una vacante leída mientras la persona buscaba su archivo no se lee otra vez, y si esa lectura falló, sí", async () => {
@@ -1148,9 +1172,18 @@ test("se queda el tiempo de la persona: «buscaba» es lo que hacía siempre", (
   assert.equal(es("Atendí 8 mesas por turno", "Atendí 8 mesas por turno"), "Atendí 8 mesas por turno");
 });
 
+test("«cuando…» conserva el tiempo de la persona y no se repite lo que sigue", () => {
+  const es = (text: string, line: string) => asTold(text, [line], true, "es");
+  assert.equal(es("Avisé cuando se acaban los productos de aseo", "Avisaba cuando se estaban acabando los productos de aseo"), "Avisaba cuando se estaban acabando los productos de aseo");
+  assert.equal(es("Escribí el informe cuando pasaba algo raro y llamé al supervisor", "Escribía el informe cuando pasaba algo raro y llamaba al supervisor"), "Escribía el informe cuando pasaba algo raro y llamaba al supervisor");
+  assert.equal(es("Llamé al cliente antes de que se le venza la póliza", "Llamo al cliente antes de que se le venza la póliza"), "Llamé al cliente antes de que se le venciera la póliza");
+  assert.equal(es("Hice aseo de 3 pisos, y manejo de brilladora", "Aseo de 3 pisos"), "Hice aseo de 3 pisos, y manejé brilladora");
+});
+
 test("lo que no se sabe conjugar queda como lo escribió la persona, nunca a medias", () => {
   assert.equal(verbFor("Digitación y archivo de documentos contables de 14 clientes", false), "Digité y archivé documentos contables de 14 clientes");
   assert.equal(verbFor("Preparación y presentación de declaraciones de IVA", true), "Preparo y presento declaraciones de IVA");
   assert.equal(verbFor("Dirección de la torre residencial", true), "Dirección de la torre residencial");
   assert.equal(asTold("Diseñé en AutoCAD y EPANET de redes de acueducto", ["Diseño en AutoCAD y EPANET de redes de acueducto"], true, "es"), "Hice el diseño en AutoCAD y EPANET de redes de acueducto");
+  assert.equal(asTold("Diseñé en AutoCAD y EPANET redes de acueducto", ["Diseño en AutoCAD y EPANET de redes de acueducto"], true, "es"), "Hice el diseño en AutoCAD y EPANET de redes de acueducto");
 });
