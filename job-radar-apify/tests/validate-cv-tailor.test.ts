@@ -7,13 +7,13 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
-import { onlyTitle, rule, trueLack, type Doubt, type Ruling, otherPost } from "../src/cv-tailor/arbiter.js";
+import { byOther, onlyHelped, onlyTitle, rule, trueLack, type Doubt, type Ruling, otherPost } from "../src/cv-tailor/arbiter.js";
 import { plainlySaid, whyNear, levelNote } from "../src/cv-tailor/said.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
@@ -1279,4 +1279,40 @@ test("comparación a ciegas del banco 43: a la empresa no le falta la tilde y lo
   const tasks = [said("b0", "Recibía la mercancía", 3), said("b1", "Sacaba 80 pedidos al día", 4)];
   assert.deepEqual(unrepeated(profile, tasks).map((p) => p.id), ["s0", "s2"]);
   assert.equal(unrepeated(profile, Array.from({ length: 8 }, () => tasks[1])).length, 3, "en un CV largo el perfil sí destaca lo principal");
+});
+
+test("lecturas del banco 44: una tarea reescrita no cambia los hechos, y un requisito no se cumple con lo que hizo otra persona", () => {
+  assert.match(strayed("Instruí a 2 ayudantes en el pegado de bloques", ["Le enseñé a pegar bloque a 2 ayudantes"], []), /pegado|instrui/);
+  assert.match(strayed("Compressed images to bring the home page load time from 4 to 2 seconds", ["The home page went from 4 to 2 seconds after I compressed the images"], []), /load/);
+  assert.match(strayed("Contaba lo que quedaba en la nevera", ["Contaba los viernes lo que quedaba en la nevera"], []), /viernes/);
+  assert.equal(strayed("Causé facturas de proveedores", ["Causación de facturas de proveedores"], []), "");
+  assert.equal(strayed("Leí planos sencillos", ["Leo planos sencillos"], []), "");
+  assert.equal(strayed("Saqué 80 pedidos con picking", ["sacar 80 pedidos con la lista"], ["picking"]), "", "la palabra de la vacante ya tuvo su propia revisión");
+  assert.ok(twoTimes(["Escribí scripts para limpiar archivos", "Comparto un informe semanal"], "es"));
+  assert.ok(!twoTimes(["Hago aseo de 3 pisos", "Sirvo los tintos"], "es"));
+  assert.equal(misnamed("Tomaba signos vitales a 14 internos en medicina interna", "Tomaba signos vitales a 14 pacientes en medicina interna"), "internos");
+  assert.equal(stillNow("publico las vacantes", "Publiqué las vacantes"), "Publico las vacantes");
+  assert.equal(stillNow("busque clientes", "Busqué clientes"), "Busqué clientes");
+  const till = ["COBRABA CON DATÁFONO Y EN EFECTIVO, LA CAJA LA CUADRABA LA ADMINISTRADORA"];
+  assert.ok(byOther("Manejo de caja", till));
+  assert.ok(!byOther("Manejo de datáfono", till));
+  assert.ok(!byOther("Manejo de caja", ["Cuadraba la caja al final del día"]));
+  assert.ok(onlyHelped("Tableros eléctricos", ["Ayudé al ingeniero a armar 3 tableros eléctricos"]));
+  assert.ok(!onlyHelped("Tableros eléctricos", ["Ayudé a armar 3 tableros eléctricos", "Armé 2 tableros eléctricos"]));
+});
+
+test("lectura del banco 44: una práctica dentro de un empleo no le quita su cargo ni sus fechas", () => {
+  const lines = ["AUXILIAR CONTABLE", "INDUSTRIAS VALLE SERENO | ENERO 2020 - MARZO 2026", "PRACTICANTE DE CARTERA DE ENERO A JUNIO DE 2021", "CONCILIACIÓN DE 7 CUENTAS BANCARIAS CADA MES"].map((text, i) => ({ id: i + 1, text }));
+  const read = { title: { text: "Auxiliar contable", src: [1] }, about: [], jobs: [{ kind: "job", role: "Practicante de cartera", company: "Industrias Valle Sereno", city: "", start: "2021-01", end: "2021-06", head: [3], body: [4] }], education: [], credentials: [], skills: [], languages: [], tools: [] };
+  const [job] = reheaded(read as never, { lines, removed: [], city: "" } as never);
+  assert.deepEqual([job.role, job.start, job.end, job.head, job.body], ["Auxiliar contable", "2020-01", "2026-03", [1, 2], [3, 4]]);
+  const fine = { ...read, jobs: [{ ...read.jobs[0], role: "Auxiliar contable", start: "2020-01", end: "2026-03", head: [1, 2], body: [3, 4] }] };
+  assert.deepEqual(reheaded(fine as never, { lines, removed: [], city: "" } as never), fine.jobs);
+});
+
+test("lo deseable no se cumple escondido dentro de otro requisito", () => {
+  const posting = "- calendar management\nNice to have: executive assistant. At least 1 year of experience in the role. Remote.";
+  const asked = settleNeeds({ title: "Virtual Assistant", company: "", requirements: [{ term: "At least 1 year of experience in the role", ask: "Al menos 1 año de experiencia en el rol (deseable si es como asistente ejecutivo)", kind: "anos", must: true, years: 1 }] }, { title: "Virtual Assistant", text: posting }).requirements;
+  assert.ok(!asked.some((r) => /deseable/.test(r.ask)));
+  assert.ok(asked.some((r) => /executive assistant/i.test(r.term) && !r.must));
 });

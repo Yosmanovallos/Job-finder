@@ -3,7 +3,7 @@ import { datesIn, mentions, supportedDate, standing } from "./checks.js";
 import { checkClaim, lostFrequencies, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
 import { sameTense, asTold, unowned, verbal, englishNow, englishPast, firstPerson, joinedVerbs, pastYear, plainer, plainVerbs, spell, isVerb, toNow, toPast, verbFor } from "./first-person.js";
 import { type ModelClient, ModelFailure, type CallRecord } from "./model.js";
-import { onlyTitle, namesAbsent, rule, type Doubt, otherPost } from "./arbiter.js";
+import { byOther, onlyHelped, onlyTitle, namesAbsent, rule, type Doubt, otherPost } from "./arbiter.js";
 import { arbiterPrompt, bulletsPrompt, cleanPrompt, composePrompt, matchPrompt, focusPrompt, reportPrompt, repairPrompt, versionsPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, termDoubtPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
 import type { Entry, Focus, Job, JobNeeds, Kind, Lang, Match, Sourced, Structure, TailoredCv } from "./schema.js";
 import { plainlySaid, whyNear, levelNote } from "./said.js";
@@ -341,7 +341,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const passed = new Set((await Promise.all(structure.jobs.map((_, j) => read(all.filter((b) => b.job === j).map((b) => b.claim))))).flatMap((r) => r.pass.map((p) => p.id)));
       // Ni una cifra, una frecuencia, un nombre o una acción de menos: si algo se perdió, queda la versión de siempre.
       const whole = (c: Claim) => c.src.every((id) => { const own = clean.get(id) ?? line.get(id) ?? ""; return !lostNumbers(c.text, line.get(id) ?? "").length && !lostFrequencies(c.text, own).length && (translate || (!lostActions(c.text, own).length && !lostItems(c.text, own).length)); });
-      return all.filter((b) => passed.has(b.claim.id) && whole(b.claim));
+      return all.filter((b) => passed.has(b.claim.id) && whole(b.claim) && !twoTimes(b.claim.src.map((id) => clean.get(id) ?? line.get(id) ?? ""), lang));
     };
     /** Un tema suelto («Gestión de agenda») necesita la misma prueba que una habilidad. */
     const topic = async (text: string, src: number[], i: number) => {
@@ -357,6 +357,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       // «Parrilla» de quien la cubría cuando faltaba el compañero, «Cadena de frío» por un solo año: en el titular promete más de lo que hay.
       if (i < 10 && from.every((id) => OCCASIONAL.test(norm(line.get(id) ?? "")))) return "";
       if (contentWords(text).every((w) => contentWords(own).some((x) => sameWord(w, x)))) return text;
+      // «Dashboards» de quien solo anota Looker Studio en su lista: arriba va lo que contó en un trabajo.
+      if (i < 10 && !from.some((id) => structure.jobs.some((j) => j.body.includes(id)))) return "";
       const words = newWords(text, own);
       const [v] = await strict([{ id: `t9${i}`, text: capital(text), src: from, words }], shown(from), "Habilidades: ¿estas líneas muestran que la persona ya hace esto, completo y sin exagerar?");
       return v.bad.length || unproven(words, v.words, own).length ? "" : text;
@@ -806,13 +808,13 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   }
   // Llevar dos agendas no es haber sido «asistente ejecutivo», ni digitar facturas es causarlas: se compara, no se da por cumplido.
   const posts = source.lines.filter((l) => titles.has(l.id));
-  for (const c of [...report.covered]) if (otherPost(c.term, kindOf(c.term), posts) || (cvLang === (detectLanguage(c.term, 1) ?? cvLang) && misnamed(c.term, c.src.map((id) => line.get(id) ?? "").join("\n")))) {
+  for (const c of [...report.covered]) if (byOther(c.term, c.src.map((id) => line.get(id) ?? "")) || onlyHelped(c.term, source.lines.filter((l) => structure.jobs.some((j) => j.body.includes(l.id))).map((l) => l.text)) || otherPost(c.term, kindOf(c.term), posts) || (cvLang === (detectLanguage(c.term, 1) ?? cvLang) && misnamed(c.term, c.src.map((id) => line.get(id) ?? "").join("\n")))) {
     report.covered = report.covered.filter((x) => x !== c);
     report.near.push({ term: c.term, must: c.must, quote: c.quote });
   }
   // Un término que un juez rechazó no queda en ningún otro lado.
   const dirty = (t: Trace) => [...revoked].some((x) => mentions(t.text, x) && !t.from.some((f) => mentions(f.text, x)));
-  usable = usable.filter((t) => !revoked.has(t.term));
+  usable = usable.filter((t) => !revoked.has(t.term) && !byOther(t.term, t.src.map((id) => line.get(id) ?? "")));
   for (const t of verdict.covered.filter((c) => revoked.has(c.term))) verdict.near.push({ term: t.term, must: t.must, quote: t.quote });
   verdict.covered = verdict.covered.filter((t) => !revoked.has(t.term));
   for (const t of report.covered.filter((c) => [...revoked].some((x) => norm(x) === norm(c.term)))) report.near.push({ term: t.term, must: t.must, quote: t.quote });
@@ -1058,14 +1060,14 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     };
     // Lo que el informe deja en duda o como faltante no se anuncia en el titular, salvo que el CV lo diga con esas palabras.
     const unsure_ = (t: { text: string; src: number[] }) => [...report.near, ...report.missing].some((n) => mentions(n.term, t.text) && inDoubt(n.term, t.text)) && !t.src.some((id) => mentions(line.get(id) ?? "", t.text));
-    const topics = composed.topics.filter((t) => clean_(t.text) && !unsure_(t) && !mentions(headline.role, t.text) && !mentions(t.text, headline.role));
+    const topics = composed.topics.filter((t) => clean_(t.text) && !unsure_(t) && !heads.jobs.some((x) => x.role && norm(x.role) === norm(t.text)) && !mentions(headline.role, t.text) && !mentions(t.text, headline.role));
     if (composed.sentences.some((s) => clean_(s.text))) {
       const kept = profile.filter((p) => p.id === "s0" || p === last);
       // Lo que pide la vacante y no cupo en el titular, en una frase; y una sola prueba: con dos, el perfil copiaba las tareas de abajo.
       const above = [headline.role, ...(topics.length ? topics.map((t) => t.text) : [headline.text])].join("\n");
       const other = fit === "no" ? [] : themes.filter((t) => !mentions(above, t.term) && !mentions(t.term, headline.role));
       const summing: Trace[] = other.length >= 2 ? [{ id: "s4", text: summed(other), from: cite([...new Set(other.map((t) => t.src[0]))]), terms: other.filter((t) => usable.includes(t)).map((t) => t.term), how: "adapted" }] : [];
-      const told = composed.sentences.filter((s) => clean_(s.text)).slice(0, summing.length || fit === "no" ? 1 : 2).sort((a, b) => (jobAt(a) < 0 ? 99 : jobAt(a)) - (jobAt(b) < 0 ? 99 : jobAt(b))).map((s, i, all): Trace => ({ id: `s${i + 1}`, text: housed(s, all[i - 1]), from: at(s.src), terms: usable.filter((t) => mentions(s.text, t.term)).map((t) => t.term), how: "adapted" }));
+      const told = composed.sentences.filter((s) => clean_(s.text) && !s.src.some((id) => structure.skills.includes(id) && !structure.jobs.some((j) => j.body.includes(id)))).slice(0, summing.length || fit === "no" ? 1 : 2).sort((a, b) => (jobAt(a) < 0 ? 99 : jobAt(a)) - (jobAt(b) < 0 ? 99 : jobAt(b))).map((s, i, all): Trace => ({ id: `s${i + 1}`, text: housed(s, all[i - 1]), from: at(s.src), terms: usable.filter((t) => mentions(s.text, t.term)).map((t) => t.term), how: "adapted" }));
       // Lo que ya dijo la frase pensada (el programa, la licencia) no se repite al cierre.
       profile = [...kept.filter((p) => p.id === "s0"), ...summing, ...told, ...kept.filter((p) => p.id !== "s0" && !contentWords(p.text).slice(1).every((w) => contentWords(told.map((t) => t.text).join(" ")).some((x) => sameWord(w, x))))];
     }
@@ -1129,11 +1131,42 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const at = p.from.length === 1 ? structure.jobs.find((j) => j.body.includes(p.from[0].line)) : undefined;
     return at && /^s\d/.test(p.id) && p.id !== "s0" ? { ...p, text: asTold(attached(p.text, lang), [clean.get(p.from[0].line) ?? p.from[0].text], Boolean(at.end) && at.end !== "actual", lang) } : p;
   });
+  // «Auxiliar de enfermería | Conductor de reparto» para un puesto de mesera: si nada encaja, el segundo cargo solo confunde.
+  if (fit === "no" && !headline.terms.length) {
+    const [first, ...rest] = headline.text.split(" | ");
+    const second = rest.filter((x) => !heads.jobs.some((j) => j.role && norm(j.role) === norm(x)) || contentWords(x).every((w) => contentWords(posting).some((y) => sameWord(w, y))));
+    headline = { ...headline, text: [first, ...second].join(" | ") };
+  }
   profile = unrepeated(profile, bullets.flat(), last?.id);
+  /** Una línea con las palabras de la persona, solo corregidas. */
+  const asSaid = (j: Job, id: number) => {
+    const own = trim(clean.get(id) ?? line.get(id) ?? "");
+    return lang === "es" ? asTold(plainer(tense(j, [id], pastYear(firstPerson(own, j.end === "actual"), now.getFullYear()))), [own], Boolean(j.end) && j.end !== "actual", lang) : own;
+  };
+  // Última guarda: reescribir no cambia los hechos. Una palabra que ni la persona ni la vacante dijeron, o un día o una cifra de menos, y vuelve su línea.
+  if (cvLang === lang) structure.jobs.forEach((j, i) => {
+    bullets[i] = bullets[i].flatMap((b) => {
+      const ids = b.from.map((f) => f.line).filter((id) => j.body.includes(id) && !foreignLine(line.get(id) ?? "", lang));
+      if (b.how === "original" || !ids.length || ids.length !== b.from.length) return [b];
+      const allowed = usable.filter((t) => t.src.some((id) => ids.includes(id))).map((t) => t.term);
+      const why = strayed(b.text, ids.map((id) => `${line.get(id) ?? ""}\n${clean.get(id) ?? ""}`), allowed) || (twoTimes(ids.map((id) => clean.get(id) ?? line.get(id) ?? ""), lang) ? "Junta lo de antes con lo de ahora" : "");
+      if (!why) return [b];
+      fallbacks.push({ id: b.id, action: "original", reason: why });
+      // «Notes search tool: splits my notes» debajo de ese mismo nombre: el nombre ya está en el título, y la etiqueta revisada dice a qué responde.
+      const label = /^([^:.\d]{2,40}): /.exec(b.text)?.[1];
+      const own_ = (id: number) => { const text = asSaid(j, id); const [, name, rest] = /^([^:]{3,60}): (.+)$/u.exec(text) ?? []; return label && ids.length === 1 && rest && j.role && norm(name) === norm(j.role) ? `${label}: ${rest}` : text; };
+      // Una línea que otra tarea ya cuenta no se repite.
+      const lone = ids.filter((id) => !bullets[i].some((x) => x !== b && x.from.some((f) => f.line === id)));
+      return (lone.length ? lone : ids.slice(0, 1)).map((id, n) => { const text = own_(id); return { ...b, id: n ? `${b.id}.${n}` : b.id, text, from: cite([id]), terms: b.terms.filter((t) => mentions(text, t)), how: "original" as const }; });
+    });
+    // La línea entera volvió: las otras tareas sacadas de ella ya están dichas ahí.
+    bullets[i] = bullets[i].filter((b, n, all) => !all.some((x, k) => k !== n && x.how === "original" && x.from.length === 1 && b.from.every((f) => f.line === x.from[0].line) && (b.how !== "original" || k < n)));
+  });
+  const shown_ = bullets.flat().length;
   // Lo que el titular ya anuncia no vuelve como etiqueta de una tarea («Gestión de cobranza: el recaudo subió…»).
   bullets.forEach((list, i) => { bullets[i] = list.map((b) => {
     const label = /^([^:.\d]{4,40}): (\p{L}.{15,})$/u.exec(b.text);
-    if (!label || !mentions(headline.text, label[1]) || b.from.some((f) => norm(`${f.text}\n${clean.get(f.line) ?? ""}`).includes(`${norm(label[1])}:`))) return b;
+    if (!label || shown_ > SHORT_CV || !mentions(headline.text, label[1]) || b.from.some((f) => norm(`${f.text}\n${clean.get(f.line) ?? ""}`).includes(`${norm(label[1])}:`))) return b;
     return { ...b, text: capital(label[2]) };
   }); });
   // El perfil se muestra cuando ya es el definitivo: sale de lo que pasó la revisión.
@@ -1147,7 +1180,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   // Programas y equipos nombrados dentro de un trabajo: también son habilidades suyas.
   for (const t of structure.tools) {
     const name = withAccents(t.name, both(t.src));
-    if (t.src.every((id) => standing(line.get(id) ?? "", t.name) !== "has")) continue;
+    if (t.src.every((id) => standing(line.get(id) ?? "", t.name) !== "has") || byOther(t.name, t.src.map((id) => line.get(id) ?? ""))) continue;
     // «Licencia en SST, 2023» es un curso y «aplicación del celular» no nombra ningún programa.
     if (/\b(?:19|20)\d\d\b/.test(name) || structure.credentials.some((c) => mentions(c.name, name) && contentWords(c.name).length <= contentWords(name).length + 1) || UNNAMED_TOOL.test(norm(name))) continue;
     // «Algo de JavaScript» no es una habilidad para anunciar suelta: queda contado en su trabajo.
@@ -1161,11 +1194,6 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   const phrases = structure.skills.flatMap((id) => (clean.get(id) ?? line.get(id) ?? "").split(/[,;|]\s*/)).map(trim).filter((x) => SKILL_PHRASE.test(norm(x)) && contentWords(x).length > 2);
   const build = () => asWritten(assemble({ source, structure, heads, headline: headline.text, summary: profile, bullets, terms: usable.filter((t) => literal(t) && (t.kind === "herramienta" || !named.includes(t))), skills, lang, extra: [...phrases, ...extraLines(structure, source, clean)] }), lang);
   let cv = build();
-  /** Una línea con las palabras de la persona, solo corregidas. */
-  const asSaid = (j: Job, id: number) => {
-    const own = trim(clean.get(id) ?? line.get(id) ?? "");
-    return lang === "es" ? plainer(tense(j, [id], pastYear(firstPerson(own, j.end === "actual"), now.getFullYear()))) : own;
-  };
   // Lo que solo quedó en el perfil, o se cayó con un término rechazado, también va en su trabajo.
   structure.jobs.forEach((j, i) => {
     const told = [phrasesOf({ ...cv, summary: "" })].join("\n");
@@ -1356,6 +1384,8 @@ export function clumsy(text: string, lang: Lang): string {
   if (twice) return `Repite «${twice}». Dilo una sola vez, como lo diría una persona.`;
   if (/^(realice|ejecute|efectue|realizo|ejecuto) ?/.test(first) && /^(el|la|los|las)?$/.test(second) === false && /^(manejo|uso|gestion)$/.test(second)) return `«${first} ${second}» suena a formulario. Usa un verbo propio de la tarea.`;
   if (lang === "es" && /, \p{L}+(?:ando|iendo|yendo) [^,]+$/u.test(text)) return "Termina con un gerundio pegado. Une las dos cosas con «y», o di solo la principal.";
+  if (lang === "es" && /^(?:hice|hago) (?:la )?operacion de\b/.test(norm(text))) return "Suena a formulario. Di «Manejé…» u «Operé…».";
+  if (/, handling [a-z ]+$/.test(norm(text))) return "The term is glued to the end. Say it once, with its own verb.";
   if (/, (realizando|ejecutando|gestionando|aplicando|efectuando|performing|managing) /.test(norm(text))) return "Repite la idea con un gerundio. Di cada cosa una sola vez.";
   return "";
 }
@@ -1527,6 +1557,14 @@ function extras(said: string, spoken: string): JobNeeds["requirements"] {
   return found;
 }
 
+const POST = /\b(?:chef|rector|supervisor|supervisora|coordinador|coordinadora|gerente|director|directora|manager|executive|ejecutiv[oa])\b/;
+/** «1 año en el cargo (deseable si es como asistente ejecutivo)» son dos cosas: lo deseable no se da por cumplido dentro de lo otro. Y «chef ejecutivo» es un cargo, no una condición. */
+function plainAsk(r: JobNeeds["requirements"][number]): JobNeeds["requirements"][number] {
+  const ask = r.ask.replace(/\s*[([](?:[^)\]]*\b)?(?:deseable|preferible|preferiblemente|ideal|idealmente|nice to have|preferred|preferably)\b[^)\]]+[)\]]/iu, "").replace(/^at least (\d+) years? of experience in the (?:role|job|position)$/iu, (_, n: string) => `Al menos ${n} ${n === "1" ? "año" : "años"} de experiencia en el cargo`);
+  const post = r.kind === "condicion" && POST.test(norm(r.term)) && contentWords(r.term).length <= 2;
+  return { ...r, ask, ...(post ? { kind: "conocimiento" as const, ask: capital(r.term) } : {}) };
+}
+
 export function settleNeeds(needs: JobNeeds, job: { title: string; text: string }): JobNeeds {
   const said = `${job.title}\n${job.text}`;
   const spoken = detectLanguage(said) ?? "es";
@@ -1537,7 +1575,7 @@ export function settleNeeds(needs: JobNeeds, job: { title: string; text: string 
     if (seen.has(key) || !(mentions(said, r.term) || (r.kind === "anos" && r.years > 0 && statedYears(r.years, norm(said)) === r.years))) return false;
     seen.add(key);
     return true;
-  }).map((r) => {
+  }).map(plainAsk).map((r) => {
     // Lo que se le cuenta a la persona también sale de la vacante: ni cifras ni palabras de más.
     // Con la vacante en inglés, lo pedido se cuenta en español: ahí se comprueban las cifras y los nombres, no cada palabra.
     const retold = spoken !== "es" && detectLanguage(r.ask, 1) !== spoken;
@@ -1610,6 +1648,28 @@ export const properName = (name: string, cv: string) => companyName(name !== "" 
 /** «Compania» y «Rio» no son nombres de nadie: les falta la tilde o la eñe que el CV se comió. */
 const spelled = (name: string) => name.replace(/(?<!\p{L})Compania(?!\p{L})/gu, "Compañía").replace(/(?<!\p{L})Rio(?= \p{Lu})/gu, "Río").replace(/^(Compañía) la(?= \p{Lu})/u, "$1 La");
 
+/**
+ * «Auxiliar contable / Industrias X | enero 2020 - marzo 2026 / Practicante de enero a junio de 2021»: si la lectura tomó la etapa
+ * por el cargo y dejó suelto el renglón de la empresa con sus fechas, el cargo y las fechas son los de ese renglón, y la etapa es una línea más.
+ */
+export function reheaded(s: Structure, source: CvSource): Structure["jobs"] {
+  const claimed = new Set([...s.jobs.flatMap((j) => [...j.head, ...j.body]), ...[...s.education, ...s.credentials].flatMap((e) => e.src)]);
+  const says = (id: number, company: string) => { const own = contentWords(source.lines.find((l) => l.id === id)?.text ?? ""); return contentWords(company).length > 0 && contentWords(company).every((w) => own.some((x) => sameWord(w, x))); };
+  return s.jobs.map((j) => {
+    if (j.kind !== "job" || !j.head.length || !j.company || j.head.some((id) => says(id, j.company))) return j;
+    const first = Math.min(...j.head);
+    const loose = source.lines.filter((l) => l.id < first && l.id >= first - 2 && !claimed.has(l.id) && says(l.id, j.company)).pop();
+    if (!loose) return j;
+    const dates = datesIn(loose.text);
+    const current = CURRENT.test(norm(loose.text));
+    if (dates.length < 2 && !(dates.length === 1 && current)) return j;
+    const above = source.lines.find((l) => l.id === loose.id - 1 && !claimed.has(l.id) && !HEADING.test(norm(l.text)) && !/\d/.test(l.text) && contentWords(l.text).length <= 6);
+    const role = above ? (norm(s.title.text) === norm(above.text) ? s.title.text : capital(above.text === above.text.toUpperCase() ? above.text.toLowerCase() : above.text)) : roleIn(loose.text, j.company, j.city);
+    if (!role) return j;
+    return { ...j, role, head: [...(above ? [above.id] : []), loose.id], body: [...new Set([...j.head, ...j.body])].sort((a, b) => a - b), start: dates[0], end: current && dates.length < 2 ? "actual" : dates[1] };
+  });
+}
+
 /** Fechas, empresa y ciudad solo si están en las líneas de ese trabajo; las líneas sueltas vuelven a su trabajo. */
 export function settleStructure(s: Structure, source: CvSource): Structure {
   const valid = new Set(source.lines.map((l) => l.id));
@@ -1618,7 +1678,7 @@ export function settleStructure(s: Structure, source: CvSource): Structure {
   const inside = (value: string, where: string) => value !== "" && contentWords(value).every((w) => contentWords(where).some((x) => x === w || sameWord(w, x)));
   const whole = text([...valid]);
   const studies = new Set([...s.education, ...s.credentials].flatMap((e) => e.src));
-  const jobs = s.jobs.map((j) => {
+  const jobs = reheaded(s, source).map((j) => {
     const head = only(j.head.length ? j.head : j.body.slice(0, 1));
     // «Community manager» en un renglón y la empresa en el siguiente: si el cargo quedó sin su línea, se busca al lado.
     if (j.role && head.length && !inside(j.role, text([...head, ...j.body]))) {
@@ -1749,12 +1809,20 @@ export async function cleanLines(lines: SourceLine[], lang: Lang, translate: boo
       const faithful = translate && (foreign || detectLanguage(own, 2) === null) ? true : newWords(c.text, own).length === 0 && newWords(own, c.text).length === 0;
       if (!same || !faithful) continue;
       // Corregir no cambia la palabra ni el tiempo: «panete» no es «panele», ni «Answer 50 emails» es «Answered 50 emails».
-      const kept = translate ? c.text : unswapped(own, c.text);
+      const kept = translate ? c.text : stillNow(own, unswapped(own, c.text));
       out.set(c.id, trade(calm(translate || lang !== "en" ? kept : sameTense(own, kept))));
     }
   }));
   return out;
 }
+
+/** «publico las vacantes» corregido como «Publiqué…» ya no es ortografía: dice que dejó de hacerlo. */
+export function stillNow(own: string, fixed: string): string {
+  const [a, b] = [own, fixed].map((t) => /^[^\p{L}]*(\p{L}+)/u.exec(t)?.[1] ?? "");
+  if (!/o$/.test(a) || !/é$/i.test(b) || bareWord(toPast(`${capital(a.toLowerCase())} la`)) !== bareWord(b)) return fixed;
+  return fixed.replace(b, /^\p{Lu}/u.test(b) ? capital(a.toLowerCase()) : a.toLowerCase());
+}
+const bareWord = (t: string) => norm(t).split(" ")[0];
 
 /** «Panete» (pañete) corregido como «panele» es otra palabra. Vale quitar o poner una letra, y las confusiones de siempre: b/v, s/c/z, g/j, i/y, m/n o una vocal. */
 export function swapped(own: string, fixed: string): boolean {
@@ -2314,6 +2382,8 @@ export function settleReport(points: Point[], said: { id: string; state: string;
     else if (state === "pregunta") out.confirm.push(term);
     else out.missing.push({ term, must });
   }
+  // «Remote» en la vacante y en ninguna lista: también es algo que la persona decide.
+  if (/^\W*(?:remote|remoto|100 ?% remot[oe])\W*$|\b(?:remote|remoto|teletrabajo)\.(?:\s|$)/m.test(jobText.split("\n").map(norm).join("\n")) && ![...out.covered, ...out.near, ...out.missing].some((x) => /\b(?:remot|teletrabajo)/.test(norm(x.term))) && !out.confirm.some((x) => /\b(?:remot|teletrabajo)/.test(norm(x)))) out.confirm.push("Trabajo remoto");
   // La vacante es en otra ciudad: es lo primero que la persona tiene que decidir, y su CV no lo responde.
   const place = jobCity(jobText);
   if (place && source.city && norm(place).replace(/ d\.?c\.?$/, "") !== norm(source.city).replace(/ d\.?c\.?$/, "") && !/\b(?:remot[oa]|remote|teletrabajo|desde casa|work from home)\b/.test(norm(jobText)) && !out.confirm.some((c) => norm(c).includes(norm(place)))) out.confirm.push(`Trabajar en ${place}`);
@@ -2557,6 +2627,33 @@ export function answered(text: string, own: string): string {
 
 /** Hasta aquí, el CV cabe en una mirada. */
 const SHORT_CV = 7;
+const LIGHT = /^(?:hacia|hac[eo]|llev[eoa]|tuv|tengo|tenia|fui|soy|era|di$|do[iy]$|atend|atiend|sosteng|sostuv)/;
+const WEEKDAY = /\b(?:lunes|martes|miercoles|jueves|viernes|sabados?|domingos?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b/g;
+/** Qué cambió de más una tarea reescrita frente a sus líneas; vacío si cuenta lo mismo. La etiqueta de delante tuvo su propia revisión. */
+export function strayed(text: string, lines: string[], terms: string[]): string {
+  const own = lines.join("\n");
+  const said = text.replace(/^[^:.\d]{2,40}: /, "");
+  const mine = contentWords(own);
+  // «Causación de facturas» → «Causé facturas», «Leo planos» → «Leí planos»: el mismo verbo en otro tiempo. Y a una línea sin verbo hay que ponerle uno.
+  const verbs = new Set([...said.toLowerCase().normalize("NFC").matchAll(/(?:^|[,;:] | [ye] )(?:l[oae]s? |les? )?(\p{L}+(?:[éío]|aba|ía)|\p{L}*(?:us|uv|ic|ij|uj)e|fui|di)(?=[ ,.]|$)/gu)].map((m) => norm(m[1])));
+  // «Cutting report preparation» → «Reduced report preparation»: en inglés cambia el verbo, no el hecho. Los nombres no cambian.
+  const english = new Set([...said.matchAll(/(?:^|, (?:and )?| and )(\p{L}+)(?= )/giu)].map((m) => m[1]).filter((w) => /ed$/.test(w) || englishPast(`${capital(w)} it`) !== `${capital(w)} it`).map(norm));
+  const nominal = lines.every((l) => !l.split("\n").some((x) => /^[^\p{L}]*(?:l[oae]s? |les? )?\p{L}+(?:[éí]|aba|ía)(?!\p{L})/iu.test(x) || (toPast(capital(x.replace(/^[^\p{L}]+/u, "").toLowerCase())) !== capital(x.replace(/^[^\p{L}]+/u, "").toLowerCase()))));
+  const root = (w: string) => w.slice(0, w.length > 3 ? 3 : 2);
+  const added = newWords(said, `${own}\n${terms.join("\n")}`).filter((w) => !/^(?:junto|unas|unos)$/.test(w) && !(/^mensual/.test(w) && /\bmes\b/.test(norm(own))) && !(/^semanal/.test(w) && /\bsemana\b/.test(norm(own))) && !(/^anual/.test(w) && /\bano\b/.test(norm(own)))
+    // «Contar la mercancía» → «conteo de la mercancía»: el nombre de esa misma acción.
+    && !(/(?:eo|cion|miento)$/.test(w) && mine.some((x) => /(?:ar|er|ir|aba|ia|e|o)$/.test(x) && x.length > 4 && x.slice(0, 4) === w.slice(0, 4))) && !english.has(w) && !(verbs.has(w) && (nominal || LIGHT.test(w) || mine.some((x) => root(x) === root(w)))));
+  if (added.length) return `«${added.join("», «")}» no lo dijo la persona ni lo pide la vacante`;
+  const days = [...norm(own).matchAll(WEEKDAY)].map((m) => m[0]).filter((d) => !norm(text).includes(d));
+  return days.length ? `Se perdió «${days[0]}»` : "";
+}
+
+/** «Limpié archivos y comparto un informe»: lo que ya pasó y lo que sigue haciendo no caben en la misma tarea. */
+export function twoTimes(lines: string[], lang: Lang): boolean {
+  if (lines.length < 2) return false;
+  const now = (t: string) => { const own = capital(t.replace(/^[^\p{L}]+/u, "")); return (lang === "es" ? toPast(own) : englishPast(own)) !== own; };
+  return new Set(lines.map(now)).size > 1;
+}
 /** En un CV corto las tareas están justo debajo: una frase del perfil que las repite no dice nada nuevo. En uno largo, sí ayuda a encontrar lo principal. */
 export function unrepeated(profile: Trace[], tasks: Trace[], closing?: string): Trace[] {
   if (tasks.length > SHORT_CV) return profile;
@@ -2564,7 +2661,7 @@ export function unrepeated(profile: Trace[], tasks: Trace[], closing?: string): 
 }
 
 /** «Manejo waze y excel»: los nombres propios, como se escriben. */
-const PROPER: Record<string, string> = { "meta business suite": "Meta Business Suite", icfes: "ICFES", "google classroom": "Google Classroom", "whatsapp business": "WhatsApp Business", "world office": "World Office", waze: "Waze", whatsapp: "WhatsApp", excel: "Excel", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", siigo: "Siigo", canva: "Canva", trello: "Trello", "google calendar": "Google Calendar", "google sheets": "Google Sheets", "google sheet": "Google Sheet", computrabajo: "Computrabajo", "google drive": "Google Drive", "looker studio": "Looker Studio", "power bi": "Power BI", monday: "Monday", tuesday: "Tuesday", wednesday: "Wednesday", thursday: "Thursday", friday: "Friday", saturday: "Saturday", sunday: "Sunday" };
+const PROPER: Record<string, string> = { "meta business suite": "Meta Business Suite", icfes: "ICFES", iva: "IVA", "google classroom": "Google Classroom", "whatsapp business": "WhatsApp Business", "world office": "World Office", waze: "Waze", whatsapp: "WhatsApp", excel: "Excel", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", siigo: "Siigo", canva: "Canva", trello: "Trello", "google calendar": "Google Calendar", "google sheets": "Google Sheets", "google sheet": "Google Sheet", computrabajo: "Computrabajo", "google drive": "Google Drive", "looker studio": "Looker Studio", "power bi": "Power BI", monday: "Monday", tuesday: "Tuesday", wednesday: "Wednesday", thursday: "Thursday", friday: "Friday", saturday: "Saturday", sunday: "Sunday" };
 const properNames = (t: string) => t.replace(new RegExp(`(?<!\\p{L})(?:${Object.keys(PROPER).join("|")})(?!\\p{L})`, "gu"), (w) => PROPER[w]);
 
 /** Los nombres de programas de todo el CV, como los escriben sus dueños. */

@@ -132,3 +132,19 @@ export function rule(doubt: Doubt, said: Ruling | undefined, ctx: { lines: Sourc
   if (absent.length) return less(`No vi ${absent.map((a) => `«${a}»`).join(" ni ")} en tu CV.`);
   return { state: "covered", lines, note: "" };
 }
+
+/** «La caja la cuadraba la administradora»: la caja la manejaba otra persona, así que esa línea no prueba «manejo de caja». */
+export function byOther(term: string, lines: string[]): boolean {
+  const words = contentWords(term);
+  return lines.length > 0 && lines.every((l) => {
+    const m = /\b(?:el|la|los|las) ([a-z]+) (?:l[oa]s? )[a-z]+(?:aba|ia|o|a) (?:el|la|mi|un|una) [a-z]+/.exec(norm(l));
+    return Boolean(m) && words.some((w) => sameWord(w, m![1])) && !contentWords(norm(l).replace(m![0], " ")).some((x) => words.some((w) => sameWord(w, x)));
+  });
+}
+
+/** Si en sus trabajos solo ayudó en eso, la lista de habilidades no lo vuelve una experiencia cumplida: se compara. */
+export function onlyHelped(term: string, tasks: string[]): boolean {
+  const words = contentWords(term);
+  const about = tasks.filter((l) => words.length > 0 && words.every((w) => contentWords(l).some((x) => sameWord(w, x))));
+  return about.length > 0 && about.every((l) => /^[^a-z0-9]*(?:apoy|ayud|colabor|asist[io]|helped|assisted|supported)/.test(norm(l)));
+}

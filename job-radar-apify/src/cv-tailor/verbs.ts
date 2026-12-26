@@ -107,6 +107,9 @@ export function misnamed(text: string, line: string): string | null {
   if (!/\bcaus/.test(l)) { const w = found(/\bcaus(?:acion|ar|e|o|aba) (?:de )?(?:las )?facturas\b/); if (w) return w; }
   if (!/\b(?:incident|emergenc|accident|novedad|event)/.test(l)) { const w = found(/\b(?:incidentes?|incidents?)\b/); if (w) return w; }
   if (!/\binminente/.test(l)) { const w = found(/\binminentes?\b/); if (w) return w; }
+  // Los pacientes no son internos, y los signos vitales se llaman así en todas partes.
+  if (/\bpacientes?\b/.test(l) && !/\binternos?\b/.test(l)) { const w = found(/\binternos?\b/); if (w) return w; }
+  if (/\bsignos vitales\b/.test(l)) { const w = found(/\bconstantes vitales\b/); if (w) return w; }
   // «Trabajé en un evento de 336 personas» fue uno, no «eventos».
   for (const [, one] of l.matchAll(/\bun[ao]? ([a-z]{4,})/g)) {
     const many = new RegExp(`\\b${one}${/[aeiou]$/.test(one) ? "s" : "es"}\\b`);

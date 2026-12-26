@@ -322,7 +322,8 @@ function imperfect(word: string): string | null {
 
 /** «Avisaba cuando se acababan» contado como «Reporté…»: lo que hacía siempre no pasó una sola vez. Cambian todos los verbos o ninguno. */
 function habitual(text: string, line: string): string {
-  const words = line.toLowerCase().normalize("NFC").match(/\p{L}+/gu) ?? [];
+  // «Algo de panadería: hacía el pan»: lo que cuenta es el verbo, no la etiqueta.
+  const words = line.replace(/^[^:.]{3,30}: /, "").toLowerCase().normalize("NFC").match(/\p{L}+/gu) ?? [];
   const once = (w: string) => /[éí]$/.test(w) ? imperfect(w) !== null : Object.values(PAST).includes(w);
   if (/\d{4}/.test(line) || !usedTo(words[0] ?? "") || words.some(once)) return text;
   let known = true;
@@ -433,6 +434,12 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   // «Miré las cámaras y hacía rondas» mezcla dos tiempos: o todos los verbos vuelven, o ninguno.
   if (out !== once_ && [...out.matchAll(new RegExp(`${at}(?:l[oae]s? |les? |me |se l[oae]s? )?(\\p{L}+[éí]|hice|tuve|puse|di|fui)(?!\\p{L})`, "giu"))].some((m) => !ownWords_.has(m[1].toLowerCase()))) out = once_;
   if (steady && lines.length === 1) out = habitual(out, lines[0]);
+  // «En 2022 llevé productos y anotaba la temperatura»: el año al final parece ser solo de lo último.
+  if (lines.length === 1) {
+    const year = /^[^\p{L}]*((?:en|in|during|durante) (?:19|20)\d\d)(?![\d-])/iu.exec(lines[0])?.[1];
+    const tail = year && / (?:y|e|and) /.test(out) ? new RegExp(`,? ${year}\\.?$`, "iu").exec(out) : null;
+    if (year && tail) out = `${upper(year.toLowerCase())}${lang === "en" ? "," : ""} ${out.charAt(0).toLowerCase()}${out.slice(1, tail.index)}`;
+  }
   // «Diseño en AutoCAD y EPANET de redes»: ahí «diseño» es la cosa, no el verbo; «diseñé en EPANET de redes» no se dice.
   if (steady) {
     const [, thing, tools] = /^[^\p{L}]*(\p{L}+) en ([^,;.]+?) (?=del? )/iu.exec(lines[0]) ?? [];
