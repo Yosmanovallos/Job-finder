@@ -288,6 +288,23 @@ export function plainVerbs(text: string): string {
 
 const ENGLISH_PAST: Record<string, string> = { run: "ran", keep: "kept", build: "built", write: "wrote", lead: "led", teach: "taught", make: "made", take: "took", sell: "sold", hold: "held", send: "sent", give: "gave", drive: "drove", grow: "grew", meet: "met", pay: "paid", set: "set", cut: "cut", do: "did", find: "found", speak: "spoke", bring: "brought", win: "won", oversee: "oversaw", buy: "bought", get: "got", plan: "planned", ship: "shipped", tag: "tagged", refer: "referred", handle: "handled" };
 const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hold|send|give|drive|grow|meet|pay|set|cut|do|find|speak|bring|win|oversee|buy|get|plan|ship|tag|refer|handle|answer|book|check|clean|close|coordinate|cover|create|deliver|design|develop|draft|edit|file|fix|help|maintain|move|organize|own|post|prepare|process|publish|reconcile|record|reply|report|reschedule|resolve|respond|review|schedule|serve|support|test|track|train|translate|type|update|use|work)(?= )/i;
+/** El tiempo que la persona usó, verbo por verbo: «Built 7 dashboards and write queries» en el trabajo de hoy no es «Build 7 dashboards», y en uno que ya terminó nada queda en presente. */
+export function asTold(text: string, lines: string[], ended: boolean, lang: "es" | "en"): string {
+  const thenOf = (w: string) => (lang === "en" ? past(w) : toPast(`${upper(w)} la`).split(" ")[0].toLowerCase());
+  const nowOf = (w: string) => (lang === "en" ? [...Object.keys(ENGLISH_PAST).filter((v) => ENGLISH_PAST[v] === w), ...(/ied$/.test(w) ? [`${w.slice(0, -3)}y`] : /ed$/.test(w) ? [w.slice(0, -2), w.slice(0, -1)] : [])] : [toNow(`${upper(w)} la`).split(" ")[0].toLowerCase()]).filter((v) => v !== w);
+  let out = text;
+  for (const l of lines) {
+    const heads = l.normalize("NFC").split(/[.;:,•]+|\s+(?:y|e|and|that|que|when|cuando)\s+(?:(?:my|the|mi|el|la) \p{L}+ )?/u).flatMap((part) => /^[^\p{L}]*(\p{L}{3,})/u.exec(part)?.[1].toLowerCase() ?? []);
+    for (const h of heads) {
+      const isNow = lang === "en" ? ENGLISH_NOW.test(`${h} `) : /o$/.test(h) && thenOf(h) !== h;
+      const isPast = lang === "en" ? nowOf(h).some((v) => ENGLISH_NOW.test(`${v} `)) || Object.values(ENGLISH_PAST).includes(h) : /[éí]$/.test(h);
+      const [good, bad] = isNow ? (ended ? [thenOf(h), [h]] : [h, [thenOf(h)]]) : isPast ? [h, nowOf(h)] : ["", []];
+      for (const b of bad) if (good && b !== good) out = out.replace(new RegExp(`(?<=^|[.;,] |[.;,] (?:and|y|e) | and | y | e | that (?:the|my) \\p{L}+ )${b}${lang === "en" ? "s?" : ""}(?!\\p{L})`, "giu"), (w) => (/^\p{Lu}/u.test(w) ? upper(good) : good));
+    }
+  }
+  return out;
+}
+
 /** El primer verbo en presente, en pasado. Solo verbos conocidos: lo demás queda igual. */
 const past = (w: string) => ENGLISH_PAST[w] ?? (/e$/.test(w) ? `${w}d` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ied` : `${w}ed`);
 export function englishPast(text: string): string {

@@ -344,18 +344,19 @@ JSON: {"bullets":[{"text":"","src":[1]}]}`,
 export function composePrompt(input: { needs: string[]; posting: string; jobs: string; lines: SourceLine[]; lang: Lang }): Prompt<typeof composeSchema> {
   const { needs, posting, jobs, lines, lang } = input;
   return {
-    id: "cv_compose", version: 1, maxInputTokens: 14000, maxOutputTokens: 3500, think: 600, schema: composeSchema,
+    id: "cv_compose", version: 2, maxInputTokens: 14000, maxOutputTokens: 3500, think: 600, schema: composeSchema,
     system: `Eres quien mejor adapta hojas de vida en Colombia. Un reclutador va a comparar este CV con el de siempre de la misma persona, y tiene un minuto. Los hechos son los mismos: gana si ve de inmediato que cubre lo que pide la vacante, y con qué prueba. ${DATA_RULE}
 
 Piensa primero, sin escribirlo: ¿cuáles son las 3 a 5 NECESIDADES que más pesan? Para cada una, ¿qué línea del CV es su mejor prueba, en cualquiera de los trabajos? Desde ahí escribe, en ${LANGUAGE[lang]}:
 
-"headline": hasta 3 temas de la vacante que el CV prueba con una tarea o un estudio, de 1 a 4 palabras cada uno, con el nombre que usa la vacante. Sin el cargo y sin los que no tengan prueba.
-"profile": 1 o 2 frases (hasta 190 caracteres cada una) que van justo después de «{oficio} con N años de experiencia en…», que ya está escrita. No repitas oficio, años ni empresas. Reúne las mejores pruebas de TODOS los trabajos para lo que más pide la vacante, nombrando cada necesidad como la nombra la vacante y con su cifra: «Llevo la agenda de 3 gerentes, organizo viajes (22 en 2023) y registro las tareas en Asana». Nada de frases sueltas que solo copien una tarea.
+"headline": hasta 3 temas de la vacante que el CV prueba con una tarea o un estudio, de 1 a 4 palabras cada uno, con el nombre que usa la vacante y como nombre, no como verbo («Cotizaciones», no «Realizar cotizaciones»). Sin el cargo y sin los que no tengan prueba.
+"profile": 1 o 2 frases (hasta 190 caracteres cada una) que van justo después de «{oficio} con N años de experiencia en…», que ya está escrita. No repitas oficio, años ni empresas. Cada frase reúne 2 o 3 pruebas de UN SOLO trabajo para lo que más pide la vacante, nombrando cada necesidad como la nombra la vacante y con su cifra: «Llevo la agenda de 3 gerentes, organizo viajes (22 en 2023) y registro las tareas en Asana». La primera sale del trabajo que mejor responde a la vacante; la segunda, de otro trabajo, y solo si también responde. No escribas en cuál empresa fue: eso se agrega después. Nada de frases que solo copien una tarea, ni programas que esas líneas no nombren.
 "bullets": todas las tareas, trabajo por trabajo. En cada trabajo, primero lo que responde a la vacante y al final lo que no le importa, corto. Cada una empieza por lo que la vacante busca y sigue con la prueba concreta. Junta en una sola las líneas de un mismo trabajo que hablan de la misma necesidad.
    "label": la necesidad de la vacante que esa tarea prueba, en 1 a 5 palabras y con el nombre que usa la vacante. Vacío si no prueba ninguna.
 
 VERDAD, antes que todo
 - Cada frase dice solo lo que dicen sus líneas ("src"). Una palabra de la vacante se usa solo si TODA persona que hizo lo de la línea puede decirla sin exagerar. «Pasar recibos a una hoja» no es contabilidad; «mover tarjetas» no es gestionar proyectos; «ayudé» no es «lideré».
+- El tiempo del verbo es el de la línea: «Built» sigue siendo «Built» y «Write», «Write». Si la línea dice «ayudé a…», la frase también.
 - Lo que la vacante pide y el CV no muestra no se nombra, ni para decir que falta.
 - Nada de propósitos, resultados, cualidades ni alcances agregados. Si algo «pasó de… a…», no digas que la persona lo logró.
 - Cada cifra sigue con su misma cosa, su mismo tiempo y su mismo trabajo. No sumes ni calcules.
@@ -365,7 +366,7 @@ VERDAD, antes que todo
 FORMA
 - ${VOICE[lang]} En el perfil, lo que ya terminó va en pasado y lo que sigue haciendo, en presente.
 - Natural, como habla alguien que sabe de su oficio. Sin «realicé», «ejecuté», «encargado de», gerundios al final ni adjetivos sobre la persona. Dos tareas del mismo trabajo no empiezan igual.
-"src": los números de TODAS las líneas que prueban esa frase.
+"src": los números de TODAS las líneas que prueban esa frase, y ninguna más. En "profile" y "bullets", todas del mismo trabajo.
 
 JSON: {"headline":[{"text":"","src":[1]}],"profile":[{"text":"","src":[1,2]}],"bullets":[{"label":"","text":"","src":[1]}]}`,
     user: `${fence("VACANTE", clip(posting, 7000))}\n\n${fence("NECESIDADES", needs.map((n) => `- ${n}`).join("\n"))}\n\n${fence("TRABAJOS", jobs || "sin trabajos")}\n\n${fence("CV", numbered(lines))}`

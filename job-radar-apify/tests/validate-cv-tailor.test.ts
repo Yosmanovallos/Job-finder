@@ -10,8 +10,8 @@ import { openingOf } from "../src/cv-tailor/opening.js";
 import { namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
-import { englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
-import { halfMissing, lostActions, lostDetail, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
+import { asTold, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
+import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { rule, trueLack, type Doubt, type Ruling } from "../src/cv-tailor/arbiter.js";
 import { plainlySaid, whyNear } from "../src/cv-tailor/said.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
@@ -977,4 +977,23 @@ test("nombres que dicen otra cosa que la línea no pasan, y las faltas que viero
   assert.equal(verbFor("Director de grupo de 9B", false), "Fui director de grupo de 9B");
   assert.equal(verbFor("Jurado en la feria de ciencias de 2023", true), "Fui jurado en la feria de ciencias de 2023");
   assert.equal(calm("LEARNING NEXT.JS IN MY FREE TIME"), "Learning next.js in my free time");
+});
+
+test("el tiempo y la ayuda se quedan como los dijo la persona, y un recibo no es contabilidad", () => {
+  assert.equal(asTold("Build 7 dashboards and write SQL queries", ["Built 7 dashboards in Looker", "Write SQL queries on tables"], false, "en"), "Built 7 dashboards and write SQL queries");
+  assert.equal(asTold("Write 8 help articles that my manager edits", ["Wrote 8 help articles that my manager edited"], false, "en"), "Wrote 8 help articles that my manager edited");
+  assert.equal(asTold("Fui la mejor vendedora, y mandé la cotización", ["Mejor vendedora de la sede", "Mando la cotización"], false, "es"), "Fui la mejor vendedora, y mando la cotización");
+  assert.equal(asTold("Contesto los mensajes", ["Contesto los mensajes de los clientes"], true, "es"), "Contesté los mensajes");
+  assert.match(lostHelp("Armé 3 tableros eléctricos con el ingeniero", ["Ayudé al ingeniero a armar 3 tableros eléctricos"]) ?? "", /Ayudé/);
+  assert.equal(lostHelp("Ayudé a armar 3 tableros", ["Ayudé al ingeniero a armar 3 tableros eléctricos"]), null);
+  assert.equal(misnamed("Bookkeeping", "Type receipts into a Google Sheet every Friday"), "bookkeeping");
+  assert.equal(misnamed("Bookkeeping", "Reconciled the accounts every month"), null);
+  assert.equal(misnamed("Posventa", "Llamo al cliente antes de que se le venza la póliza"), "posventa");
+});
+
+test("un técnico laboral no cumple «tecnólogo o profesional», y «buen» no es algo que falte", () => {
+  const lines = [{ id: 1, text: "Técnico laboral en servicio al cliente" }, { id: 2, text: "Manejo de Excel" }];
+  const ctx = { lines, jobs: [], posting: "Buen Excel. Ser tecnólogo o profesional", months: () => 0, study: (t: string) => studyStep(t, [lines[0].text]) };
+  assert.equal(rule({ id: "q1", term: "Ser tecnólogo o profesional", was: "near" }, { id: "q1", state: "cumple", lines: [1], lacks: "" }, ctx).state, "near");
+  assert.equal(rule({ id: "q2", term: "Buen Excel", was: "near" }, { id: "q2", state: "parte", lines: [2], lacks: "Buen" }, ctx).state, "covered");
 });

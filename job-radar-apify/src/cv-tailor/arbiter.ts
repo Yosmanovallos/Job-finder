@@ -49,6 +49,9 @@ export function namesAbsent(term: string, lines: SourceLine[]): string[] {
   });
 }
 
+/** Palabras que califican, no que nombran algo. */
+const GRADES = /^\W*(?:buen[oa]?|excelente|solid[oa]s?|amplios?|good|strong|solid|excellent)\W*$/;
+
 /** Lo que el modelo dice que falta solo se repite si de verdad la vacante lo dice y el CV no. */
 export function trueLack(lacks: string, term: string, posting: string, lines: SourceLine[]): string {
   const said = lacks.trim().replace(/^[«"'“]+|[»"'”.]+$/g, "");
@@ -57,6 +60,7 @@ export function trueLack(lacks: string, term: string, posting: string, lines: So
   const from = contentWords(`${term}\n${posting}`);
   const own = contentWords(lines.map((l) => l.text).join("\n").replace(/(?<=\p{L})-(?=\p{L})/gu, " "));
   const sameTongue = (detectLanguage(posting) ?? "es") === (detectLanguage(lines.map((l) => l.text).join("\n")) ?? "es");
+  if (GRADES.test(norm(said))) return "";
   const absent = (w: string) => !own.some((x) => sameWord(w, x));
   if (!words.every((w) => from.some((x) => sameWord(w, x)))) return "";
   // En otro idioma, que la palabra no esté no dice nada, salvo que sea el nombre de un programa.
@@ -68,7 +72,7 @@ export function trueLack(lacks: string, term: string, posting: string, lines: So
  * comprobación dura lo niegue (años, nivel, ayudar, sigla ausente). Para ponerlo en duda, que la lectura
  * diga qué falta. Sin respuesta queda lo más prudente.
  */
-export function rule(doubt: Doubt, said: Ruling | undefined, ctx: { lines: SourceLine[]; jobs: Job[]; posting: string; months: (jobs: Job[]) => number }): Settled {
+export function rule(doubt: Doubt, said: Ruling | undefined, ctx: { lines: SourceLine[]; jobs: Job[]; posting: string; months: (jobs: Job[]) => number; study?: (term: string) => string }): Settled {
   const keep: Settled = { state: doubt.was === "covered" && !doubt.sure ? "near" : doubt.was, lines: [], note: "" };
   if (!said) return keep;
   const cited = said.lines.map((id) => ctx.lines.find((l) => l.id === id)).filter((l): l is SourceLine => l !== undefined);
@@ -76,13 +80,17 @@ export function rule(doubt: Doubt, said: Ruling | undefined, ctx: { lines: Sourc
   const lack = trueLack(said.lacks, doubt.term, ctx.posting, ctx.lines);
   const note = lack ? `No vi «${lack}» en tu CV.` : "";
   const asked = norm(doubt.term);
-  if (said.state !== "cumple") {
+  // «Buen Excel» con Excel en el CV: «buen» no es algo que falte.
+  const judged = said.state === "parte" && lines.length > 0 && GRADES.test(norm(said.lacks)) ? "cumple" : said.state;
+  if (judged !== "cumple") {
     if (doubt.sure && (!lack || !lines.length)) return keep;
     if (said.state === "falta" && doubt.was !== "covered") return { state: doubt.was === "near" && lines.length ? "near" : "missing", lines, note };
     return { state: doubt.was === "missing" && !lines.length ? "missing" : "near", lines, note };
   }
   if (!cited.length || doubt.sure) return keep;
   const less = (why: string): Settled => ({ state: doubt.was === "missing" ? "missing" : "near", lines, note: why });
+  const short = ctx.study?.(doubt.term);
+  if (short) return less(short);
   const years = Number(/\b(\d{1,2})\s*\+?\s*(?:anos?|years?)\b/.exec(asked)?.[1] ?? 0);
   if (years) {
     const jobs = ctx.jobs.filter((j) => j.kind === "job" && [...j.head, ...j.body].some((id) => lines.includes(id)));

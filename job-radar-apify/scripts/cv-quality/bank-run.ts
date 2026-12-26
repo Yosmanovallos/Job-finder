@@ -17,6 +17,8 @@ import { scoreCv } from "./score.js";
 import { cachedTransport } from "./transport.js";
 
 const [from, total, cap, model] = [Number(arg("from", "0")), Number(arg("cases", "120")), Number(arg("cap", "0.6")), arg("model", "qwen3.8-flash")];
+// `--composer modelo --compose profile|whole`: quien piensa el CV entero y hasta dónde llega.
+const composer = arg("composer") ? { composer: arg("composer"), compose: arg("compose", "whole") as "profile" | "whole" | "labels" } : {};
 const dir = join(OUT_DIR, "banco");
 mkdirSync(dir, { recursive: true });
 const ask = cachedTransport();
@@ -34,7 +36,7 @@ await pool(Array.from({ length: total }, (_, i) => from + i), Number(arg("parall
       const r = await ask(q);
       spent += r.costUsd;
       return r;
-    }, 0.05), { writer: model, judge: model, second: model, maxRepairs: 2, now: new Date("2026-12-25T12:00:00Z") });
+    }, 0.05), { writer: model, judge: model, second: model, maxRepairs: 2, ...composer, now: new Date("2026-12-25T12:00:00Z") });
     done.push({ c, out, problems: [...inspect(c, out, sent).problems, ...slips(c, out.cv, out.covered)], wall: (Date.now() - began) / 1000 });
   } catch (e) {
     failed.push(`${c.pair.id}: ${(e as Error).message}`);

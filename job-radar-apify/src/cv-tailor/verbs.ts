@@ -100,7 +100,23 @@ export function misnamed(text: string, line: string): string | null {
   if (/\b(?:renewal|renovacion)/.test(l) && !/\b(?:retention|retencion|retain|retuv|churn)/.test(l)) return found(/\b(?:retention|retencion|churn)\b/);
   if (/\bshared? .*\b(?:with|to)\b|\bsend\b|\bsent\b/.test(l) && !/\breport(?:ed|ing)? to\b/.test(l)) return found(/\breport(?:ed|ing)? to\b/);
   if (/\b(?:paso|pasaron|subio|subieron|bajo|bajaron) (?:de|del) |\bwent (?:from|up|down)\b/.test(l) && !/\b(?:hice|logre|aument|increment|hacer|creci|grew|increased|achieved|reduje|reduced|improved|mejore)/.test(l)) return found(/\b(?:hice crecer|logre|aumente|incremente|mejore|reduje|grew|increased|achieved|reduced|improved)\b/);
+  // Digitar recibos no es llevar la contabilidad, y avisar que una póliza vence no es posventa.
+  if (!/\b(?:book ?keep|account|contab|reconcil|concili|ledger|invoic|factur|causa|payable|receivable)/.test(l)) { const w = found(/\b(?:bookkeeping|contabilidad|accounting)\b/); if (w) return w; }
+  if (!/\b(?:pos(?:t)? ?-?venta|after.?sales|garantia|reclamo|devoluci|satisfaccion|warranty|complaint)/.test(l)) { const w = found(/\b(?:post?venta|after.?sales)\b/); if (w) return w; }
   return null;
+}
+
+const AID = /\b(?:apoy|ayud|colabor|asist[ií]|help|assist|support)/;
+/** «Ayudé al ingeniero a armar 3 tableros» no es «Armé 3 tableros»: quien ayudó lo sigue diciendo. */
+export function lostHelp(text: string, lines: string[]): string | null {
+  const t = contentWords(text);
+  const line = lines.find((l) => {
+    const own = norm(l).replace(/^[^a-z0-9]+/, "");
+    if (!/^(?:apoy|ayud|colabor|asist[io]|helped|assisted|supported)/.test(own)) return false;
+    const rest = contentWords(own.replace(/^\S+/, ""));
+    return rest.length > 0 && rest.filter((w) => t.some((x) => sameWord(w, x))).length * 2 >= rest.length;
+  });
+  return line && !AID.test(norm(text)) ? line.trim() : null;
 }
 
 /** De «recepción, almacenamiento, alistamiento y despacho» se quedó uno por fuera, o «PostgreSQL» se volvió «bases de datos». */
