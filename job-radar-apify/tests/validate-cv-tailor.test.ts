@@ -987,6 +987,8 @@ test("el tiempo y la ayuda se quedan como los dijo la persona, y un recibo no es
   assert.equal(asTold("Move cards in Trello when a task was done", ["Move cards in Trello when a task is done"], false, "en"), "Move cards in Trello when a task is done");
   assert.equal(asTold("Busco la falla con multímetro", ["Buscaba la falla con multímetro"], false, "es"), "Busqué la falla con multímetro");
   assert.equal(misnamed("Llevé una cuenta de 1115 a 5953 seguidores", "Una cuenta pasó de 1115 a 5953 seguidores"), "lleve una cuenta de");
+  assert.equal(plainVerbs("Manages Instagram for 6 brands, plans the calendar and runs ads"), "Manage Instagram for 6 brands, plan the calendar and run ads");
+  assert.equal(asTold("Mantengo el CSAT en 92% durante 2024", ["Mantengo el CSAT en 92% durante 2024"], false, "es"), "Mantuve el CSAT en 92% durante 2024");
   assert.equal(asTold("Contesto los mensajes", ["Contesto los mensajes de los clientes"], true, "es"), "Contesté los mensajes");
   assert.match(lostHelp("Armé 3 tableros eléctricos con el ingeniero", ["Ayudé al ingeniero a armar 3 tableros eléctricos"]) ?? "", /Ayudé/);
   assert.equal(lostHelp("Ayudé a armar 3 tableros", ["Ayudé al ingeniero a armar 3 tableros eléctricos"]), null);

@@ -277,10 +277,12 @@ export function firstPerson(text: string, current: boolean): string {
   return text;
 }
 
-const THIRD = /^(manage|lead|write|build|run|plan|support|maintain|develop|create|design|provide|coordinate|work|deliver|track|report|teach|sell|handle|conduct|oversee|perform|assist|use|hold|speak|resolve|prepare|serve|train|own|drive|monitor|process|answer|operate|install|repair|clean|cook|drive|keep|organize|present|review|test|deploy|publish|schedule|record)s$|^(manage|teach|coach|process|dispatch)es$|^(carr|suppl|appl)ies$/i;
+const THIRD = /^(manage|lead|write|build|run|plan|support|maintain|develop|create|design|provide|coordinate|work|deliver|track|report|teach|sell|handle|conduct|oversee|perform|assist|use|hold|speak|resolve|prepare|serve|train|own|drive|monitor|process|answer|operate|install|repair|clean|cook|drive|keep|organize|present|review|test|deploy|publish|schedule|record|talk|check|keep|send|own)s$|^(manage|teach|coach|process|dispatch)es$|^(carr|suppl|appl)ies$/i;
 /** «Manages 6 accounts; plans content» → «Manage 6 accounts; plan content»: un CV en inglés no habla de «él» o «ella». */
 export function plainVerbs(text: string): string {
-  return text.replace(/(^|[.;] )(\p{L}+)/gu, (all, by: string, word: string) => {
+  // Si empieza en tercera persona, los verbos que siguen también: «Manages 6 accounts, plans the calendar and runs ads».
+  const chained = THIRD.test(/^\p{L}+/u.exec(text)?.[0] ?? "");
+  return text.replace(chained ? /(^|[.;] |, (?:and )?| and )(\p{L}+)(?= )/gu : /(^|[.;] )(\p{L}+)/gu, (all, by: string, word: string) => {
     if (!THIRD.test(word)) return all;
     return by + (/ies$/i.test(word) ? `${word.slice(0, -3)}y` : /(ch|ss)es$/i.test(word) ? word.slice(0, -2) : word.slice(0, -1));
   });
@@ -310,11 +312,15 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   }
   for (const l of lines) {
     const heads = l.normalize("NFC").split(/[.;:,•]+|\s+(?:y|e|and|that|que|when|cuando)\s+(?:(?:my|the|mi|el|la) \p{L}+ )?/u).flatMap((part) => /^[^\p{L}]*(\p{L}{3,})/u.exec(part)?.[1].toLowerCase() ?? []);
-    for (const h of heads) {
+    // «Mantengo la satisfacción en 92% durante 2024»: ese año ya pasó, aunque siga en el trabajo.
+    const over = ended || (Number(DONE_YEAR.exec(bare(l))?.[1] ?? 9999) < new Date().getFullYear());
+    for (const said of heads) {
+      // «Manages 6 accounts»: un CV no habla de «él» ni de «ella».
+      const h = lang === "en" && THIRD.test(said) ? said.replace(/ies$/, "y").replace(/(ch|ss)es$/, "$1").replace(/s$/, "") : said;
       const isNow = lang === "en" ? ENGLISH_NOW.test(`${h} `) : /o$/.test(h) && thenOf(h) !== h;
       const isPast = lang === "en" ? nowOf(h).some((v) => ENGLISH_NOW.test(`${v} `)) || Object.values(ENGLISH_PAST).includes(h) : /[éí]$/.test(h);
       const half = lang === "es" && !ended && usedTo(h) ? conjugate(usedTo(h)!, false) : null;
-      const [good, bad] = half ? [half, [toNow(`${upper(half)} la`).split(" ")[0].toLowerCase()]] : isNow ? (ended ? [thenOf(h), [h]] : [h, [thenOf(h)]]) : isPast ? [h, nowOf(h)] : ["", []];
+      const [good, bad] = half ? [half, [toNow(`${upper(half)} la`).split(" ")[0].toLowerCase()]] : isNow ? (over ? [thenOf(h), [h]] : [h, lang === "en" ? [`${h}s`, thenOf(h)] : [thenOf(h)]]) : isPast ? [h, nowOf(h)] : ["", []];
       for (const b of bad) if (good && b !== good) out = out.replace(new RegExp(`${at}${b}${lang === "en" ? "s?" : ""}(?!\\p{L})`, "giu"), (w) => (/^\p{Lu}/u.test(w) ? upper(good) : good));
     }
   }

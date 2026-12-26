@@ -645,18 +645,22 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const inJobs = new Set(structure.jobs.flatMap((j) => j.body));
     const known = (src: number[]) => [...new Set(src)].filter((id) => line.has(id));
     const jobOf = (src: number[]) => structure.jobs.findIndex((j) => src.length > 0 && src.every((id) => j.body.includes(id)));
-    const say = (t: string, src: number[]) => {
+    const say = (whole: string, src: number[]) => whole.split(/(?<=[a-záéíóú)%\d]\.) (?=\p{Lu})/u).map((t) => sayOne(t, src)).join(" ");
+    const sayOne = (t: string, src: number[]) => {
       const e = structure.jobs[jobOf(src.filter((id) => inJobs.has(id)))];
       const ended = Boolean(e?.end) && e.end !== "actual";
       const told = (x: string) => (e ? asTold(x, src.map((id) => clean.get(id) ?? line.get(id) ?? ""), ended, lang) : x);
-      if (lang !== "es") return told(ended ? englishPast(t) : t);
+      if (lang !== "es") return told(ended ? englishPast(plainVerbs(t)) : plainVerbs(t));
       const role = /^(?:director|directora|jurado|monitor|monitora|lider|representante|miembro) (?:de|del|en) /i.test(norm(t));
-      const own = role ? verbFor(t, !ended) : firstPerson(spell(t), e?.end === "actual");
+      const mine = role ? verbFor(t, !ended) : firstPerson(spell(t), e?.end === "actual");
+      const own = src.length === 1 ? pastYear(mine, now.getFullYear()) : mine;
       // «Mejor vendedora en junio de 2024» no es «Soy la mejor vendedora».
       const then = src.some((id) => /\b(?:19|20)\d\d\b/.test(line.get(id) ?? "")) ? own.replace(/(?<=^|[.,] )(s)oy (?=(?:el|la) mejor )/iu, (_, s: string) => (s === "S" ? "Fui " : "fui ")) : own;
       return told(plainer(e ? tense(e, src.filter((id) => e.body.includes(id)), then) : then));
     };
     /** Cada frase del perfil habla de un solo trabajo, el que sea: así se sabe dónde y cuándo pasó. */
+    // Copiar la lista de habilidades («amable y rápida con las cuentas, Excel básico») no presenta a nadie; ya sale en su sección.
+    const listed_ = (c: Claim) => c.src.every((id) => structure.skills.includes(id)) || /^[^.,;:]{3,40}: /.test(c.text);
     // Con líneas de un trabajo, las de «Habilidades» no prueban que ahí usara ese programa.
     const grounded = (src: number[]) => { const own = known(src).filter((id) => inJobs.has(id)); return own.length ? own : known(src); };
     const twoJobs = (c: Claim) => c.src.some((id) => inJobs.has(id)) && jobOf(c.src.filter((id) => inJobs.has(id))) < 0;
@@ -665,12 +669,12 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const read = async (claims: Claim[]) => (claims.length ? judge(claims, both, shown(known(claims.flatMap((c) => c.src))), usableFor(claims.flatMap((c) => c.src)), "", true) : { pass: [], wrong: [] });
     const profile = async () => {
       const claims = plan.profile.map((s, i): Claim => ({ id: `vs${i}`, text: say(s.text, known(s.src)), src: grounded(s.src) })).filter((c) => c.src.length && c.text.length <= 260);
-      const { one, two } = homed(claims.filter((c) => !foreignLine(c.text, lang)));
+      const { one, two } = homed(claims.filter((c) => !foreignLine(c.text, lang) && !listed_(c)));
       const { pass, wrong: failed } = await read(one);
       const wrong = [...failed, ...two];
       if (!wrong.length || late()) return pass;
       const fix = await client.complete(repairPrompt({ lines: shown(known(wrong.flatMap((w) => w.src))), wrong, missing: [], terms: usableFor(wrong.flatMap((w) => w.src)), lang, kind: "summary" }), options.composer!).catch(() => ({ bullets: [] as Sourced[] }));
-      const again = await read(homed(fix.bullets.map((s, i): Claim => ({ id: `vs${i + 5}`, text: say(s.text, known(s.src)), src: grounded(s.src) })).filter((c) => c.src.length && !foreignLine(c.text, lang))).one);
+      const again = await read(homed(fix.bullets.map((s, i): Claim => ({ id: `vs${i + 5}`, text: say(s.text, known(s.src)), src: grounded(s.src) })).filter((c) => c.src.length && !foreignLine(c.text, lang) && !listed_(c))).one);
       return [...pass, ...again.pass];
     };
     const tasks = async () => {
@@ -950,13 +954,15 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const first = norm(profile.find((p) => p.id === "s0")?.text ?? "");
       const names = [...new Set(structure.jobs.map((e) => e.company).filter((c) => c && first.includes(norm(c))))];
       if (!job?.company || norm(s.text).includes(norm(job.company)) || (names.length === 1 && names[0] === job.company) || (before && jobAt(before) === jobAt(s))) return s.text;
+      // Ninguna empresa nombrada todavía: lo del trabajo más reciente se entiende; lo anterior dice dónde fue.
+      if (!names.length && job === structure.jobs.find((e) => e.kind === "job")) return s.text;
       // Lo que sigue haciendo solo puede ser de su trabajo de hoy.
       if (job.end === "actual" && (lang === "es" ? toPast(s.text) : englishPast(s.text)) !== s.text) return s.text;
       return `${lang === "es" ? "En" : "At"} ${calm(job.company, true)}, ${/^(?:\p{Lu}{2}|I )/u.test(s.text) ? s.text : s.text.charAt(0).toLowerCase() + s.text.slice(1)}`;
     };
     if (composed.sentences.some((s) => clean_(s.text))) {
       const kept = profile.filter((p) => p.id === "s0" || p === last);
-      const told = composed.sentences.filter((s) => clean_(s.text)).slice(0, 2).sort((a, b) => jobAt(a) - jobAt(b)).map((s, i, all): Trace => ({ id: `s${i + 1}`, text: housed(s, all[i - 1]), from: at(s.src), terms: usable.filter((t) => mentions(s.text, t.term)).map((t) => t.term), how: "adapted" }));
+      const told = composed.sentences.filter((s) => clean_(s.text)).slice(0, 2).sort((a, b) => (jobAt(a) < 0 ? 99 : jobAt(a)) - (jobAt(b) < 0 ? 99 : jobAt(b))).map((s, i, all): Trace => ({ id: `s${i + 1}`, text: housed(s, all[i - 1]), from: at(s.src), terms: usable.filter((t) => mentions(s.text, t.term)).map((t) => t.term), how: "adapted" }));
       // Lo que ya dijo la frase pensada (el programa, la licencia) no se repite al cierre.
       profile = [...kept.filter((p) => p.id === "s0"), ...told, ...kept.filter((p) => p.id !== "s0" && !contentWords(p.text).slice(1).every((w) => contentWords(told.map((t) => t.text).join(" ")).some((x) => sameWord(w, x))))];
     }
