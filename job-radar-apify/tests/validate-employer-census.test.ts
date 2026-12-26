@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { directoryFile, fromPublic, leadFile, reconcile, type Board } from "../src/direct/discovery/employer-census.js";
@@ -80,4 +81,29 @@ test("reject incomplete, duplicated and inconsistent evidence", () => {
   assert.throws(() => summarizeHistory(historyFile.parse([one, one]), []));
   const two = { ...one, expected: 2, rows: [reading, { ...reading, ref: "ORCHID" }] };
   assert.throws(() => summarizeHistory(historyFile.parse([two]), []));
+});
+
+test("public coverage counts each connector once and prints only fixed labels", () => {
+  const names = ["unseen", "refused", "unknown", "duplicate", "enabled"];
+  const portals = names.map(atsRef => ({ ...portal, atsRef }));
+  const rows = [
+    { ...board, ref: "refused", enabled: null, inventory: "no_colombia" },
+    { ...board, ref: "unknown", enabled: null, inventory: "secret-domain.invalid" },
+    { ...board, ref: "duplicate" }, { ...board, ref: "DUPLICATE" },
+    { ...board, ref: "enabled", employer: "secret-name", projected: 1 }
+  ];
+  const { summary } = reconcile([], portals, rows);
+  assert.deepEqual(summary.catalogCoverage, {
+    lever: { missing: 1, inventory_no_colombia: 1, inventory_other: 1, collision: 1, projected: 1 }
+  });
+  assert.doesNotMatch(JSON.stringify(summary), /secret|Orquídea|example.org|duplicate/i);
+  assert.equal(reconcile([], portals, null).summary.catalogCoverage, null);
+});
+
+test("census workflow stays manual, isolated and aggregate only", () => {
+  const yml = readFileSync(new URL("../../.github/workflows/direct-employers-census.yml", import.meta.url), "utf8");
+  assert.match(yml, /workflow_dispatch:/);
+  assert.match(yml, /github.ref == 'refs\/heads\/main'/);
+  assert.match(yml, /direct:census -- --database --allow-remote-db --dry-run/);
+  assert.doesNotMatch(yml, /--out|schedule:|upload-artifact|pull_request|--execute|--allow-live-sources/);
 });

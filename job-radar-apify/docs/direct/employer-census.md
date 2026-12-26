@@ -126,3 +126,14 @@ compatibles del catálogo, se observaron 453. Otras 44 observadas estaban fuera
 de ese conjunto. De los 34 tableros sin ok ni 304, 28 correspondían a Workday
 con HTTP 429 en el último intento. Investigar límites por proveedor antes de
 aumentar la frecuencia. Esta medición no es un recuento de vacantes publicadas.
+
+## Diagnóstico manual
+
+Direct Employers Census solo admite disparo manual desde main. No comparte
+grupo de concurrencia con el tick ni recibe entradas libres. Usa --dry-run y
+publica exclusivamente totales. No adjuntar el informe interno como artefacto.
+El flujo no se ejecuta al abrir, comprobar o fusionar el PR. No ejecutarlo
+sin autorización para consultar la base seleccionada. Cada valor de
+catalogCoverage cuenta una referencia del catálogo. Se separan las colisiones,
+las referencias sin registro, las que solo existen en inventario, las
+deshabilitadas y las habilitadas según la proyección actual.

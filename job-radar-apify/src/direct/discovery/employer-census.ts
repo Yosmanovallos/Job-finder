@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { companyKey, isPlaceholderKey, isWeakKey } from "../../lib/company-key.js";
+import { DIRECT_ATS_TYPES } from "../types.js";
 import { inventoryKey } from "./inventory.js";
 
 export const ROW_LIMIT = 100_000;
@@ -88,6 +89,30 @@ function countBy<T>(rows: T[], key: (row: T) => string) {
   return Object.fromEntries([...group(rows, key)].map(([k, items]) => [k, items.length]));
 }
 
+// Never use database values as report keys. These aggregates can appear in public CI.
+const inventoryStates = new Set(["pending", "error", "ambiguous", "blocked", "no_colombia", "agency", "owned", "enabled", "unsupported_ats"]);
+
+function catalogCoverage(catalog: (Portal & { boardIds: number[] | null })[], records: Board[]) {
+  const entries = catalog.filter(p => p.mode === "connector").map(p => {
+    const ids = p.boardIds ?? [];
+    const provider = DIRECT_ATS_TYPES.find(type => type === p.atsType) ?? "other";
+    if (!ids.length) return { provider, state: "missing" };
+    if (ids.length > 1) return { provider, state: "collision" };
+    const b = records[ids[0]];
+    if (b.enabled === null) {
+      const status = b.inventory && inventoryStates.has(b.inventory) ? b.inventory : "other";
+      return { provider, state: "inventory_" + status };
+    }
+    if (!b.enabled) return { provider, state: "disabled" };
+    if (b.projected) return { provider, state: "projected" };
+    if (b.live) return { provider, state: "check_projection" };
+    if (b.failures) return { provider, state: "check_failures" };
+    return { provider, state: b.lastRun ? "no_live" : "not_read" };
+  });
+  return Object.fromEntries([...group(entries, e => e.provider)].map(([provider, items]) =>
+    [provider, countBy(items, e => e.state)]));
+}
+
 // Indices reference the report arrays. Never multiply projections by the number of aliases.
 export function reconcile(candidates: Candidate[], portals: Portal[], boards: Board[] | null, leads: z.infer<typeof leadFile> = []) {
   const leadIndex = group(leads.flatMap((lead, index) => lead.names.map(value => ({ value, index }))),
@@ -131,6 +156,7 @@ export function reconcile(candidates: Candidate[], portals: Portal[], boards: Bo
     summary: {
       directory: directory.length, catalog: catalog.length, boards: boards?.length ?? null,
       states: countBy(directory, r => r.state), modes: countBy(catalog, r => r.mode),
+      catalogCoverage: boards ? catalogCoverage(catalog, boards) : null,
       outsideComputrabajo: boards ? directory.filter(r => r.co && !r.discovery?.computrabajo).length : null,
       connectorsWithoutBoardRecord: boards ? catalog.filter(r => r.mode === "connector" && !r.boardIds?.length).length : null
     },
