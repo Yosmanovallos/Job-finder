@@ -7,7 +7,7 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { askNeeds, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
@@ -1122,4 +1122,23 @@ test("con el proveedor lento la persona no espera de más, y nada sale sin compr
   assert.ok(r.cv.experience[0].bullets.length > 2);
   const own = contentWords(pair("D01").cv);
   for (const b of r.trace.filter((t) => /^b/.test(t.id))) assert.ok(contentWords(b.text).filter((w) => !own.some((x) => sameWord(w, x))).length <= 1, b.text);
+});
+
+test("una vacante leída mientras la persona buscaba su archivo no se lee otra vez, y si esa lectura falló, sí", async () => {
+  const { transport } = fakeModel();
+  const seen: string[] = [];
+  const spy: Transport = (r) => { seen.push(r.promptId); return transport(r); };
+  const plain = await run(spy);
+  assert.ok(seen.includes("cv_requirements"));
+  const needs = await askNeeds(pair("D01").job, new ModelClient(transport, 1), "a");
+  seen.length = 0;
+  const ahead = await run(spy, { needs: Promise.resolve(needs) });
+  assert.ok(!seen.includes("cv_requirements"));
+  assert.deepEqual(ahead.cv, plain.cv);
+  assert.deepEqual(ahead.missing, plain.missing);
+  for (const failed of [Promise.resolve(null), Promise.reject(new Error("x"))]) {
+    seen.length = 0;
+    assert.deepEqual((await run(spy, { needs: failed })).cv, plain.cv);
+    assert.ok(seen.includes("cv_requirements"));
+  }
 });

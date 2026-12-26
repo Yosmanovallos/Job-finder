@@ -5,6 +5,7 @@ import { openingOf } from "../../cv-tailor/opening.js";
 import { ModelClient, ModelFailure } from "../../cv-tailor/model.js";
 import { parseCvFile, readBodyCapped, multipartBoundary, extractFilePart, CV_UPLOAD_BODY_MAX_BYTES } from "../../cv-studio/cv-file/cv-file-import.js";
 import { CV_FILE_MESSAGES, CV_TEXT_MAX_CHARS, CvFileError, normalizeExtractedText } from "../../cv-studio/cv-file/cv-file-types.js";
+import { readAhead } from "../../cv-studio/service/ahead.js";
 import { jobLinkDeps } from "../../cv-studio/job-link/deps.js";
 import { recordLinkOutcome } from "../../cv-studio/job-link/repository.js";
 import { resolveJobLink } from "../../cv-studio/job-link/resolve.js";
@@ -139,6 +140,8 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
     void recordLinkOutcome(hostOf(input.url), result.status === "resolved" ? "resolved" : result.reason);
     if (result.status === "resolved") {
       const s = result.snapshot;
+      // La misma vacante que después llega con el botón: se empieza a entender ya.
+      readAhead(jobOf(s.title, s.description), config);
       return json(200, { ok: true, job: { title: s.title, company: s.company, location: s.location, text: s.description, url: s.sourceUrl } });
     }
     if (result.status === "invalid") return no(422, result.reason === "invalid_url" ? "Ese link no está completo. Cópialo otra vez desde el navegador." : "Ese link no abre una página pública.", "bad_link");
@@ -169,15 +172,14 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
     if (!input) return no(400, "No llegó completo. Intenta otra vez.");
     const cv = normalizeExtractedText(typeof input.cv === "string" ? input.cv : "").text.slice(0, CV_TEXT_MAX_CHARS);
     const job = (input.job ?? {}) as Record<string, unknown>;
-    const text = normalizeExtractedText(typeof job.text === "string" ? job.text : "").text.slice(0, 20_000);
-    const short = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 200) : "");
+    const { title, text } = jobOf(job.title, job.text);
     if (cv.length < 60) return no(422, "Tu CV tiene muy poco texto. Sube otro archivo o pega el texto.", "cv_short");
     if (text.length < JOB_TEXT_MIN) return no(422, "Falta el texto de la vacante. Copia también las funciones y los requisitos.", "job_short");
     if (input.consent !== CONSENT_VERSION) return no(409, "La página cambió. Recárgala para seguir.", "consent");
     if (!aiTransport() || queueFull()) return no(503, "Hay mucha gente ahora mismo. Intenta en un minuto: no se te cobró nada.", "busy");
     const who = owner ?? (await newOwner());
     const id = randomUUID();
-    const vault: Vaulted = { input: { cv, job: { title: short(job.title) || firstLine(text), company: short(job.company), text, url: typeof job.url === "string" && /^https?:\/\//.test(job.url) ? job.url.slice(0, 2000) : null } }, steps: [] };
+    const vault: Vaulted = { input: { cv, job: { title, company: short(job.company), text, url: typeof job.url === "string" && /^https?:\/\//.test(job.url) ? job.url.slice(0, 2000) : null } }, steps: [] };
     const started = await store.startRun({ id, ownerId: who.id, data: encrypt(vault, config.secret, who.token, id), ip: clientIp, consent: CONSENT_VERSION }, config);
     if (!started.ok) {
       const [status, error] = REFUSED[started.why];
@@ -379,6 +381,12 @@ const hostWithPort = (origin: string) => {
   } catch {
     return "invalid";
   }
+};
+const short = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 200) : "");
+/** La vacante, siempre recortada igual: así la que se leyó por adelantado es la misma que llega con el CV. */
+const jobOf = (title: unknown, raw: unknown) => {
+  const text = normalizeExtractedText(typeof raw === "string" ? raw : "").text.slice(0, 20_000);
+  return { title: short(title) || firstLine(text), text };
 };
 const firstLine = (text: string) => (text.split("\n").find((l) => l.trim().length > 3) ?? "").trim().slice(0, 120);
 

@@ -205,6 +205,12 @@ export async function purgeExpired(): Promise<number> {
   return gone.rowCount ?? 0;
 }
 
+/** Dólares gastados hoy en IA. */
+export async function spentToday(): Promise<number> {
+  const { rows } = await pool.query(`SELECT usd_micro FROM cvt_spend_daily WHERE day = (NOW() AT TIME ZONE 'UTC')::date`);
+  return Number(rows[0]?.usd_micro ?? 0) / 1e6;
+}
+
 export async function recordSpend(usd: number, calls: number, run: boolean): Promise<void> {
   await pool.query(
     `INSERT INTO cvt_spend_daily (day, usd_micro, runs, calls) VALUES ((NOW() AT TIME ZONE 'UTC')::date, $1, $2, $3)

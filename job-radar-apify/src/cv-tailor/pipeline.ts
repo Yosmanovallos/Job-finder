@@ -47,6 +47,8 @@ export interface TailorOptions {
   softMs?: number;
   /** A partir de aquí no se espera a nadie: lo que falte por escribir o comprobar queda con las palabras de la persona. */
   hardMs?: number;
+  /** La vacante, si ya se leyó mientras la persona buscaba su CV. */
+  needs?: Promise<JobNeeds | null>;
   lang?: Lang;
   now?: Date;
   onEvent?: (event: TailorEvent) => void;
@@ -113,6 +115,12 @@ export function targetLanguage(jobText: string, cvText: string): Lang {
 const CURRENT = /\b(actual\w*|presente?|hoy|a la fecha|la fecha|current\w*|today|now|vigente|sigo|en curso)\b/;
 const HEADING = /^(perfil|resumen|experiencia|experiencias|trayectoria|estudios?|formacion|educacion|cursos|certificaciones|idiomas?|logros|proyectos?|habilidades|conocimientos|herramientas|sistemas|summary|about|experience|work|education|courses|certifications|languages?|projects?|side projects?|skills|tools|stack|sobre mi|about me|trabajos|esperiencia|software|contacto)\b.{0,24}$/;
 
+/** Lo que pide la vacante, tal como lo dice el modelo. No depende del CV: se puede pedir antes. */
+export function askNeeds(raw: { title: string; text: string }, client: ModelClient, model: string): Promise<JobNeeds> {
+  const job = readJob(raw);
+  return client.complete(requirementsPrompt(job, detectLanguage(job.text) ?? "es"), model, (d) => (d.requirements.length ? [] : ["requirements"]));
+}
+
 export async function tailorCv(input: { cv: string; job: { title: string; text: string } }, client: ModelClient, options: TailorOptions): Promise<TailorResult> {
   const emit = options.onEvent ?? (() => undefined);
   const now = options.now ?? new Date();
@@ -140,7 +148,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   const cleaning = cleanLines(source.lines, lang, translate, client, options.writer);
   cleaning.catch(() => undefined);
   const [needs, structure] = await Promise.all([
-    client.complete(requirementsPrompt(job, detectLanguage(job.text) ?? "es"), options.writer, (d) => (d.requirements.length ? [] : ["requirements"])).then((n) => {
+    (options.needs ?? Promise.resolve(null)).catch(() => null).then((n) => n ?? askNeeds(input.job, client, options.writer)).then((n) => {
       const settled = settleNeeds(n, job);
       emit({ type: "job", title: settled.title, company: settled.company, needs: pointsOf(settled).map((x) => ({ term: x.ask, must: x.must })) });
       return settled;
@@ -189,8 +197,9 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
         const ask = (only?: "top" | { role: string; lines: number[] }) => client.complete(composePrompt({ needs: points.map((p) => p.ask), posting, jobs: timed, lines: source.lines.map((l) => ({ ...l, text: own.get(l.id) ?? l.text })), lang, only }), options.composer!);
         // Arriba por un lado y cada trabajo por el suyo, todo a la vez. Si una parte falla o se demora, las demás sirven igual.
         const none = { headline: [], profile: [], bullets: [] };
-        const parts = await Promise.all([ask("top"), ...structure.jobs.filter((j) => j.body.length).map((j) => ask({ role: j.role, lines: j.body }).then((p) => ({ ...p, bullets: p.bullets.filter((b) => b.src.every((id) => j.body.includes(id))) })))].map((p) => inTime(p.catch(() => none), none)));
-        return { headline: parts[0].headline, profile: parts[0].profile, bullets: parts.slice(1).flatMap((p) => p.bullets) };
+        const piece = (p: ReturnType<typeof ask>) => inTime(p.catch(() => none), none);
+        const works = structure.jobs.filter((j) => j.body.length).map((j) => piece(ask({ role: j.role, lines: j.body })).then((p) => p.bullets.filter((b) => b.src.every((id) => j.body.includes(id)))));
+        return { top: piece(ask("top")), works };
       })
     : null;
   planning?.catch(() => undefined);
@@ -698,7 +707,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const usableFor = (ids: number[]): TermForJob[] => usable.flatMap((t) => (t.src.some((id) => ids.includes(id)) ? [{ term: t.term, quote: t.quote, src: t.src.filter((id) => ids.includes(id)) }] : []));
     const read = async (claims: Claim[]) => (claims.length ? judge(claims, both, shown(known(claims.flatMap((c) => c.src))), usableFor(claims.flatMap((c) => c.src)), "", true) : { pass: [], wrong: [] });
     const profile = async () => {
-      const claims = plan.profile.map((s, i): Claim => ({ id: `vs${i}`, text: say(s.text, known(s.src)), src: grounded(s.src) })).filter((c) => c.src.length && c.text.length <= 260 && !untidy(c.text, lang));
+      const claims = (await plan.top).profile.map((s, i): Claim => ({ id: `vs${i}`, text: say(s.text, known(s.src)), src: grounded(s.src) })).filter((c) => c.src.length && c.text.length <= 260 && !untidy(c.text, lang));
       const { one, two } = homed(claims.filter((c) => !foreignLine(c.text, lang) && !listed_(c)));
       // «En 2022 llevé productos refrigerados»: sin el año, parece que lo hizo siempre.
       const dateless = (c: Claim) => [...new Set(c.src.flatMap((id) => { const own = line.get(id) ?? ""; const words = contentWords(own); return words.filter((w) => contentWords(c.text).some((x) => sameWord(w, x))).length * 2 >= words.length ? lostFrequencies(c.text, own).filter((x) => /(?:19|20)\d\d/.test(x)) : []; }))];
@@ -711,7 +720,11 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     };
     const tasks = async () => {
       if (options.compose === "profile") return [];
-      const all = plan.bullets.map((b, i) => ({ claim: { id: `vb${i}`, text: say(capital(trim(b.text)), known(b.src)), src: known(b.src) } as Claim, label: b.label, job: jobOf(known(b.src)) })).filter((b) => b.job >= 0 && !clumsy(b.claim.text, lang));
+      // Cada trabajo se revisa apenas llega, sin esperar a los otros.
+      return (await Promise.all(plan.works.map(async (w, j) => tasksOf(await w, j * 100)))).flat();
+    };
+    const tasksOf = async (written: Awaited<(typeof plan.works)[number]>, from: number) => {
+      const all = written.map((b, n) => [b, from + n] as const).map(([b, i]) => ({ claim: { id: `vb${i}`, text: say(capital(trim(b.text)), known(b.src)), src: known(b.src) } as Claim, label: b.label, job: jobOf(known(b.src)) })).filter((b) => b.job >= 0 && !clumsy(b.claim.text, lang));
       const passed = new Set((await Promise.all(structure.jobs.map((_, j) => read(all.filter((b) => b.job === j).map((b) => b.claim))))).flatMap((r) => r.pass.map((p) => p.id)));
       // Ni una cifra, una frecuencia, un nombre o una acción de menos: si algo se perdió, queda la versión de siempre.
       const whole = (c: Claim) => c.src.every((id) => { const own = clean.get(id) ?? line.get(id) ?? ""; return !lostNumbers(c.text, line.get(id) ?? "").length && !lostFrequencies(c.text, own).length && (translate || (!lostActions(c.text, own).length && !lostItems(c.text, own).length)); });
@@ -733,14 +746,15 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const [v] = await strict([{ id: `t9${i}`, text: capital(text), src: from, words }], shown(from), "Habilidades: ¿estas líneas muestran que la persona ya hace esto, completo y sin exagerar?");
       return v.bad.length || unproven(words, v.words, own).length ? "" : text;
     };
-    const copied = plan.bullets.length > 0 && plan.bullets.reduce((sum, b) => sum + Math.max(0, ...known(b.src).map((id) => similarity(b.text, line.get(id) ?? ""))), 0) / plan.bullets.length > 0.75;
+    const planned = Promise.all(plan.works).then((all) => all.flatMap((list, j) => list.map((b, n) => ({ ...b, at: j * 100 + n }))));
+    const isCopied = (bullets: Awaited<typeof planned>) => bullets.length > 0 && bullets.reduce((sum, b) => sum + Math.max(0, ...known(b.src).map((id) => similarity(b.text, line.get(id) ?? ""))), 0) / bullets.length > 0.75;
     const [sentences, written, topics, labels] = await Promise.all([
       profile(), tasks(),
-      Promise.all(plan.headline.slice(0, 3).map((h, i) => topic(capital(trim(h.text).replace(/^(?:realizar|hacer|gestionar|elaborar|manejar|perform|manage) (?:(?:el|la|los|las|the) )?/i, "").replace(/^\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+$/u, (x) => (posting.includes(x.toLowerCase()) ? x.toLowerCase() : x))), h.src, i).then((text) => ({ text, src: known(h.src) })))),
+      plan.top.then((top) => Promise.all(top.headline.slice(0, 3).map((h, i) => topic(capital(trim(h.text).replace(/^(?:realizar|hacer|gestionar|elaborar|manejar|perform|manage) (?:(?:el|la|los|las|the) )?/i, "").replace(/^\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+$/u, (x) => (posting.includes(x.toLowerCase()) ? x.toLowerCase() : x))), h.src, i).then((text) => ({ text, src: known(h.src) }))))),
       // Si casi todo quedó con las palabras de la persona, cada tarea puede decir qué necesidad de la vacante prueba.
-      Promise.all(plan.bullets.map((b, i) => (options.compose === "labels" || copied ? topic(capital(trim(b.label)), b.src, 10 + i) : "")))
+      planned.then((bullets) => Promise.all(bullets.map(async (b) => ({ ...b, named: options.compose === "labels" || isCopied(bullets) ? await topic(capital(trim(b.label)), b.src, 10 + b.at) : "" }))))
     ]);
-    return { sentences, topics: topics.filter((t) => t.text), named: plan.bullets.flatMap((b, i) => (labels[i] ? [{ src: known(b.src), label: labels[i] }] : [])), written: written.map((w) => ({ ...w, label: labels[Number(w.claim.id.slice(2))] ?? "" })) };
+    return { sentences, topics: topics.filter((t) => t.text), named: labels.flatMap((b) => (b.named ? [{ src: known(b.src), label: b.named }] : [])), written: written.map((w) => ({ ...w, label: labels.find((b) => b.at === Number(w.claim.id.slice(2)))?.named ?? "" })) };
   })().catch(() => null);
 
   const [vouched, summary, ...bullets] = await Promise.all([

@@ -2,6 +2,7 @@ import { ModelClient, ModelFailure } from "../../cv-tailor/model.js";
 import { tailorCv, type TailorEvent, type TailorResult } from "../../cv-tailor/pipeline.js";
 import type { EditedTrace } from "../../cv-tailor/edit.js";
 import { suggestTemplate, type TemplateId } from "../document/templates.js";
+import { alreadyRead } from "./ahead.js";
 import { aiTransport } from "./ai.js";
 import { RUN_CAP_USD, type CvStudioConfig } from "./config.js";
 import { beat, claimRun, failRun, finishRun, recordSpend, saveProgress, type RunRow } from "./store.js";
@@ -119,7 +120,7 @@ async function work(id: string, run: Live, token: string, vault: Vaulted, config
       saving ??= new Promise<void>((r) => setTimeout(r, 700)).then(() => saveProgress(id, sealed())).catch(() => undefined).finally(() => (saving = null));
     };
     const result = await tailorCv({ cv: vault.input.cv, job: vault.input.job }, client, {
-      writer: config.models.writer, judge: config.models.judge, second: config.models.second, composer: config.models.composer, compose: "whole", maxRepairs: 2,
+      writer: config.models.writer, judge: config.models.judge, second: config.models.second, composer: config.models.composer, compose: "whole", maxRepairs: 2, needs: alreadyRead(vault.input.job),
       onEvent: (e) => {
         say(e);
         save();
