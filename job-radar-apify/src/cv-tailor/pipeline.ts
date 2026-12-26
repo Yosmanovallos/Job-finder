@@ -6,7 +6,7 @@ import { type ModelClient, ModelFailure, type CallRecord } from "./model.js";
 import { onlyTitle, namesAbsent, rule, type Doubt } from "./arbiter.js";
 import { arbiterPrompt, bulletsPrompt, cleanPrompt, composePrompt, matchPrompt, focusPrompt, reportPrompt, repairPrompt, versionsPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, termDoubtPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
 import type { Entry, Focus, Job, JobNeeds, Kind, Lang, Match, Sourced, Structure, TailoredCv } from "./schema.js";
-import { plainlySaid, whyNear } from "./said.js";
+import { plainlySaid, whyNear, levelNote } from "./said.js";
 import { jobCity, readCv, readJob, type CvSource, type SourceLine } from "./source.js";
 import { calm, contentWords, detectLanguage, norm, numbersIn, foreignLine, PLACES, similarity, withAccents } from "./text.js";
 
@@ -1051,7 +1051,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       return `${lang === "es" ? "En" : "At"} ${calm(job.company, true)}, ${/^(?:\p{Lu}{2}|I )/u.test(s.text) ? s.text : s.text.charAt(0).toLowerCase() + s.text.slice(1)}`;
     };
     // Lo que el informe deja en duda o como faltante no se anuncia en el titular, salvo que el CV lo diga con esas palabras.
-    const unsure_ = (t: { text: string; src: number[] }) => [...report.near, ...report.missing].some((n) => mentions(n.term, t.text)) && !t.src.some((id) => mentions(line.get(id) ?? "", t.text));
+    const unsure_ = (t: { text: string; src: number[] }) => [...report.near, ...report.missing].some((n) => mentions(n.term, t.text) && inDoubt(n.term, t.text)) && !t.src.some((id) => mentions(line.get(id) ?? "", t.text));
     const topics = composed.topics.filter((t) => clean_(t.text) && !unsure_(t) && !mentions(headline.role, t.text) && !mentions(t.text, headline.role));
     if (composed.sentences.some((s) => clean_(s.text))) {
       const kept = profile.filter((p) => p.id === "s0" || p === last);
@@ -1119,7 +1119,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   // Y el perfil lo cuenta en el mismo tiempo que la tarea.
   if (lang === "es") profile = profile.map((p) => {
     const at = p.from.length === 1 ? structure.jobs.find((j) => j.body.includes(p.from[0].line)) : undefined;
-    return at && /^s\d/.test(p.id) && p.id !== "s0" ? { ...p, text: asTold(p.text, [clean.get(p.from[0].line) ?? p.from[0].text], Boolean(at.end) && at.end !== "actual", lang) } : p;
+    return at && /^s\d/.test(p.id) && p.id !== "s0" ? { ...p, text: asTold(attached(p.text, lang), [clean.get(p.from[0].line) ?? p.from[0].text], Boolean(at.end) && at.end !== "actual", lang) } : p;
   });
   // El perfil se muestra cuando ya es el definitivo: sale de lo que pasó la revisión.
   emit({ type: "summary", headline: headline.text, sentences: profile });
@@ -1219,7 +1219,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     });
   };
   return {
-    cv, fit, fitReason: reasonOf({ ...report, fit }, headline.role), covered: report.covered, near: report.near.map((n) => ({ ...n, note: n.note || unsaidIn(n, source) || whyNear(n, source.lines) })).map(({ note, ...n }) => (note ? { ...n, note } : n)), missing: report.missing, confirm: report.confirm,
+    cv, fit, fitReason: reasonOf({ ...report, fit }, headline.role), covered: report.covered, near: report.near.map((n) => ({ ...n, note: levelNote(n, source.lines) || n.note || unsaidIn(n, source) || whyNear(n, source.lines) })).map(({ note, ...n }) => (note ? { ...n, note } : n)), missing: report.missing, confirm: report.confirm,
     trace, caught, fallbacks, removedFromCv: source.removed, job: { title: needs.title || job.title, company: needs.company },
     leftOut: leftOut(),
     calls: client.calls
@@ -1782,6 +1782,17 @@ export function twinOf<T extends { term: string; src: number[] }>(term: string, 
   }) ?? null;
 }
 
+/** La duda del informe es justo sobre este tema: «metodología Lean Construction» y «Lean Construction». En «prospección de clientes industriales» lo dudoso es «industriales», no «prospección de clientes». */
+export function inDoubt(asked: string, topic: string): boolean {
+  const core = contentWords(asked).filter((w) => !/(?:ar|er|ir)$|^(?:metodolog\w*|methodolog\w*|manejo|experiencia|experience|conocimientos?|knowledge|uso|deseables?|plus|manage|lead|run|drive|with|nice|have)$/.test(w));
+  return core.length > 0 && core.every((w) => contentWords(topic).some((x) => sameWord(w, x)));
+}
+
+/** «Entrevisto y aplico pruebas. 18 contrataciones al mes»: una cifra suelta, sin verbo, va con la frase que la explica. */
+export function attached(text: string, lang: Lang): string {
+  return text.replace(/(?<=\p{Ll})\. (?=(\d[^.!?]*)[.]?$)/u, (dot, rest: string) => (/\p{L}+(?:[éíó]|aron|ieron|ed)(?!\p{L})| (?:es|son|fue|eran?|usan|is|are|was|were|use) /u.test(rest) ? dot : lang === "es" ? ", con " : ", with "));
+}
+
 /** Nombre propio de la vacante: dos o más palabras con mayúscula en medio de una frase («metodología Lean Construction»). */
 export function coined(term: string, posting: string): boolean {
   const words = term.trim().split(/\s+/);
@@ -2325,7 +2336,7 @@ const sameStudy = (a: string, b: string) => {
 };
 
 /** Palabras que casi cualquier vacante y casi cualquier CV comparten: no prueban nada. */
-const COMMON = /^(?:experiencia|experience|manejo|manejar|trabajo|trabajar|realiza\w*|gestion\w*|apoyo|apoyar|conocimiento\w*|cliente\w*|equipo\w*|area|producto\w*|servicio\w*|proficien\w*|familiarity|dominio)$/;
+const COMMON = /^(?:experiencia|experience|manejo|manejar|trabajo|trabajar|realiza\w*|gestion\w*|apoyo|apoyar|conocimiento\w*|cliente\w*|equipo\w*|area|producto\w*|servicio\w*|proficien\w*|familiarity|knowledge|dominio)$/;
 
 /** «Tienes 8 años»: las cifras y las siglas que la nota le atribuye a la persona tienen que estar en su CV. */
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];

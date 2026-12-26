@@ -19,6 +19,7 @@ const SAME: [asked: RegExp, said: RegExp][] = [
   [/^(?:manejo de |experiencia en )?(?:pauta digital|publicidad digital)$/, /\bpauta\w*\b.*\b(?:facebook|instagram|meta|google|tiktok)\b|\b(?:meta|google) ads\b/],
   [/^(?:prestar |realizar )?(?:el )?servicio a la mesa$/, /\batend\w+ .*\bmesas\b/],
   [/^(?:realizar |hacer |hacer las )?ventas$/, /\b(?:vendedor|vendi|vendo|vendia)\w*/],
+  [/^(?:atender |atencion de |dar |brindar |resolver )?(?:incidentes|casos|tickets|soporte)(?: tecnico)? (?:de|en) primer nivel$/, /\bsoporte tecnico (?:de )?(?:primer nivel|nivel (?:1|uno)\b)|\b(?:level|tier) 1 (?:technical )?support\b/],
   [/^(?:realizar |hacer |ejecutar |aplicar )?(?:los )?acabados(?: (?:de|en) (?:la )?(?:obra|construccion))?$/, /\b(?:enchap|panet|estuc)\w*/]
 ];
 
@@ -42,8 +43,8 @@ export function plainlySaid(term: string, lines: SourceLine[]): SourceLine | nul
 }
 
 const RANKS = ["intermedi", "avanzad"];
-/** Por qué un punto quedó por confirmar, cuando nada más lo explicó. Nunca se deja una duda sin motivo. */
-export function whyNear(near: { term: string; quote: string }, lines: SourceLine[]): string {
+/** Un idioma con otro nivel se explica siempre con los dos niveles: «Tienes inglés B1; piden B2.» */
+export function levelNote(near: { term: string }, lines: SourceLine[]): string {
   const asked = norm(near.term);
   const tongue = /\b(ingles|english|frances|french|portugues|portuguese)\b/.exec(asked)?.[1];
   const wanted = /\b([abc][12])\b|\b(basic|intermedi|avanzad|intermediate|advanced|fluid|fluent)/.exec(asked)?.[0];
@@ -52,6 +53,14 @@ export function whyNear(near: { term: string; quote: string }, lines: SourceLine
     const own = lines.map((l) => new RegExp(`${root.slice(0, 5)}\\w* *[:(-]? *(b[aá]sico|intermedio|avanzado|[abc][12])\\b`, "iu").exec(l.text.normalize("NFC").replace(/Inglés/gi, "ingles"))?.[1]).find(Boolean);
     if (own) return `Tienes ${root === "ingles" ? "inglés" : root === "frances" ? "francés" : "portugués"} ${/\d/.test(own) ? own.toUpperCase() : own.toLowerCase()}; piden ${/\d/.test(wanted) ? wanted.toUpperCase() : "más nivel"}.`;
   }
+  return "";
+}
+
+/** Por qué un punto quedó por confirmar, cuando nada más lo explicó. Nunca se deja una duda sin motivo. */
+export function whyNear(near: { term: string; quote: string }, lines: SourceLine[]): string {
+  const asked = norm(near.term);
+  const level = levelNote(near, lines);
+  if (level) return level;
   // Una sigla se escribe igual en cualquier idioma: si no está, no está.
   const acronyms = [...new Set(near.term.match(/(?<![\p{L}\d])[A-Z]{2,6}s?(?![\p{L}\d])/gu) ?? [])].filter((a) => !lines.some((l) => norm(l.text).split(/[^a-z0-9]+/).includes(norm(a)) || norm(l.text).split(/[^a-z0-9]+/).includes(norm(a).replace(/s$/, ""))));
   if (acronyms.length && acronyms.length <= 2) return `No vi ${acronyms.map((a) => `«${a}»`).join(" ni ")} en tu CV.`;

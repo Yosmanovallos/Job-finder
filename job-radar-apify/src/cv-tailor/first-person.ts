@@ -420,6 +420,16 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
     out = out.replace(/^(Hice .+?, y|Hago .+?, y) manejo de (?=\p{Ll})/u, (_, a: string) => `${a} ${/^Hice/.test(a) ? "manejé" : "manejo"} `);
     out = out.replace(/^Baño en cama y cambi[éo](?: de)? pañal(?:es)?/iu, `${ended ? "Hice" : "Hago"} baño en cama y cambio de pañales`);
   }
+  if (lang === "es") {
+    // «Reparto mercancía», «Registro notas», en un trabajo que terminó: sin «de» detrás es el verbo, y va en pasado.
+    if (ended) out = out.replace(/^(Apoyo|Manejo|Control|Controlo|Registro|Recaudo|Reparto|Diseño|Refuerzo|Cargo|Trabajo) (?!del? |en |con |por |y )(?=\p{Ll}|\d)/u, (w) => `${toPast(`${w}la x`).split(" ")[0]} `);
+    // «Curaciones y cambio de posición en pacientes»: quien cambia de posición es el paciente, no la persona.
+    out = out.replace(/(?<=^|, )(Hice|Hago|hice|hago) ([^,;.]+?) y cambi[éo] de posición (?:en|a|de) /u, "$1 $2 y cambios de posición a ").replace(/(?<!\p{L})([Cc])ambi([éo]) de posición (?:en|a|de) (?=(?:los |las )?(?:pacientes|residentes|adultos))/gu, (_, c: string, end: string) => `${c === "C" ? (end === "é" ? "Hice" : "Hago") : end === "é" ? "hice" : "hago"} cambios de posición a `);
+    // «Controlé la glucometría y aplicación de insulina»: a la segunda tarea le falta su verbo.
+    out = out.replace(/^(Control(?:é|o)|Llev(?:é|o)|Tom(?:é|o)) ([^,;.]+?) y (aplicación|administración) de (?=\p{Ll})/u, (_, a: string, rest: string, noun: string) => `${a} ${rest} y ${(noun === "aplicación" ? ["apliqué", "aplico"] : ["administré", "administro"])[/é$/.test(a) ? 0 : 1]} `);
+  }
+  // «Cleaned and join data from 3 sources»: si la persona escribió los dos en pasado, los dos van en pasado.
+  if (lang === "en") out = out.replace(/(\p{L}+ed and )(\p{Ll}+)(?= )/gu, (all, by: string, w: string) => (!/ed$/.test(w) && lines.some((l) => bare(l).includes(bare(`${by}${past(w)}`))) ? `${by}${past(w)}` : all));
   // «y hice» se dice «e hice», y a un paciente no se le «cambia de pañal»: se le cambia el pañal.
   return lang === "es" ? out.replace(/ y (?=h?i(?![aeo])\p{L})/giu, " e ").replace(/(?<=\bcambi)(?<!(?:el|un|del?|al) cambi)(?<!cama y cambi(?=o))(é|o) de pañal(?:es)?(?!\p{L})/gu, "$1 pañales") : out;
 }
