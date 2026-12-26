@@ -50,7 +50,7 @@ export function namesAbsent(term: string, lines: SourceLine[]): string[] {
 }
 
 /** Lo que separa un cargo de otro. «Virtual Assistant» no prueba «asistente ejecutivo». */
-const POSTS: RegExp[] = [/\bejecutiv|\bexecutive/, /\bsupervis/, /\bcoordinad|\bcoordinator/, /\b(?:jef[ea]|gerent|manager|head)\b/, /\bdirector|\brector/, /\blider\b|\blead\b/, /\bresidente/, /\bsenior\b/, /\bchef\b/];
+const POSTS: RegExp[] = [/\bejecutiv|\bexecutive/, /\bsupervis/, /\bcoordinad|\bcoordinator/, /\b(?:jef[ea]|gerent|manager|head)\b/, /\bdirector|\brector/, /\blider\b|\blead\b/, /\bresidente/, /\bsenior\b/, /\bchef\b/, /\bkey account/];
 /**
  * El título del cargo prueba ese cargo, y nada más: ni otro cargo («Virtual Assistant» no es «executive assistant»)
  * ni una tarea que el título no nombra («técnico de mantenimiento» no es «mantenimiento preventivo»).

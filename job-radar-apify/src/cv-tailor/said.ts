@@ -17,11 +17,29 @@ const SAME: [asked: RegExp, said: RegExp][] = [
   [/^(?:conocimientos? (?:de|en) |knowledge of |manejo de )?(?:sql databases|relational databases|bases de datos (?:sql|relacionales))$/, /\b(?:postgresql|mysql|mariadb|sql server|oracle)\b/],
   [/^(?:gestion|labores|manejo) de (?:cobranza|cobro|cartera)$/, /\b(?:clientes|cuentas|cartera) .*\b(?:mora|vencid)|\bcobr\w+ .*\bcartera\b|\brecaud\w+ .*\bcartera\b/],
   [/^(?:manejo de |experiencia en )?(?:pauta digital|publicidad digital)$/, /\bpauta\w*\b.*\b(?:facebook|instagram|meta|google|tiktok)\b|\b(?:meta|google) ads\b/],
+  [/^(?:realizar |hacer |efectuar |ejecutar )?(?:la )?revision del vehiculo$/, /\brevis\w+ .*\b(?:aceite|llantas|frenos)\b/],
+  [/^(?:elaborar |elaboracion de |presentar |preparar |hacer )?(?:los )?informes$/, /\b(?:informes?|reportes?|resumen) (?:diari|semanal|mensual)/],
+  [/^(?:gestion de |gestionar |manejo de |manejar |administrar )?(?:las )?redes sociales$/, /\b(?:instagram|tiktok|facebook)\b/],
+  [/^(?:gestion de |gestionar |efectuar |realizar )?(?:el )?recaudo$/, /\brecib\w+ (?:la plata|el dinero|los pagos)\b/],
+  [/^(?:realizar |hacer |gestionar |efectuar )?(?:la )?(?:prospeccion|busqueda) de clientes$/, /\bprospeccion\b|\bbus(?:c|qu)\w+ clientes\b/],
   [/^(?:prestar |realizar )?(?:el )?servicio a la mesa$/, /\batend\w+ .*\bmesas\b/],
   [/^(?:realizar |hacer |hacer las )?ventas$/, /\b(?:vendedor|vendi|vendo|vendia)\w*/],
   [/^(?:atender |atencion de |dar |brindar |resolver )?(?:incidentes|casos|tickets|soporte)(?: tecnico)? (?:de|en) primer nivel$/, /\bsoporte tecnico (?:de )?(?:primer nivel|nivel (?:1|uno)\b)|\b(?:level|tier) 1 (?:technical )?support\b/],
   [/^(?:realizar |hacer |ejecutar |aplicar )?(?:los )?acabados(?: (?:de|en) (?:la )?(?:obra|construccion))?$/, /\b(?:enchap|panet|estuc)\w*/]
 ];
+
+/**
+ * «Toma de pedidos» probada con «atendía 9 mesas» es una deducción, y puede ser cierta, pero el CV no lo dice.
+ * Devuelve la línea que sí lo nombra; si no hay ninguna, null.
+ */
+export function namedIn(term: string, quoted: SourceLine[], lines: SourceLine[]): SourceLine | null {
+  const words = contentWords(norm(term).replace(/\([^)]*\)/g, " ")).filter((w) => !FILLER.test(w) && !/^(?:gestion\w*|elabora\w*|operar?|operacion|control|servicio|trabajos?|realizar|revision|proceso\w*|brindar|prestar|management|using|web)$/.test(w));
+  const plain = plainlySaid(term, lines);
+  if (!words.length || plain) return plain ?? quoted[0] ?? null;
+  const kin = (a: string, b: string) => sameWord(a, b) || (a.length >= 5 && b.length >= 5 && a.slice(0, 5) === b.slice(0, 5));
+  const says = (l: SourceLine, how: "some" | "every") => words[how]((w) => contentWords(l.text).some((x) => kin(w, x)));
+  return quoted.find((l) => says(l, "every")) ?? lines.find((l) => says(l, "every") && !HELPED.test(norm(l.text))) ?? quoted.find((l) => says(l, "some")) ?? null;
+}
 
 /** La línea del CV que ya dice lo que piden, con sus palabras o con las del oficio. */
 export function plainlySaid(term: string, lines: SourceLine[]): SourceLine | null {
@@ -61,6 +79,7 @@ export function whyNear(near: { term: string; quote: string }, lines: SourceLine
   const asked = norm(near.term);
   const level = levelNote(near, lines);
   if (level) return level;
+  if (/^[^a-z0-9]*(?:le )?(?:apoy|ayud|colabor|asist[io]|helped|assisted|supported)/.test(norm(near.quote)) && !/\b(?:apoy|ayud|colabor|asist|support|assist|help)/.test(asked)) return "Tu CV dice que ayudaste en eso; la vacante pide hacerlo.";
   // Una sigla se escribe igual en cualquier idioma: si no está, no está.
   const acronyms = [...new Set(near.term.match(/(?<![\p{L}\d])[A-Z]{2,6}s?(?![\p{L}\d])/gu) ?? [])].filter((a) => !lines.some((l) => norm(l.text).split(/[^a-z0-9]+/).includes(norm(a)) || norm(l.text).split(/[^a-z0-9]+/).includes(norm(a).replace(/s$/, ""))));
   if (acronyms.length && acronyms.length <= 2) return `No vi ${acronyms.map((a) => `«${a}»`).join(" ni ")} en tu CV.`;

@@ -306,7 +306,7 @@ export function plainVerbs(text: string): string {
 }
 
 const ENGLISH_PAST: Record<string, string> = { run: "ran", keep: "kept", build: "built", write: "wrote", lead: "led", teach: "taught", make: "made", take: "took", sell: "sold", hold: "held", send: "sent", give: "gave", drive: "drove", grow: "grew", meet: "met", pay: "paid", set: "set", cut: "cut", do: "did", find: "found", speak: "spoke", bring: "brought", win: "won", oversee: "oversaw", buy: "bought", get: "got", plan: "planned", ship: "shipped", tag: "tagged", refer: "referred", handle: "handled" };
-const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hold|send|give|drive|grow|meet|pay|set|cut|do|find|speak|bring|win|oversee|buy|get|plan|ship|tag|refer|handle|answer|book|check|clean|close|coordinate|cover|create|deliver|design|develop|draft|edit|file|fix|help|maintain|move|organize|own|post|prepare|process|publish|reconcile|record|reply|report|reschedule|resolve|respond|review|schedule|serve|support|test|track|train|translate|type|update|use|work|share|pass|call|talk|tag|assist|monitor|collect|pack|pick|sort|load|install|repair|cook|escalate|enter|follow|apply)(?= )/i;
+const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hold|send|give|drive|grow|meet|pay|set|cut|do|find|speak|bring|win|oversee|buy|get|plan|ship|tag|refer|handle|answer|book|check|clean|close|coordinate|cover|create|deliver|design|develop|draft|edit|file|fix|help|maintain|move|organize|own|post|prepare|process|publish|reconcile|record|reply|report|reschedule|resolve|respond|review|schedule|serve|support|test|track|train|translate|type|update|use|work|share|pass|call|talk|tag|assist|monitor|collect|pack|pick|sort|load|install|repair|cook|escalate|enter|follow|apply|integrate|automate|configure|implement|migrate)(?= )/i;
 const VERB_OF = (w: string) => ["ar", "er", "ir"].map((end) => `${w.toLowerCase().slice(0, -1)}${end}`).find((v) => VERBS.has(bare(v))) ?? null;
 /** «Registré» → «registraba». null si no se sabe de qué verbo sale. */
 function imperfect(word: string): string | null {
@@ -320,6 +320,22 @@ function imperfect(word: string): string | null {
   return /ar$/.test(verb) ? `${verb.slice(0, -2)}aba` : `${verb.slice(0, -2)}ía`;
 }
 
+/** «Preparaba el arroz» es lo que hacía siempre; «Preparé el arroz» suena a una vez. Si la persona lo contó como costumbre, sigue siéndolo. */
+export function sameHabit(text: string, lines: string[]): string {
+  const words = lines.flatMap((l) => l.toLowerCase().normalize("NFC").match(/\p{L}+/gu) ?? []);
+  const habits = words.filter((w) => /(?:aba|ía)$/.test(w) && usedTo(w));
+  if (!habits.length) return text;
+  // Si algo de lo que contó pasó una vez («manejé un camión»), solo cambian los verbos que la persona dijo como costumbre.
+  const once = words.some((w) => (/[éí]$/.test(w) ? imperfect(w) !== null : Object.values(PAST).includes(w)));
+  const roots = habits.map((w) => bare(usedTo(w)!).slice(0, -2));
+  return text.replace(/(?<=^|[;,] | y | e |[;,] [ye] )((?:l[oae]s? |les? |se l[oae]s? )?)(\p{L}+[éí]|\p{L}{2,}[ej]e|hice|tuve|puse|fui)(?!\p{L})((?: (?:el|la|los|las))? (\p{L}+))?/giu, (all, who: string, w: string, rest: string = "", noun: string = "") => {
+    const then = imperfect(w);
+    if (!then) return all;
+    const own = habits.some((h) => h === then) || (/^hice$/i.test(w) && roots.some((r) => r.length >= 4 && bare(noun).startsWith(r)));
+    if (once && !own) return all;
+    return `${who}${/^\p{Lu}/u.test(w) ? upper(then) : then}${rest}`;
+  });
+}
 /** «Hice la separación de residuos» → «Hacía la separación de residuos», cuando la persona lo contó como costumbre. */
 export function wasDoing(text: string): string {
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
@@ -481,7 +497,7 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
     // «Curaciones y cambio de posición en pacientes»: quien cambia de posición es el paciente, no la persona.
     out = out.replace(/(?<=^|, )(Hice|Hago|hice|hago) ([^,;.]+?) y cambi[éo] de posición (?:en|a|de) /u, "$1 $2 y cambios de posición a ").replace(/(?<!\p{L})([Cc])ambi([éo]) de posición (?:en|a|de) (?=(?:los |las )?(?:pacientes|residentes|adultos))/gu, (_, c: string, end: string) => `${c === "C" ? (end === "é" ? "Hice" : "Hago") : end === "é" ? "hice" : "hago"} cambios de posición a `);
     // «Hice informes que le mando al dueño», en un trabajo que terminó.
-    if (ended) out = out.replace(/ que ((?:l[ea]s? |los |las |lo )?)(\p{Ll}{2,}o)(?= (?:al?|en|con|para|por|cada) )/gu, (all, who: string, w: string) => { const then = imperfect(toPast(`${upper(w)} la x`).split(" ")[0].toLowerCase()); return isVerb(w) && then ? ` que ${who}${then}` : all; });
+    if (ended) out = out.replace(/ que da (?=(?:la|el|mi) \p{L}+$)/u, " que daba ").replace(/ que ((?:l[ea]s? |los |las |lo )?)(\p{Ll}{2,}o)(?= (?:al?|en|con|para|por|cada) )/gu, (all, who: string, w: string) => { const then = imperfect(toPast(`${upper(w)} la x`).split(" ")[0].toLowerCase()); return isVerb(w) && then ? ` que ${who}${then}` : all; });
     // «Controlé la glucometría y aplicación de insulina»: a la segunda tarea le falta su verbo.
     out = out.replace(/^(Control(?:é|o)|Llev(?:é|o)|Tom(?:é|o)) ([^,;.]+?) y (aplicación|administración) de (?=\p{Ll})/u, (_, a: string, rest: string, noun: string) => `${a} ${rest} y ${(noun === "aplicación" ? ["apliqué", "aplico"] : ["administré", "administro"])[/é$/.test(a) ? 0 : 1]} `);
   }

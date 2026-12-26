@@ -144,12 +144,15 @@ export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: 
   const dated = chosen.filter((j) => j.start && j.end);
   const months = monthsIn(dated, now);
   const names = dated.map((j) => calm(j.company, true)).filter(Boolean);
-  const years = Math.floor(months / 12);
+  // «Enero 2015 – enero 2019» son 4 años justos: si la cifra redonda depende de contar enteros el primer y el último mes, se dice la anterior.
+  const strict = months - dated.filter((j) => j.end !== "actual" && j.end.length > 4).length;
+  const tight = months >= 24 && Math.floor(strict / 12) < Math.floor(months / 12);
+  const years = Math.floor((tight ? strict : months) / 12);
   if (chosen.some((j) => own.some((l) => [...j.head, ...j.body].includes(l.id) && CASUAL.test(norm(l.text))))) return null;
   if (months < 3 || names.length !== dated.length || !names.length) return null;
   const unique = [...new Set(names)];
   // «3 años» con 3 y medio le resta: se dice con las fechas en la mano, sin redondear hacia arriba.
-  const over = years && months % 12 >= 3 ? (lang === "es" ? "más de " : "over ") : "";
+  const over = years && (tight || months % 12 >= 3) ? (lang === "es" ? "más de " : "over ") : "";
   const time = over + (lang === "es" ? (years ? `${years} ${years === 1 ? "año" : "años"}` : `${months} meses`) : years ? `${years} ${years === 1 ? "year" : "years"}` : `${months} months`);
   const where = unique.length <= 3 ? listed(unique, lang) : lang === "es" ? `${unique.length} empresas` : `${unique.length} companies`;
   // Un graduado se presenta con su profesión y dice que su experiencia fue de práctica.
@@ -220,6 +223,8 @@ export function formatDate(value: string, lang: Lang): string {
   return m ? `${MONTHS[lang][Number(m) - 1]} ${y}` : y;
 }
 
+export const sameDegree = (text: string, studies: { name: string; place: string; date: string }[]): boolean =>
+  studies.some((e) => Boolean(e.place && e.date) && norm(text).includes(norm(e.place)) && text.includes(e.date) && contentWords(e.name).filter((w) => contentWords(text).some((x) => sameWord(w, x))).length >= 2);
 export function assemble(input: { source: CvSource; structure: Structure; heads: Heads; headline: string; summary: Trace[]; bullets: Trace[][]; terms: Term[]; skills: string[]; lang: Lang; extra: string[] }): TailoredCv {
   const { source, structure, heads, headline, summary, bullets, terms, lang } = input;
   // «TOOLS: Intercom, Notion» que quedó suelta es la lista de habilidades, no un dato aparte.
@@ -229,6 +234,8 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
   const extra = input.extra.filter((x) => !loose.includes(x) && !/\b(?:looking for|seeking|en busca de|busco|buscando)\b/i.test(x)).flatMap((x) => {
     // «Administración de Empresas, Universidad…, 2024. Promedio 4.3»: el estudio ya está; queda solo lo que no se ha dicho.
     const known = (part: string) => studied.some((e) => { const w = contentWords(part); return w.length > 0 && w.filter((a) => contentWords(e).some((b) => sameWord(a, b))).length >= w.length * 0.7; });
+    // El mismo título traducido de dos maneras: misma institución, mismo año y la misma carrera.
+    if (sameDegree(x, heads.education)) return [];
     if (!known(x)) return [x];
     const rest = x.split(/[,.;] /).filter((part) => /\d/.test(part) && !known(part)).join(". ");
     return rest ? [rest] : [];

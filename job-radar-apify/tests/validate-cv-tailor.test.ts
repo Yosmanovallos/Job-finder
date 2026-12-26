@@ -7,14 +7,14 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
-import { sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
+import { sameHabit, sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { byOther, onlyHelped, onlyTitle, rule, trueLack, type Doubt, type Ruling, otherPost } from "../src/cv-tailor/arbiter.js";
-import { plainlySaid, whyNear, levelNote } from "../src/cv-tailor/said.js";
+import { namedIn, plainlySaid, whyNear, levelNote } from "../src/cv-tailor/said.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
 import { cleanSchema, type JobNeeds, type Structure } from "../src/cv-tailor/schema.js";
@@ -1377,4 +1377,43 @@ test("un perfil de una sola frase dice con qué cuenta la persona, con sus palab
   assert.equal(withoutPlaces("Mesera con 6 años de experiencia en Grupo Alameda y Almacenes Río", ["Grupo Alameda", "Almacenes Río"]), "Mesera con 6 años de experiencia");
   assert.equal(withoutPlaces("Analista con 6 años de experiencia en Grupo Alameda; antes, mesera en Almacenes Río", ["Grupo Alameda", "Almacenes Río"]), "Analista con 6 años de experiencia en Grupo Alameda; antes, mesera en Almacenes Río");
   assert.equal(withoutPlaces("Psicóloga con 6 años de experiencia en selección", ["Grupo Alameda"]), "Psicóloga con 6 años de experiencia en selección");
+});
+
+test("banco 46: lo que era costumbre no pasa a haber ocurrido una vez", () => {
+  assert.equal(sameHabit("Preparé el arroz para 108 almuerzos diarios, e hice el pan de los domingos", ["Preparaba el arroz para 108 almuerzos diarios", "Algo de panadería: hacía el pan de los domingos"]), "Preparaba el arroz para 108 almuerzos diarios, e hacía el pan de los domingos");
+  assert.equal(sameHabit("Hice la entrega de mercancía en 39 tiendas y manejé un camión", ["Entregaba mercancía en 39 tiendas al día", "Manejé un camión de 4 toneladas"]), "Hacía la entrega de mercancía en 39 tiendas y manejé un camión");
+  assert.equal(sameHabit("Pegué bloque", ["Pegué bloque"]), "Pegué bloque");
+});
+
+test("banco 46: una corrección que cambia una palabra no deja sin tildes a las demás", () => {
+  assert.equal(accented("en 2022 lleve productos en un furgon", "En 2022 llevé productos en una furgoneta"), "en 2022 llevé productos en un furgón");
+  assert.equal(accented("publico las vacantes", "Publicó las vacantes"), "publico las vacantes");
+});
+
+test("banco 46: «basic» sigue calificando al programa y un resultado no se enreda", () => {
+  assert.match(strayed("Used Canva to make basic birthday cards", ["Basic Canva for birthday cards"], [], "en"), /basic canva/);
+  assert.equal(strayed("Used basic Canva for birthday cards", ["Basic Canva for birthday cards"], [], "en"), "");
+  assert.ok(strayed("Tengo grupos con promedio del ICFES que pasó de 46 a 71", ["El promedio del ICFES de mis grupos pasó de 46 a 71"], []));
+});
+
+test("banco 46: la última línea de un trabajo es de ese trabajo aunque la lectura se la salte", () => {
+  const texts = ["EXPERIENCE", "Customer Support Agent", "Corporación Buen Rumbo | Sep 2019 - Present", "Tag each case in Freshdesk", "Answer 44 customer emails a day for an online shoe store", "EDUCATION", "High School Diploma, 2017"];
+  const source = { lines: texts.map((text, i) => ({ id: i + 1, text })), removed: [], city: "" };
+  const read = { title: { text: "", src: [] }, about: [], jobs: [{ kind: "job", role: "Customer Support Agent", company: "Corporación Buen Rumbo", city: "", start: "2019-09", end: "actual", head: [2, 3], body: [4] }], education: [{ name: "High School Diploma", place: "", date: "2017", detail: "", src: [7] }], credentials: [], skills: [], tools: [], languages: [] };
+  assert.deepEqual(settleStructure(read as never, source as never).jobs[0].body, [4, 5]);
+});
+
+test("banco 46: solo se dice «coincide» de lo que el CV nombra", () => {
+  const lines = ["Atendía 9 mesas por turno", "SQL, Looker Studio, Python", "Tomaba el pedido en la tableta", "Lavaba y guardaba los alimentos"].map((text, i) => ({ id: i + 1, text }));
+  assert.equal(namedIn("toma de pedidos", [lines[0]], [lines[0], lines[1]]), null, "atender mesas no dice que tomara pedidos");
+  assert.equal(namedIn("toma de pedidos", [lines[0]], lines)?.id, 3, "la línea que sí lo dice es la prueba");
+  assert.equal(namedIn("Crear dashboards", [lines[1]], lines), null);
+  assert.equal(namedIn("Manejo de Python", [lines[1]], lines)?.id, 2);
+  assert.ok(strayed("Limpié oficinas en 3 pisos y 10 baños", ["Aseo de 3 pisos de oficinas y 10 baños"], ["limpieza de oficinas"]));
+});
+
+test("v46: el perfil no nombra dos veces el mismo programa", () => {
+  assert.equal(unsaidTools("Manejo Kafka y Docker", "Servicios con mensajería vía Kafka"), "");
+  assert.equal(unsaidTools("Hold ISTQB. Work with Jenkins, Jira and SQL", "Validate data with SQL queries"), "Hold ISTQB. Work with Jenkins and Jira");
+  assert.equal(unsaidTools("Tengo RETIE. Manejo Excel y SAP", "Electricista con 5 años"), "Tengo RETIE. Manejo Excel y SAP");
 });
