@@ -12,7 +12,7 @@ const NOW: Record<string, string> = {
   hacer: "hago", poner: "pongo", tener: "tengo", mantener: "mantengo", dar: "doy", traer: "traigo", conducir: "conduzco", reducir: "reduzco", producir: "produzco", traducir: "traduzco", ir: "voy", ver: "veo", obtener: "obtengo",
   atender: "atiendo", contar: "cuento", mostrar: "muestro", probar: "pruebo", cerrar: "cierro", pedir: "pido", servir: "sirvo", medir: "mido", seguir: "sigo", mover: "muevo", resolver: "resuelvo", entender: "entiendo", encender: "enciendo", encontrar: "encuentro",
   acordar: "acuerdo", dirigir: "dirijo", recoger: "recojo", proteger: "protejo", ofrecer: "ofrezco", construir: "construyo", distribuir: "distribuyo", contribuir: "contribuyo", instruir: "instruyo", enviar: "envío", evaluar: "evalúo", actuar: "actúo", efectuar: "efectúo",
-  empezar: "empiezo", comenzar: "comienzo", regar: "riego", soldar: "sueldo", sembrar: "siembro", calentar: "caliento", despertar: "despierto", vestir: "visto", preferir: "prefiero", sugerir: "sugiero", requerir: "requiero", invertir: "invierto", devolver: "devuelvo", volver: "vuelvo",
+  empezar: "empiezo", comenzar: "comienzo", regar: "riego", soldar: "sueldo", reforzar: "refuerzo", sembrar: "siembro", calentar: "caliento", despertar: "despierto", vestir: "visto", preferir: "prefiero", sugerir: "sugiero", requerir: "requiero", invertir: "invierto", devolver: "devuelvo", volver: "vuelvo",
   proponer: "propongo", componer: "compongo", disponer: "dispongo", reponer: "repongo", sostener: "sostengo", estar: "estoy", conocer: "conozco", establecer: "establezco", corregir: "corrijo", elegir: "elijo", exigir: "exijo", convencer: "convenzo", moler: "muelo", tostar: "tuesto", colgar: "cuelgo", hervir: "hiervo",
   continuar: "continúo", graduar: "gradúo", guiar: "guío", vaciar: "vacío", coser: "coso", cocer: "cuezo", oler: "huelo", extender: "extiendo", defender: "defiendo", tender: "tiendo", perder: "pierdo", convertir: "convierto", divertir: "divierto", transferir: "transfiero", referir: "refiero", herir: "hiero", sentir: "siento", conseguir: "consigo", perseguir: "persigo",
   despedir: "despido", repetir: "repito", competir: "compito", expedir: "expido", impedir: "impido", rendir: "rindo", concluir: "concluyo", incluir: "incluyo", sustituir: "sustituyo", destruir: "destruyo", excluir: "excluyo", introducir: "introduzco", deducir: "deduzco", inducir: "induzco", exponer: "expongo", imponer: "impongo", contener: "contengo", retener: "retengo", detener: "detengo",
@@ -154,7 +154,7 @@ export function verbFor(text: string, current: boolean): string {
 }
 
 /** Verbos que en primera persona no se confunden con un sustantivo. Lo que no está aquí («baño», «desayuno», «empaque») no se conjuga si le sigue un nombre. */
-const VERBS = new Set("saludar explicar alistar preparar organizar revisar verificar elaborar digitar archivar instalar reparar limpiar cocinar programar publicar aplicar entrevistar negociar coordinar supervisar capacitar atender vender recibir emitir visitar conciliar causar liquidar manejar administrar desarrollar implementar ejecutar gestionar realizar documentar escalar resolver reportar redactar escribir crear editar facturar cobrar recaudar surtir repartir entregar conducir operar cortar soldar pintar coser diseñar planear planificar tomar llevar usar utilizar mantener hacer dictar enseñar acompañar apoyar registrar controlar analizar presentar filtrar seleccionar reclutar contactar llamar responder contestar cotizar comprar despachar descargar cargar automatizar probar integrar configurar desplegar migrar optimizar construir reducir producir medir pesar empacar clasificar inspeccionar lavar desinfectar tramitar radicar auditar evaluar orientar asesorar abrir cerrar cuadrar contar ayudar colaborar participar armar anotar mirar mandar buscar pasar sacar pagar ofrecer dirigir marcar ordenar separar trasladar pegar enchapar calificar explicar reforzar informar avisar actualizar confirmar agendar alquilar cambiar comparar completar comunicar corregir costear decorar ensamblar etiquetar firmar guardar hablar investigar levantar montar notificar pactar parquear pesar picar plantar procesar promocionar rotar trapear tratar validar vigilar".split(" ").map(bare));
+const VERBS = new Set("saludar explicar alistar preparar organizar revisar verificar elaborar digitar archivar instalar reparar limpiar cocinar programar publicar aplicar entrevistar negociar coordinar supervisar capacitar atender vender recibir emitir visitar conciliar causar liquidar manejar administrar desarrollar implementar ejecutar gestionar realizar documentar escalar resolver reportar redactar escribir crear editar facturar cobrar recaudar surtir repartir entregar conducir operar cortar soldar pintar coser diseñar planear planificar tomar llevar usar utilizar mantener hacer dictar enseñar acompañar apoyar registrar controlar analizar presentar filtrar seleccionar reclutar contactar llamar responder contestar cotizar comprar despachar descargar cargar automatizar probar integrar configurar desplegar migrar optimizar construir reducir producir medir pesar empacar clasificar inspeccionar lavar desinfectar tramitar radicar auditar evaluar orientar asesorar abrir cerrar cuadrar contar ayudar colaborar participar armar anotar mirar mandar buscar pasar sacar pagar ofrecer dirigir marcar ordenar separar trasladar pegar enchapar calificar explicar reforzar informar avisar actualizar confirmar agendar alquilar cambiar comparar completar comunicar corregir costear decorar ensamblar etiquetar firmar guardar hablar investigar levantar montar notificar pactar parquear pesar picar plantar procesar promocionar rotar trapear tratar validar vigilar mezclar fundir pañetar instruir untar moler amasar".split(" ").map(bare));
 export const isVerb = (word: string) => {
   const w = bare(word);
   return Boolean(fromPresent(w)) || [`${w.slice(0, -1)}ar`, `${w.slice(0, -1)}er`, `${w.slice(0, -1)}ir`].some((v) => VERBS.has(v));
@@ -185,7 +185,7 @@ export function toPast(text: string): string {
   // «Diseño y mantengo 9 microservicios» → «Diseñé y mantuve 9 microservicios».
   const both = joinedVerbs(text)?.map((v) => conjugate(fromPresent(v) || `${v.toLowerCase().slice(0, -1)}ar`, false));
   if (both?.every(Boolean)) return text.replace(/^(\p{L}+)( (?:y|e) )\p{L}+/u, (_, _first: string, by: string) => `${upper(both[0]!)}${by}${both[1]}`);
-  if (!/o$/.test(verb) || /^\p{L}+\s*[,;:]/u.test(text) || /^(bano|desayuno|almuerzo|cero|como|bajo|cuando)$/.test(verb) || (/^(apoyo|manejo|control|registro|trabajo|cargo|aseo|recaudo|reparto|diseno)$/.test(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|cada|a|en|con)\s|\d)/u.test(text)) || /(miento|cio|rio)$/.test(verb) || (!isVerb(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|unos|unas|cada|a|al|con|que|mi|sus?)\s|\d)/u.test(text))) return text;
+  if (!/o$/.test(verb) || /^\p{L}+\s*[,;:]/u.test(text) || /^(bano|desayuno|almuerzo|cero|como|bajo|cuando)$/.test(verb) || (/^(apoyo|manejo|control|registro|trabajo|cargo|aseo|recaudo|reparto|diseno|refuerzo)$/.test(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|cada|a|en|con)\s|\d)/u.test(text)) || /(miento|cio|rio)$/.test(verb) || (!isVerb(verb) && !/^\p{L}+ (?:(?:el|la|los|las|un|una|unos|unas|cada|a|al|con|que|mi|sus?)\s|\d)/u.test(text))) return text;
   const past = conjugate(fromPresent(verb) || `${first.toLowerCase().slice(0, -1)}ar`, false);
   return past ? upper(past) + alsoPast(text.slice(first.length)) : text;
 }
@@ -288,18 +288,34 @@ export function plainVerbs(text: string): string {
 
 const ENGLISH_PAST: Record<string, string> = { run: "ran", keep: "kept", build: "built", write: "wrote", lead: "led", teach: "taught", make: "made", take: "took", sell: "sold", hold: "held", send: "sent", give: "gave", drive: "drove", grow: "grew", meet: "met", pay: "paid", set: "set", cut: "cut", do: "did", find: "found", speak: "spoke", bring: "brought", win: "won", oversee: "oversaw", buy: "bought", get: "got", plan: "planned", ship: "shipped", tag: "tagged", refer: "referred", handle: "handled" };
 const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hold|send|give|drive|grow|meet|pay|set|cut|do|find|speak|bring|win|oversee|buy|get|plan|ship|tag|refer|handle|answer|book|check|clean|close|coordinate|cover|create|deliver|design|develop|draft|edit|file|fix|help|maintain|move|organize|own|post|prepare|process|publish|reconcile|record|reply|report|reschedule|resolve|respond|review|schedule|serve|support|test|track|train|translate|type|update|use|work)(?= )/i;
+const VERB_OF = (w: string) => ["ar", "er", "ir"].map((end) => `${w.toLowerCase().slice(0, -1)}${end}`).find((v) => VERBS.has(bare(v))) ?? null;
 /** El tiempo que la persona usó, verbo por verbo: «Built 7 dashboards and write queries» en el trabajo de hoy no es «Build 7 dashboards», y en uno que ya terminó nada queda en presente. */
 export function asTold(text: string, lines: string[], ended: boolean, lang: "es" | "en"): string {
   const thenOf = (w: string) => (lang === "en" ? past(w) : toPast(`${upper(w)} la`).split(" ")[0].toLowerCase());
   const nowOf = (w: string) => (lang === "en" ? [...Object.keys(ENGLISH_PAST).filter((v) => ENGLISH_PAST[v] === w), ...(/ied$/.test(w) ? [`${w.slice(0, -3)}y`] : /ed$/.test(w) ? [w.slice(0, -2), w.slice(0, -1)] : [])] : [toNow(`${upper(w)} la`).split(" ")[0].toLowerCase()]).filter((v) => v !== w);
   let out = text;
+  const at = `(?<=^|[.;,] |[.;,] (?:and|y|e) | and | y | e | that (?:the|my) \\p{L}+ )`;
+  if (lang === "es" && ended) {
+    // En un trabajo que ya terminó, ningún verbo se queda en presente ni a medio camino: «subí las guías y refuerzo…», «mandaba… y contesté».
+    out = out.replace(new RegExp(`${at}((?:l[oae]s? |les? |me |se l[oae]s? )?)(\\p{L}{4,}(?:o|aba|ía))(?= )`, "giu"), (all, who: string, w: string) => {
+      const verb = usedTo(w) ?? (/o$/.test(w) && isVerb(w) && !/^(?:apoyo|manejo|control|registro|trabajo|cargo|recaudo|reparto|diseno|archivo|cuando|como|bajo|cobro|cuadro|pago|corte|turno)$/.test(bare(w)) ? fromPresent(bare(w)) || VERB_OF(w) : null);
+      const next = verb ? conjugate(verb, false) : null;
+      return next ? `${who}${/^\p{Lu}/u.test(w) ? upper(next) : next}` : all;
+    }).replace(/ (a l[oa]s? que) van (?=\p{L}+ndo)/giu, " $1 iban ");
+  }
+  // «Move cards when a task is done», en el trabajo de hoy: la segunda parte tampoco cambia de tiempo.
+  if (lang === "en" && !ended) for (const l of lines) {
+    const part = / (?:when|if) (?:(?:an?|the|\p{Ll}+) ){1,2}(?:is|are)(?= )/iu.exec(l)?.[0];
+    if (part) out = out.replace(part.replace(/is$/, "was").replace(/are$/, "were"), part);
+  }
   for (const l of lines) {
     const heads = l.normalize("NFC").split(/[.;:,•]+|\s+(?:y|e|and|that|que|when|cuando)\s+(?:(?:my|the|mi|el|la) \p{L}+ )?/u).flatMap((part) => /^[^\p{L}]*(\p{L}{3,})/u.exec(part)?.[1].toLowerCase() ?? []);
     for (const h of heads) {
       const isNow = lang === "en" ? ENGLISH_NOW.test(`${h} `) : /o$/.test(h) && thenOf(h) !== h;
       const isPast = lang === "en" ? nowOf(h).some((v) => ENGLISH_NOW.test(`${v} `)) || Object.values(ENGLISH_PAST).includes(h) : /[éí]$/.test(h);
-      const [good, bad] = isNow ? (ended ? [thenOf(h), [h]] : [h, [thenOf(h)]]) : isPast ? [h, nowOf(h)] : ["", []];
-      for (const b of bad) if (good && b !== good) out = out.replace(new RegExp(`(?<=^|[.;,] |[.;,] (?:and|y|e) | and | y | e | that (?:the|my) \\p{L}+ )${b}${lang === "en" ? "s?" : ""}(?!\\p{L})`, "giu"), (w) => (/^\p{Lu}/u.test(w) ? upper(good) : good));
+      const half = lang === "es" && !ended && usedTo(h) ? conjugate(usedTo(h)!, false) : null;
+      const [good, bad] = half ? [half, [toNow(`${upper(half)} la`).split(" ")[0].toLowerCase()]] : isNow ? (ended ? [thenOf(h), [h]] : [h, [thenOf(h)]]) : isPast ? [h, nowOf(h)] : ["", []];
+      for (const b of bad) if (good && b !== good) out = out.replace(new RegExp(`${at}${b}${lang === "en" ? "s?" : ""}(?!\\p{L})`, "giu"), (w) => (/^\p{Lu}/u.test(w) ? upper(good) : good));
     }
   }
   return out;

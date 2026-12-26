@@ -99,7 +99,7 @@ export function misnamed(text: string, line: string): string | null {
   const found = (re: RegExp) => re.exec(t)?.[0] ?? null;
   if (/\b(?:renewal|renovacion)/.test(l) && !/\b(?:retention|retencion|retain|retuv|churn)/.test(l)) return found(/\b(?:retention|retencion|churn)\b/);
   if (/\bshared? .*\b(?:with|to)\b|\bsend\b|\bsent\b/.test(l) && !/\breport(?:ed|ing)? to\b/.test(l)) return found(/\breport(?:ed|ing)? to\b/);
-  if (/\b(?:paso|pasaron|subio|subieron|bajo|bajaron) (?:de|del) |\bwent (?:from|up|down)\b/.test(l) && !/\b(?:hice|logre|aument|increment|hacer|creci|grew|increased|achieved|reduje|reduced|improved|mejore)/.test(l)) return found(/\b(?:hice crecer|logre|aumente|incremente|mejore|reduje|grew|increased|achieved|reduced|improved)\b/);
+  if (/\b(?:paso|pasaron|subio|subieron|bajo|bajaron) (?:de|del) |\bwent (?:from|up|down)\b/.test(l) && !/\b(?:hice|logre|aument|increment|hacer|creci|grew|increased|achieved|reduje|reduced|improved|mejore)/.test(l)) return found(/\b(?:hice crecer|llev[eo] (?:una|la) (?:cuenta|pagina) de|took (?:an|the) account from|logre|aumente|incremente|mejore|reduje|grew|increased|achieved|reduced|improved)\b/);
   // Digitar recibos no es llevar la contabilidad, y avisar que una póliza vence no es posventa.
   if (!/\b(?:book ?keep|account|contab|reconcil|concili|ledger|invoic|factur|causa|payable|receivable)/.test(l)) { const w = found(/\b(?:bookkeeping|contabilidad|accounting)\b/); if (w) return w; }
   if (!/\b(?:pos(?:t)? ?-?venta|after.?sales|garantia|reclamo|devoluci|satisfaccion|warranty|complaint)/.test(l)) { const w = found(/\b(?:post?venta|after.?sales)\b/); if (w) return w; }

@@ -650,8 +650,11 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const ended = Boolean(e?.end) && e.end !== "actual";
       const told = (x: string) => (e ? asTold(x, src.map((id) => clean.get(id) ?? line.get(id) ?? ""), ended, lang) : x);
       if (lang !== "es") return told(ended ? englishPast(t) : t);
-      const own = firstPerson(spell(t), e?.end === "actual");
-      return told(plainer(e ? tense(e, src.filter((id) => e.body.includes(id)), own) : own));
+      const role = /^(?:director|directora|jurado|monitor|monitora|lider|representante|miembro) (?:de|del|en) /i.test(norm(t));
+      const own = role ? verbFor(t, !ended) : firstPerson(spell(t), e?.end === "actual");
+      // «Mejor vendedora en junio de 2024» no es «Soy la mejor vendedora».
+      const then = src.some((id) => /\b(?:19|20)\d\d\b/.test(line.get(id) ?? "")) ? own.replace(/(?<=^|[.,] )(s)oy (?=(?:el|la) mejor )/iu, (_, s: string) => (s === "S" ? "Fui " : "fui ")) : own;
+      return told(plainer(e ? tense(e, src.filter((id) => e.body.includes(id)), then) : then));
     };
     /** Cada frase del perfil habla de un solo trabajo, el que sea: así se sabe dónde y cuándo pasó. */
     // Con líneas de un trabajo, las de «Habilidades» no prueban que ahí usara ese programa.
@@ -692,7 +695,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     };
     const [sentences, written, topics, labels] = await Promise.all([
       profile(), tasks(),
-      Promise.all(plan.headline.slice(0, 3).map((h, i) => topic(capital(trim(h.text).replace(/^(?:realizar|hacer|gestionar|elaborar|manejar|perform|manage) (?:(?:el|la|los|las|the) )?/i, "")), h.src, i).then((text) => ({ text, src: known(h.src) })))),
+      Promise.all(plan.headline.slice(0, 3).map((h, i) => topic(capital(trim(h.text).replace(/^(?:realizar|hacer|gestionar|elaborar|manejar|perform|manage) (?:(?:el|la|los|las|the) )?/i, "").replace(/^\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+$/u, (x) => (posting.includes(x.toLowerCase()) ? x.toLowerCase() : x))), h.src, i).then((text) => ({ text, src: known(h.src) })))),
       Promise.all(options.compose === "labels" ? plan.bullets.map((b, i) => topic(trim(b.label), b.src, 10 + i)) : [])
     ]);
     return { sentences, topics: topics.filter((t) => t.text), written: written.map((w) => ({ ...w, label: labels[Number(w.claim.id.slice(2))] ?? "" })) };
@@ -941,18 +944,19 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const clean_ = (t: string) => ![...revoked].some((x) => mentions(t, x));
     const at = (src: number[]) => cite(src);
     /** «En Compañía X, contesté…»: si la primera frase no deja claro de qué trabajo es, la frase lo dice. */
-    const housed = (s: Claim) => {
-      const job = structure.jobs.find((e) => e.body.some((id) => s.src.includes(id)));
+    const jobAt = (s: Claim) => structure.jobs.findIndex((e) => e.body.some((id) => s.src.includes(id)));
+    const housed = (s: Claim, before?: Claim) => {
+      const job = structure.jobs[jobAt(s)];
       const first = norm(profile.find((p) => p.id === "s0")?.text ?? "");
       const names = [...new Set(structure.jobs.map((e) => e.company).filter((c) => c && first.includes(norm(c))))];
-      if (!job?.company || norm(s.text).includes(norm(job.company)) || (names.length === 1 && names[0] === job.company)) return s.text;
+      if (!job?.company || norm(s.text).includes(norm(job.company)) || (names.length === 1 && names[0] === job.company) || (before && jobAt(before) === jobAt(s))) return s.text;
       // Lo que sigue haciendo solo puede ser de su trabajo de hoy.
       if (job.end === "actual" && (lang === "es" ? toPast(s.text) : englishPast(s.text)) !== s.text) return s.text;
       return `${lang === "es" ? "En" : "At"} ${calm(job.company, true)}, ${/^(?:\p{Lu}{2}|I )/u.test(s.text) ? s.text : s.text.charAt(0).toLowerCase() + s.text.slice(1)}`;
     };
     if (composed.sentences.some((s) => clean_(s.text))) {
       const kept = profile.filter((p) => p.id === "s0" || p === last);
-      const told = composed.sentences.filter((s) => clean_(s.text)).slice(0, 2).map((s, i): Trace => ({ id: `s${i + 1}`, text: housed(s), from: at(s.src), terms: usable.filter((t) => mentions(s.text, t.term)).map((t) => t.term), how: "adapted" }));
+      const told = composed.sentences.filter((s) => clean_(s.text)).slice(0, 2).sort((a, b) => jobAt(a) - jobAt(b)).map((s, i, all): Trace => ({ id: `s${i + 1}`, text: housed(s, all[i - 1]), from: at(s.src), terms: usable.filter((t) => mentions(s.text, t.term)).map((t) => t.term), how: "adapted" }));
       // Lo que ya dijo la frase pensada (el programa, la licencia) no se repite al cierre.
       profile = [...kept.filter((p) => p.id === "s0"), ...told, ...kept.filter((p) => p.id !== "s0" && !contentWords(p.text).slice(1).every((w) => contentWords(told.map((t) => t.text).join(" ")).some((x) => sameWord(w, x))))];
     }
@@ -968,6 +972,13 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       emit({ type: "bullets", job: i, role: heads.jobs[i].role, company: structure.jobs[i].company, bullets: bullets[i] });
     });
   }
+  // Cada tarea conserva el tiempo de su línea, la haya escrito quien la haya escrito.
+  structure.jobs.forEach((j, i) => {
+    bullets[i] = bullets[i].map((b) => {
+      const mine = b.from.map((f) => f.line).filter((id) => j.body.includes(id));
+      return mine.length ? { ...b, text: asTold(b.text, mine.map((id) => clean.get(id) ?? line.get(id) ?? ""), Boolean(j.end) && j.end !== "actual", lang) } : b;
+    });
+  });
   // El perfil se muestra cuando ya es el definitivo: sale de lo que pasó la revisión.
   emit({ type: "summary", headline: headline.text, sentences: profile });
 

@@ -983,6 +983,10 @@ test("el tiempo y la ayuda se quedan como los dijo la persona, y un recibo no es
   assert.equal(asTold("Build 7 dashboards and write SQL queries", ["Built 7 dashboards in Looker", "Write SQL queries on tables"], false, "en"), "Built 7 dashboards and write SQL queries");
   assert.equal(asTold("Write 8 help articles that my manager edits", ["Wrote 8 help articles that my manager edited"], false, "en"), "Wrote 8 help articles that my manager edited");
   assert.equal(asTold("Fui la mejor vendedora, y mandé la cotización", ["Mejor vendedora de la sede", "Mando la cotización"], false, "es"), "Fui la mejor vendedora, y mando la cotización");
+  assert.equal(asTold("Subí las guías y refuerzo los martes a los que van perdiendo", ["Refuerzo los martes a los que van perdiendo", "Subo las guías"], true, "es"), "Subí las guías y reforcé los martes a los que iban perdiendo");
+  assert.equal(asTold("Move cards in Trello when a task was done", ["Move cards in Trello when a task is done"], false, "en"), "Move cards in Trello when a task is done");
+  assert.equal(asTold("Busco la falla con multímetro", ["Buscaba la falla con multímetro"], false, "es"), "Busqué la falla con multímetro");
+  assert.equal(misnamed("Llevé una cuenta de 1115 a 5953 seguidores", "Una cuenta pasó de 1115 a 5953 seguidores"), "lleve una cuenta de");
   assert.equal(asTold("Contesto los mensajes", ["Contesto los mensajes de los clientes"], true, "es"), "Contesté los mensajes");
   assert.match(lostHelp("Armé 3 tableros eléctricos con el ingeniero", ["Ayudé al ingeniero a armar 3 tableros eléctricos"]) ?? "", /Ayudé/);
   assert.equal(lostHelp("Ayudé a armar 3 tableros", ["Ayudé al ingeniero a armar 3 tableros eléctricos"]), null);
