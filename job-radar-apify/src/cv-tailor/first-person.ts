@@ -29,7 +29,7 @@ const NOUNS: Record<string, string> = {
   manejo: "manejar", control: "controlar", elaboracion: "elaborar", preparacion: "preparar", revision: "revisar", recepcion: "recibir", registro: "registrar", organizacion: "organizar", limpieza: "limpiar", instalacion: "instalar", mantenimiento: "", reparacion: "reparar",
   venta: "vender", entrega: "entregar", alistamiento: "alistar", verificacion: "verificar", coordinacion: "coordinar", supervision: "supervisar", digitacion: "digitar", facturacion: "facturar", clasificacion: "clasificar", archivo: "archivar", implementacion: "implementar", seleccion: "seleccionar", creacion: "crear", diseno: "diseñar", ejecucion: "ejecutar", programacion: "programar", negociacion: "negociar", capacitacion: "capacitar", planeacion: "planear", analisis: "analizar", conciliacion: "conciliar", reduccion: "reducir", liquidacion: "liquidar", seguimiento: "", apoyo: "", atencion: "atender", lectura: "leer", recaudo: "recaudar", reparto: "repartir", diagnostico: "diagnosticar", administracion: "administrar", aplicacion: "aplicar", presentacion: "presentar"
 };
-const HICE: RegExp = /^(causacion|programacion|seleccion|capacitacion|instalacion|revision|verificacion|aseo|cargue|cargue y descargue|descargue|mantenimiento|seguimiento|inventarios?|arqueos?|turnos?|domicilios|notas|reportes|informes|visitas|conteos?|cierres?|cobros?|pedidos|trabajos?|labores|curaciones|encuestas|llamadas|empalmes?|acabados?|mezcla)\b/;
+const HICE: RegExp = /^(actas|causacion|programacion|seleccion|capacitacion|instalacion|revision|verificacion|aseo|cargue|cargue y descargue|descargue|mantenimiento|seguimiento|inventarios?|arqueos?|turnos?|domicilios|notas|reportes|informes|visitas|conteos?|cierres?|cobros?|pedidos|trabajos?|labores|curaciones|encuestas|llamadas|empalmes?|acabados?|mezcla)\b/;
 
 /** Verbos en «-er» e «-ir» que se conjugan sin sorpresas: «subo» es de «subir», no de «subar». */
 const ER_IR = "vender recibir escribir barrer repartir impartir compartir cumplir responder surtir asistir emitir subir abrir correr recorrer batir partir suplir añadir permitir remitir transmitir admitir omitir transcribir describir inscribir suscribir prescribir suspender comprender aprender emprender depender comer beber coser meter prometer comprometer someter vivir cubrir descubrir recubrir unir reunir definir discutir debatir percibir exhibir prohibir decidir dividir coincidir residir presidir interrumpir pulir fundir difundir hundir confundir sacudir acudir aplaudir asumir resumir consumir presumir imprimir invadir evadir persuadir insistir existir consistir resistir desistir corresponder esconder proceder conceder exceder acceder suceder tejer proteger recoger escoger coger dirigir exigir corregir elegir surgir restringir fingir temer deber romper creer leer proveer poseer nutrir reconocer favorecer fortalecer enriquecer restituir constituir influir diluir disminuir retribuir atribuir reconstruir".split(" ");
@@ -320,6 +320,12 @@ function imperfect(word: string): string | null {
   return /ar$/.test(verb) ? `${verb.slice(0, -2)}aba` : `${verb.slice(0, -2)}ía`;
 }
 
+/** «Hice la separación de residuos» → «Hacía la separación de residuos», cuando la persona lo contó como costumbre. */
+export function wasDoing(text: string): string {
+  const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
+  const then = first ? imperfect(first.toLowerCase()) : null;
+  return then ? `${upper(then)}${text.slice(first.length)}` : text;
+}
 /** «Avisaba cuando se acababan» contado como «Reporté…»: lo que hacía siempre no pasó una sola vez. Cambian todos los verbos o ninguno. */
 function habitual(text: string, line: string): string {
   // «Algo de panadería: hacía el pan»: lo que cuenta es el verbo, no la etiqueta.

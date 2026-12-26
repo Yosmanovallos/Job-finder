@@ -65,5 +65,8 @@ export function whyNear(near: { term: string; quote: string }, lines: SourceLine
   const acronyms = [...new Set(near.term.match(/(?<![\p{L}\d])[A-Z]{2,6}s?(?![\p{L}\d])/gu) ?? [])].filter((a) => !lines.some((l) => norm(l.text).split(/[^a-z0-9]+/).includes(norm(a)) || norm(l.text).split(/[^a-z0-9]+/).includes(norm(a).replace(/s$/, ""))));
   if (acronyms.length && acronyms.length <= 2) return `No vi ${acronyms.map((a) => `«${a}»`).join(" ni ")} en tu CV.`;
   if (RANKS.some((r) => asked.includes(r)) && contentWords(near.quote).some((w) => contentWords(asked).some((x) => sameWord(w, x))) && !["basic", ...RANKS].some((r) => norm(near.quote).includes(r))) return "Tu CV lo nombra, pero no dice qué nivel tienes.";
+  // «Prospección» entre las habilidades y piden «prospectar clientes»: sí lo dice, pero sin un ejemplo.
+  const own = contentWords(near.quote);
+  if (contentWords(asked).some((w) => w.length >= 7 && own.some((x) => x.length >= 7 && x.slice(0, 6) === w.slice(0, 6)))) return "Tu CV lo nombra, pero no cuenta un ejemplo claro.";
   return near.quote ? "Se parece a lo que hiciste, pero tu CV no lo dice así." : "";
 }

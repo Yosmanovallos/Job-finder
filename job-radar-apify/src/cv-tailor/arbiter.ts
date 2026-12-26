@@ -144,7 +144,10 @@ export function byOther(term: string, lines: string[]): boolean {
 
 /** Si en sus trabajos solo ayudó en eso, la lista de habilidades no lo vuelve una experiencia cumplida: se compara. */
 export function onlyHelped(term: string, tasks: string[]): boolean {
-  const words = contentWords(term);
+  // «Manejo de tableros eléctricos»: lo que cuenta es «tableros eléctricos».
+  const all = contentWords(term);
+  const named = all.filter((w) => !/^(?:manej|realiz|gestion|ejecut|efectu|hac(?:er|e)|conocimiento|experiencia|proceso|labor|actividad)/.test(w));
+  const words = named.length ? named : all;
   const about = tasks.filter((l) => words.length > 0 && words.every((w) => contentWords(l).some((x) => sameWord(w, x))));
   return about.length > 0 && about.every((l) => /^[^a-z0-9]*(?:apoy|ayud|colabor|asist[io]|helped|assisted|supported)/.test(norm(l)));
 }

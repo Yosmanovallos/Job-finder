@@ -7,7 +7,7 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
@@ -1335,4 +1335,46 @@ test("lecturas de la v44: frases a medias que dejaba el cambio de verbo", () => 
   assert.match(asTold("Público vacantes y filtro hojas de vida", ["publico vacantes y filtro hojas de vida"], false, "es"), /^Publico vacantes/);
   assert.match(asTold("Brindo baño y alimentación", ["Baño y alimentación"], true, "es"), /^Brindé baño/);
   assert.equal(courseOf("auxiliar de enfermería con registro RETHUS vigente"), "registro RETHUS vigente");
+});
+
+test("banco 45: lo que la persona hace hoy sigue en presente y lo que ya hizo sigue en pasado", () => {
+  const publish = ["PUBLICO LAS VACANTES EN COMPUTRABAJO"];
+  assert.ok(movedTime("Publiqué las vacantes en Computrabajo", publish, true, "es", 2026));
+  assert.equal(sameMoment("Publiqué las vacantes en Computrabajo", publish, true, "es", 2026), "Publico las vacantes en Computrabajo");
+  assert.equal(sameMoment("Publiqué las vacantes en Computrabajo", publish, false, "es", 2026), "Publiqué las vacantes en Computrabajo", "en un trabajo que terminó, el pasado es lo correcto");
+  assert.equal(stillNow("PUBLICO LAS VACANTES", "PUBLIQUE LAS VACANTES"), "Publico LAS VACANTES");
+  assert.equal(sameMoment("Hago la separación de residuos en bolsas blancas", ["SEPARABA EL RECICLAJE EN BOLSAS BLANCAS"], true, "es", 2026), "Hacía la separación de residuos en bolsas blancas");
+  assert.equal(movedTime("Manejo la brilladora", ["MANEJO DE BRILLADORA"], true, "es", 2026), "", "nombrar la tarea no dice cuándo");
+});
+
+test("banco 45: ni un uso que nadie contó, ni dos hechos unidos, ni una línea a medias", () => {
+  assert.match(strayed("Created 5 dashboards in Looker Studio used by the marketing team", ["built 5 dashboards in looker studio for the marketing team"], [], "en"), /used by/);
+  assert.ok(unrelated(["Reemplacé al coordinador durante sus vacaciones", "Reconocimiento por puntualidad en 2023"]));
+  assert.ok(!unrelated(["Reemplacé al coordinador en 2023", "Reemplacé al jefe de turno"]));
+  assert.equal(sameYear("Transporté refrigerados durante 2022", ["En 2022 llevé refrigerados"]), "Transporté refrigerados en 2022");
+  assert.equal(sameYear("Vendí durante 2022", ["Vendí durante 2022"]), "Vendí durante 2022");
+  assert.equal(sameBeat("Hice el cierre de 4 cajas diarias", ["Cierre diario de 4 cajas"]), "Hice el cierre diario de 4 cajas");
+  const acts = ["Actas de avance, memorias de cantidades y liquidación de contrato con entidad pública."];
+  assert.match(droppedItem(acts, "Gestioné la liquidación del contrato con la entidad pública"), /actas/i);
+  assert.equal(droppedItem(acts, "Elaboré actas y memorias, y la liquidación del contrato"), "");
+});
+
+test("banco 45: el informe no contradice al CV", () => {
+  assert.equal(whyNear({ term: "prospectar clientes", quote: "prospeccion, cotizaciones, whatsapp business" }, []), "Tu CV lo nombra, pero no cuenta un ejemplo claro.");
+  assert.ok(onlyHelped("Manejo de tableros eléctricos", ["Ayudé al ingeniero a armar 3 tableros eléctricos"]));
+  const posting = "Funciones y requisitos:\n- empaque\n- jefe de linea\n\nDeseable: cnc. Mínimo 1 año de experiencia en el cargo.";
+  const asked = settleNeeds({ title: "Operaria", company: "", requirements: [{ term: "jefe de linea", ask: "trabajar con jefe de línea", kind: "condicion", must: true, years: 0 }, { term: "cnc", ask: "manejo de cnc", kind: "herramienta", must: false, years: 0 }] }, { title: "Operaria", text: posting }).requirements;
+  assert.equal(asked[0].ask, "Jefe de línea");
+  assert.match(asked[1].ask, /\(deseable\)$/);
+});
+
+test("un perfil de una sola frase dice con qué cuenta la persona, con sus palabras", () => {
+  assert.equal(background("Técnico en cocina", ["parrilla", "corte de verduras"], "es"), "Técnico en cocina, con conocimientos en parrilla y corte de verduras");
+  assert.equal(background("Bachiller académico", ["Waze", "planillas de ruta"], "es"), "Conocimientos en Waze y planillas de ruta");
+  assert.equal(background("Psicología", ["Computrabajo", "Excel"], "es"), "Formación en psicología, con conocimientos en Computrabajo y Excel");
+  assert.equal(background("B.S. in Statistics", ["SQL", "Python"], "en"), "B.S. in Statistics, with skills in SQL and Python");
+  assert.equal(background("Técnico en cocina", ["parrilla"], "es"), "");
+  assert.equal(withoutPlaces("Mesera con 6 años de experiencia en Grupo Alameda y Almacenes Río", ["Grupo Alameda", "Almacenes Río"]), "Mesera con 6 años de experiencia");
+  assert.equal(withoutPlaces("Analista con 6 años de experiencia en Grupo Alameda; antes, mesera en Almacenes Río", ["Grupo Alameda", "Almacenes Río"]), "Analista con 6 años de experiencia en Grupo Alameda; antes, mesera en Almacenes Río");
+  assert.equal(withoutPlaces("Psicóloga con 6 años de experiencia en selección", ["Grupo Alameda"]), "Psicóloga con 6 años de experiencia en selección");
 });
