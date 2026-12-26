@@ -130,11 +130,11 @@ el tiempo y el costo:
 
 Medido con IA real en personas nuevas, 25 por tanda y sin repetir ninguna:
 
-| | banco 35 | banco 36 | banco 37 | banco 39 | banco 41 |
-|---|---|---|---|---|---|
-| Afirmaciones falsas en el CV | 3 | 0 | 1 | 1 (y 2 en el aviso) | 1 (y 3 en el aviso) |
-| Gana al original a ciegas | 20 | 19 | 13 | 19 | 21 |
-| Pierde | — | — | 0 | 0 | 0 |
+| | banco 35 | banco 36 | banco 37 | banco 39 | banco 41 | banco 43 |
+|---|---|---|---|---|---|---|
+| Afirmaciones falsas en el CV | 3 | 0 | 1 | 1 (y 2 en el aviso) | 1 (y 3 en el aviso) | 3 |
+| Gana al original a ciegas | 20 | 19 | 13 | 19 | 21 | 19 |
+| Pierde | — | — | 0 | 0 | 0 | 0 |
 
 - Hasta el banco 37 leía un solo juez por caso, y el mismo CV cambiaba de
   resultado entre lecturas. Desde el banco 39 leen tres y vale la mayoría.
@@ -143,7 +143,7 @@ Medido con IA real en personas nuevas, 25 por tanda y sin repetir ninguna:
 - El banco 40 sirvió para medir el tiempo sin techo: hasta 90 segundos en una
   noche lenta del proveedor. Por eso cambió el orden del trabajo.
 
-Después del banco 41 cambió esto, y **falta medirlo con IA real**:
+Después del banco 41 cambió esto, y se midió en el banco 43 (mediana 35 s, máximo 47 s):
 
 - **Se escribe desde el principio.** `cv_compose` parte de la vacante y del CV
   mientras se comprueba el encaje, en partes: una arriba y una por trabajo.
@@ -152,6 +152,14 @@ Después del banco 41 cambió esto, y **falta medirlo con IA real**:
 - **Se respeta el tiempo de la persona.** «Buscaba la falla» no pasa a «busqué».
 - **Se quitó «Me postulo al cargo de…».** 18 de 18 lecturas lo sintieron suelto.
 - **Cada requisito va en una sola lista del informe.**
+
+Después del banco 43 cambió esto, y **falta medirlo con IA real**:
+
+- **En un CV corto (7 tareas o menos) el perfil no repite las tareas.** Las 75
+  lecturas anotaron la repetición; lo que convence es la primera frase.
+- **Lo que el titular anuncia no vuelve como etiqueta de una tarea.**
+- **Un renglón de la vacante que la lectura se saltó también se compara.** Si
+  nadie lo comparó, no se le dice a la persona que le falta.
 
 ## Piezas anteriores
 
