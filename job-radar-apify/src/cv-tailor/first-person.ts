@@ -4,11 +4,13 @@
 // contenido no se toca.
 
 const PAST: Record<string, string> = {
+  intervenir: "intervine", prevenir: "previne", promover: "promoví", remover: "removí", adquirir: "adquirí", extraer: "extraje",
   hacer: "hice", poner: "puse", tener: "tuve", mantener: "mantuve", dar: "di", traer: "traje", conducir: "conduje", reducir: "reduje", producir: "produje", traducir: "traduje", introducir: "introduje",
   ir: "fui", ver: "vi", obtener: "obtuve", proponer: "propuse", componer: "compuse", disponer: "dispuse", reponer: "repuse", estar: "estuve", sostener: "sostuve", leer: "leí", construir: "construí",
   ser: "fui", deducir: "deduje", inducir: "induje", contener: "contuve", retener: "retuve", detener: "detuve", exponer: "expuse", imponer: "impuse", suponer: "supuse", decir: "dije", querer: "quise", saber: "supe", poder: "pude", venir: "vine", andar: "anduve", creer: "creí", proveer: "proveí", freir: "freí"
 };
 const NOW: Record<string, string> = {
+  intervenir: "intervengo", prevenir: "prevengo", promover: "promuevo", remover: "remuevo", adquirir: "adquiero", extraer: "extraigo",
   hacer: "hago", poner: "pongo", tener: "tengo", mantener: "mantengo", dar: "doy", traer: "traigo", conducir: "conduzco", reducir: "reduzco", producir: "produzco", traducir: "traduzco", ir: "voy", ver: "veo", obtener: "obtengo",
   atender: "atiendo", contar: "cuento", mostrar: "muestro", probar: "pruebo", cerrar: "cierro", pedir: "pido", servir: "sirvo", medir: "mido", seguir: "sigo", mover: "muevo", resolver: "resuelvo", entender: "entiendo", encender: "enciendo", encontrar: "encuentro",
   acordar: "acuerdo", dirigir: "dirijo", recoger: "recojo", proteger: "protejo", ofrecer: "ofrezco", construir: "construyo", distribuir: "distribuyo", contribuir: "contribuyo", instruir: "instruyo", enviar: "envío", evaluar: "evalúo", actuar: "actúo", efectuar: "efectúo",
@@ -26,15 +28,19 @@ const NOUNS: Record<string, string> = {
 const HICE: RegExp = /^(causacion|programacion|seleccion|capacitacion|instalacion|revision|verificacion|aseo|cargue|cargue y descargue|descargue|mantenimiento|seguimiento|inventarios?|arqueos?|turnos?|domicilios|notas|reportes|informes|visitas|conteos?|cierres?|cobros?|pedidos|trabajos?|labores|curaciones|encuestas|llamadas|empalmes?|acabados?|mezcla)\b/;
 
 /** Verbos en «-er» e «-ir» que se conjugan sin sorpresas: «subo» es de «subir», no de «subar». */
-const ER_IR = "vender recibir escribir barrer repartir impartir compartir cumplir responder surtir asistir emitir subir abrir correr recorrer batir partir suplir añadir permitir remitir transmitir admitir omitir transcribir describir inscribir suscribir prescribir suspender comprender aprender emprender depender comer beber coser meter prometer comprometer someter vivir cubrir descubrir recubrir unir reunir definir discutir debatir percibir exhibir prohibir decidir dividir coincidir residir presidir interrumpir pulir fundir difundir hundir confundir sacudir acudir aplaudir asumir resumir consumir presumir imprimir invadir evadir persuadir insistir existir consistir resistir desistir corresponder esconder proceder conceder exceder acceder suceder tejer proteger recoger escoger coger dirigir exigir corregir elegir surgir restringir fingir temer deber romper creer leer proveer poseer".split(" ");
+const ER_IR = "vender recibir escribir barrer repartir impartir compartir cumplir responder surtir asistir emitir subir abrir correr recorrer batir partir suplir añadir permitir remitir transmitir admitir omitir transcribir describir inscribir suscribir prescribir suspender comprender aprender emprender depender comer beber coser meter prometer comprometer someter vivir cubrir descubrir recubrir unir reunir definir discutir debatir percibir exhibir prohibir decidir dividir coincidir residir presidir interrumpir pulir fundir difundir hundir confundir sacudir acudir aplaudir asumir resumir consumir presumir imprimir invadir evadir persuadir insistir existir consistir resistir desistir corresponder esconder proceder conceder exceder acceder suceder tejer proteger recoger escoger coger dirigir exigir corregir elegir surgir restringir fingir temer deber romper creer leer proveer poseer nutrir reconocer favorecer fortalecer enriquecer restituir constituir influir diluir disminuir retribuir atribuir reconstruir".split(" ");
 
+const ER_IR_VERBS = new Set(ER_IR.map((w) => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "")));
 const bare = (w: string) => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const upper = (t: string) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 
 export function conjugate(infinitive: string, current: boolean): string | null {
   const verb = bare(infinitive);
-  if (!/^[a-z]{2,}(ar|er|ir)$/.test(verb) || /^(lugar|taller|bar|mar|mujer|celular|auxiliar|escolar|similar|hogar|par|familiar|militar|particular|alquiler|azar|dolar|ayer|poder|ser)$/.test(verb)) return null;
+  if (!/^[a-z]{2,}(ar|er|ir)$/.test(verb) || /^(lugar|taller|bar|mar|mujer|celular|auxiliar|escolar|similar|hogar|par|familiar|militar|particular|alquiler|azar|dolar|ayer|poder|ser|preescolar|dental|solar|lunar|polar|billar|altar|pilar|collar|manjar|ejemplar|titular|bienestar|nuclear|lugar|telar|estandar|radar|interdisciplinar|disciplinar|preliminar|peculiar|singular|popular|vulgar|secular|curricular|extracurricular)$/.test(verb)) return null;
+  // «Bachiller», «chofer», «taller»: terminan como un verbo y no lo son. Los verbos en «-er» e «-ir» caben en una lista; en «-ular» casi todo es adjetivo.
+  if (/[ei]r$/.test(verb) && !NOW[verb] && !PAST[verb] && !ER_IR_VERBS.has(verb)) return null;
+  if (/ular$/.test(verb) && !/^(?:calc|form|reg|circ|manip|acum|sim|post|vinc|desvinc|artic|estim|tab|rot|an|coag|estip|mod|especul|cong|encapsu?|recap|capit)ular$/.test(verb)) return null;
   const known = (current ? NOW : PAST)[verb];
   if (known) return known;
   const stem = infinitive.toLowerCase().slice(0, -2).normalize("NFC");

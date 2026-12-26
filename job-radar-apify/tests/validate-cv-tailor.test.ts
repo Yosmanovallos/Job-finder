@@ -7,7 +7,7 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { properName, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
@@ -1040,4 +1040,34 @@ test("lecturas del banco 39: fechas, cifras aproximadas y frases a medio camino"
   const need = (term: string) => ({ term, kind: "herramienta" as const, must: true, src: [1], quote: "" });
   const dev = [{ id: 1, text: "Built the checkout page in React", section: "" }] as never;
   for (const [a, b, c] of [["React", "angular", "graphql"], ["Manejo de React", "Conocimiento de Angular", "Uso de GraphQL"]]) assert.equal(namesMissing({ covered: [need(a)], near: [], missing: [need(b), need(c)] } as never, dev), true);
+});
+
+test("solo se conjuga lo que es un verbo, y una frase mal armada no entra al perfil", () => {
+  for (const noun of ["Bachiller académico con énfasis en comercio", "Chofer de camión", "Taller de soldadura", "Auxiliar de bodega", "Celular corporativo", "Líder de grupo", "Mujer cabeza de hogar", "Preescolar completo", "Vehicular y peatonal", "Interdisciplinar", "Mercaderista de turno", "Alfiler", "Kínder y primaria", "Gerente encargado", "Escolar", "Popular"])
+    for (const now of [true, false]) assert.equal(firstPerson(noun, now), noun);
+  assert.equal(firstPerson("Atender clientes", false), "Atendí clientes");
+  assert.equal(firstPerson("Distribuir volantes", true), "Distribuyo volantes");
+  assert.equal(firstPerson("Calcular costos", false), "Calculé costos");
+  assert.equal(untidy("Saqué las galletas partidas, manejo de máquina plana y dejé limpia la máquina", "es"), true);
+  assert.equal(untidy("Mejoramiento de 23 km de vía", "es"), true);
+  assert.equal(untidy("Refunds up to 52 dollars without asking the manager", "en"), true);
+  assert.equal(untidy("Hice control de calidad, manejo de inventario y registro de entradas", "es"), false);
+  assert.equal(untidy("Llevo la agenda de 3 gerentes, organizo viajes y registro las tareas en Asana", "es"), false);
+  assert.equal(untidy("El recaudo del equipo subió de 72 a 78 por ciento", "es"), false);
+});
+
+test("a quien viene de otro oficio el perfil le dice a qué cargo se postula, y de dónde salió", async () => {
+  const asked = ["tableros eléctricos", "media tensión", "planos unifilares"];
+  const { transport } = fakeModel({
+    cv_requirements: { ...fakeReply("cv_requirements"), title: "Técnico electricista", requirements: asked.map((term) => ({ term, quote: term, kind: "tarea", must: true })) },
+    cv_match: { trade: "otro", matches: [{ id: "r0", status: "no", src: [], quote: "" }] },
+    cv_report: { points: asked.map((_, i) => ({ id: `p${i}`, state: "falta", quote: "", note: "" })) }
+  });
+  const r = await tailorCv({ cv: pair("D01").cv, job: { ...pair("D01").job, title: "Técnico electricista", text: `Buscamos técnico electricista. Requisitos: ${asked.join(", ")}.` } }, new ModelClient(transport, 1), OPTIONS);
+  assert.equal(r.fit, "no");
+  {
+    const goal = r.trace.find((t) => t.id === "s9");
+    assert.match(goal?.text ?? "", /^Me postulo al cargo de /);
+    assert.match(goal?.from[0].text ?? "", /^Vacante: /);
+  }
 });
