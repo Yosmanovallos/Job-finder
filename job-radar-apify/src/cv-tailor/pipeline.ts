@@ -1784,7 +1784,7 @@ export function twinOf<T extends { term: string; src: number[] }>(term: string, 
 
 /** La duda del informe es justo sobre este tema: «metodología Lean Construction» y «Lean Construction». En «prospección de clientes industriales» lo dudoso es «industriales», no «prospección de clientes». */
 export function inDoubt(asked: string, topic: string): boolean {
-  const core = contentWords(asked).filter((w) => !/(?:ar|er|ir)$|^(?:metodolog\w*|methodolog\w*|manejo|experiencia|experience|conocimientos?|knowledge|uso|deseables?|plus|manage|lead|run|drive|with|nice|have)$/.test(w));
+  const core = contentWords(asked).filter((w, i) => !(i === 0 && /(?:ar|er|ir)$/.test(w)) && !/^(?:metodolog\w*|methodolog\w*|manejo|experiencia|experience|conocimientos?|knowledge|uso|deseables?|plus|manage|lead|run|drive|with|nice|have)$/.test(w));
   return core.length > 0 && core.every((w) => contentWords(topic).some((x) => sameWord(w, x)));
 }
 

@@ -1221,6 +1221,7 @@ test("lecturas de la v43: cargo con traducción pegada, requisito hermano y verb
 test("lecturas de la v43: tiempo, verbos a medias y nivel de idioma", () => {
   assert.ok(inDoubt("aplicar metodología Lean Construction", "Lean Construction"));
   assert.ok(!inDoubt("Realizar prospección de clientes industriales", "Prospección de clientes"));
+  assert.ok(!inDoubt("Realizar consultas en SQL Server", "Consultas SQL"));
   assert.ok(!inDoubt("manage purchase orders in SAP", "Purchase orders"));
   assert.equal(attached("Publico vacantes y aplico pruebas. 18 contrataciones al mes en temporada.", "es"), "Publico vacantes y aplico pruebas, con 18 contrataciones al mes en temporada.");
   assert.equal(attached("Built an assistant for orders. 300 people use it.", "en"), "Built an assistant for orders. 300 people use it.");
