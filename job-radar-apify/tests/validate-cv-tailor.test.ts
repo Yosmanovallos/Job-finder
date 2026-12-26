@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CASUAL, courseOf, ownOpening } from "../src/cv-tailor/assemble.js";
+import { capital, CASUAL, courseOf, ownOpening } from "../src/cv-tailor/assemble.js";
 import { alternatives, languageNeeds, untold } from "../src/cv-tailor/gaps.js";
 import { datesIn, claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
@@ -1449,4 +1449,8 @@ test("banco 48: «dicto matemáticas» es enseñarlas, y haber ayudado con table
   assert.equal(plainlySaid("enseñanza de física", [line(2, "dicto matematicas en octavo y noveno, 6 grupos")]), null);
   assert.ok(onlyHelped("Trabajar con tableros eléctricos", ["Ayudé al ingeniero a armar 2 tableros eléctricos"]));
   assert.equal(usedToDo("Propuse acuerdos de pago dentro de la tabla que daba la empresa"), "Proponía acuerdos de pago dentro de la tabla que daba la empresa");
+});
+
+test("un certificado sacado de otra frase empieza con mayúscula", () => {
+  assert.equal(capital(courseOf("Auxiliar de enfermería con registro RETHUS vigente")), "Registro RETHUS vigente");
 });

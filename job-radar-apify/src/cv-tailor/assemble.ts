@@ -270,7 +270,7 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
     summary: summary.map((s) => (/[.!?]$/.test(s.text) ? s.text : `${s.text}.`)).join(" "),
     experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: capital(heads.jobs[i].role), company: e.company && /^\W*(?:voluntari|volunteer)/.test(norm(e.role)) && mentions(heads.jobs[i].role, e.company) ? "" : calm(e.company, true), city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),
     education: heads.education.map(({ name, place, date, detail }) => ({ name: capital(name.replace(/,\s*(?:licenciatura|bachelor(?:'s)?(?: degree)?)$/i, "")), place, date, detail })),
-    credentials: heads.credentials.map(({ name, place, date, detail }) => ({ name: courseOf(capital(detail && !mentions(name, detail) ? `${name} (${detail})` : name)), place, date })),
+    credentials: heads.credentials.map(({ name, place, date, detail }) => ({ name: capital(courseOf(capital(detail && !mentions(name, detail) ? `${name} (${detail})` : name))), place, date })),
     // «Transportadoras» suelto no dice qué sabe hacer: se ve copiado de la vacante.
     skills: all.filter((x) => !/^(?:transportadoras?|entidades|contratistas|clientes|proveedores)$/i.test(x) || input.source.lines.some((l) => input.structure.skills.includes(l.id) && l.text.toLowerCase().includes(x.toLowerCase()))).slice(0, 22),
     languages: structure.languages.map((l) => {
