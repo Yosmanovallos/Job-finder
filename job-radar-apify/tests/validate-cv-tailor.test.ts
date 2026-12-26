@@ -997,3 +997,20 @@ test("un técnico laboral no cumple «tecnólogo o profesional», y «buen» no 
   assert.equal(rule({ id: "q1", term: "Ser tecnólogo o profesional", was: "near" }, { id: "q1", state: "cumple", lines: [1], lacks: "" }, ctx).state, "near");
   assert.equal(rule({ id: "q2", term: "Buen Excel", was: "near" }, { id: "q2", state: "parte", lines: [2], lacks: "Buen" }, ctx).state, "covered");
 });
+
+test("el CV pensado entero cambia titular, perfil y tareas; si falla o mezcla trabajos, queda lo de siempre", async () => {
+  const options = { writer: "m", judge: "m", second: "m", composer: "m", compose: "whole" as const, now: new Date("2026-12-25T12:00:00Z") };
+  const with_ = async (reply?: unknown) => {
+    const { transport } = fakeModel(reply === undefined ? {} : { cv_compose: reply });
+    return tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(transport, 1), options);
+  };
+  const r = await with_();
+  assert.match(r.cv.headline, /Verificación de mercancía, Picking/);
+  assert.match(r.cv.summary, /contra la factura/);
+  const plain = await with_({ headline: [], profile: [], bullets: [] });
+  const broken = await with_("no es json");
+  assert.equal(broken.cv.summary, plain.cv.summary);
+  // L17 es de la bodega y L23 del supermercado: una frase con los dos no sale.
+  const mixed = await with_({ headline: [], profile: [{ text: "Saqué pedidos con la lista y surtí góndolas", src: [17, 23] }], bullets: [] });
+  assert.ok(!/surtí góndolas/.test(mixed.cv.summary));
+});

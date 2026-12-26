@@ -46,6 +46,11 @@ const REPLIES: Record<string, unknown> = {
   cv_verify: { words: [], bad: [] },
   cv_repair: { bullets: [] },
   cv_versions: { bullets: [] },
+  cv_compose: {
+    headline: [{ text: "Verificación de mercancía", src: [16] }, { text: "Picking", src: [17] }],
+    profile: [{ text: "Recibí la mercancía y la revisé contra la factura, y saqué los pedidos de los clientes con la lista", src: [16, 17] }],
+    bullets: [{ label: "", text: "Hice la verificación de mercancía contra la factura al recibir", src: [16] }]
+  },
   cv_adjust: { items: [], reply: "Listo." }
 };
 
