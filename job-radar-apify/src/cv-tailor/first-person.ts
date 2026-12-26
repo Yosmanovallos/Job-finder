@@ -296,7 +296,10 @@ const THIRD = /^(manage|lead|write|build|run|plan|support|maintain|develop|creat
 export function plainVerbs(text: string): string {
   // Si empieza en tercera persona, los verbos que siguen también: «Manages 6 accounts, plans the calendar and runs ads».
   const chained = THIRD.test(/^\p{L}+/u.exec(text)?.[0] ?? "");
-  return text.replace(chained ? /(^|[.;] |, (?:and )?| and )(\p{L}+)(?= )/gu : /(^|[.;] )(\p{L}+)/gu, (all, by: string, word: string) => {
+  const opens = (/^\p{L}+/u.exec(text)?.[0] ?? "").toLowerCase();
+  // «Grew a brand and reports monthly results»: el verbo que cierra tampoco habla de «ella».
+  const closing = opens && (/ed$/.test(opens) || Object.values(ENGLISH_PAST).includes(opens) || ENGLISH_NOW.test(`${opens} `)) ? text.replace(/( and )(\p{Ll}+s)(?= (?:the|a|an|my|monthly|weekly|daily) )/gu, (all, by: string, word: string) => (THIRD.test(word) ? by + (/ies$/.test(word) ? `${word.slice(0, -3)}y` : /(ch|ss)es$/.test(word) ? word.slice(0, -2) : word.slice(0, -1)) : all)) : text;
+  return closing.replace(chained ? /(^|[.;] |, (?:and )?| and )(\p{L}+)(?= )/gu : /(^|[.;] )(\p{L}+)/gu, (all, by: string, word: string) => {
     if (!THIRD.test(word)) return all;
     return by + (/ies$/i.test(word) ? `${word.slice(0, -3)}y` : /(ch|ss)es$/i.test(word) ? word.slice(0, -2) : word.slice(0, -1));
   });

@@ -812,6 +812,13 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   for (const t of report.covered.filter((c) => [...revoked].some((x) => norm(x) === norm(c.term)))) report.near.push({ term: t.term, must: t.must, quote: t.quote });
   report.covered = report.covered.filter((c) => ![...revoked].some((x) => norm(x) === norm(c.term)));
   honour();
+  // «Dirigir la operación de recibo» cumple con «coordino recepción, alistamiento y despacho»: «…de despacho» también, por la misma línea.
+  for (const key of ["near", "missing"] as const) for (const x of [...report[key]]) {
+    const twin = twinOf(x.term, report.covered, source.lines);
+    if (!twin || revoked.has(x.term)) continue;
+    (report[key] as { term: string }[]) = (report[key] as { term: string }[]).filter((y) => y !== x);
+    report.covered.push({ term: x.term, kind: twin.kind, must: x.must, src: twin.src, quote: twin.quote });
+  }
   // Cada requisito va en una sola lista: el mismo no puede estar cumplido y faltar.
   const placed_ = new Set<string>();
   const first_ = (x: { term: string }) => !placed_.has(norm(x.term)) && Boolean(placed_.add(norm(x.term)));
@@ -1043,7 +1050,9 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       if (job.end === "actual" && (lang === "es" ? toPast(s.text) : englishPast(s.text)) !== s.text) return s.text;
       return `${lang === "es" ? "En" : "At"} ${calm(job.company, true)}, ${/^(?:\p{Lu}{2}|I )/u.test(s.text) ? s.text : s.text.charAt(0).toLowerCase() + s.text.slice(1)}`;
     };
-    const topics = composed.topics.filter((t) => clean_(t.text) && !mentions(headline.role, t.text) && !mentions(t.text, headline.role));
+    // Lo que el informe deja en duda o como faltante no se anuncia en el titular, salvo que el CV lo diga con esas palabras.
+    const unsure_ = (t: { text: string; src: number[] }) => [...report.near, ...report.missing].some((n) => mentions(n.term, t.text)) && !t.src.some((id) => mentions(line.get(id) ?? "", t.text));
+    const topics = composed.topics.filter((t) => clean_(t.text) && !unsure_(t) && !mentions(headline.role, t.text) && !mentions(t.text, headline.role));
     if (composed.sentences.some((s) => clean_(s.text))) {
       const kept = profile.filter((p) => p.id === "s0" || p === last);
       // Lo que pide la vacante y no cupo en el titular, en una frase; y una sola prueba: con dos, el perfil copiaba las tareas de abajo.
@@ -1754,6 +1763,25 @@ async function translateNames(s: Structure, lang: Lang, client: ModelClient, mod
   }) };
 }
 
+/** «Customer Success Specialist, especialista en Éxito del Cliente»: el cargo es lo que escribió la persona; la traducción al lado sobra. */
+export function unglossed(role: string, own: string): string {
+  const [first, ...rest] = role.split(/\s*(?:,|\/|\(|\s[-–—]\s)\s*/);
+  const said = contentWords(own);
+  return rest.length && contentWords(first).length > 0 && norm(own).includes(norm(first)) && rest.every((r) => contentWords(r).length > 1 && contentWords(r).every((w) => !said.includes(w) || contentWords(first).includes(w))) ? first : role;
+}
+
+/** Otro requisito ya cumplido que es el mismo salvo la última palabra, si su línea también dice esa palabra. */
+export function twinOf<T extends { term: string; src: number[] }>(term: string, covered: T[], lines: SourceLine[]): T | null {
+  const mine = contentWords(term);
+  if (mine.length < 3 || /\d/.test(term)) return null;
+  const last = mine[mine.length - 1];
+  return covered.find((c) => {
+    const other = contentWords(c.term);
+    return other.length === mine.length && other.slice(0, -1).every((w, i) => w === mine[i]) &&
+      c.src.length > 0 && lines.some((l) => c.src.includes(l.id) && !HELPING.test(norm(l.text)) && contentWords(l.text).some((w) => sameWord(w, last)));
+  }) ?? null;
+}
+
 /** Nombre propio de la vacante: dos o más palabras con mayúscula en medio de una frase («metodología Lean Construction»). */
 export function coined(term: string, posting: string): boolean {
   const words = term.trim().split(/\s+/);
@@ -1833,7 +1861,8 @@ async function settleHeads(s: Structure, written: Structure, source: CvSource, c
   /** Lo que se escribe: el nombre copiado, lo traducido que pasó, su pedazo del CV o, antes que nada en blanco, lo que decía sin traducir. */
   const settled = (id: string, value: string, ids: number[], drop: string[]) => exact.get(id) ?? (ok.get(id) ? value : own(value, ids, drop) || copied(raw.get(id) ?? "", ids.map((n) => source.lines.find((l) => l.id === n)?.text ?? "")) || "");
   // Quien escribió «ayudé» fue ayudante; «auxiliar» es un cargo que nadie le dio.
-  const humble = (role: string, ids: number[]) => {
+  const humble = (glossed: string, ids: number[]) => {
+    const role = unglossed(glossed, ids.map((id) => source.lines.find((l) => l.id === id)?.text ?? "").join("\n"));
     const said = norm(text(ids));
     return /^(?:auxiliar|asistente)\b/i.test(role) && !/\b(?:aux\w*|asist\w*)\b/.test(said) && /\bayud/.test(said) ? role.replace(/^\p{L}+/u, "Ayudante") : role;
   };
@@ -2296,7 +2325,7 @@ const sameStudy = (a: string, b: string) => {
 };
 
 /** Palabras que casi cualquier vacante y casi cualquier CV comparten: no prueban nada. */
-const COMMON = /^(?:experiencia|experience|manejo|manejar|trabajo|trabajar|realiza\w*|gestion\w*|apoyo|apoyar|conocimiento\w*|cliente\w*|equipo\w*|area|producto\w*|servicio\w*)$/;
+const COMMON = /^(?:experiencia|experience|manejo|manejar|trabajo|trabajar|realiza\w*|gestion\w*|apoyo|apoyar|conocimiento\w*|cliente\w*|equipo\w*|area|producto\w*|servicio\w*|proficien\w*|familiarity|dominio)$/;
 
 /** «Tienes 8 años»: las cifras y las siglas que la nota le atribuye a la persona tienen que estar en su CV. */
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
