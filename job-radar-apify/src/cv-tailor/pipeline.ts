@@ -215,7 +215,10 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   const arbitrating = Promise.all(groupsOf(doubts, 5).map((x) => client.complete(arbiterPrompt(x.map((d) => ({ id: d.id, ask: d.term })), posting, source.lines, timed), options.second ?? options.judge).then((r) => r.results, () => []))).then((all) => all.flat());
   const measure = (r: Report): Fit => {
     const own = source.lines.map((l) => l.text);
-    const fits = [r, verdict].map((x) => fitOf(match.trade, x, own));
+    // El cargo de la vacante, escrito igual en uno de sus empleos, es el mismo oficio: no hace falta que un modelo lo opine.
+    const title = norm(needs.title || job.title).trim();
+    const trade = structure.jobs.some((j) => j.kind === "job" && norm(j.role).trim() === title) ? "mismo" : match.trade;
+    const fits = [r, verdict].map((x) => fitOf(trade, x, own));
     const least = (["no", "partial", "yes"] as const).find((f) => fits.includes(f))!;
     return least === "yes" && (leadsUnproven(r, own) || namesMissing(r, source.lines)) ? "partial" : least;
   };
@@ -1005,7 +1008,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const other = b.from.length === 1 ? earlier.get(b.from[0].line) : undefined;
       if (!other || alike() <= 0.8 || similarity(other, b.from[0].text) >= similarity(b.text, b.from[0].text) || clumsy(other, lang)) continue;
       const own = clean.get(b.from[0].line) ?? b.from[0].text;
-      if (!translate && (lostActions(other, own).length || lostItems(other, own).length || lostFrequencies(other, own).length || contentWords(own).length > contentWords(other).length + 2 || untold(source.lines.filter((l) => l.id === b.from[0].line), clean, other, HEADING).length)) continue;
+      if (cvLang === lang && (lostActions(other, own).length || lostItems(other, own).length || lostFrequencies(other, own).length || contentWords(own).length > contentWords(other).length + 2 || untold(source.lines.filter((l) => l.id === b.from[0].line), clean, other, HEADING).length)) continue;
       Object.assign(b, { text: other, how: "adapted" });
     }
     // «Retención: la renovación de mis cuentas pasó de 81% a 90%»: la persona ya lo contaba bien; lo que faltaba era decir a qué responde. Cada nombre pasó la misma revisión que una habilidad.
@@ -1073,8 +1076,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   });
   cv = build();
   // Una tarea a la que se le perdió una parte vuelve completa, con las palabras de la persona.
-  if (!translate) {
-    const short = untold(source.lines, clean, phrasesOf(cv), HEADING);
+  if (cvLang === lang) {
+    const short = untold(source.lines.filter((l) => !foreignLine(l.text, lang)), clean, phrasesOf(cv), HEADING);
     let restored = false;
     structure.jobs.forEach((j, i) => {
       bullets[i] = bullets[i].map((b) => {
@@ -2260,6 +2263,8 @@ export const leadsUnproven = (r: Pick<Report, "near" | "missing">, lines: string
 export const namesMissing = (r: Pick<Report, "covered" | "near" | "missing">, lines: SourceLine[]): boolean => {
   const named = (x: { term: string; must: boolean }) => x.must && !YEARS_ASKED.test(norm(x.term)) && /(?<![\p{L}\d])(?:(?!(?:KPI|SLA|TMO|FCR|CSAT|NPS|ROI|AHT)S?(?!\p{L}))\p{Lu}{2,6}|\p{Lu}\p{Ll}+\.js|(?:[Rr]eact|[Aa]ngular|[Vv]ue|[Pp]ython|[Jj]ava|[Dd]jango|[Dd]ocker|[Kk]ubernetes|[Gg]raph[Qq][Ll])|\p{Lu}\p{Ll}+\p{Lu}\p{L}*)(?![\p{L}\d])/u.test(x.term);
   const gone = [...r.near, ...r.missing].filter((x) => named(x) && (r.missing.some((m) => m.term === x.term) || namesAbsent(x.term, lines).length > 0));
+  // Con el doble de lo pedido ya cumplido, dos programas ausentes se avisan, pero no cambian el veredicto.
+  if (r.covered.filter((x) => x.must && !YEARS_ASKED.test(norm(x.term))).length >= 2 * [...r.near, ...r.missing].filter((x) => x.must).length) return false;
   return gone.length >= 2 && gone.length >= r.covered.filter(named).length;
 };
 
