@@ -54,7 +54,7 @@ export class ModelClient {
   constructor(
     private readonly transport: Transport,
     private readonly capUsd: number,
-    /** Pasado este tiempo sin respuesta se pide lo mismo otra vez y vale la primera que llegue; 0 lo apaga. */
+    /** Pasado este tiempo sin respuesta se pide lo mismo otra vez y vale la primera que llegue; 0 lo apaga. Lo que responde sin pensar tarda la mitad: se repite antes. */
     private readonly hedgeMs = 13_000
   ) {}
 
@@ -83,7 +83,7 @@ export class ModelClient {
         if (done || this.spentUsd >= this.capUsd) return;
         waiting++;
         void settle(this.transport(request));
-      }, this.hedgeMs);
+      }, request.think ? this.hedgeMs : this.hedgeMs * 0.6);
       void settle(this.transport(request));
     });
   }

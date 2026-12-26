@@ -1442,3 +1442,11 @@ test("banco 47: «chef ejecutivo» no se pierde porque otro requisito diga «eje
   const needs = settleNeeds({ title: "Auxiliar de cocina", company: "", requirements: [{ term: "control de inventario", ask: "Ejecutar el control de inventario", kind: "tarea", must: true, years: 0 }] }, { title: "Auxiliar de cocina", text: "Funciones y requisitos:\n- control de inventario\n- chef ejecutivo\n- parrilla\n- costeo" });
   assert.ok(needs.requirements.some((r) => /chef ejecutivo/i.test(r.ask)));
 });
+
+test("banco 48: «dicto matemáticas» es enseñarlas, y haber ayudado con tableros no los da por cumplidos", () => {
+  const line = (id: number, text: string) => ({ id, text });
+  assert.equal(plainlySaid("enseñanza de matemáticas", [line(1, "Uso GeoGebra"), line(2, "dicto matematicas en octavo y noveno, 6 grupos")])?.id, 2);
+  assert.equal(plainlySaid("enseñanza de física", [line(2, "dicto matematicas en octavo y noveno, 6 grupos")]), null);
+  assert.ok(onlyHelped("Trabajar con tableros eléctricos", ["Ayudé al ingeniero a armar 2 tableros eléctricos"]));
+  assert.equal(usedToDo("Propuse acuerdos de pago dentro de la tabla que daba la empresa"), "Proponía acuerdos de pago dentro de la tabla que daba la empresa");
+});

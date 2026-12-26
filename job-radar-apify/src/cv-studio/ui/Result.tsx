@@ -250,7 +250,8 @@ const tradeOf = (role: string) => {
 /** Punto por punto, lo que la vacante pide frente a lo que el CV dice. Honestidad, no regaño. */
 function Honest({ run, onHave }: { run: RunState; onHave: (term: string) => void }) {
   const r = run.result!;
-  const missing = r.missing.map((m) => m.term);
+  // «Rector» suelto parece obligatorio cuando la vacante solo lo prefiere.
+  const missing = r.missing.map((m) => (m.must || /deseable|preferi|ideal/i.test(m.term) ? m.term : `${m.term} (deseable)`));
   const chip = (m: string, state: string) => <button type="button" onClick={() => onHave(m)} data-state={state} className="cvs-need inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1 text-left text-[13px] font-semibold hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-foreground"><Plus size={14} className="shrink-0" aria-hidden="true" /><span className="inline-block first-letter:uppercase">{m}</span><span className="sr-only">: lo tengo, agregarlo</span></button>;
   const still = (m: string) => <span data-state="no" className="cvs-need inline-block rounded-md px-2.5 py-1 text-[13px] font-semibold first-letter:uppercase">{m}</span>;
   const lacks = (list: string[]) => <ul className="mt-2 flex flex-wrap gap-2">{list.map((m) => <li key={m}>{r.cv.experience.length ? chip(m, "no") : still(m)}</li>)}</ul>;

@@ -347,7 +347,7 @@ export function usedToDo(text: string): string {
   const [, label = "", body] = /^([^:.\d]{3,40}: )?(.+)$/su.exec(text) ?? [];
   if (!body) return text;
   let known = true;
-  const out = body.replace(/(?<=^|[;,] | y | e |[;,] [ye] )((?:l[oae]s? |les? |se l[oae]s? )?)(\p{L}+[éí]|\p{L}{2,}[ej]e|hice|tuve|puse|fui|di)(?!\p{L})/giu, (all, who: string, w: string) => {
+  const out = body.replace(/(?<=^|[;,] | y | e |[;,] [ye] )((?:l[oae]s? |les? |se l[oae]s? )?)(\p{L}+[éí]|\p{L}{2,}[ej]e|\p{L}*(?:us|uv|ic|uj)e|hice|tuve|puse|fui|di)(?!\p{L})/giu, (all, who: string, w: string) => {
     if (/^(?:así|aquí|allí|ahí|allá|café|también|qué)$/i.test(w)) return all;
     const then = imperfect(w);
     if (!then) known = false;

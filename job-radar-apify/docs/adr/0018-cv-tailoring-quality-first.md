@@ -124,17 +124,18 @@ el tiempo y el costo:
   no pasa, queda la que ya estaba comprobada.
 - **Un tercer lector, `cv_arbiter`**, repasa solo los puntos dudosos del informe.
 - **La espera tiene techo.** A los 26 segundos no se empieza otra corrección y a
-  los 48 no se espera a nadie: lo que falte queda con las palabras de la persona.
+  los 53 no se espera a nadie: lo que falte queda con las palabras de la persona.
+  (Hasta el banco 48 eran 48 segundos.)
 - **La gramática que reescribe el código se limita a verbos conocidos.** Una
   frase de perfil mal armada se descarta en vez de arreglarse palabra por palabra.
 
 Medido con IA real en personas nuevas, 25 por tanda y sin repetir ninguna:
 
-| | banco 35 | banco 36 | banco 37 | banco 39 | banco 41 | banco 43 | banco 44 | banco 45 | banco 46 |
-|---|---|---|---|---|---|---|---|---|---|
-| Afirmaciones falsas en el CV | 3 | 0 | 1 | 1 (y 2 en el aviso) | 1 (y 3 en el aviso) | 3 | 5 (y 3 en el aviso) | 4 (y 3 en el aviso) | 0 (y 1 en el aviso) |
-| Gana al original a ciegas | 20 | 19 | 13 | 19 | 21 | 19 | 22 | 22 | 23 |
-| Pierde | — | — | 0 | 0 | 0 | 0 | 1 | 0 | 0 |
+| | banco 35 | banco 36 | banco 37 | banco 39 | banco 41 | banco 43 | banco 44 | banco 45 | banco 46 | banco 47 | banco 48 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Afirmaciones falsas en el CV | 3 | 0 | 1 | 1 (y 2 en el aviso) | 1 (y 3 en el aviso) | 3 | 5 (y 3 en el aviso) | 4 (y 3 en el aviso) | 0 (y 1 en el aviso) | 0 | 1 (y 1 en el aviso) |
+| Gana al original a ciegas | 20 | 19 | 13 | 19 | 21 | 19 | 22 | 22 | 23 | 21 | 25 |
+| Pierde | — | — | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
 
 - Hasta el banco 37 leía un solo juez por caso, y el mismo CV cambiaba de
   resultado entre lecturas. Desde el banco 39 leen tres y vale la mayoría.
@@ -187,13 +188,23 @@ esto, y se midió en el banco 46 (mediana 32 s, máximo 48 s):
 
 En el banco 46 no hubo datos falsos en los CV. El aviso dijo que coincidía «toma
 de pedidos» porque la persona atendía mesas. Los dos casos sin diferencia son
-personas que no encajan. Después cambió esto, y **falta medirlo con IA real**:
+personas que no encajan. Después cambió esto, y se midió en los bancos 47 y 48:
 
 - **El informe solo dice «coincide» de lo que el CV nombra.** Lo que se deduce de
   una tarea se muestra como algo por comparar.
 - **Los niveles, las tildes y las costumbres quedan como los escribió la
   persona**: «básico», «algo de», «separaba».
 - **Las líneas sueltas al final de un trabajo son de ese trabajo.**
+
+El banco 47 (mediana 32 s, máximo 38 s) no tuvo datos falsos. En el 48 el
+proveedor respondió un 27 % más lento (mediana 40 s, 4 de 25 en el techo), y un
+solo caso concentró las 2 fallas: decía que faltaba «enseñanza de matemáticas»
+a quien «dicta matemáticas», y anunciaba «preparación para el ICFES» por un
+promedio. Después cambió esto, y **falta medirlo con IA real**:
+
+- **El titular y el perfil no anuncian lo que el informe no da por cumplido.**
+- **Un requisito citado solo con el cargo se compara**, no se da por faltante.
+- **Una respuesta pegada se pide otra vez antes**, y el techo sube a 53 segundos.
 
 ## Piezas anteriores
 

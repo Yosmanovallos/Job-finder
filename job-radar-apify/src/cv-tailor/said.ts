@@ -56,7 +56,8 @@ export function namedIn(term: string, quoted: SourceLine[], lines: SourceLine[])
   if (!words.length || plain) return plain ?? quoted[0] ?? null;
   const kin = (a: string, b: string) => sameWord(a, b) || (a.length >= 5 && b.length >= 5 && a.slice(0, 5) === b.slice(0, 5));
   const says = (l: SourceLine, how: "some" | "every") => words[how]((w) => contentWords(l.text).some((x) => kin(w, x)));
-  return quoted.find((l) => says(l, "every")) ?? lines.find((l) => says(l, "every") && !HELPED.test(norm(l.text))) ?? quoted.find((l) => says(l, "some")) ?? null;
+  const alone = (l: SourceLine) => !HELPED.test(norm(l.text));
+  return quoted.find((l) => says(l, "every") && alone(l)) ?? lines.find((l) => says(l, "every") && alone(l)) ?? quoted.find((l) => says(l, "every")) ?? lines.find((l) => says(l, "every") && !HELPED.test(norm(l.text))) ?? quoted.find((l) => says(l, "some")) ?? null;
 }
 
 /** La línea del CV que ya dice lo que piden, con sus palabras o con las del oficio. */
@@ -65,11 +66,14 @@ export function plainlySaid(term: string, lines: SourceLine[]): SourceLine | nul
   // Un nivel, unos años o una cifra se comparan aparte: aquí solo cuentan las cosas que se saben hacer.
   if (/\d/.test(asked) || LEVEL.test(asked)) return null;
   const words = contentWords(asked).filter((w) => !FILLER.test(w));
+  // «Dicto matemáticas en octavo» es enseñar matemáticas.
+  const subject = /^(?:ensenar|ensenanza (?:de|del)|docencia (?:de|en)|dictar(?: clases de)?) (?:la |las |los |el )?([a-z]{4,})/.exec(asked)?.[1];
   const same = SAME.find(([re]) => re.test(asked))?.[1];
   return lines.find((l) => {
     const own = norm(l.text);
     if (HELPED.test(own)) return false;
     if (same?.test(own)) return true;
+    if (subject && new RegExp(`\\b(?:dict|ensen)\\w+ (?:clases de )?(?:\\w+ y )?${subject}`).test(own)) return true;
     if (words.length < 2 || standing(l.text, term) !== "has") return false;
     // Juntas y no regadas: «control de fechas y calidad del servicio» no es «control de calidad».
     const at = contentWords(own);
