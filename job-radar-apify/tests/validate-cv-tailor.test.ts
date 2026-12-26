@@ -7,11 +7,11 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
-import { sameHabit, sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
+import { usedToDo, sameHabit, sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { byOther, onlyHelped, onlyTitle, rule, trueLack, type Doubt, type Ruling, otherPost } from "../src/cv-tailor/arbiter.js";
 import { namedIn, plainlySaid, whyNear, levelNote } from "../src/cv-tailor/said.js";
@@ -1416,4 +1416,29 @@ test("v46: el perfil no nombra dos veces el mismo programa", () => {
   assert.equal(unsaidTools("Manejo Kafka y Docker", "Servicios con mensajería vía Kafka"), "");
   assert.equal(unsaidTools("Hold ISTQB. Work with Jenkins, Jira and SQL", "Validate data with SQL queries"), "Hold ISTQB. Work with Jenkins and Jira");
   assert.equal(unsaidTools("Tengo RETIE. Manejo Excel y SAP", "Electricista con 5 años"), "Tengo RETIE. Manejo Excel y SAP");
+});
+
+test("banco 47: lo de todos los días se cuenta como costumbre, y al requisito no se le suma nada", () => {
+  assert.equal(usedToDo("Hice 115 llamadas al día a clientes con mora"), "Hacía 115 llamadas al día a clientes con mora");
+  assert.equal(usedToDo("Escuché los reclamos y los pasé al área encargada"), "Escuchaba los reclamos y los pasaba al área encargada");
+  assert.equal(usedToDo("Excel básico: filtré la base y sumé"), "Excel básico: filtraba la base y sumaba");
+  assert.equal(unadorned("Dominio de SQL", "SQL"), "Manejo de SQL");
+  assert.equal(unadorned("Construir y mantener dashboards", "dashboards"), "Construir dashboards");
+  assert.equal(unadorned("Brindar un excelente servicio al cliente durante el proceso de cobro", "servicio al cliente"), "Brindar servicio al cliente");
+  assert.equal(unadorned("Dominio de SQL", "dominio de SQL"), "Dominio de SQL");
+});
+
+test("banco 47: llamar a quien debe no es servicio al cliente, ni un promedio dice quién preparó", () => {
+  const line = (text: string) => ({ id: 1, text });
+  assert.equal(namedIn("Brindar servicio al cliente", [line("Hago 93 llamadas al día a clientes con mora")], [line("Hago 93 llamadas al día a clientes con mora")]), null);
+  assert.equal(namedIn("servicio al cliente", [], [line("Atiendo clientes en el mostrador")])?.id, 1);
+  assert.equal(namedIn("Realizar control de calidad", [line("Sacaba las galletas partidas")], [line("Sacaba las galletas partidas")]), null);
+  assert.equal(namedIn("Acabados de obra", [line("Pegué bloque y pañeté 20 casas")], [line("Pegué bloque y pañeté 20 casas"), { id: 2, text: "Enchape de baños" }])?.id, 2);
+  assert.ok(strayed("Handled travel booking for 9 trips in 2024, including flights and hotels", ["Booked flights and hotels for 9 trips in 2024"], ["travel booking"], "en"));
+  assert.ok(strayed("Hacía el pan de los domingos", ["Algo de panadería: hacía el pan de los domingos"], []));
+});
+
+test("banco 47: «chef ejecutivo» no se pierde porque otro requisito diga «ejecutar»", () => {
+  const needs = settleNeeds({ title: "Auxiliar de cocina", company: "", requirements: [{ term: "control de inventario", ask: "Ejecutar el control de inventario", kind: "tarea", must: true, years: 0 }] }, { title: "Auxiliar de cocina", text: "Funciones y requisitos:\n- control de inventario\n- chef ejecutivo\n- parrilla\n- costeo" });
+  assert.ok(needs.requirements.some((r) => /chef ejecutivo/i.test(r.ask)));
 });

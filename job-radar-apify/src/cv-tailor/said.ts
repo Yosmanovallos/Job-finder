@@ -28,11 +28,29 @@ const SAME: [asked: RegExp, said: RegExp][] = [
   [/^(?:realizar |hacer |ejecutar |aplicar )?(?:los )?acabados(?: (?:de|en) (?:la )?(?:obra|construccion))?$/, /\b(?:enchap|panet|estuc)\w*/]
 ];
 
+/** Lo que tiene que aparecer en la línea para decir que el CV nombra eso. */
+const NEEDS: [asked: RegExp, said: RegExp][] = [
+  [/\bservicio al cliente\b|\bcustomer service\b/, /\bservicio al cliente\b|\batencion al (?:cliente|usuario|publico)|\b(?:atend|atiend)\w+ .*\b(?:clientes?|usuarios?|publico)\b|\b(?:customer|client) (?:service|support|care)\b/],
+  [/\bcontrol de calidad\b|\bquality control\b/, /\bcalidad\b|\bquality\b|\binspec/],
+  [/^preparacion (?:para|de) (?:el |los |las )?(?:icfes|examen|pruebas)/, /\b(?:prepar|refuerz|reforz|repas)\w* .*\b(?:icfes|examen|pruebas)/],
+  [/\bacabados\b/, /\b(?:enchap|acabado|estuc|pint)\w*/]
+];
+
+export const needsProof = (term: string): boolean => NEEDS.some(([re]) => re.test(norm(term)));
+
 /**
  * «Toma de pedidos» probada con «atendía 9 mesas» es una deducción, y puede ser cierta, pero el CV no lo dice.
  * Devuelve la línea que sí lo nombra; si no hay ninguna, null.
  */
 export function namedIn(term: string, quoted: SourceLine[], lines: SourceLine[]): SourceLine | null {
+  // Haberlo hecho prueba más que habérselo enseñado a otros.
+  quoted = [...quoted].sort((a, b) => Number(/\bense[nñ]/.test(norm(a.text))) - Number(/\bense[nñ]/.test(norm(b.text))));
+  // Llamar a quien debe no es atenderlo, sacar galletas quemadas no es «control de calidad» y un promedio no dice quién preparó a los estudiantes.
+  const proof = NEEDS.find(([re]) => re.test(norm(term)))?.[1];
+  if (proof) {
+    const at = [...quoted, ...lines].find((l) => proof.test(norm(l.text)) && !HELPED.test(norm(l.text)));
+    return at ?? null;
+  }
   const words = contentWords(norm(term).replace(/\([^)]*\)/g, " ")).filter((w) => !FILLER.test(w) && !/^(?:gestion\w*|elabora\w*|operar?|operacion|control|servicio|trabajos?|realizar|revision|proceso\w*|brindar|prestar|management|using|web)$/.test(w));
   const plain = plainlySaid(term, lines);
   if (!words.length || plain) return plain ?? quoted[0] ?? null;
@@ -85,7 +103,10 @@ export function whyNear(near: { term: string; quote: string }, lines: SourceLine
   if (acronyms.length && acronyms.length <= 2) return `No vi ${acronyms.map((a) => `«${a}»`).join(" ni ")} en tu CV.`;
   if (RANKS.some((r) => asked.includes(r)) && contentWords(near.quote).some((w) => contentWords(asked).some((x) => sameWord(w, x))) && !["basic", ...RANKS].some((r) => norm(near.quote).includes(r))) return "Tu CV lo nombra, pero no dice qué nivel tienes.";
   // «Prospección» entre las habilidades y piden «prospectar clientes»: sí lo dice, pero sin un ejemplo.
+  // «Causar facturas» con «digitaba facturas»: lo que se nombra son las facturas, no la causación.
   const own = contentWords(near.quote);
+  const verb = /^(?:causar|causacion|liquidar|liquidacion|declarar|registrar|elaborar|disenar|dirigir|liderar)/.exec(asked)?.[0];
+  if (verb && !norm(near.quote).includes(verb.slice(0, 5))) return "Se parece a lo que hiciste, pero tu CV no lo dice así.";
   if (contentWords(asked).some((w) => w.length >= 7 && own.some((x) => x.length >= 7 && x.slice(0, 6) === w.slice(0, 6)))) return "Tu CV lo nombra, pero no cuenta un ejemplo claro.";
   return near.quote ? "Se parece a lo que hiciste, pero tu CV no lo dice así." : "";
 }

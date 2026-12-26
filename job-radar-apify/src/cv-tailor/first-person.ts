@@ -168,7 +168,7 @@ export function verbFor(text: string, current: boolean): string {
 }
 
 /** Verbos que en primera persona no se confunden con un sustantivo. Lo que no está aquí («baño», «desayuno», «empaque») no se conjuga si le sigue un nombre. */
-const VERBS = new Set("brindar garantizar asegurar prestar suministrar proporcionar velar rotar saludar enviar ingresar reportar anotar avisar mandar separar clasificar empacar llenar contar guardar cobrar cuadrar explicar alistar preparar organizar revisar verificar elaborar digitar archivar instalar reparar limpiar cocinar programar publicar aplicar entrevistar negociar coordinar supervisar capacitar atender vender recibir emitir visitar conciliar causar liquidar manejar administrar desarrollar implementar ejecutar gestionar realizar documentar escalar resolver reportar redactar escribir crear editar facturar cobrar recaudar surtir repartir entregar conducir operar cortar soldar pintar coser diseñar planear planificar tomar llevar usar utilizar mantener hacer dictar enseñar acompañar apoyar registrar controlar analizar presentar filtrar seleccionar reclutar contactar llamar responder contestar cotizar comprar despachar descargar cargar automatizar probar integrar configurar desplegar migrar optimizar construir reducir producir medir pesar empacar clasificar inspeccionar lavar desinfectar tramitar radicar auditar evaluar orientar asesorar abrir cerrar cuadrar contar ayudar colaborar participar armar anotar mirar mandar buscar pasar sacar pagar ofrecer dirigir marcar ordenar separar trasladar pegar enchapar calificar explicar reforzar informar avisar actualizar confirmar agendar alquilar cambiar comparar completar comunicar corregir costear decorar ensamblar etiquetar firmar guardar hablar investigar levantar montar notificar pactar parquear pesar picar plantar procesar promocionar rotar trapear tratar validar vigilar mezclar fundir pañetar instruir untar moler amasar sumar restar dejar saldar barrer servir separar reforzar".split(" ").map(bare));
+const VERBS = new Set("brindar garantizar asegurar prestar suministrar proporcionar velar rotar saludar enviar ingresar reportar anotar avisar mandar separar clasificar empacar llenar contar guardar cobrar cuadrar explicar alistar preparar organizar revisar verificar elaborar digitar archivar instalar reparar limpiar cocinar programar publicar aplicar entrevistar negociar coordinar supervisar capacitar atender vender recibir emitir visitar conciliar causar liquidar manejar administrar desarrollar implementar ejecutar gestionar realizar documentar escalar resolver reportar redactar escribir crear editar facturar cobrar recaudar surtir repartir entregar conducir operar cortar soldar pintar coser diseñar planear planificar tomar llevar usar utilizar mantener hacer dictar enseñar acompañar apoyar registrar controlar analizar presentar filtrar seleccionar reclutar contactar llamar responder contestar cotizar comprar despachar descargar cargar automatizar probar integrar configurar desplegar migrar optimizar construir reducir producir medir pesar empacar clasificar inspeccionar lavar desinfectar tramitar radicar auditar evaluar orientar asesorar abrir cerrar cuadrar contar ayudar colaborar participar armar anotar mirar mandar buscar pasar sacar pagar ofrecer dirigir marcar ordenar separar trasladar pegar enchapar calificar explicar reforzar informar avisar actualizar confirmar agendar alquilar cambiar comparar completar comunicar corregir costear decorar ensamblar etiquetar firmar guardar hablar investigar levantar montar notificar pactar parquear pesar picar plantar procesar promocionar rotar trapear tratar validar vigilar mezclar fundir pañetar instruir untar moler amasar sumar restar dejar saldar barrer servir separar reforzar escuchar".split(" ").map(bare));
 export const isVerb = (word: string) => {
   const w = bare(word);
   return Boolean(fromPresent(w)) || [`${w.slice(0, -1)}ar`, `${w.slice(0, -1)}er`, `${w.slice(0, -1)}ir`].some((v) => VERBS.has(v));
@@ -341,6 +341,19 @@ export function wasDoing(text: string): string {
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   const then = first ? imperfect(first.toLowerCase()) : null;
   return then ? `${upper(then)}${text.slice(first.length)}` : text;
+}
+/** «Escuché los reclamos y los pasé al área» → «Escuchaba los reclamos y los pasaba al área». Cambian todos los verbos o ninguno. */
+export function usedToDo(text: string): string {
+  const [, label = "", body] = /^([^:.\d]{3,40}: )?(.+)$/su.exec(text) ?? [];
+  if (!body) return text;
+  let known = true;
+  const out = body.replace(/(?<=^|[;,] | y | e |[;,] [ye] )((?:l[oae]s? |les? |se l[oae]s? )?)(\p{L}+[éí]|\p{L}{2,}[ej]e|hice|tuve|puse|fui|di)(?!\p{L})/giu, (all, who: string, w: string) => {
+    if (/^(?:así|aquí|allí|ahí|allá|café|también|qué)$/i.test(w)) return all;
+    const then = imperfect(w);
+    if (!then) known = false;
+    return `${who}${/^\p{Lu}/u.test(w) ? upper(then ?? w) : then ?? w}`;
+  });
+  return known ? `${label}${out}` : text;
 }
 /** «Avisaba cuando se acababan» contado como «Reporté…»: lo que hacía siempre no pasó una sola vez. Cambian todos los verbos o ninguno. */
 function habitual(text: string, line: string): string {
