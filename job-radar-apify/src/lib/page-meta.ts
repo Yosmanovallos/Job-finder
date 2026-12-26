@@ -80,6 +80,12 @@ export const ROUTE_META: Record<string, RouteMeta> = {
       { title: `${legal.heading} | BuscoTrabajo`, description: legal.description, heading: legal.heading }
     ])
   ),
+  // Only served while CV_STUDIO_ENABLED is on; out of the index until launch.
+  "/adaptar-cv": {
+    title: "Adapta tu CV a una vacante | BuscoTrabajo",
+    description: "Pega el link de una vacante, sube tu CV y recibe un CV adaptado con lo que ya has hecho, sin datos inventados.",
+    noindex: true
+  },
   "/login": {
     title: "Iniciar sesión | BuscoTrabajo",
     description: "Inicia sesión en BuscoTrabajo para guardar vacantes y marcar a cuáles ya aplicaste.",

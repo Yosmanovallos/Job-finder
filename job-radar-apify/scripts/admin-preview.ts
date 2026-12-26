@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { refreshPartnerData } from "../src/partner-api/refresh.js";
 import { startFakeSupabase } from "../tests/fake-supabase.js";
+import { startFakeBridge } from "../tests/fixtures/cv-fake-bridge.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // Same pinned image as the isolated test runner (scripts/run-isolated-tests.ts).
@@ -57,7 +58,8 @@ const BLOCKS = [
   "employer-stats",
   "employer-leads",
   "measurement-snapshots",
-  "partner-api"
+  "partner-api",
+  "cv-studio"
 ];
 
 // Obviously invented names: nothing here may look like a real company's figures.
@@ -213,7 +215,11 @@ async function main(): Promise<void> {
   }
   // Sign-in for /cuenta: any e-mail and password work, only on this computer.
   const supabase = await startFakeSupabase();
+  // /adaptar-cv: un modelo de mentira que responde despacio. Con CV_AI_BRIDGE_FILE usa el puente que esté abierto en este computador.
+  const bridgeFile = process.env.CV_AI_BRIDGE_FILE || path.join(workDir, "bridge.json");
+  const bridge = process.env.CV_AI_BRIDGE_FILE ? null : await startFakeBridge(bridgeFile, { delayMs: Number(process.env.CV_PREVIEW_DELAY_MS || 1800) });
   const stop = () => {
+    bridge?.close();
     try {
       server?.kill("SIGTERM");
     } catch {
@@ -303,7 +309,17 @@ async function main(): Promise<void> {
         WOMPI_INTEGRITY_SECRET: "admin-preview-synthetic",
         MARKET_REPORTS_DIR: path.join(workDir, "no-market-reports"),
         ADMIN_PREVIEW_TOKEN: token,
-        PARTNER_API_ENABLED: "true"
+        PARTNER_API_ENABLED: "true",
+        CV_STUDIO_ENABLED: "true",
+        CV_STUDIO_SECRET: randomBytes(32).toString("hex"),
+        CV_AI_BRIDGE_FILE: bridgeFile,
+        CV_FREE_RUNS: process.env.CV_FREE_RUNS || "1",
+        CV_FREE_PER_IP_DAY: "500",
+        // Los 40 recorridos seguidos caben en el tope del día; la IA de aquí es de mentira.
+        CV_DAILY_BUDGET_USD: process.env.CV_DAILY_BUDGET_USD || "1",
+        // Un precio cualquiera, solo para ver la pantalla de compra.
+        CV_PASS_PRICE_COP: "10000",
+        WOMPI_PUBLIC_KEY: "pub_test_admin_preview_synthetic"
       }
     });
     server.on("exit", (code) => {

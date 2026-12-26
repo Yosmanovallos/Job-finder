@@ -1,0 +1,284 @@
+import { mentions } from "./checks.js";
+import { sameWord } from "./evidence.js";
+import { monthsIn, type Term, type Trace } from "./pipeline.js";
+import type { Entry, Job, Lang, Structure, TailoredCv } from "./schema.js";
+import type { CvSource } from "./source.js";
+import { calm, contentWords, norm } from "./text.js";
+
+// La parte del CV que arma el código, sin modelo: encabezado, tiempo de
+// experiencia, habilidades, idiomas y fechas. Aquí no se puede inventar.
+
+export interface Heads {
+  title: string;
+  titleSrc: number[];
+  jobs: { role: string }[];
+  education: Entry[];
+  credentials: Entry[];
+}
+
+export const listed = (items: string[], lang: Lang) => {
+  if (items.length < 2) return items.join("");
+  const last = items[items.length - 1];
+  const and = lang === "en" ? "and" : /^h?i(?![ae])/i.test(norm(last)) ? "e" : "y";
+  return `${items.slice(0, -1).join(", ")} ${and} ${last}`;
+};
+
+const relevant = (s: Structure, terms: Term[]) => s.jobs.map((job, index) => ({ job, index, hits: terms.filter((t) => t.src.some((id) => [...job.head, ...job.body].includes(id))).length })).filter((x) => x.job.kind === "job");
+
+const alike = (a: string, b: string) => contentWords(a).some((w) => contentWords(b).some((x) => sameWord(w, x)));
+/** Términos ciertos que no dicen nada en un encabezado. */
+/** «Track deliveries» es una orden, no un tema que se pueda poner en un titular. */
+export const ENGLISH_VERB = /^(?:track|manage|handle|drive|create|analy[sz]e|negotiate|develop|perform|maintain|integrate|write|build|run|use|prepare|review|coordinate)\s/i;
+export const WEAK = /^(vehiculos?|conocimientos?|manejo|experiencia|apoyo|labores|actividades|normas?|rutas?|transportadoras?|escalamientos?|renta|iva|ica|retencion|presupuestos?|pruebas|neveras?|planos|bachiller|linkedin|excel|word|office|knowledge|experience|cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
+
+/** Solas no dicen nada: «Experiencia en presupuesto, renta y pruebas». */
+export const VAGUE = /^(?:renta|iva|ica|retefuente|almacenamiento|recepcion|presupuestos?|costos?|pruebas|recibo|despacho|higiene|planos|ventas|clientes|informes|inventarios?|escalamientos?|csat|fcr|tmo|nps|otif|copy|reports?|testing|sales)$/;
+
+/** Un curso va en su sección; «SaaS company» no es una habilidad. */
+export const COURSE = /^(cursos?|diplomados?|licencias?|certificad\w+|courses?|sector|empresas?)\b|\b(compan(y|ies)|industry|sector)$/;
+
+/** Programas de todos los días: no distinguen a nadie. */
+export const WEAK_TOOL = /^(?:word|office|linkedin|whatsapp|waze|internet|correo|windows)\b/;
+export const INTERN = /\b(?:practicante|pasante|aprendiz|intern|internship|trainee)\b/;
+const DEGREE = /^(?:t\.? ?s\.? ?u\b|bachiller\b|estudiante\b)/;
+/** Su oficio real y hasta tres cosas comprobadas que pide la vacante. */
+/** El título de quien ya se graduó y solo ha trabajado como practicante, si él mismo lo escribió. */
+const graduateOf = (heads: Heads, worked: string): string =>
+  INTERN.test(norm(worked)) && heads.title && !INTERN.test(norm(heads.title)) && heads.education.some((e) => /\b(?:19|20)\d\d\b/.test(`${e.date} ${e.detail}`) && (alike(heads.title, e.name) || contentWords(e.name).some((w) => w.length > 7 && norm(heads.title).includes(w.slice(0, 8))))) ? heads.title.replace(/\s+recién graduad[oa]$/i, "") : "";
+
+export function chooseHeadline(heads: Heads, terms: Term[], s: Structure, more: { bilingual?: number; lang?: Lang; studies?: Term[]; closest?: number; posting?: string } = {}): { text: string; role: string; src: number[]; terms: string[] } {
+  const jobs = relevant(s, terms);
+  // El trabajo más reciente que sirve; si ninguno sirve, el más reciente.
+  const best = jobs.find((j) => j.hits > 0 && j.job.end === "actual" && heads.jobs[j.index].role) ?? jobs.find((j) => j.hits >= 2 && heads.jobs[j.index].role) ?? jobs.find((j) => j.hits > 0 && heads.jobs[j.index].role) ?? jobs.find((j) => heads.jobs[j.index].role);
+  // «Auxiliar de gestión humana» y hoy «Analista de gestión humana»: el mismo oficio se presenta con el cargo de hoy.
+  const today = jobs.find((j) => j.job.end === "actual" && j.job.kind === "job" && heads.jobs[j.index].role);
+  const trades = (at: number) => contentWords(heads.jobs[at].role).slice(1);
+  const main = best && today && best !== today && best.job.kind === "job" && trades(best.index).length > 0 && trades(best.index).every((w) => trades(today.index).some((x) => sameWord(w, x))) ? today : best;
+  const worked = main ? heads.jobs[main.index].role : "";
+  // Como la persona se presenta, si eso es lo que hizo; un título de estudio no reemplaza el cargo.
+  // «T.S.U. en Administración» es un estudio: quien ya tuvo un cargo de eso abre con el cargo.
+  const degree = worked !== "" && Boolean(main?.hits) && !INTERN.test(norm(worked)) && DEGREE.test(norm(heads.title));
+  const own = heads.title && !degree && heads.title.length <= 60 && (!worked || !main?.hits || alike(heads.title, worked)) ? heads.title : "";
+  const { bilingual, lang = "es", studies = [] } = more;
+  // Un graduado no se presenta como practicante: su título, si él mismo lo escribió, va primero.
+  const graduate = graduateOf(heads, worked);
+  const usual = graduate || own || worked || heads.education[0]?.name || heads.title;
+  const picked: Term[] = bilingual ? [{ term: lang === "es" ? "Bilingüe" : "Bilingual", kind: "idioma", must: true, src: [bilingual], quote: "" }] : [];
+  const near = more.closest === undefined ? "" : heads.jobs[more.closest]?.role ?? "";
+  const other = near && near.length <= 40 && s.jobs[more.closest!].kind === "job" && !INTERN.test(norm(near)) && !alike(usual, near) ? near : "";
+  // La vacante pide «surtidor» y la persona lo fue: ese cargo abre, y el último va después.
+  const asked = (name: string) => Boolean(more.posting) && contentWords(name).length > 0 && contentWords(name).every((w) => contentWords(more.posting!).some((x) => sameWord(w, x)));
+  const first = !graduate && !own && other !== "" && asked(other) && !asked(usual);
+  const role = first ? other : usual;
+  // «Psicóloga» cuando la vacante pide psicóloga: su profesión va junto al cargo.
+  const trade = heads.title && role !== heads.title && heads.title.length <= 45 && studies.some((t) => (t.kind === "estudio" || t.kind === "licencia") && alike(heads.title, `${t.term} ${t.quote}`)) ? heads.title
+    // Y al revés: quien se presenta como ingeniero y hoy es director de obra dice las dos cosas.
+    : own && worked && !alike(own, worked) && main?.job.end === "actual" ? worked
+    // Otro cargo suyo que se parece más a la vacante que el último: «Auxiliar de bodega | Surtidor».
+    : first ? usual : other;
+  // «Excel básico» no se anuncia como «Excel» en la primera línea.
+  for (const t of terms.filter((x) => !x.modest).map((x) => ({ ...x, term: x.term.replace(/\s*\([^)]*\)/g, "") }))) {
+    if (picked.length === 3 || t.term.length > 42 || VAGUE.test(norm(t.term)) || /^\p{L}{3,}(?:ar|er|ir)\s/iu.test(t.term) || ENGLISH_VERB.test(t.term) || WEAK.test(norm(t.term)) || alike(role, t.term) || picked.some((p) => mentions(p.term, t.term) || mentions(t.term, p.term))) continue;
+    if ([role, trade, ...picked.map((p) => p.term), t.term].join("   ").length > 100) continue;
+    picked.push(t);
+  }
+  // Sin nada más que anunciar, el programa suyo que la vacante nombra.
+  if (!picked.length && !trade) {
+    const tool = s.tools.find((t) => more.posting && t.name.length <= 24 && !WEAK_TOOL.test(norm(t.name)) && !/^excel/i.test(t.name) && mentions(more.posting, t.name));
+    if (tool) picked.push({ term: tool.name, kind: "herramienta", must: false, src: tool.src, quote: tool.name });
+  }
+  const text = [capital(role), trade, picked.map((p) => capital(p.term)).join(", ")].filter(Boolean).join(" | ");
+  return { text, role, terms: picked.map((p) => p.term), src: [...new Set([...(own || trade ? heads.titleSrc : (main?.job.head ?? [])), ...picked.map((p) => p.src[0])])] };
+}
+
+/** Ayudar los fines de semana en el negocio de la familia no son «2 años de experiencia» como cargo. */
+/** Ayudar los fines de semana no es un cargo; un turno de disponibilidad en un empleo fijo sí es parte de él. */
+export const CASUAL = /^(?!.*\b(?:turnos?|disponib\w*|guardias?|on.?call|shifts?)\b).*\b(?:fin(?:es)? de semana|medio tiempo|por horas|por dias|ocasional\w*|en vacaciones|weekends?|part.?time|mi (?:tia|tio|mama|papa|madre|padre|familia|hermano|hermana|abuela|abuelo)|negocio familiar|family business)\b/;
+const PADDED = /\b(?:proactiv\w+|dinamic\w+|dynamic|apasionad\w+|passionate|excelente|excellent|busco|buscando|seeking|looking for|oportunidad|opportunity|amplia|solida|responsable|comprometid\w+|orientad\w+ a|me caracterizo|me gusta|i like)\b/;
+
+/** La frase con que la persona ya se presentó, si cuenta sus años y no es relleno: nadie la dice mejor ni con más verdad. */
+export function ownOpening(about: { id: number; text: string }[], title: string, lang: Lang): Trace | null {
+  for (const l of about) {
+    for (const part of l.text.split(/(?<=[.!?])\s+/)) {
+      const text = part.trim().replace(/\.$/, "").replace(/^(?:soy|i am|i'm)\s+(?:una?\s+|an?\s+)?/i, "");
+      if (!/\b\d{1,2} (?:años|years?)\b(?! de edad)/i.test(text) || PADDED.test(norm(text)) || text.length > 230) continue;
+      // «10 años vendiendo en la calle» necesita decir quién.
+      if (/^\d/.test(text)) {
+        if (!title) continue;
+        return { id: "s0", text: `${capital(title)} ${lang === "es" ? "con" : "with"} ${text}`, from: [{ line: l.id, text: "" }], terms: [], how: "computed" };
+      }
+      if (contentWords(text).length < 5) continue;
+      return { id: "s0", text: capital(text), from: [{ line: l.id, text: "" }], terms: [], how: "computed" };
+    }
+  }
+  return null;
+}
+
+/** «Auxiliar de bodega con 5 años de experiencia en A y B.»: oficio, tiempo y empresas, todo calculado con las fechas del CV. */
+export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: Date, lang: Lang, own: { id: number; text: string }[] = [], shownAs = ""): Trace | null {
+  const jobs = relevant(s, terms).filter((j) => heads.jobs[j.index].role);
+  const useful = jobs.filter((j) => j.hits > 0);
+  // El titular ya dice con qué cargo se presenta: los años son de ese, si lo tuvo.
+  const main = jobs.find((j) => shownAs !== "" && norm(heads.jobs[j.index].role) === norm(shownAs)) ?? useful[0] ?? jobs[0];
+  if (!main) return null;
+  // Los años de un cargo son solo los de los trabajos con ese cargo.
+  const role = heads.jobs[main.index].role;
+  // Si la persona escribió sus años totales y las fechas los respaldan, valen sus palabras.
+  const claimed = own.flatMap((l) => {
+    const n = Number(/\b(\d{1,2}) (?:anos|years)\b(?! de edad)/.exec(norm(l.text))?.[1] ?? 0);
+    return n > 0 ? [{ n, line: l.id }] : [];
+  })[0];
+  const total = Math.floor(monthsIn(jobs.map((j) => j.job), now) / 12);
+  if (claimed && claimed.n <= total + 1 && claimed.n >= total - 1) {
+    // Sus años totales van con el oficio que ella misma escribió, no con su último cargo («Coordinadora» no lo fue 14 años).
+    const said = own.find((l) => l.id === claimed.line)!.text;
+    const covers = (name: string) => contentWords(name).length > 0 && contentWords(name).every((w) => contentWords(said).some((x) => sameWord(w, x)));
+    const who = heads.title && (heads.titleSrc.includes(claimed.line) || covers(heads.title)) ? heads.title : role;
+    const same = who === heads.title || covers(role);
+    // «Laboral» cuando los años son de toda su vida de trabajo y no de este cargo.
+    const label = lang === "es" ? `${capital(who)} con ${claimed.n} ${claimed.n === 1 ? "año" : "años"} de experiencia${same ? "" : " laboral"}` : `${capital(who)} with ${claimed.n} ${claimed.n === 1 ? "year" : "years"} of ${same ? "" : "work "}experience`;
+    return { id: "s0", text: label, from: [...new Set([claimed.line, ...main.job.head])].map((line) => ({ line, text: "" })), terms: [], how: "computed" };
+  }
+  // Solo cargos que dicen lo mismo o más: ser «analista contable» no suma años de «coordinadora contable».
+  const chosen = jobs.filter((j) => j === main || contentWords(role).every((w) => contentWords(heads.jobs[j.index].role).some((x) => sameWord(w, x)))).map((x) => x.job);
+  const dated = chosen.filter((j) => j.start && j.end);
+  const months = monthsIn(dated, now);
+  const names = dated.map((j) => calm(j.company, true)).filter(Boolean);
+  // «Enero 2015 – enero 2019» son 4 años justos: si la cifra redonda depende de contar enteros el primer y el último mes, se dice la anterior.
+  const strict = months - dated.filter((j) => j.end !== "actual" && j.end.length > 4).length;
+  const tight = months >= 24 && Math.floor(strict / 12) < Math.floor(months / 12);
+  const years = Math.floor((tight ? strict : months) / 12);
+  if (chosen.some((j) => own.some((l) => [...j.head, ...j.body].includes(l.id) && CASUAL.test(norm(l.text))))) return null;
+  if (months < 3 || names.length !== dated.length || !names.length) return null;
+  const unique = [...new Set(names)];
+  // «3 años» con 3 y medio le resta: se dice con las fechas en la mano, sin redondear hacia arriba.
+  const over = years && (tight || months % 12 >= 3) ? (lang === "es" ? "más de " : "over ") : "";
+  const time = over + (lang === "es" ? (years ? `${years} ${years === 1 ? "año" : "años"}` : `${months} meses`) : years ? `${years} ${years === 1 ? "year" : "years"}` : `${months} months`);
+  const where = unique.length <= 3 ? listed(unique, lang) : lang === "es" ? `${unique.length} empresas` : `${unique.length} companies`;
+  // Un graduado se presenta con su profesión y dice que su experiencia fue de práctica.
+  const who = graduateOf(heads, role);
+  const text = lang === "es" ? `${who ? `${capital(who)} con ${time} de experiencia como ${role.toLowerCase()}` : `${capital(role)} con ${time} de experiencia`} en ${where}` : `${who ? `${capital(who)} with ${time} of experience as ${/^[aeiou]/i.test(role) ? "an" : "a"} ${role.toLowerCase()}` : `${capital(role)} with ${time} of experience`} at ${where}`;
+  const src = [...new Set(dated.flatMap((j: Job) => j.head))];
+  return { id: "s0", text, from: src.map((line) => ({ line, text: "" })), terms: [], how: "computed" };
+}
+
+/** «Curso trabajo en alturas» → «Curso de trabajo en alturas». */
+export const courseOf = (t: string) => t.replace(/^(?:auxiliar|t[eé]cnic[oa]|enfermer[oa]|tecn[oó]log[oa]) .{3,40}? con (?=(?:registro|matr[ií]cula|tarjeta) )/iu, "").replace(/^(curso) (?=(?:trabajo|manipulaci[oó]n|manejo|ventas|excel|primeros|atenci[oó]n|servicio|seguridad|cocina|ingl[eé]s|soldadura|contabilidad)(?!\p{L}))/iu, "$1 de ");
+
+export const capital = (t: string) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+
+const TRAIT = /\b(responsab\w+|honest\w+|puntual\w*|proactiv\w+|(?<!tablas? )dinamic\w+|trabajo en equipo|trabajo bajo presion|liderazgo|comunicacion( asertiva| efectiva)?|adapta\w+|compromis\w+|comprometid\w+|empatia|creativ\w+|organizad\w+|actitud|iniciativa|resolucion de (problemas|conflictos)|teamwork|leadership|proactive|punctual|responsible|hard ?working|ganas de|aprendizaje rapido|tolerancia|amable\w*|amabilidad|rapid[oa]\w* con|carismatic\w+|buena presentacion|buen trato)\b/;
+const LANGUAGE_WORD = /^(espanol|spanish|ingles|english|frances|french|portugues|portuguese|italiano|italian|aleman|german)\b/;
+
+export const SKILL_PHRASE = /^(\w{3,}o (?:el|la|los|las|un|una|lo|mis?)\b|conozco|se|tengo|cuento con|soy|i know|i have)\b/;
+const VERB_LED = /^(manejo(?! de)|domino|uso(?! de))\s+/i;
+
+/** Las habilidades que la persona escribió, una por una y sin cualidades. */
+export function splitSkills(lines: string[]): string[] {
+  const out: string[] = [];
+  for (const line of lines) {
+    const body = line.replace(/^[^:,;]{0,45}:\s*/, "");
+    for (const part of body.split(/[,;|·•]\s*(?![^(]*\))|\.\s+/)) {
+      const cut = part.replace(/^[\s*–—-]+|[\s.]+$/g, "").trim();
+      const whole = cut.includes("(") && !cut.includes(")") ? `${cut})` : cut;
+      if (SKILL_PHRASE.test(norm(whole)) && contentWords(whole).length > 2) continue;
+      // «Manejo waze y planillas» son dos: Waze y planillas.
+      const short = whole.replace(VERB_LED, "");
+      for (const item of short !== whole && contentWords(short).length <= 3 ? short.split(/\s+y\s+|\s+and\s+/) : [whole]) {
+        const n = norm(item);
+        if (item.length < 2 || !/\p{L}/u.test(item) || item.length > 60 || contentWords(item).length > 7 || TRAIT.test(n) || LANGUAGE_WORD.test(n) || /^(habilidades|skills|herramientas|conocimientos|sistemas|tools)\b.{0,20}$/.test(n)) continue;
+        if (!out.some((x) => norm(x) === n)) out.push(capital(item));
+      }
+    }
+  }
+  return out;
+}
+
+const NAMES = [["espanol", "spanish"], ["ingles", "english"], ["frances", "french"], ["portugues", "portuguese"], ["italiano", "italian"], ["aleman", "german"], ["mandarin", "mandarin"]];
+const LABELS: Record<Lang, string[]> = { es: ["Español", "Inglés", "Francés", "Portugués", "Italiano", "Alemán", "Mandarín"], en: ["Spanish", "English", "French", "Portuguese", "Italian", "German", "Mandarin"] };
+const LEVELS: [RegExp, string, string][] = [[/nativ/, "nativo", "native"], [/basic/, "básico", "basic"], [/intermed/, "intermedio", "intermediate"], [/avanzad|advanced/, "avanzado", "advanced"], [/fluid|fluent/, "fluido", "fluent"], [/bilingu/, "bilingüe", "bilingual"], [/lectura|reading/, "lectura", "reading"], [/conversac|conversat/, "conversación", "conversational"]];
+
+/** Un idioma y su nivel solo si el CV los escribe juntos en alguna línea. */
+export function languageLabel<T extends { name: string; level: string }>(l: T, whole: string): T[] {
+  const names = NAMES.find((x) => x.some((n) => norm(l.name).slice(0, 5) === n.slice(0, 5)));
+  const own = norm(l.level);
+  const code = /\b[abc][12]\b/.exec(own)?.[0];
+  // «Calls in Spanish and English» también nombra el idioma: manda la línea que trae el nivel.
+  const lines = whole.split("\n").map(norm).filter((t) => names?.some((n) => t.includes(n)));
+  const line = lines.find((t) => code && t.includes(code)) ?? lines.find((t) => LEVELS.some(([re]) => re.test(own) && re.test(t))) ?? lines[0];
+  if (!names || !line) return [];
+  const near = line.slice(line.search(new RegExp(names.join("|"))));
+  const words = LEVELS.filter(([re]) => re.test(own) && re.test(near)).map(([re]) => re.source);
+  return [{ ...l, name: names[0], level: code && near.includes(code) ? code : words.join("+") }];
+}
+
+const MONTHS = {
+  es: ["ene.", "feb.", "mar.", "abr.", "may.", "jun.", "jul.", "ago.", "sep.", "oct.", "nov.", "dic."],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+};
+
+export function formatDate(value: string, lang: Lang): string {
+  if (value === "actual") return lang === "es" ? "actualidad" : "Present";
+  const [y, m] = value.split("-");
+  return m ? `${MONTHS[lang][Number(m) - 1]} ${y}` : y;
+}
+
+export const sameDegree = (text: string, studies: { name: string; place: string; date: string }[]): boolean =>
+  studies.some((e) => Boolean(e.place && e.date) && norm(text).includes(norm(e.place)) && text.includes(e.date) && contentWords(e.name).filter((w) => contentWords(text).some((x) => sameWord(w, x))).length >= 2);
+export function assemble(input: { source: CvSource; structure: Structure; heads: Heads; headline: string; summary: Trace[]; bullets: Trace[][]; terms: Term[]; skills: string[]; lang: Lang; extra: string[] }): TailoredCv {
+  const { source, structure, heads, headline, summary, bullets, terms, lang } = input;
+  // «TOOLS: Intercom, Notion» que quedó suelta es la lista de habilidades, no un dato aparte.
+  const loose = input.extra.filter((x) => /^(tools|software|skills|stack|herramientas|sistemas|programas|habilidades)\s*:/i.test(x));
+  const skills = [...input.skills, ...splitSkills(loose)];
+  const studied = [...heads.education, ...heads.credentials].map((e) => [e.name, e.place, e.date, e.detail].join(" "));
+  const extra = input.extra.filter((x) => !loose.includes(x) && !/\b(?:looking for|seeking|en busca de|busco|buscando)\b/i.test(x)).flatMap((x) => {
+    // «Administración de Empresas, Universidad…, 2024. Promedio 4.3»: el estudio ya está; queda solo lo que no se ha dicho.
+    const known = (part: string) => studied.some((e) => { const w = contentWords(part); return w.length > 0 && w.filter((a) => contentWords(e).some((b) => sameWord(a, b))).length >= w.length * 0.7; });
+    // El mismo título traducido de dos maneras: misma institución, mismo año y la misma carrera.
+    if (sameDegree(x, heads.education)) return [];
+    if (!known(x)) return [x];
+    const rest = x.split(/[,.;] /).filter((part) => /\d/.test(part) && !known(part)).join(". ");
+    return rest ? [rest] : [];
+  });
+  const range = (a: string, b: string) => [a, a === b ? "" : b].filter(Boolean).map((d) => formatDate(d, lang)).join(" – ");
+  // Una frase larga de tarea se cuenta en su trabajo, no en la lista de habilidades.
+  const wanted = terms.filter((t) => !t.modest && !/^(?:adultos? mayor(?:es)?|ninos|ninas|primera infancia|pacientes?|personas?)\b/.test(norm(t.term)) && !VAGUE.test(norm(t.term)) && t.term.length <= 45 && !COURSE.test(norm(t.term)) && !(contentWords(t.term).length > 3 && /^\p{L}+(ar|er|ir)\s/iu.test(t.term))).map((t) => capital(t.term));
+  const all: string[] = [];
+  // «Scrum» sobra si ya está «Agile/Scrum»: queda la forma que más dice.
+  const tokens = (t: string) => norm(t).split(/[^a-z0-9+#.]+/).filter(Boolean).map((w) => (/^[a-z]{5,}s$/.test(w) ? w.replace(/s$/, "") : w));
+  const within = (a: string, b: string) => tokens(a).every((w) => tokens(b).includes(w));
+  for (const s of [...wanted, ...skills].map((x) => (lang === "en" ? x.replace(/^(\S+) (basic|intermediate|advanced)$/i, (_, name: string, level: string) => `${name} (${level.toLowerCase()})`) : x))) {
+    // El registro obligatorio ya está entre los certificados.
+    if (/^(?:rethus|copnia|conte)$/.test(norm(s)) && heads.credentials.some((c) => mentions(c.name, s))) continue;
+    // «Licencia en SST, 2023»: ya está entre los cursos.
+    if (/^licencia\b|\b(?:19|20)\d\d$/.test(norm(s)) && heads.credentials.some((c) => mentions(s, c.name) || mentions(c.name, s))) continue;
+    if (all.some((x) => within(s, x))) continue;
+    const poorer = all.findIndex((x) => within(x, s));
+    if (poorer >= 0) all[poorer] = s;
+    else all.push(s);
+  }
+  // «WAZE, PLANILLAS» de un CV escrito todo en mayúsculas; «RETIE» en una línea normal es una sigla y no se toca.
+  const shouted = (x: string) => x.length > 3 && x === x.toUpperCase() && /[AEIOU]/.test(x) && source.lines.some((l) => l.text === l.text.toUpperCase() && l.text.includes(x)) && !source.lines.some((l) => l.text !== l.text.toUpperCase() && l.text.includes(x));
+  all.forEach((x, i) => { if (shouted(x)) all[i] = capital(x.toLowerCase()); });
+  const listed = all.join(" ");
+  const more = extra.filter((x) => !contentWords(x.replace(/^[^:]{0,30}:/, "")).every((w) => contentWords(listed).some((y) => sameWord(w, y))));
+  return {
+    lang,
+    name: source.name,
+    contact: [source.city && capital(source.city), source.phone, source.email, ...source.links].filter(Boolean),
+    headline,
+    summary: summary.map((s) => (/[.!?]$/.test(s.text) ? s.text : `${s.text}.`)).join(" "),
+    experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: capital(heads.jobs[i].role), company: e.company && /^\W*(?:voluntari|volunteer)/.test(norm(e.role)) && mentions(heads.jobs[i].role, e.company) ? "" : calm(e.company, true), city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),
+    education: heads.education.map(({ name, place, date, detail }) => ({ name: capital(name.replace(/,\s*(?:licenciatura|bachelor(?:'s)?(?: degree)?)$/i, "")), place, date, detail })),
+    credentials: heads.credentials.map(({ name, place, date, detail }) => ({ name: capital(courseOf(capital(detail && !mentions(name, detail) ? `${name} (${detail})` : name))), place, date })),
+    // «Transportadoras» suelto no dice qué sabe hacer: se ve copiado de la vacante.
+    skills: all.filter((x) => !/^(?:transportadoras?|entidades|contratistas|clientes|proveedores)$/i.test(x) || input.source.lines.some((l) => input.structure.skills.includes(l.id) && l.text.toLowerCase().includes(x.toLowerCase()))).slice(0, 22),
+    languages: structure.languages.map((l) => {
+      const i = NAMES.findIndex((x) => x[0] === l.name);
+      const words = LEVELS.filter(([re]) => l.level.split("+").includes(re.source)).map((x) => x[lang === "es" ? 1 : 2]);
+      const level = /^[abc][12]$/.test(l.level) ? l.level.toUpperCase() : words.join(", ");
+      return level ? `${LABELS[lang][i]} (${level})` : LABELS[lang][i];
+    }),
+    ...(more.length ? { extra: more } : {})
+  };
+}

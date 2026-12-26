@@ -179,6 +179,7 @@ import { handleWompiWebhook } from "./payments/webhook.js";
 import { handleRunsRoute, isRunsRoute } from "./server/routes/runs.js";
 import { handleAdminPanelRoute, isAdminPanelPath } from "./server/routes/admin-panel.js";
 import { handleMyApiRoute, MY_API_PATH } from "./server/routes/my-api.js";
+import { cvStudioConfig } from "./cv-studio/service/config.js";
 import { partnerSitemapEntries } from "./partner-api/docs-seo.js";
 import { handlePartnerRequest, isPartnerPath, startPartnerApi } from "./partner-api/router.js";
 import {
@@ -1562,6 +1563,17 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   // The signed-in user's own access to the partner API (/cuenta#api).
   if (pathname === MY_API_PATH) return handleMyApiRoute(req, res, { clientIp, verifySession, readSmallBody });
 
+  // CV adaptado (ADR 0018). El módulo solo se carga si está encendido y alguien lo usa.
+  if (pathname === "/api/cv" || pathname.startsWith("/api/cv/")) {
+    if (!cvStudioConfig()) {
+      res.writeHead(404, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "No disponible" }));
+      return;
+    }
+    const { handleCvRoute } = await import("./server/routes/cv.js");
+    return handleCvRoute(req, res, { pathname, method, params: parsedUrl.searchParams, clientIp, verifySession });
+  }
+
   // 4c. PATCH /api/me — lets a user edit their own display name. The id
   // updated is always the one verifySession resolved from the JWT, never
   // anything from the request body.
@@ -1824,6 +1836,14 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     }
     {
       try {
+        // El pase de CV va aparte: su referencia nunca entra al flujo de planes.
+        if (cvStudioConfig() && String((body.value as { data?: { transaction?: { reference?: unknown } } }).data?.transaction?.reference ?? "").startsWith("cvpase_")) {
+          const { handleCvPassEvent } = await import("./payments/cv-pass.js");
+          const done = await handleCvPassEvent(body.value);
+          res.writeHead(done.verified ? 200 : 401, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(done.verified ? { status: "ok" } : { error: "Firma inválida" }));
+          return;
+        }
         const result = await handleWompiWebhook(body.value as Parameters<typeof handleWompiWebhook>[0]);
         if (!result.verified) {
           res.writeHead(401, { "Content-Type": "application/json" });
@@ -3482,7 +3502,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   // etc.) — those must serve index.html so React Router can mount and take
   // over, otherwise a refresh or direct link on any non-"/" route 404s.
   const hasFileExtension = path.extname(pathname) !== "";
-  if (!hasFileExtension && !SPA_ROUTES.has(pathname)) {
+  const cvStudioPage = pathname === "/adaptar-cv" && cvStudioConfig() !== null;
+  if (!hasFileExtension && !SPA_ROUTES.has(pathname) && !cvStudioPage) {
     const markdown = wantsMarkdown(req.headers.accept);
     await sendBody(
       req,
@@ -3933,6 +3954,7 @@ server.listen(PORT, () => {
   startHubTotalsKeeper();
   startEmployerStatsFlusher();
   startPartnerApi();
+  if (cvStudioConfig()) void import("./server/routes/cv.js").then(({ startCvStudio }) => startCvStudio());
   console.log(`\n==================================================`);
   console.log(`🚀 JOB RADAR DASHBOARD RUNNING AT: http://localhost:${PORT}`);
   console.log(`==================================================\n`);
