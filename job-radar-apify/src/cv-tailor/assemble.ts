@@ -160,7 +160,7 @@ export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: 
 }
 
 /** «Curso trabajo en alturas» → «Curso de trabajo en alturas». */
-export const courseOf = (t: string) => t.replace(/^(curso) (?=(?:trabajo|manipulaci[oó]n|manejo|ventas|excel|primeros|atenci[oó]n|servicio|seguridad|cocina|ingl[eé]s|soldadura|contabilidad)(?!\p{L}))/iu, "$1 de ");
+export const courseOf = (t: string) => t.replace(/^(?:auxiliar|t[eé]cnic[oa]|enfermer[oa]|tecn[oó]log[oa]) .{3,40}? con (?=(?:registro|matr[ií]cula|tarjeta) )/iu, "").replace(/^(curso) (?=(?:trabajo|manipulaci[oó]n|manejo|ventas|excel|primeros|atenci[oó]n|servicio|seguridad|cocina|ingl[eé]s|soldadura|contabilidad)(?!\p{L}))/iu, "$1 de ");
 
 export const capital = (t: string) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 

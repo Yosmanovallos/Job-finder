@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CASUAL, ownOpening } from "../src/cv-tailor/assemble.js";
+import { CASUAL, courseOf, ownOpening } from "../src/cv-tailor/assemble.js";
 import { alternatives, languageNeeds, untold } from "../src/cv-tailor/gaps.js";
 import { datesIn, claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
@@ -1290,6 +1290,10 @@ test("lecturas del banco 44: una tarea reescrita no cambia los hechos, y un requ
   assert.equal(strayed("Saqué 80 pedidos con picking", ["sacar 80 pedidos con la lista"], ["picking"]), "", "la palabra de la vacante ya tuvo su propia revisión");
   assert.ok(twoTimes(["Escribí scripts para limpiar archivos", "Comparto un informe semanal"], "es"));
   assert.ok(!twoTimes(["Hago aseo de 3 pisos", "Sirvo los tintos"], "es"));
+  assert.ok(!twoTimes(["Diseño y mantengo 9 microservicios", "Despliegue en AWS"], "es"), "sin verbo no hay dos tiempos");
+  assert.ok(mixedTimes("Hago aseo de 3 pisos, y separé el reciclaje", "es"));
+  assert.ok(mixedTimes("Tested REST services, track defects in Jira, and validated data", "en"));
+  assert.ok(!mixedTimes("Diseño y mantengo 9 microservicios, y reviso el código", "es"));
   assert.equal(misnamed("Tomaba signos vitales a 14 internos en medicina interna", "Tomaba signos vitales a 14 pacientes en medicina interna"), "internos");
   assert.equal(stillNow("publico las vacantes", "Publiqué las vacantes"), "Publico las vacantes");
   assert.equal(stillNow("busque clientes", "Busqué clientes"), "Busqué clientes");
@@ -1315,4 +1319,20 @@ test("lo deseable no se cumple escondido dentro de otro requisito", () => {
   const asked = settleNeeds({ title: "Virtual Assistant", company: "", requirements: [{ term: "At least 1 year of experience in the role", ask: "Al menos 1 año de experiencia en el rol (deseable si es como asistente ejecutivo)", kind: "anos", must: true, years: 1 }] }, { title: "Virtual Assistant", text: posting }).requirements;
   assert.ok(!asked.some((r) => /deseable/.test(r.ask)));
   assert.ok(asked.some((r) => /executive assistant/i.test(r.term) && !r.must));
+});
+
+test("una respuesta ilegible del modelo no deja a la persona sin CV", async () => {
+  for (const step of ["cv_bullets", "cv_verify", "cv_summary", "cv_repair", "cv_versions", "cv_compose", "cv_report", "cv_term_check", "cv_term_doubt", "cv_clean", "cv_focus"]) {
+    const { transport } = fakeModel({ [step]: "esto no es json" });
+    const r = await tailorCv({ cv: pair("D01").cv, job: pair("D01").job }, new ModelClient(transport, 1), { writer: "m", judge: "m", second: "m", composer: "m", compose: "whole", now: new Date("2026-12-26T12:00:00Z") });
+    assert.ok(r.cv.experience.length >= 2 && r.cv.experience.every((e) => e.bullets.length), step);
+  }
+  await assert.rejects(orElse(Promise.reject(new Error("sin red")), 1), /sin red/);
+});
+
+test("lecturas de la v44: frases a medias que dejaba el cambio de verbo", () => {
+  assert.equal(asTold("Concilié bancarias de 9 cuentas y de cartera", ["Conciliaciones bancarias de 9 cuentas y de cartera"], true, "es"), "Hice conciliaciones bancarias de 9 cuentas y de cartera");
+  assert.match(asTold("Público vacantes y filtro hojas de vida", ["publico vacantes y filtro hojas de vida"], false, "es"), /^Publico vacantes/);
+  assert.match(asTold("Brindo baño y alimentación", ["Baño y alimentación"], true, "es"), /^Brindé baño/);
+  assert.equal(courseOf("auxiliar de enfermería con registro RETHUS vigente"), "registro RETHUS vigente");
 });

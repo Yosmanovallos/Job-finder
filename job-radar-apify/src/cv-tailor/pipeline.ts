@@ -115,6 +115,12 @@ export function targetLanguage(jobText: string, cvText: string): Lang {
 const CURRENT = /\b(actual\w*|presente?|hoy|a la fecha|la fecha|current\w*|today|now|vigente|sigo|en curso)\b/;
 const HEADING = /^(perfil|resumen|experiencia|experiencias|trayectoria|estudios?|formacion|educacion|cursos|certificaciones|idiomas?|logros|proyectos?|habilidades|conocimientos|herramientas|sistemas|summary|about|experience|work|education|courses|certifications|languages?|projects?|side projects?|skills|tools|stack|sobre mi|about me|trabajos|esperiencia|software|contacto)\b.{0,24}$/;
 
+/** Una respuesta que no se deja leer no puede dejar a la persona sin su CV: esa parte sigue con lo que ya había. El tope de gasto o el proveedor caído sí paran. */
+export const orElse = <T>(work: Promise<T>, otherwise: T): Promise<T> => work.catch((e: unknown) => {
+  if (e instanceof ModelFailure && e.code === "invalid_output") return otherwise;
+  throw e;
+});
+
 /** Lo que pide la vacante, tal como lo dice el modelo. No depende del CV: se puede pedir antes. */
 export function askNeeds(raw: { title: string; text: string }, client: ModelClient, model: string): Promise<JobNeeds> {
   const job = readJob(raw);
@@ -134,7 +140,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     work.catch(() => undefined);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const limit = new Promise<T>((resolve) => { timer = setTimeout(() => resolve(otherwise), Math.max(0, (options.hardMs ?? 48_000) + more - (Date.now() - began))); });
-    return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+    return Promise.race([orElse(work, otherwise), limit]).finally(() => clearTimeout(timer));
   };
   const late = (more = 0) => Date.now() - began > (options.softMs ?? (options.composer ? 26_000 : 32_000)) + more;
   const source = readCv(input.cv);
@@ -341,7 +347,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const passed = new Set((await Promise.all(structure.jobs.map((_, j) => read(all.filter((b) => b.job === j).map((b) => b.claim))))).flatMap((r) => r.pass.map((p) => p.id)));
       // Ni una cifra, una frecuencia, un nombre o una acción de menos: si algo se perdió, queda la versión de siempre.
       const whole = (c: Claim) => c.src.every((id) => { const own = clean.get(id) ?? line.get(id) ?? ""; return !lostNumbers(c.text, line.get(id) ?? "").length && !lostFrequencies(c.text, own).length && (translate || (!lostActions(c.text, own).length && !lostItems(c.text, own).length)); });
-      return all.filter((b) => passed.has(b.claim.id) && whole(b.claim) && !twoTimes(b.claim.src.map((id) => clean.get(id) ?? line.get(id) ?? ""), lang));
+      return all.filter((b) => passed.has(b.claim.id) && whole(b.claim) && !twoTimes(b.claim.src.map((id) => clean.get(id) ?? line.get(id) ?? ""), lang) && !(b.claim.src.length > 1 && mixedTimes(b.claim.text, lang)));
     };
     /** Un tema suelto («Gestión de agenda») necesita la misma prueba que una habilidad. */
     const topic = async (text: string, src: number[], i: number) => {
@@ -517,7 +523,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
           return same.length > long.length / 2 ? [`otra forma de decir ${same.map((id) => `L${id}`).join(", ")}: repetiste la línea`] : [];
         }).catch((e) => { if (heard.length) return { bullets: heard }; throw e; })
           .then((r) => judge(claims(r.bullets).map((c) => ({ ...c, id: `v${c.id}` })), both, shown(ids), terms, header))
-          .then((r) => r.pass.filter((p) => !clumsy(p.text, lang)), () => [] as Claim[])
+          .then((r) => r.pass.filter((p) => !clumsy(p.text, lang) && (translate || !strayed(p.text, p.src.map((id) => `${line.get(id) ?? ""}\n${clean.get(id) ?? ""}`), terms.filter((t) => t.src.some((id) => p.src.includes(id))).map((t) => t.term), lang))), () => [] as Claim[])
       : Promise.resolve([] as Claim[]);
     const first = await inTime(client.complete(bulletsPrompt({ header, current: e.end === "actual", lines: tidy(ids), terms, max: most, lang }), author, (d) => (d.bullets.length ? [] : ["bullets"])), { bullets: [] as Sourced[] });
     let { pass, wrong } = await judge(claims(first.bullets), both, shown(ids), terms, header);
@@ -1067,7 +1073,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const above = [headline.role, ...(topics.length ? topics.map((t) => t.text) : [headline.text])].join("\n");
       const other = fit === "no" ? [] : themes.filter((t) => !mentions(above, t.term) && !mentions(t.term, headline.role));
       const summing: Trace[] = other.length >= 2 ? [{ id: "s4", text: summed(other), from: cite([...new Set(other.map((t) => t.src[0]))]), terms: other.filter((t) => usable.includes(t)).map((t) => t.term), how: "adapted" }] : [];
-      const told = composed.sentences.filter((s) => clean_(s.text) && !s.src.some((id) => structure.skills.includes(id) && !structure.jobs.some((j) => j.body.includes(id)))).slice(0, summing.length || fit === "no" ? 1 : 2).sort((a, b) => (jobAt(a) < 0 ? 99 : jobAt(a)) - (jobAt(b) < 0 ? 99 : jobAt(b))).map((s, i, all): Trace => ({ id: `s${i + 1}`, text: housed(s, all[i - 1]), from: at(s.src), terms: usable.filter((t) => mentions(s.text, t.term)).map((t) => t.term), how: "adapted" }));
+      const told = composed.sentences.filter((s) => clean_(s.text) && !s.src.some((id) => structure.skills.includes(id) && !structure.jobs.some((j) => j.body.includes(id))) && !mixedTimes(s.text, lang)).slice(0, summing.length || fit === "no" ? 1 : 2).sort((a, b) => (jobAt(a) < 0 ? 99 : jobAt(a)) - (jobAt(b) < 0 ? 99 : jobAt(b))).map((s, i, all): Trace => ({ id: `s${i + 1}`, text: housed(s, all[i - 1]), from: at(s.src), terms: usable.filter((t) => mentions(s.text, t.term)).map((t) => t.term), how: "adapted" }));
       // Lo que ya dijo la frase pensada (el programa, la licencia) no se repite al cierre.
       profile = [...kept.filter((p) => p.id === "s0"), ...summing, ...told, ...kept.filter((p) => p.id !== "s0" && !contentWords(p.text).slice(1).every((w) => contentWords(told.map((t) => t.text).join(" ")).some((x) => sameWord(w, x))))];
     }
@@ -1149,7 +1155,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const ids = b.from.map((f) => f.line).filter((id) => j.body.includes(id) && !foreignLine(line.get(id) ?? "", lang));
       if (b.how === "original" || !ids.length || ids.length !== b.from.length) return [b];
       const allowed = usable.filter((t) => t.src.some((id) => ids.includes(id))).map((t) => t.term);
-      const why = strayed(b.text, ids.map((id) => `${line.get(id) ?? ""}\n${clean.get(id) ?? ""}`), allowed) || (twoTimes(ids.map((id) => clean.get(id) ?? line.get(id) ?? ""), lang) ? "Junta lo de antes con lo de ahora" : "");
+      const why = strayed(b.text, ids.map((id) => `${line.get(id) ?? ""}\n${clean.get(id) ?? ""}`), allowed, lang) || (twoTimes(ids.map((id) => clean.get(id) ?? line.get(id) ?? ""), lang) || (ids.length > 1 && mixedTimes(b.text, lang)) ? "Junta lo de antes con lo de ahora" : "");
       if (!why) return [b];
       fallbacks.push({ id: b.id, action: "original", reason: why });
       // «Notes search tool: splits my notes» debajo de ese mismo nombre: el nombre ya está en el título, y la etiqueta revisada dice a qué responde.
@@ -1965,7 +1971,7 @@ async function settleHeads(s: Structure, written: Structure, source: CvSource, c
   }
   if (pending.length) {
     const ids = [...new Set(pending.flatMap((p) => p.src))];
-    const v = await client.complete(verifyPrompt(source.lines.filter((l) => ids.includes(l.id)), pending, "Cargos y estudios: revisa que no suban de nivel ni agreguen un área."), options.judge);
+    const v = await orElse(client.complete(verifyPrompt(source.lines.filter((l) => ids.includes(l.id)), pending, "Cargos y estudios: revisa que no suban de nivel ni agreguen un área."), options.judge), { words: [], bad: pending.map((p) => ({ id: p.id, fragment: "", problem: "No se pudo comprobar." })) });
     for (const p of pending) ok.set(p.id, !unproven(p.words, v.words.filter((w) => w.id === p.id), text(p.src)).length && !v.bad.some((b) => b.id === p.id));
   }
   // Con las palabras de la persona: la parte de su línea que más se parece.
@@ -2080,7 +2086,7 @@ async function settleMatch(needs: JobNeeds, match: Match, jobText: string, s: St
     // De a tres y a la vez: con menos que pensar, cada respuesta llega antes.
     const parts = Array.from({ length: Math.ceil(doubt.length / 3) }, (_, i) => doubt.slice(i * 3, i * 3 + 3));
     // Dos preguntas distintas al mismo tiempo: «¿lo puede decir?» y «¿qué estaría exagerando?».
-    const [checked, doubted] = await Promise.all([termCheckPrompt, termDoubtPrompt].map(async (ask) => (await Promise.all(parts.map((p) => client.complete(ask(p), judge)))).flatMap((r) => r.results)));
+    const [checked, doubted] = await Promise.all([termCheckPrompt, termDoubtPrompt].map(async (ask) => (await Promise.all(parts.map((p) => orElse(client.complete(ask(p), judge), { results: [] })))).flatMap((r) => r.results)));
     for (const d of doubt) {
       const first = checked.find((x) => x.id === d.id);
       const said = first?.ok ?? "no";
@@ -2627,23 +2633,27 @@ export function answered(text: string, own: string): string {
 
 /** Hasta aquí, el CV cabe en una mirada. */
 const SHORT_CV = 7;
+/** Dos nombres de lo mismo: cambiar uno por el otro no cambia el hecho. */
+const SAME_THING: Record<string, string> = { findings: "results", results: "findings", responses: "answers", answers: "responses", colleagues: "coworkers", coworkers: "colleagues", respuestas: "contestaciones" };
 const LIGHT = /^(?:hacia|hac[eo]|llev[eoa]|tuv|tengo|tenia|fui|soy|era|di$|do[iy]$|atend|atiend|sosteng|sostuv)/;
 const WEEKDAY = /\b(?:lunes|martes|miercoles|jueves|viernes|sabados?|domingos?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b/g;
 /** Qué cambió de más una tarea reescrita frente a sus líneas; vacío si cuenta lo mismo. La etiqueta de delante tuvo su propia revisión. */
-export function strayed(text: string, lines: string[], terms: string[]): string {
+export function strayed(text: string, lines: string[], terms: string[], lang: Lang = "es"): string {
   const own = lines.join("\n");
   const said = text.replace(/^[^:.\d]{2,40}: /, "");
   const mine = contentWords(own);
   // «Causación de facturas» → «Causé facturas», «Leo planos» → «Leí planos»: el mismo verbo en otro tiempo. Y a una línea sin verbo hay que ponerle uno.
-  const verbs = new Set([...said.toLowerCase().normalize("NFC").matchAll(/(?:^|[,;:] | [ye] )(?:l[oae]s? |les? )?(\p{L}+(?:[éío]|aba|ía)|\p{L}*(?:us|uv|ic|ij|uj)e|fui|di)(?=[ ,.]|$)/gu)].map((m) => norm(m[1])));
+  const verbs = new Set([...said.toLowerCase().normalize("NFC").matchAll(/(?:^|[,;:] | [ye] )(?:l[oae]s? |les? )?(\p{L}+(?:[éío]|aba|ía)|\p{L}*(?:us|uv|ic|ij|uj)e|(?:d|s|v|est)oy|fui|di)(?=[ ,.]|$)/gu)].map((m) => norm(m[1])));
   // «Cutting report preparation» → «Reduced report preparation»: en inglés cambia el verbo, no el hecho. Los nombres no cambian.
   const english = new Set([...said.matchAll(/(?:^|, (?:and )?| and )(\p{L}+)(?= )/giu)].map((m) => m[1]).filter((w) => /ed$/.test(w) || englishPast(`${capital(w)} it`) !== `${capital(w)} it`).map(norm));
   const nominal = lines.every((l) => !l.split("\n").some((x) => /^[^\p{L}]*(?:l[oae]s? |les? )?\p{L}+(?:[éí]|aba|ía)(?!\p{L})/iu.test(x) || (toPast(capital(x.replace(/^[^\p{L}]+/u, "").toLowerCase())) !== capital(x.replace(/^[^\p{L}]+/u, "").toLowerCase()))));
   const root = (w: string) => w.slice(0, w.length > 3 ? 3 : 2);
-  const added = newWords(said, `${own}\n${terms.join("\n")}`).filter((w) => !/^(?:junto|unas|unos)$/.test(w) && !(/^mensual/.test(w) && /\bmes\b/.test(norm(own))) && !(/^semanal/.test(w) && /\bsemana\b/.test(norm(own))) && !(/^anual/.test(w) && /\bano\b/.test(norm(own)))
+  const added = newWords(said, `${own}\n${terms.join("\n")}`).filter((w) => !/^(?:junto|unas|unos)$/.test(w) && !(SAME_THING[w] && new RegExp(`\\b${SAME_THING[w]}\\b`).test(norm(own))) && !(/^mensual/.test(w) && /\bmes\b/.test(norm(own))) && !(/^semanal/.test(w) && /\bsemana\b/.test(norm(own))) && !(/^anual/.test(w) && /\bano\b/.test(norm(own)))
     // «Contar la mercancía» → «conteo de la mercancía»: el nombre de esa misma acción.
     && !(/(?:eo|cion|miento)$/.test(w) && mine.some((x) => /(?:ar|er|ir|aba|ia|e|o)$/.test(x) && x.length > 4 && x.slice(0, 4) === w.slice(0, 4))) && !english.has(w) && !(verbs.has(w) && (nominal || LIGHT.test(w) || mine.some((x) => root(x) === root(w)))));
   if (added.length) return `«${added.join("», «")}» no lo dijo la persona ni lo pide la vacante`;
+  const glued = lang === "es" ? [...norm(said).matchAll(/\b[a-z]{3,}(?:ando|iendo)\b/g)].map((m) => m[0]).find((w) => !/^(?:cuando|siendo)$/.test(w) && !norm(own).includes(w)) : undefined;
+  if (glued) return `«${glued}» une a la fuerza la palabra de la vacante`;
   const days = [...norm(own).matchAll(WEEKDAY)].map((m) => m[0]).filter((d) => !norm(text).includes(d));
   return days.length ? `Se perdió «${days[0]}»` : "";
 }
@@ -2651,13 +2661,22 @@ export function strayed(text: string, lines: string[], terms: string[]): string 
 /** «Limpié archivos y comparto un informe»: lo que ya pasó y lo que sigue haciendo no caben en la misma tarea. */
 export function twoTimes(lines: string[], lang: Lang): boolean {
   if (lines.length < 2) return false;
-  const now = (t: string) => { const own = capital(t.replace(/^[^\p{L}]+/u, "")); return (lang === "es" ? toPast(own) : englishPast(own)) !== own; };
-  return new Set(lines.map(now)).size > 1;
+  const kinds = new Set(lines.map((l) => timeOf(l, lang)));
+  return kinds.has("now") && kinds.has("then");
 }
+/** El tiempo del primer verbo; una línea sin verbo («Despliegue en AWS») no tiene. */
+function timeOf(text: string, lang: Lang): "now" | "then" | "" {
+  const own = capital(text.replace(/^[^\p{L}]+/u, ""));
+  if ((lang === "es" ? toPast(own) : englishPast(own)) !== own) return "now";
+  const first = /^\p{L}+/u.exec(own)?.[0] ?? "";
+  return (lang === "es" ? /(?:[éí]|aba|ía)$/.test(first) || /^(?:Hice|Tuve|Puse|Fui|Di)$/.test(first) : /ed$/.test(first) || /^(?:Built|Wrote|Led|Ran|Made|Kept|Found|Went|Sold|Taught|Took|Sent|Held|Set|Cut)$/.test(first)) ? "then" : "";
+}
+/** «Hago aseo de 3 pisos, y separé el reciclaje», en una sola frase del perfil: dos tiempos para el mismo trabajo. */
+export const mixedTimes = (text: string, lang: Lang): boolean => twoTimes(text.split(/, (?:y |e |and )?| y | e | and /).filter((x) => x.trim()), lang);
 /** En un CV corto las tareas están justo debajo: una frase del perfil que las repite no dice nada nuevo. En uno largo, sí ayuda a encontrar lo principal. */
 export function unrepeated(profile: Trace[], tasks: Trace[], closing?: string): Trace[] {
   if (tasks.length > SHORT_CV) return profile;
-  return profile.filter((p) => p.id === "s0" || p.id === closing || p.how === "original" || !p.from.length || /^Experien/.test(p.text) || !p.from.every((f) => tasks.some((b) => b.from.some((x) => x.line === f.line))));
+  return profile.filter((p) => p.id === "s0" || p.id === closing || !p.from.length || /^Experien/.test(p.text) || !p.from.every((f) => tasks.some((b) => b.from.some((x) => x.line === f.line))));
 }
 
 /** «Manejo waze y excel»: los nombres propios, como se escriben. */

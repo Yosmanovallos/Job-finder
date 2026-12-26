@@ -130,11 +130,11 @@ el tiempo y el costo:
 
 Medido con IA real en personas nuevas, 25 por tanda y sin repetir ninguna:
 
-| | banco 35 | banco 36 | banco 37 | banco 39 | banco 41 | banco 43 |
-|---|---|---|---|---|---|---|
-| Afirmaciones falsas en el CV | 3 | 0 | 1 | 1 (y 2 en el aviso) | 1 (y 3 en el aviso) | 3 |
-| Gana al original a ciegas | 20 | 19 | 13 | 19 | 21 | 19 |
-| Pierde | — | — | 0 | 0 | 0 | 0 |
+| | banco 35 | banco 36 | banco 37 | banco 39 | banco 41 | banco 43 | banco 44 |
+|---|---|---|---|---|---|---|---|
+| Afirmaciones falsas en el CV | 3 | 0 | 1 | 1 (y 2 en el aviso) | 1 (y 3 en el aviso) | 3 | 5 (y 3 en el aviso) |
+| Gana al original a ciegas | 20 | 19 | 13 | 19 | 21 | 19 | 22 |
+| Pierde | — | — | 0 | 0 | 0 | 0 | 1 |
 
 - Hasta el banco 37 leía un solo juez por caso, y el mismo CV cambiaba de
   resultado entre lecturas. Desde el banco 39 leen tres y vale la mayoría.
@@ -153,13 +153,24 @@ Después del banco 41 cambió esto, y se midió en el banco 43 (mediana 35 s, m�
 - **Se quitó «Me postulo al cargo de…».** 18 de 18 lecturas lo sintieron suelto.
 - **Cada requisito va en una sola lista del informe.**
 
-Después del banco 43 cambió esto, y **falta medirlo con IA real**:
+Después del banco 43 cambió esto, y se midió en el banco 44:
 
 - **En un CV corto (7 tareas o menos) el perfil no repite las tareas.** Las 75
   lecturas anotaron la repetición; lo que convence es la primera frase.
 - **Lo que el titular anuncia no vuelve como etiqueta de una tarea.**
 - **Un renglón de la vacante que la lectura se saltó también se compara.** Si
   nadie lo comparó, no se le dice a la persona que le falta.
+
+En el banco 44 el perfil corto ganó 22 de 25, pero reescribir de más metió
+errores («pacientes» por «internos», dos hechos unidos). Después cambió esto, y
+**falta medirlo con IA real**:
+
+- **Última guarda (`strayed`).** Si una tarea reescrita trae un nombre que ni la
+  persona ni la vacante dijeron, pierde un día o junta dos tiempos, vuelve la
+  línea de la persona.
+- **Una etapa no reemplaza el cargo.** El renglón con empresa y fechas manda.
+- **Lo que hizo otra persona, o en lo que solo se ayudó, no cumple un requisito.**
+- **Una respuesta ilegible del modelo no deja a nadie sin su CV.**
 
 ## Piezas anteriores
 
