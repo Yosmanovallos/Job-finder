@@ -2,15 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CASUAL, ownOpening } from "../src/cv-tailor/assemble.js";
 import { alternatives, languageNeeds, untold } from "../src/cv-tailor/gaps.js";
-import { claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
+import { datesIn, claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { properName, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
-import { asTold, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
+import { asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { rule, trueLack, type Doubt, type Ruling } from "../src/cv-tailor/arbiter.js";
 import { plainlySaid, whyNear } from "../src/cv-tailor/said.js";
@@ -176,7 +176,8 @@ test("los años salen de las fechas o de las palabras de la persona, nunca del m
   s.jobs[0].end = "2026-01";
   const { transport } = fakeModel({ cv_structure: s, cv_summary: { sentences: [{ text: "Auxiliar de bodega con 9 años de experiencia.", src: [1] }] } });
   const r = await run(transport);
-  assert.equal(r.cv.experience[0].dates, "feb. 2020", "una fecha que el CV no trae se borra");
+  // La fecha del modelo se borra y vuelve la que escribió la persona: borrar la suya le quitaba años de trabajo (B0274).
+  assert.equal(r.cv.experience[0].dates, "feb. 2020 – ago. 2023", "una fecha que el CV no trae se borra");
   assert.doesNotMatch(r.cv.summary, /9 años|6 años|5 años/);
 });
 
@@ -1019,4 +1020,24 @@ test("el CV pensado entero cambia titular, perfil y tareas; si falla o mezcla tr
   // L17 es de la bodega y L23 del supermercado: una frase con los dos no sale.
   const mixed = await with_({ headline: [], profile: [{ text: "Saqué pedidos con la lista y surtí góndolas", src: [17, 23] }], bullets: [] });
   assert.ok(!/surtí góndolas/.test(mixed.cv.summary));
+});
+
+test("lecturas del banco 39: fechas, cifras aproximadas y frases a medio camino", () => {
+  assert.deepEqual(datesIn("Corporación Buen Rumbo | febrero 2018 - agosto 2026"), ["2018-02", "2026-08"]);
+  assert.deepEqual(datesIn("2019-11 - actualidad Industrias"), ["2019-11"]);
+  assert.deepEqual(datesIn("Ventas 2014-2018"), ["2014", "2018"]);
+  assert.equal(properName("Compania la ceiba azul", "compania la ceiba azul | mayo 2019"), "Compania la Ceiba Azul");
+  assert.equal(properName("Constructora la 14", "Constructora la 14"), "Constructora la 14");
+  assert.equal(verbal("Concilié 7 cuentas bancarias, digitación de facturas y reunión de papeles", false), "Concilié 7 cuentas bancarias, digité facturas y reuní papeles");
+  assert.equal(verbal("Hice control de calidad, manejo de inventario y registro de entradas", false), "Hice control de calidad, manejo de inventario y registro de entradas");
+  assert.equal(asTold("Digité facturas (166 al mes)", ["Digitaba facturas, unas 166 al mes"], true, "es"), "Digité facturas (unas 166 al mes)");
+  assert.equal(asTold("Mandé la cotización el mismo día, vendió pólizas y buscó clientes", ["Mando la cotización el mismo día", "Vendo pólizas", "Busco clientes"], true, "es"), "Mandé la cotización el mismo día, vendí pólizas y busqué clientes");
+  assert.equal(asTold("Lancé la pauta y subió la venta", ["Lancé la pauta y subió la venta"], true, "es"), "Lancé la pauta y subió la venta");
+  assert.equal(asTold("Miré 17 cámaras y hice 5 rondas", ["Hacía 5 rondas"], true, "es"), "Miré 17 cámaras e hice 5 rondas");
+  assert.equal(asTold("Hice baño en cama y cambié de pañal", ["Baño en cama y cambio de pañal"], true, "es"), "Hice baño en cama y cambié pañales");
+  assert.equal(asTold("Tagged each case and pass the hard ones", ["Tag each case and pass the hard ones"], true, "en"), "Tagged each case and passed the hard ones");
+  // Dos vacantes iguales, una traducida y otra no, reciben el mismo veredicto.
+  const need = (term: string) => ({ term, kind: "herramienta" as const, must: true, src: [1], quote: "" });
+  const dev = [{ id: 1, text: "Built the checkout page in React", section: "" }] as never;
+  for (const [a, b, c] of [["React", "angular", "graphql"], ["Manejo de React", "Conocimiento de Angular", "Uso de GraphQL"]]) assert.equal(namesMissing({ covered: [need(a)], near: [], missing: [need(b), need(c)] } as never, dev), true);
 });

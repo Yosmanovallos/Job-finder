@@ -275,6 +275,14 @@ const MONTHS: Record<string, string[]> = {
 };
 
 /** La fecha solo conserva lo que está en las líneas citadas: sin mes respaldado, queda el año; sin año, nada. */
+/** Las fechas que trae el renglón del trabajo, en orden: «febrero 2018 - agosto 2026». Sirve cuando el modelo escribió «actualidad» y el renglón dice otra cosa. */
+export function datesIn(text: string): string[] {
+  return [...norm(text).matchAll(/(?:([a-z]{3,})\.?(?: de| del)? )?\b((?:19|20)\d\d)(?:-(0[1-9]|1[0-2]))?(?!\d)/g)].map((m) => {
+    const named = m[1] && Object.keys(MONTHS).find((k) => MONTHS[k].some((p) => m[1].startsWith(p)));
+    return named || m[3] ? `${m[2]}-${named || m[3]}` : m[2];
+  });
+}
+
 export function supportedDate(value: string, evidence: string): string {
   const v = norm(value);
   if (/^(actual\w*|present\w*|hoy|current|today)$/.test(v)) return "actual";

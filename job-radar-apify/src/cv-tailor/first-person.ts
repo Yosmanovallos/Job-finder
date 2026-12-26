@@ -56,7 +56,7 @@ const THIRD_ES: Record<string, string> = {
   revisa: "revisar", prepara: "preparar", coordina: "coordinar", organiza: "organizar", instala: "instalar", controla: "controlar", desarrolla: "desarrollar", gestiona: "gestionar"
 };
 /** «Tomaba los pedidos y cuadraba la caja» → «Tomé los pedidos y cuadré la caja». */
-const USED_TO: Record<string, string> = { hacia: "hacer", atendia: "atender", recibia: "recibir", vendia: "vender", repartia: "repartir", mantenia: "mantener", surtia: "surtir", conducia: "conducir", escribia: "escribir", tenia: "tener", ponia: "poner", recogia: "recoger", servia: "servir", barria: "barrer", cosia: "coser" };
+const USED_TO: Record<string, string> = { hacia: "hacer", atendia: "atender", recibia: "recibir", vendia: "vender", repartia: "repartir", mantenia: "mantener", surtia: "surtir", conducia: "conducir", escribia: "escribir", tenia: "tener", ponia: "poner", recogia: "recoger", servia: "servir", barria: "barrer", cosia: "coser", cubria: "cubrir", ofrecia: "ofrecer", reunia: "reunir", daba: "dar", salia: "salir", abria: "abrir", subia: "subir", leia: "leer", hacia_: "hacer" };
 const usedTo = (word: string) => {
   const w = bare(word);
   return USED_TO[w] ?? (/^[a-z]{3,}aba$/.test(w) ? `${w.slice(0, -3)}ar` : null);
@@ -289,13 +289,18 @@ export function plainVerbs(text: string): string {
 }
 
 const ENGLISH_PAST: Record<string, string> = { run: "ran", keep: "kept", build: "built", write: "wrote", lead: "led", teach: "taught", make: "made", take: "took", sell: "sold", hold: "held", send: "sent", give: "gave", drive: "drove", grow: "grew", meet: "met", pay: "paid", set: "set", cut: "cut", do: "did", find: "found", speak: "spoke", bring: "brought", win: "won", oversee: "oversaw", buy: "bought", get: "got", plan: "planned", ship: "shipped", tag: "tagged", refer: "referred", handle: "handled" };
-const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hold|send|give|drive|grow|meet|pay|set|cut|do|find|speak|bring|win|oversee|buy|get|plan|ship|tag|refer|handle|answer|book|check|clean|close|coordinate|cover|create|deliver|design|develop|draft|edit|file|fix|help|maintain|move|organize|own|post|prepare|process|publish|reconcile|record|reply|report|reschedule|resolve|respond|review|schedule|serve|support|test|track|train|translate|type|update|use|work)(?= )/i;
+const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hold|send|give|drive|grow|meet|pay|set|cut|do|find|speak|bring|win|oversee|buy|get|plan|ship|tag|refer|handle|answer|book|check|clean|close|coordinate|cover|create|deliver|design|develop|draft|edit|file|fix|help|maintain|move|organize|own|post|prepare|process|publish|reconcile|record|reply|report|reschedule|resolve|respond|review|schedule|serve|support|test|track|train|translate|type|update|use|work|share|pass|call|talk|tag|assist|monitor|collect|pack|pick|sort|load|install|repair|cook|escalate|enter|follow|apply)(?= )/i;
 const VERB_OF = (w: string) => ["ar", "er", "ir"].map((end) => `${w.toLowerCase().slice(0, -1)}${end}`).find((v) => VERBS.has(bare(v))) ?? null;
 /** El tiempo que la persona usó, verbo por verbo: «Built 7 dashboards and write queries» en el trabajo de hoy no es «Build 7 dashboards», y en uno que ya terminó nada queda en presente. */
 export function asTold(text: string, lines: string[], ended: boolean, lang: "es" | "en"): string {
   const thenOf = (w: string) => (lang === "en" ? past(w) : toPast(`${upper(w)} la`).split(" ")[0].toLowerCase());
   const nowOf = (w: string) => (lang === "en" ? [...Object.keys(ENGLISH_PAST).filter((v) => ENGLISH_PAST[v] === w), ...(/ied$/.test(w) ? [`${w.slice(0, -3)}y`] : /ed$/.test(w) ? [w.slice(0, -2), w.slice(0, -1)] : [])] : [toNow(`${upper(w)} la`).split(" ")[0].toLowerCase()]).filter((v) => v !== w);
   let out = text;
+  // «Unas 166 al mes» no se vuelve una cifra exacta.
+  for (const l of lines) for (const m of l.matchAll(/(?<!\p{L})(unas|unos|casi|cerca de|alrededor de|aproximadamente|más de|about|around|nearly|almost|over|more than) (\d[\d.,]*\d|\d)(?![\d%])/giu)) {
+    const n = m[2].replace(/[.]/g, "\\.");
+    if (!new RegExp(`(?:unas|unos|casi|cerca de|alrededor de|aproximadamente|m[aá]s de|about|around|nearly|almost|over|more than|some|roughly) ${n}(?![\\d])`, "iu").test(out)) out = out.replace(new RegExp(`(?<![\\d.,$])${n}(?![\\d.,%]*\\d)`, "u"), `${m[1].toLowerCase()} ${m[2]}`);
+  }
   const at = `(?<=^|[.;,] |[.;,] (?:and|y|e) | and | y | e | that (?:the|my) \\p{L}+ )`;
   if (lang === "es" && ended) {
     // En un trabajo que ya terminó, ningún verbo se queda en presente ni a medio camino: «subí las guías y refuerzo…», «mandaba… y contesté».
@@ -304,6 +309,15 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
       const next = verb ? conjugate(verb, false) : null;
       return next ? `${who}${/^\p{Lu}/u.test(w) ? upper(next) : next}` : all;
     }).replace(/ (a l[oa]s? que) van (?=\p{L}+ndo)/giu, " $1 iban ");
+  }
+  // «Mandé la cotización, vendió pólizas y buscó clientes»: lo que la persona contó en primera persona no lo hizo «él».
+  if (lang === "es" && /^\p{L}+[éí](?= )/u.test(out)) {
+    const own = new Set(lines.flatMap((l) => l.toLowerCase().normalize("NFC").match(/\p{L}+/gu) ?? []));
+    out = out.replace(/(, (?:y |e )?| y | e )(\p{Ll}{2,}ó)(?= )/gu, (all, by: string, w: string) => {
+      const verb = (/ió$/.test(w) ? [`${w.slice(0, -2)}er`, `${w.slice(0, -2)}ir`, `${w.slice(0, -1)}ar`] : [`${w.slice(0, -1)}ar`]).find((v) => VERBS.has(bare(v)));
+      const [now, then] = verb ? [conjugate(verb, true), conjugate(verb, false)] : [null, null];
+      return then && (own.has(then) || (now && own.has(now))) ? `${by}${then}` : all;
+    });
   }
   // «Move cards when a task is done», en el trabajo de hoy: la segunda parte tampoco cambia de tiempo.
   if (lang === "en" && !ended) for (const l of lines) {
@@ -324,7 +338,19 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
       for (const b of bad) if (good && b !== good) out = out.replace(new RegExp(`${at}${b}${lang === "en" ? "s?" : ""}(?!\\p{L})`, "giu"), (w) => (/^\p{Lu}/u.test(w) ? upper(good) : good));
     }
   }
-  return out;
+  // «y hice» se dice «e hice», y a un paciente no se le «cambia de pañal»: se le cambia el pañal.
+  return lang === "es" ? out.replace(/ y (?=h?i(?![aeo])\p{L})/giu, " e ").replace(/(?<=\bcambi)(é|o) de pañal(?:es)?(?!\p{L})/gu, "$1 pañales") : out;
+}
+
+/** «Concilié 7 cuentas, digitación de facturas y reunión de papeles»: si la frase empieza con un verbo, lo demás también es algo que hizo. */
+export function verbal(text: string, current: boolean): string {
+  const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
+  if (!(/[éí]$/.test(first) || (/o$/.test(first) && isVerb(first))) || /^(?:hice|hago|tuve|tengo|brindé|brindo|llevé|llevo|realicé|realizo|apoyé|apoyo|trabajé|trabajo|recibí|recibo|participé|participo|coordiné|coordino|controlé|controlo|manejé|manejo|incluí)$/iu.test(first)) return text;
+  return text.replace(/(, (?:y |e )?| y | e )(\p{Ll}+) de(l)? (?:(la|las|los|el) )?/gu, (all, by: string, w: string, l?: string, art?: string) => {
+    const verb = bare(w) === "reunion" ? "reunir" : NOUNS[bare(w)];
+    const told = verb && conjugate(verb, current && !/[éí]$/.test(first));
+    return told ? `${by}${told} ${l ? "el " : art ? `${art} ` : ""}` : all;
+  });
 }
 
 /** El primer verbo en presente, en pasado. Solo verbos conocidos: lo demás queda igual. */

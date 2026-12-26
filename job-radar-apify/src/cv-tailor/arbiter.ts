@@ -60,7 +60,8 @@ export function trueLack(lacks: string, term: string, posting: string, lines: So
   const from = contentWords(`${term}\n${posting}`);
   const own = contentWords(lines.map((l) => l.text).join("\n").replace(/(?<=\p{L})-(?=\p{L})/gu, " "));
   const sameTongue = (detectLanguage(posting) ?? "es") === (detectLanguage(lines.map((l) => l.text).join("\n")) ?? "es");
-  if (GRADES.test(norm(said))) return "";
+  // «No vi «gestionar» en tu CV» no le dice nada a nadie.
+  if (GRADES.test(norm(said)) || /^(?:gestion(?:ar)?|manej(?:o|ar)|realizar|hacer|elaborar|brindar|prestar|apoyar|participar|garantizar|experiencia|conocimientos?|uso|usar)$/.test(norm(said))) return "";
   const absent = (w: string) => !own.some((x) => sameWord(w, x));
   if (!words.every((w) => from.some((x) => sameWord(w, x)))) return "";
   // En otro idioma, que la palabra no esté no dice nada, salvo que sea el nombre de un programa.

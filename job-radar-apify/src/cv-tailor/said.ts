@@ -18,7 +18,8 @@ const SAME: [asked: RegExp, said: RegExp][] = [
   [/^(?:gestion|labores|manejo) de (?:cobranza|cobro|cartera)$/, /\b(?:clientes|cuentas|cartera) .*\b(?:mora|vencid)|\bcobr\w+ .*\bcartera\b|\brecaud\w+ .*\bcartera\b/],
   [/^(?:manejo de |experiencia en )?(?:pauta digital|publicidad digital)$/, /\bpauta\w*\b.*\b(?:facebook|instagram|meta|google|tiktok)\b|\b(?:meta|google) ads\b/],
   [/^(?:prestar |realizar )?(?:el )?servicio a la mesa$/, /\batend\w+ .*\bmesas\b/],
-  [/^(?:realizar |hacer )?(?:los )?acabados(?: de (?:obra|construccion))?$/, /\b(?:enchap|panet|estuc)\w*/]
+  [/^(?:realizar |hacer |hacer las )?ventas$/, /\b(?:vendedor|vendi|vendo|vendia)\w*/],
+  [/^(?:realizar |hacer |ejecutar )?(?:los )?acabados(?: de (?:obra|construccion))?$/, /\b(?:enchap|panet|estuc)\w*/]
 ];
 
 /** La línea del CV que ya dice lo que piden, con sus palabras o con las del oficio. */
