@@ -64,6 +64,17 @@ export function onlyTitle(term: string, kind: string | undefined, cited: SourceL
   return sameTongue && words.some((w) => !contentWords(own).some((x) => sameWord(w, x)));
 }
 
+/** Piden haber tenido un cargo («experiencia como asistente ejecutivo») y ningún cargo de la persona lo dice. */
+export function otherPost(term: string, kind: string | undefined, titles: SourceLine[]): boolean {
+  if (["anos", "estudio", "licencia", "idioma", "condicion"].includes(kind ?? "")) return false;
+  const asked = norm(term).replace(/\([^)]*\)/g, " ").trim();
+  // «Relación con gerentes» no es un cargo: tiene que ser lo que piden haber sido.
+  const post = /^(?:deseable:? )?(?:(?:tener )?experiencia (?:como|de) |experience as |haber sido |ser )?(.+)$/.exec(asked)?.[1] ?? "";
+  if (contentWords(post).length > 4 || !POSTS.some((re) => re.test(post)) || (post === asked && !POSTS.some((re) => re.test(post.split(/\s+/).slice(0, 2).join(" "))))) return false;
+  const own = norm(titles.map((l) => l.text).join("\n"));
+  return POSTS.some((re) => re.test(post) && !re.test(own));
+}
+
 /** Palabras que califican, no que nombran algo. */
 const GRADES = /^\W*(?:buen[oa]?|excelente|solid[oa]s?|amplios?|good|strong|solid|excellent)\W*$/;
 

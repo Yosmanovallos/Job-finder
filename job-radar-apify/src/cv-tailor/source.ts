@@ -158,7 +158,9 @@ const CITIES =
   "Bogotá D.C.|Bogotá|Medellín|Cali|Barranquilla|Cartagena|Cúcuta|Bucaramanga|Pereira|Manizales|Ibagué|Armenia|Neiva|Villavicencio|Pasto|Santa Marta|Montería|Popayán|Valledupar|Tunja|Sincelejo|Soacha|Itagüí|Envigado|Bello|Palmira|Caracas|Maracaibo|Valencia|Barquisimeto|Maracay|Mérida|San Cristóbal|Puerto Ordaz";
 
 /** La ciudad donde es el trabajo: «en Bucaramanga, con viajes a Cúcuta» es Bucaramanga. */
-export const jobCity = (posting: string): string => new RegExp(`(?<!\\p{L})(?:en|in) (${CITIES.replace(/\./g, "\\.")})(?!\\p{L})`, "u").exec(posting)?.[1] ?? "";
+export const jobCity = (posting: string): string => new RegExp(`(?<!\\p{L})(?:en|in) (${CITIES.replace(/\./g, "\\.")})(?!\\p{L})`, "u").exec(posting)?.[1] ??
+  // «Busca auxiliar de cocina para Cúcuta».
+  new RegExp(`(?:[Bb]usca(?:mos)?|[Rr]equiere|[Ss]olicita|[Vv]acante|[Cc]argo) [^.\\n]{3,80} para (${CITIES.replace(/\./g, "\\.")})(?!\\p{L})`, "u").exec(posting)?.[1] ?? "";
 
 /** Solo en el encabezado (primeras líneas o «Ciudad: …»): más abajo puede ser la de una empresa. */
 function findCity(original: string): string {

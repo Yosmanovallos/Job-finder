@@ -103,6 +103,15 @@ export function misnamed(text: string, line: string): string | null {
   // Digitar recibos no es llevar la contabilidad, y avisar que una póliza vence no es posventa.
   if (!/\b(?:book ?keep|account|contab|reconcil|concili|ledger|invoic|factur|causa|payable|receivable)/.test(l)) { const w = found(/\b(?:bookkeeping|contabilidad|accounting)\b/); if (w) return w; }
   if (!/\b(?:pos(?:t)? ?-?venta|after.?sales|garantia|reclamo|devoluci|satisfaccion|warranty|complaint)/.test(l)) { const w = found(/\b(?:post?venta|after.?sales)\b/); if (w) return w; }
+  // Digitar facturas no es causarlas, y «algo raro» no es un incidente.
+  if (!/\bcaus/.test(l)) { const w = found(/\bcaus(?:acion|ar|e|o|aba) (?:de )?(?:las )?facturas\b/); if (w) return w; }
+  if (!/\b(?:incident|emergenc|accident|novedad|event)/.test(l)) { const w = found(/\b(?:incidentes?|incidents?)\b/); if (w) return w; }
+  if (!/\binminente/.test(l)) { const w = found(/\binminentes?\b/); if (w) return w; }
+  // «Trabajé en un evento de 336 personas» fue uno, no «eventos».
+  for (const [, one] of l.matchAll(/\bun[ao]? ([a-z]{4,})/g)) {
+    const many = new RegExp(`\\b${one}${/[aeiou]$/.test(one) ? "s" : "es"}\\b`);
+    if (!many.test(l)) { const w = found(many); if (w) return w; }
+  }
   return null;
 }
 

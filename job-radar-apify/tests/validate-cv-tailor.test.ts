@@ -7,13 +7,13 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { askNeeds, attached, cleanLines, coined, inDoubt, twinOf, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
-import { onlyTitle, rule, trueLack, type Doubt, type Ruling } from "../src/cv-tailor/arbiter.js";
+import { onlyTitle, rule, trueLack, type Doubt, type Ruling, otherPost } from "../src/cv-tailor/arbiter.js";
 import { plainlySaid, whyNear, levelNote } from "../src/cv-tailor/said.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
@@ -1235,4 +1235,48 @@ test("lecturas de la v43: tiempo, verbos a medias y nivel de idioma", () => {
   assert.equal(levelNote({ term: "English B2 or higher" }, [{ id: 1, text: "Inglés B1" }]), "Tienes inglés B1; piden B2.");
   assert.ok(plainlySaid("atender incidentes de primer nivel", [{ id: 1, text: "Soporte técnico nivel 1, Orbis" }]));
   assert.equal(plainlySaid("atender incidentes de primer nivel", [{ id: 1, text: "Escalo a nivel 2" }]), null);
+});
+
+test("lecturas del banco 43: lo habitual, lo que aún aprende y los nombres que agrandan", () => {
+  const es = (text: string, line: string, ended = true) => asTold(text, [line], ended, "es");
+  assert.equal(es("Hice la separación de residuos en bolsas blancas, negras y verdes", "Separaba el reciclaje en bolsas blancas, negras y verdes", false), "Hacía la separación de residuos en bolsas blancas, negras y verdes");
+  assert.equal(es("Tomé pedidos en tableta y los envié a cocina", "Tomaba el pedido en la tableta y lo mandaba a la cocina"), "Tomaba pedidos en tableta y los enviaba a cocina");
+  assert.equal(es("Registré en una hoja la producción de cada hora", "Anotaba en una hoja cuánto se producía cada hora"), "Registraba en una hoja la producción de cada hora");
+  assert.equal(es("Llevé productos refrigerados y anoté la temperatura", "En 2022 llevé productos refrigerados y anotaba la temperatura"), "Llevé productos refrigerados y anotaba la temperatura");
+  assert.equal(es("Preparé arroz, sopas y ensaladas para 124 almuerzos, cubrí la parrilla", "Preparé arroz"), "Preparé arroz, sopas y ensaladas para 124 almuerzos, y cubrí la parrilla");
+  for (const said of ["Learned Next.js in my free time", "Learning Next.js in my free time"]) assert.equal(asTold(said, ["- Learning Next.js in my free time"], false, "en"), "Learning Next.js in my free time");
+  assert.equal(es("Contesto los mensajes de 9 a.m. a 6 P.M", "CONTESTO LOS MENSAJES DE 9 A.M. A 6 P.M.", false), "Contesto los mensajes de 9 a.m. a 6 p.m.");
+  assert.ok(misnamed("Causación de facturas", "digitaba facturas de proveedores en world office"));
+  assert.ok(misnamed("Escribía informes de incidentes", "Escribía el informe cuando pasaba algo raro"));
+  assert.ok(misnamed("He trabajado en eventos de 336 personas", "Trabajé en un evento de 336 personas"));
+  assert.equal(misnamed("Causé facturas de proveedores", "Causación de facturas de proveedores"), null);
+});
+
+test("lectura de la verdad del banco 43: cargos, renglones saltados y ciudad", () => {
+  const titles = [{ id: 1, text: "Virtual Assistant" }];
+  assert.ok(otherPost("Experiencia como asistente ejecutivo (deseable)", "conocimiento", titles));
+  assert.ok(!otherPost("Experiencia como asistente ejecutivo", "conocimiento", [{ id: 1, text: "Executive Assistant" }]));
+  assert.ok(!otherPost("Llevar la agenda de los directores", "tarea", titles));
+  assert.ok(!otherPost("Gestión de calendarios", "tarea", titles));
+  const posting = "Busca auxiliar de cocina para Cúcuta.\n\nFunciones y requisitos:\n- parrilla\n- chef ejecutivo\n\nOfrecemos:\n- buen ambiente";
+  assert.deepEqual(asksIn(posting, "es").map((x) => x.term), ["parrilla", "chef ejecutivo"]);
+  assert.equal(jobCity(posting), "Cúcuta");
+  assert.equal(jobCity("Vacante para personas de cualquier edad"), "");
+  assert.ok(misnamed("Causar facturas", "digitaba facturas de proveedores"));
+  assert.equal(asTold("Hice informes mensuales con pantallazos que le mando al dueño", ["Le mando al dueño un resumen mensual con pantallazos"], true, "es"), "Hice informes mensuales con pantallazos que le mandaba al dueño");
+});
+
+test("comparación a ciegas del banco 43: a la empresa no le falta la tilde y lo que nadie comparó no se cuenta como falta",  () => {
+  const structure = { title: { text: "Auxiliar de bodega", src: [4] }, name: { text: "", src: [] }, about: [], jobs: [{ role: "Auxiliar de bodega", company: "Compania la ceiba azul", city: "", start: "2020-01", end: "2023-08", kind: "job", head: [1, 2], body: [3, 4] }], education: [], credentials: [], skills: [], languages: [], tools: [] };
+  const lines = [{ id: 1, text: "Auxiliar de bodega" }, { id: 2, text: "compania la ceiba azul | enero 2020 - agosto 2023" }, { id: 3, text: "recibia la mercancia" }, { id: 4, text: "sacaba 80 pedidos al dia" }];
+  assert.equal(settleStructure(structure as never, { lines, removed: [], city: "" } as never).jobs[0].company, "Compañía La Ceiba Azul");
+  const posting = "Funciones y requisitos:\n- chef ejecutivo\n";
+  const needs = settleNeeds({ title: "", company: "", requirements: [] }, { title: "Cocinero", text: posting });
+  const report = settleReport(pointsOf(needs), [], { covered: [], near: [], missing: [], confirm: [] }, posting, { lines, removed: [], city: "" } as never, structure as never, new Date("2026-12-26"));
+  assert.deepEqual([report.missing, report.confirm], [[], []], "lo que nadie comparó no se cuenta como falta");
+  const said = (id: string, text: string, ...from: number[]) => ({ id, text, from: from.map((line) => ({ line, text: "" })), terms: [], how: "adapted" as const });
+  const profile = [said("s0", "Auxiliar de bodega con 3 años de experiencia", 1), said("s1", "Saqué 80 pedidos al día", 4), said("s2", "Capacité a 3 nuevos", 9)];
+  const tasks = [said("b0", "Recibía la mercancía", 3), said("b1", "Sacaba 80 pedidos al día", 4)];
+  assert.deepEqual(unrepeated(profile, tasks).map((p) => p.id), ["s0", "s2"]);
+  assert.equal(unrepeated(profile, Array.from({ length: 8 }, () => tasks[1])).length, 3, "en un CV largo el perfil sí destaca lo principal");
 });

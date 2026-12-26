@@ -36,7 +36,9 @@ export const requirementsSchema = z.object({
     18
   )
 });
-export type JobNeeds = z.output<typeof requirementsSchema>;
+type Asked = z.output<typeof requirementsSchema>;
+/** `skipped`: lo leyó el código en la lista de la vacante porque el modelo se lo saltó; si nadie lo compara con el CV, no se cuenta. */
+export type JobNeeds = Omit<Asked, "requirements"> & { requirements: (Asked["requirements"][number] & { skipped?: boolean })[] };
 
 /** Qué línea del CV es qué. Los valores se comprueban contra esas líneas. */
 const entry = z.object({ name: text(170), place: text(120), date: text(24), detail: text(200), src }).refine((e) => e.name.length > 0);
