@@ -15,6 +15,11 @@ del resto del sitio cambia.
 4. `src/cv-studio/service/` guarda el avance cifrado y lo cuenta en vivo.
 5. `src/cv-studio/document/` dibuja las seis plantillas en pantalla, PDF y Word.
 
+La vacante se empieza a leer al pegar el link o el texto, antes de subir el CV
+(`service/ahead.ts`), con un tope propio y sin pasar del 80 % del tope diario. A
+los 48 segundos no se espera más a la IA (`hardMs` en `pipeline.ts`): lo que
+falte queda con las palabras de la persona, nunca con un texto sin comprobar.
+
 ### Qué portales se leen
 
 Medido el 24 de diciembre de 2026, con una sola visita por vacante: Elempleo 12
