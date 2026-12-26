@@ -325,6 +325,19 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
       return then && (own.has(then) || (now && own.has(now))) ? `${by}${then}` : all;
     });
   }
+  // «Control de temperatura de neveras», en el trabajo de hoy, es «controlo», aunque el modelo escriba «controlé».
+  if (lang === "es" && !ended && isVerb(/^\p{L}+/u.exec(out)?.[0] ?? "") && /^\p{L}+o /u.test(out) && !lines.some((l) => /\b(?:19|20)\d\d\b/.test(l))) {
+    const words = lines.flatMap((l) => bare(l).match(/[a-z]+/g) ?? []);
+    out = out.replace(new RegExp(`${at}(\\p{L}{4,}[éí])(?= )`, "giu"), (w) => {
+      const now = toNow(`${upper(w)} la`).split(" ")[0];
+      const same = (n: string) => NOUNS[n] !== undefined && (conjugate(NOUNS[n], true) ?? "").toLowerCase() === now.toLowerCase();
+      return now.toLowerCase() !== w.toLowerCase() && !words.includes(bare(w)) && words.some(same) ? (/^\p{Lu}/u.test(w) ? upper(now) : now.toLowerCase()) : w;
+    });
+  }
+  // «Apoyé la facturación y el archivo, organicé la base»: a la última tarea le falta la «y».
+  if (lang === "es") out = out.replace(/^(\p{L}+[éí] [^,;]*), (\p{Ll}+[éí] [^,;]*)$/u, (all, a: string, b: string) => (/ y \p{L}+[éí] /u.test(all) ? all : `${a}, y ${b}`));
+  // «Hold a renewal rate of 90% in 2024»: ese año ya pasó.
+  if (lang === "en") out = out.replace(/(^|, (?:and )?| and )(hold|keep|maintain|reach|achieve|have)( [^,;.]*? in ((?:19|20)\d\d)\b)/giu, (all, by: string, w: string, rest: string, year: string) => (Number(year) < new Date().getFullYear() ? `${by}${/^\p{Lu}/u.test(w) ? upper(past(w.toLowerCase())) : past(w)}${rest}` : all));
   // «Move cards when a task is done», en el trabajo de hoy: la segunda parte tampoco cambia de tiempo.
   if (lang === "en" && !ended) for (const l of lines) {
     const part = / (?:when|if) (?:(?:an?|the|\p{Ll}+) ){1,2}(?:is|are)(?= )/iu.exec(l)?.[0];

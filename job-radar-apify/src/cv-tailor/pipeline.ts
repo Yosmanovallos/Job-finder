@@ -1,7 +1,7 @@
 import { CASUAL, COURSE, VAGUE, courseOf, listed, ownOpening, assemble, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, splitSkills, type Heads, WEAK_TOOL } from "./assemble.js";
 import { datesIn, mentions, supportedDate, standing } from "./checks.js";
 import { checkClaim, lostFrequencies, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
-import { asTold, unowned, verbal, englishNow, englishPast, firstPerson, joinedVerbs, pastYear, plainer, plainVerbs, spell, toNow, toPast, verbFor } from "./first-person.js";
+import { asTold, unowned, verbal, englishNow, englishPast, firstPerson, joinedVerbs, pastYear, plainer, plainVerbs, spell, isVerb, toNow, toPast, verbFor } from "./first-person.js";
 import { type ModelClient, ModelFailure, type CallRecord } from "./model.js";
 import { namesAbsent, rule, type Doubt } from "./arbiter.js";
 import { arbiterPrompt, bulletsPrompt, cleanPrompt, composePrompt, matchPrompt, focusPrompt, reportPrompt, repairPrompt, versionsPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, termDoubtPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
@@ -713,12 +713,14 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       const [v] = await strict([{ id: `t9${i}`, text: capital(text), src: from, words }], shown(from), "Habilidades: ¿estas líneas muestran que la persona ya hace esto, completo y sin exagerar?");
       return v.bad.length || unproven(words, v.words, own).length ? "" : text;
     };
+    const copied = plan.bullets.length > 0 && plan.bullets.reduce((sum, b) => sum + Math.max(0, ...known(b.src).map((id) => similarity(b.text, line.get(id) ?? ""))), 0) / plan.bullets.length > 0.75;
     const [sentences, written, topics, labels] = await Promise.all([
       profile(), tasks(),
       Promise.all(plan.headline.slice(0, 3).map((h, i) => topic(capital(trim(h.text).replace(/^(?:realizar|hacer|gestionar|elaborar|manejar|perform|manage) (?:(?:el|la|los|las|the) )?/i, "").replace(/^\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+$/u, (x) => (posting.includes(x.toLowerCase()) ? x.toLowerCase() : x))), h.src, i).then((text) => ({ text, src: known(h.src) })))),
-      Promise.all(options.compose === "labels" ? plan.bullets.map((b, i) => topic(trim(b.label), b.src, 10 + i)) : [])
+      // Si casi todo quedó con las palabras de la persona, cada tarea puede decir qué necesidad de la vacante prueba.
+      Promise.all(plan.bullets.map((b, i) => (options.compose === "labels" || copied ? topic(capital(trim(b.label)), b.src, 10 + i) : "")))
     ]);
-    return { sentences, topics: topics.filter((t) => t.text), written: written.map((w) => ({ ...w, label: labels[Number(w.claim.id.slice(2))] ?? "" })) };
+    return { sentences, topics: topics.filter((t) => t.text), named: plan.bullets.flatMap((b, i) => (labels[i] ? [{ src: known(b.src), label: labels[i] }] : [])), written: written.map((w) => ({ ...w, label: labels[Number(w.claim.id.slice(2))] ?? "" })) };
   })().catch(() => null);
 
   const [vouched, summary, ...bullets] = await Promise.all([
@@ -988,15 +990,32 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       profile = [...kept.filter((p) => p.id === "s0"), ...summing, ...told, ...kept.filter((p) => p.id !== "s0" && !contentWords(p.text).slice(1).every((w) => contentWords(told.map((t) => t.text).join(" ")).some((x) => sameWord(w, x))))];
     }
     if (topics.length) headline = { ...headline, text: [capital(headline.role), topics.map((t) => capital(t.text)).join(", ")].join(" | "), terms: topics.map((t) => t.text), src: [...new Set([...headline.src, ...topics.flatMap((t) => t.src)])] };
+    const earlier = new Map(bullets.flat().filter((b) => b.how === "adapted" && b.from.length === 1 && !dirty(b)).map((b) => [b.from[0].line, b.text]));
     structure.jobs.forEach((_, i) => {
       const mine = composed.written.filter((w) => w.job === i && clean_(w.claim.text));
       const covered = new Set(mine.flatMap((w) => w.claim.src));
       const old = bullets[i].filter((b) => !b.from.every((f) => covered.has(f.line)));
       const fresh = mine.filter((w) => !old.some((b) => b.from.some((f) => w.claim.src.includes(f.line))));
       if (!fresh.length) return;
-      bullets[i] = [...fresh.map((w): Trace => ({ id: "", text: w.label && !norm(w.claim.text).startsWith(norm(w.label)) ? `${capital(w.label)}: ${w.claim.text.charAt(0).toLowerCase()}${w.claim.text.slice(1)}` : w.claim.text, from: at(w.claim.src), terms: usable.filter((t) => t.src.some((id) => w.claim.src.includes(id)) && mentions(w.claim.text, t.term)).map((t) => t.term), how: "adapted" })), ...old].map((b, j) => ({ ...b, id: `b${i}.${j}` }));
+      bullets[i] = [...fresh.map((w): Trace => ({ id: "", text: options.compose === "labels" && w.label && !norm(w.claim.text).startsWith(norm(w.label)) ? `${capital(w.label)}: ${w.claim.text.charAt(0).toLowerCase()}${w.claim.text.slice(1)}` : w.claim.text, from: at(w.claim.src), terms: usable.filter((t) => t.src.some((id) => w.claim.src.includes(id)) && mentions(w.claim.text, t.term)).map((t) => t.term), how: "adapted" })), ...old].map((b, j) => ({ ...b, id: `b${i}.${j}` }));
       emit({ type: "bullets", job: i, role: heads.jobs[i].role, company: structure.jobs[i].company, bullets: bullets[i] });
     });
+    // Copió casi todas las líneas: donde el paso de siempre ya tenía una forma revisada, entra esa, de abajo hacia arriba.
+    for (const b of [...bullets.flat()].reverse()) {
+      const other = b.from.length === 1 ? earlier.get(b.from[0].line) : undefined;
+      if (!other || alike() <= 0.8 || similarity(other, b.from[0].text) >= similarity(b.text, b.from[0].text) || clumsy(other, lang)) continue;
+      const own = clean.get(b.from[0].line) ?? b.from[0].text;
+      if (!translate && (lostActions(other, own).length || lostItems(other, own).length || lostFrequencies(other, own).length || contentWords(own).length > contentWords(other).length + 2 || untold(source.lines.filter((l) => l.id === b.from[0].line), clean, other, HEADING).length)) continue;
+      Object.assign(b, { text: other, how: "adapted" });
+    }
+    // «Retención: la renovación de mis cuentas pasó de 81% a 90%»: la persona ya lo contaba bien; lo que faltaba era decir a qué responde. Cada nombre pasó la misma revisión que una habilidad.
+    for (const n of composed.named) {
+      if (alike() <= 0.8) break;
+      const b = bullets.flat().find((x) => x.from.some((f) => n.src.includes(f.line)));
+      const two = b && (joinedVerbs(b.text) || / (?:and|y|e) (?:\p{L}+ed|\p{L}+[éí]|answer|write|keep|run|plan|help|make)(?!\p{L})/u.test(b.text));
+      if (!b || two || b.text.includes(":") || !clean_(n.label) || mentions(b.text, n.label) || contentWords(n.label).every((w) => contentWords(b.text).some((x) => sameWord(w, x)))) continue;
+      Object.assign(b, { text: `${n.label}: ${/^\p{Lu}[\p{Ll} ]/u.test(b.text) ? b.text.charAt(0).toLowerCase() + b.text.slice(1) : b.text}`, how: "adapted" });
+    }
   }
   // «Refunds up to 52 dollars», suelto en el perfil, no dice quién hizo qué. Y a quien viene de otro oficio, los temas del suyo no le ayudan en este.
   profile = profile.filter((p) => p.id === "s0" || p === last || p.how === "original" || (fit === "no" && p.id === "s1" && p.terms.length === 0 && /^Experien/.test(p.text) ? false : !untidy(p.text.replace(/^(?:En|At) [^,]+, (\p{L})/u, (_, c: string) => c.toUpperCase()), lang)))
@@ -1004,7 +1023,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   // A quien viene de otro oficio, el perfil le dice al reclutador a qué cargo se postula: no agrega nada a su experiencia, y sin eso parece un CV enviado por error.
   const target = trim((needs.title || job.title).split(/ [|–—-] |[(,/:]/)[0]);
   if (fit === "no" && profile.length && target.length >= 4 && target.length <= 50 && !foreignLine(target, lang)) profile.push({
-    id: "s9", text: lang === "es" ? `Me postulo al cargo de ${/^\p{Lu}\p{Ll}/u.test(target) ? target.charAt(0).toLowerCase() + target.slice(1) : target}` : `Applying for the ${target} role`,
+    id: "s9", text: lang === "es" ? `Me postulo al cargo de ${target.replace(/(?<!\p{L})\p{Lu}\p{Ll}+(?!\p{L})/gu, (w) => (PROGRAMS.test(w) || /^(?:React|Angular|Java|Python|Android|Frontend|Backend)$/.test(w) ? w : w.toLowerCase()))}` : `Applying for the ${target} role`,
     from: [{ line: 0, text: `${lang === "es" ? "Vacante" : "Job"}: ${target}` }], terms: [], how: "computed"
   });
   // Cada tarea conserva el tiempo de su línea, la haya escrito quien la haya escrito.
@@ -1190,7 +1209,9 @@ const OCCASIONAL = /\b(?:cuando falta|cubri[ao]? |cubria|reemplac|reemplaz|algo 
 export function untidy(text: string, lang: Lang): boolean {
   if (/^(?:Experiencia en|Experience (?:in|with)) /.test(text)) return false;
   if (lang === "en") return /^(?:refunds|responsible|experience|management|support for)\b/i.test(text) || /^\p{L}+(?:tion|ment)\b/iu.test(text);
-  if (!/^(?:El|La|Los|Las|Mis?) /.test(text) && clumsy(text, lang)) return true;
+  const first = /^\p{L}+/u.exec(text)?.[0].toLowerCase() ?? "";
+  if (!/^(?:el|la|los|las|mis?|soy|fui|hice|hago|tuve|tengo|puse|pongo|di|doy|vi|estuve|estoy|mantuve|mantengo|obtuve|conduje|reduje|produje|traduje|introduje|propuse|dispuse|compuse|repuse|contuve|sostuve|intervine|previne|extraje|traje|dije|digo)$/.test(first) && !/[éí]$|(?:aba|ía)$/.test(first) && !isVerb(first)) return true;
+  if (/^(?:manejo|control|registro|apoyo|cargo|trabajo|cierre|diseño|desarrollo|reparto) (?:de|del) /i.test(text)) return true;
   const verb = /^(?:(?:l[oae]s?|les?|me|se l[oae]s?) )?\p{L}+[éí](?!\p{L})|^(?:hice|tuve|puse|di|fui|hago|tengo|pongo|doy)(?!\p{L})/iu;
   const parts = text.split(/, (?:y |e )?|; | y | e (?=h?i)/u);
   const nouns = parts.slice(1).filter((p) => /^(?:\p{Ll}+(?:ción|miento|aje)|manejo|control|registro|apoyo|cierre|armado|reunión|gestión) (?:de|del|al?) /u.test(p));
@@ -1198,7 +1219,7 @@ export function untidy(text: string, lang: Lang): boolean {
   return nouns.length > 0 && !(/^(?:hice|hago|tuve|tengo|brind|llev|realic|apoy)/i.test(parts[0]) && !parts.slice(1).some((p) => verb.test(p)));
 }
 
-function clumsy(text: string, lang: Lang): string {
+export function clumsy(text: string, lang: Lang): string {
   const [first = "", second = ""] = norm(text).split(/[^a-z]+/);
   const raw = /^\p{L}+/u.exec(text)?.[0].toLowerCase() ?? "";
   const verb = /[éí]$/.test(raw) || /^(hice|puse|tuve|mantuve|estuve|obtuve|traje|di|fui|vi|supe|pude|conduje|reduje|produje|traduje|introduje|dije|propuse|dispuse|compuse|repuse|contuve|sostuve|soy|doy|voy|estoy|mantengo|hago|pongo)$/.test(raw) || (/[a-z]o$/.test(raw) && !/(miento|cio|rio|ado|ido|to|ajo|ipo|uno|empo|eso|icio|ulo|ogo|smo)$/.test(raw)) || /^(atiendo|vendo|surto|remito|emito|visito|audito|edito|gestiono|tramito|inserto|ejecuto|oriento|presento|levanto|monto|pinto|corto|trabajo|redacto|facturo|completo|reparto|imparto|dicto|limito|solicito|recluto|contacto|capacito|ajusto|asisto|registro|administro|suministro)$/.test(raw);

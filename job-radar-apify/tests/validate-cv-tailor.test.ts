@@ -1035,6 +1035,9 @@ test("lecturas del banco 39: fechas, cifras aproximadas y frases a medio camino"
   assert.equal(asTold("Lancé la pauta y subió la venta", ["Lancé la pauta y subió la venta"], true, "es"), "Lancé la pauta y subió la venta");
   assert.equal(asTold("Miré 17 cámaras y hice 5 rondas", ["Hacía 5 rondas"], true, "es"), "Miré 17 cámaras e hice 5 rondas");
   assert.equal(asTold("Hice baño en cama y cambié de pañal", ["Baño en cama y cambio de pañal"], true, "es"), "Hice baño en cama y cambié pañales");
+  assert.equal(asTold("Preparo platos calientes, hago el pedido y controlé la temperatura de neveras", ["Preparación de platos calientes", "Hago el pedido", "Control de temperatura de neveras"], false, "es"), "Preparo platos calientes, hago el pedido y controlo la temperatura de neveras");
+  assert.equal(asTold("Apoyé la facturación y el archivo de historias, organicé en Excel la base de pacientes", ["Apoyé la facturación", "Organicé en Excel la base"], true, "es"), "Apoyé la facturación y el archivo de historias, y organicé en Excel la base de pacientes");
+  assert.equal(asTold("Own 55 accounts and hold a renewal rate of 90% in 2024", ["Own 55 accounts", "Renewal rate of 90% in 2024"], false, "en"), "Own 55 accounts and held a renewal rate of 90% in 2024");
   assert.equal(asTold("Tagged each case and pass the hard ones", ["Tag each case and pass the hard ones"], true, "en"), "Tagged each case and passed the hard ones");
   // Dos vacantes iguales, una traducida y otra no, reciben el mismo veredicto.
   const need = (term: string) => ({ term, kind: "herramienta" as const, must: true, src: [1], quote: "" });
