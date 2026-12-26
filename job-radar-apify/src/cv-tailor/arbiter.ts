@@ -49,6 +49,21 @@ export function namesAbsent(term: string, lines: SourceLine[]): string[] {
   });
 }
 
+/** Lo que separa un cargo de otro. «Virtual Assistant» no prueba «asistente ejecutivo». */
+const POSTS: RegExp[] = [/\bejecutiv|\bexecutive/, /\bsupervis/, /\bcoordinad|\bcoordinator/, /\b(?:jef[ea]|gerent|manager|head)\b/, /\bdirector|\brector/, /\blider\b|\blead\b/, /\bresidente/, /\bsenior\b/, /\bchef\b/];
+/**
+ * El título del cargo prueba ese cargo, y nada más: ni otro cargo («Virtual Assistant» no es «executive assistant»)
+ * ni una tarea que el título no nombra («técnico de mantenimiento» no es «mantenimiento preventivo»).
+ */
+export function onlyTitle(term: string, kind: string | undefined, cited: SourceLine[], heads: Set<number>, sameTongue: boolean): boolean {
+  if (!cited.length || !cited.every((l) => heads.has(l.id)) || ["anos", "estudio", "licencia", "idioma", "condicion"].includes(kind ?? "")) return false;
+  const own = norm(cited.map((l) => l.text).join("\n"));
+  const asked = norm(term).replace(/\([^)]*\)/g, " ");
+  if (POSTS.some((re) => re.test(asked) && !re.test(own))) return true;
+  const words = contentWords(asked).filter((w) => !/^(?:realiza\w*|hacer|ejecuta\w*|gestion\w*|manej\w*|experiencia|experience|conocimientos?|labores|trabaj\w*|cargo|deseables?|nice|have)$/.test(w));
+  return sameTongue && words.some((w) => !contentWords(own).some((x) => sameWord(w, x)));
+}
+
 /** Palabras que califican, no que nombran algo. */
 const GRADES = /^\W*(?:buen[oa]?|excelente|solid[oa]s?|amplios?|good|strong|solid|excellent)\W*$/;
 
@@ -61,7 +76,7 @@ export function trueLack(lacks: string, term: string, posting: string, lines: So
   const own = contentWords(lines.map((l) => l.text).join("\n").replace(/(?<=\p{L})-(?=\p{L})/gu, " "));
   const sameTongue = (detectLanguage(posting) ?? "es") === (detectLanguage(lines.map((l) => l.text).join("\n")) ?? "es");
   // «No vi «gestionar» en tu CV» no le dice nada a nadie.
-  if (GRADES.test(norm(said)) || /^(?:gestion(?:ar)?|manej(?:o|ar)|realizar|hacer|elaborar|brindar|prestar|apoyar|participar|garantizar|experiencia|conocimientos?|uso|usar)$/.test(norm(said))) return "";
+  if (GRADES.test(norm(said)) || /^(?:gestion(?:ar)?|manej(?:o|ar)|realizar|hacer|elaborar|brindar|prestar|apoyar|participar|garantizar|experiencia|conocimientos?|uso|usar|trabajos?|labores|actividades|tareas|funciones|procesos?)$/.test(norm(said))) return "";
   const absent = (w: string) => !own.some((x) => sameWord(w, x));
   if (!words.every((w) => from.some((x) => sameWord(w, x)))) return "";
   // En otro idioma, que la palabra no esté no dice nada, salvo que sea el nombre de un programa.

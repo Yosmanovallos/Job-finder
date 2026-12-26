@@ -7,13 +7,13 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
-import { asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
+import { sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
-import { rule, trueLack, type Doubt, type Ruling } from "../src/cv-tailor/arbiter.js";
+import { onlyTitle, rule, trueLack, type Doubt, type Ruling } from "../src/cv-tailor/arbiter.js";
 import { plainlySaid, whyNear } from "../src/cv-tailor/said.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
@@ -1050,6 +1050,29 @@ test("lecturas del banco 39: fechas, cifras aproximadas y frases a medio camino"
   const need = (term: string) => ({ term, kind: "herramienta" as const, must: true, src: [1], quote: "" });
   const dev = [{ id: 1, text: "Built the checkout page in React", section: "" }] as never;
   for (const [a, b, c] of [["React", "angular", "graphql"], ["Manejo de React", "Conocimiento de Angular", "Uso de GraphQL"]]) assert.equal(namesMissing({ covered: [need(a)], near: [], missing: [need(b), need(c)] } as never, dev), true);
+});
+
+test("un cargo prueba ese cargo, y nada más", () => {
+  const at = (text: string) => [{ id: 1, text }];
+  const only = (term: string, text: string, same = true, kind = "conocimiento") => onlyTitle(term, kind, at(text), new Set([1]), same);
+  assert.equal(only("Experiencia como asistente ejecutivo (deseable)", "Virtual Assistant", false), true);
+  assert.equal(only("Realizar mantenimiento preventivo", "tecnico de mantenimiento", true, "tarea"), true);
+  assert.equal(only("Experiencia en mantenimiento", "Técnico de mantenimiento"), false);
+  assert.equal(only("2 años como técnico", "Técnico de mantenimiento", true, "anos"), false);
+  assert.equal(onlyTitle("mantenimiento preventivo", "tarea", at("Mantenimiento de 23 equipos"), new Set([9]), true), false, "una tarea sí prueba");
+});
+
+test("todo cargo que pide la vacante queda en el informe; una forma de ser, no", () => {
+  const needs = (kind: "personal" | "tarea", term: string) => ({ term, ask: term, kind, must: false, years: 0 });
+  const points = pointsOf({ title: "Docente", company: "", requirements: [needs("personal", "rector"), needs("personal", "puntualidad"), needs("personal", "chef ejecutivo"), needs("tarea", "dictar clase")] });
+  assert.deepEqual(points.map((p) => p.ask), ["rector", "chef ejecutivo", "dictar clase"]);
+});
+
+test("corregir la ortografía no cambia la palabra ni el tiempo", () => {
+  assert.equal(unswapped("pegue bloque y panete 19 casas en soacha", "Pegué bloque y panele 19 casas en Soacha"), "Pegué bloque y panete 19 casas en Soacha");
+  assert.equal(sameTense("Answer 50 customer emails a day", "Answered 50 customer emails a day"), "Answer 50 customer emails a day");
+  assert.equal(asTold("Pegué bloque y panele en 19 casas", ["pegue bloque y panete 19 casas"], true, "es"), "Pegué bloque y pañeté en 19 casas");
+  assert.equal(asTold("Diseñé las piezas en Canva y el dueño las aprueba", ["diseno las piezas en canva y el dueno las aprueba"], true, "es"), "Diseñé las piezas en Canva y el dueño las aprobaba");
 });
 
 test("dos años sueltos no son un período", () => {

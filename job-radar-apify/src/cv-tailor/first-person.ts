@@ -317,6 +317,8 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
       const next = verb ? conjugate(verb, false) : null;
       return next ? `${who}${/^\p{Lu}/u.test(w) ? upper(next) : next}` : all;
     }).replace(/ (a l[oa]s? que) van (?=\p{L}+ndo)/giu, " $1 iban ")
+      // «Diseñé las piezas y el dueño las aprueba»: también eso terminó.
+      .replace(/( y (?:la|el|mi|su) \p{L}+ (?:l[oae]s? )?)(\p{L}{3,}a)(?=$|[ .,;])/gu, (all, who: string, w: string) => { const root = ({ aprueba: "aprob", revisa: "revis", califica: "calific", corrige: "corregí", firma: "firm", decide: "decidí", escoge: "escogí", autoriza: "autoriz", valida: "valid", paga: "pag", entrega: "entreg" } as Record<string, string>)[w.toLowerCase()]; return root ? `${who}${root}${/í$/.test(root) ? "a" : "aba"}` : all; })
       // «Apliqué la prueba y la califica la psicóloga»: si ya terminó, «la calificaba».
       .replace(/ y (l[ao]s?) (\p{L}{3,})a (?=(?:la|el|mi|su) )/gu, (all, it: string, stem: string) => (VERBS.has(bare(`${stem}ar`)) ? ` y ${it} ${stem}aba ` : all));
   }
@@ -346,6 +348,16 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   if (lang === "en" && !ended) for (const l of lines) {
     const part = / (?:when|if) (?:(?:an?|the|\p{Ll}+) ){1,2}(?:is|are)(?= )/iu.exec(l)?.[0];
     if (part) out = out.replace(part.replace(/is$/, "was").replace(/are$/, "were"), part);
+    const whole = / (?:when|if) [^,.;]*\b(?:is|are)\b[^,.;]*/iu.exec(l)?.[0];
+    if (whole) out = out.replace(/ (?:when|if) [^,.;]*\b(?:was|were)\b[^,.;]*/iu, whole);
+  }
+  // «Panete» es pañete, el repello de una pared; «panele» es otro oficio.
+  if (lang === "es" && lines.some((l) => /(?<!\p{L})pa[nñ]et[eé](?!\p{L})/iu.test(l))) out = out.replace(/(?<!\p{L})panel[eé](?!\p{L})/giu, "pañeté").replace(/(?<!\p{L})panelado(?!\p{L})/giu, "pañete");
+  // «Answer 50 emails a day» contado como «Responded to…»: lo que sigue haciendo no va en pasado, diga el verbo que diga.
+  if (lang === "en" && !ended && lines.length > 0 && lines.every((l) => ENGLISH_NOW.test(l.trim()) && !/\b(?:19|20)\d\d\b/.test(l))) {
+    const first = /^\p{L}+/u.exec(out)?.[0].toLowerCase() ?? "";
+    const base = nowOf(first).find((v) => ENGLISH_NOW.test(`${v} `));
+    if (base) out = upper(base) + out.slice(first.length);
   }
   for (const l of lines) {
     const heads = l.normalize("NFC").split(/[.;:,•]+|\s+(?:y|e|and|that|que|when|cuando)\s+(?:(?:my|the|mi|el|la) \p{L}+ )?/u).flatMap((part) => /^[^\p{L}]*(\p{L}{3,})/u.exec(part)?.[1].toLowerCase() ?? []);
@@ -385,6 +397,12 @@ export function englishPast(text: string): string {
     // «Moved cards when a task is done»: la segunda parte también ya pasó.
     .replace(/ (when|if) (they|i|we) (\p{Ll}+)(?=[ .,]|$)/giu, (all, by: string, who: string, w: string) => (/(?:ed|d|t)$/.test(w) || ENGLISH_PAST[w] === undefined && !/^(?:clash|need|ask|call|want|fail|arrive|finish|change|order|request|open|close)$/.test(w) ? all : ` ${by} ${who} ${past(w)}`))
     .replace(/ when (?:(?:an?|the|\p{Ll}+) ){1,2}(?:is|are|arise)(?=[ .,]|$)/gu, (part) => part.replace(/is$/, "was").replace(/are$/, "were").replace(/arise$/, "arose"));
+}
+
+/** Corregir una línea no le cambia el tiempo: si empezaba «Answer…», sigue «Answer…». */
+export function sameTense(own: string, fixed: string): string {
+  const [a, b] = [own, fixed].map((t) => /^[^\p{L}]*(\p{L}+)/u.exec(t)?.[1] ?? "");
+  return a && b && ENGLISH_NOW.test(`${a} `) && past(a.toLowerCase()) === b.toLowerCase() ? fixed.replace(b, upper(a.toLowerCase())) : fixed;
 }
 
 /** «Conducted calls» en un trabajo que sigue y cuya línea está en presente: vuelve al presente. */
