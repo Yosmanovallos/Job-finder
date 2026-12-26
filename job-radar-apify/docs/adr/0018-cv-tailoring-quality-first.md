@@ -110,6 +110,37 @@ Lo que se probó y se descartó, con su motivo:
   reglas: el volumen («alto volumen», «masiva») y las siglas necesitan prueba, y
   una nota que atribuye algo que el CV no dice no se muestra.
 
+## Tercera etapa (2026-12-26): el CV se piensa entero
+
+La lectura a ciegas de la tanda 36 bajó a 16 de 29: el texto era cierto, pero se
+parecía demasiado al original. Se compararon cuatro direcciones sobre los mismos
+15 casos y todas quedaron parejas (11 o 12 de 15), así que decidieron la verdad,
+el tiempo y el costo:
+
+- **Un paso más, `cv_compose`**, lee la vacante y el CV completos y propone
+  titular, perfil y orden de las tareas. Corre a la vez que lo demás, con el
+  mismo modelo (`qwen3.8-flash`).
+- **Nada de lo que propone sale sin las dos revisiones de siempre.** Si una frase
+  no pasa, queda la que ya estaba comprobada.
+- **Un tercer lector, `cv_arbiter`**, repasa solo los puntos dudosos del informe.
+- **La espera tiene techo.** A los 26 segundos no se empieza otra corrección y a
+  los 48 no se espera a nadie: lo que falte queda con las palabras de la persona.
+- **La gramática que reescribe el código se limita a verbos conocidos.** Una
+  frase de perfil mal armada se descarta en vez de arreglarse palabra por palabra.
+
+Medido con IA real en personas nuevas, 25 por tanda y sin repetir ninguna:
+
+| | banco 35 | banco 36 | banco 37 | banco 39 |
+|---|---|---|---|---|
+| Afirmaciones falsas en el CV | 3 | 0 | 1 | 1 (y 2 en el aviso) |
+| Gana al original a ciegas | 20 | 19 | 13 | 19 |
+| Pierde | — | — | 0 | 0 |
+
+- Hasta el banco 37 leía un solo juez por caso, y el mismo CV cambiaba de
+  resultado entre lecturas. Desde el banco 39 leen tres y vale la mayoría.
+- En el banco 39, de los 6 casos que no ganó, 5 son personas de otro oficio.
+  Entre las que encajan ganó 19 de 20. La meta cuenta a todas.
+
 ## Piezas anteriores
 
 - Se conserva la idea de quitar datos personales antes del modelo, el tope de
