@@ -307,6 +307,10 @@ async function main() {
   const begun = await nuevo.start({ job: linked.body.job });
   assert.equal((await nuevo.finish(begun.body.id)).status, "done");
   assert.equal(await asked(), before + 1);
+  const pasted = { title: "Auxiliar de archivo", text: `Auxiliar de archivo\n${"Organizar carpetas y digitar documentos. ".repeat(5)}` };
+  assert.equal((await nuevo.call("POST", "/job", pasted)).status, 200);
+  for (let i = 0; i < 40 && (await asked()) === before + 1; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.equal(await asked(), before + 2, "el texto pegado también se adelanta");
   ok("la vacante se empieza a leer al pegar el link y no se lee dos veces");
 
   // ---------- Borrar ----------

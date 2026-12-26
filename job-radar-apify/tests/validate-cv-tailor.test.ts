@@ -987,7 +987,7 @@ test("el tiempo y la ayuda se quedan como los dijo la persona, y un recibo no es
   assert.equal(asTold("Fui la mejor vendedora, y mandé la cotización", ["Mejor vendedora de la sede", "Mando la cotización"], false, "es"), "Fui la mejor vendedora, y mando la cotización");
   assert.equal(asTold("Subí las guías y refuerzo los martes a los que van perdiendo", ["Refuerzo los martes a los que van perdiendo", "Subo las guías"], true, "es"), "Subí las guías y reforcé los martes a los que iban perdiendo");
   assert.equal(asTold("Move cards in Trello when a task was done", ["Move cards in Trello when a task is done"], false, "en"), "Move cards in Trello when a task is done");
-  assert.equal(asTold("Busco la falla con multímetro", ["Buscaba la falla con multímetro"], false, "es"), "Busqué la falla con multímetro");
+  assert.equal(asTold("Busco la falla con multímetro", ["Buscaba la falla con multímetro"], false, "es"), "Buscaba la falla con multímetro");
   assert.equal(misnamed("Llevé una cuenta de 1115 a 5953 seguidores", "Una cuenta pasó de 1115 a 5953 seguidores"), "lleve una cuenta de");
   assert.equal(plainVerbs("Manages Instagram for 6 brands, plans the calendar and runs ads"), "Manage Instagram for 6 brands, plan the calendar and run ads");
   assert.equal(asTold("Mantengo el CSAT en 92% durante 2024", ["Mantengo el CSAT en 92% durante 2024"], false, "es"), "Mantuve el CSAT en 92% durante 2024");
@@ -1031,7 +1031,7 @@ test("lecturas del banco 39: fechas, cifras aproximadas y frases a medio camino"
   assert.equal(properName("Constructora la 14", "Constructora la 14"), "Constructora la 14");
   assert.equal(verbal("Concilié 7 cuentas bancarias, digitación de facturas y reunión de papeles", false), "Concilié 7 cuentas bancarias, digité facturas y reuní papeles");
   assert.equal(verbal("Hice control de calidad, manejo de inventario y registro de entradas", false), "Hice control de calidad, manejo de inventario y registro de entradas");
-  assert.equal(asTold("Digité facturas (166 al mes)", ["Digitaba facturas, unas 166 al mes"], true, "es"), "Digité facturas (unas 166 al mes)");
+  assert.equal(asTold("Digité facturas (166 al mes)", ["Digitaba facturas, unas 166 al mes"], true, "es"), "Digitaba facturas (unas 166 al mes)");
   assert.equal(asTold("Mandé la cotización el mismo día, vendió pólizas y buscó clientes", ["Mando la cotización el mismo día", "Vendo pólizas", "Busco clientes"], true, "es"), "Mandé la cotización el mismo día, vendí pólizas y busqué clientes");
   assert.equal(asTold("Lancé la pauta y subió la venta", ["Lancé la pauta y subió la venta"], true, "es"), "Lancé la pauta y subió la venta");
   assert.equal(asTold("Miré 17 cámaras y hice 5 rondas", ["Hacía 5 rondas"], true, "es"), "Miré 17 cámaras e hice 5 rondas");
@@ -1105,11 +1105,8 @@ test("a quien viene de otro oficio el perfil le dice a qué cargo se postula, y 
   });
   const r = await tailorCv({ cv: pair("D01").cv, job: { ...pair("D01").job, title: "Técnico electricista", text: `Buscamos técnico electricista. Requisitos: ${asked.join(", ")}.` } }, new ModelClient(transport, 1), OPTIONS);
   assert.equal(r.fit, "no");
-  {
-    const goal = r.trace.find((t) => t.id === "s9");
-    assert.match(goal?.text ?? "", /^Me postulo al cargo de /);
-    assert.match(goal?.from[0].text ?? "", /^Vacante: /);
-  }
+  // 18 de 18 lecturas a ciegas dijeron que «Me postulo al cargo de…» queda suelto: el perfil solo dice lo que está en el CV.
+  assert.ok(!/postulo/i.test(r.cv.summary));
 });
 
 test("con el proveedor lento la persona no espera de más, y nada sale sin comprobar", async () => {
@@ -1141,4 +1138,19 @@ test("una vacante leída mientras la persona buscaba su archivo no se lee otra v
     assert.deepEqual((await run(spy, { needs: failed })).cv, plain.cv);
     assert.ok(seen.includes("cv_requirements"));
   }
+});
+
+test("se queda el tiempo de la persona: «buscaba» es lo que hacía siempre", () => {
+  const es = (text: string, line: string, ended = true) => asTold(text, [line], ended, "es");
+  assert.equal(es("Busqué la falla con multímetro y cambié la pieza", "Buscaba la falla con multímetro y cambiaba la pieza"), "Buscaba la falla con multímetro y cambiaba la pieza");
+  assert.equal(es("Recibí la plata y la entregué en la oficina", "Recibía la plata de los clientes y la entregaba en la oficina"), "Recibía la plata y la entregaba en la oficina");
+  assert.equal(es("Hice el pan de los domingos", "Algo de panadería: hacía el pan de los domingos"), "Hacía el pan de los domingos");
+  assert.equal(es("Atendí 8 mesas por turno", "Atendí 8 mesas por turno"), "Atendí 8 mesas por turno");
+});
+
+test("lo que no se sabe conjugar queda como lo escribió la persona, nunca a medias", () => {
+  assert.equal(verbFor("Digitación y archivo de documentos contables de 14 clientes", false), "Digité y archivé documentos contables de 14 clientes");
+  assert.equal(verbFor("Preparación y presentación de declaraciones de IVA", true), "Preparo y presento declaraciones de IVA");
+  assert.equal(verbFor("Dirección de la torre residencial", true), "Dirección de la torre residencial");
+  assert.equal(asTold("Diseñé en AutoCAD y EPANET de redes de acueducto", ["Diseño en AutoCAD y EPANET de redes de acueducto"], true, "es"), "Hice el diseño en AutoCAD y EPANET de redes de acueducto");
 });

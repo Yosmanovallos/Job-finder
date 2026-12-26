@@ -62,6 +62,8 @@ const send = (method: string, body?: unknown, ms?: number): RequestInit & { ms?:
 export const api = {
   home: (auth?: string) => call<Home>("", auth ? { headers: { Authorization: `Bearer ${auth}` } } : {}),
   readJob: (url: string) => call<{ ok: true; job: JobDraft & { location?: string } } | { ok: false; reason: string; message: string; alike: { id: string; title: string; company: string | null; location: string | null }[] }>("/job", send("POST", { url }, 30_000)),
+  /** Una vacante pegada: el servidor la va leyendo mientras la persona sube su CV. Si falla, no pasa nada. */
+  pasted: (title: string, text: string) => void call<{ ok: true }>("/job", send("POST", { title, text }, 10_000)).catch(() => undefined),
   readFile: (file: File) => {
     const form = new FormData();
     form.append("file", file, "cv");

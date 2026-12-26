@@ -156,7 +156,11 @@ export function verbFor(text: string, current: boolean): string {
   if (first === "auditorias") return `${current && !/\b(?:19|20)\d\d\b/.test(text) ? "Participo" : "Participé"} en ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   if (/^(?:mensajeria|conciliaciones|medios)$/.test(first)) return text;
   if (first === "despliegue") return `${does} el ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
-  return `${current ? "Trabajo" : "Trabajé"} en ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+  // «Preparación y presentación de declaraciones»: dos tareas, dos verbos. Si alguna no se sabe decir, la línea queda como la escribió la persona.
+  const pair = /^(\p{L}+) y (\p{L}+) de(l)? /iu.exec(text);
+  const acts = pair && [pair[1], pair[2]].map((w) => conjugate(NOUNS[bare(w)] ?? "", current));
+  if (pair && acts!.every(Boolean)) return `${upper(acts![0]!)} y ${acts![1]} ${pair[3] ? "el " : ""}${text.slice(pair[0].length)}`;
+  return text;
 }
 
 /** Verbos que en primera persona no se confunden con un sustantivo. Lo que no está aquí («baño», «desayuno», «empaque») no se conjuga si le sigue un nombre. */
@@ -302,6 +306,9 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   const thenOf = (w: string) => (lang === "en" ? past(w) : toPast(`${upper(w)} la`).split(" ")[0].toLowerCase());
   const nowOf = (w: string) => (lang === "en" ? [...Object.keys(ENGLISH_PAST).filter((v) => ENGLISH_PAST[v] === w), ...(/ied$/.test(w) ? [`${w.slice(0, -3)}y`] : /ed$/.test(w) ? [w.slice(0, -2), w.slice(0, -1)] : [])] : [toNow(`${upper(w)} la`).split(" ")[0].toLowerCase()]).filter((v) => v !== w);
   let out = text;
+  // «Buscaba la falla y cambiaba la pieza» es lo que hacía siempre; «busqué la falla» suena a una sola vez. Se queda el tiempo de la persona.
+  const steady = lang === "es" && lines.length === 1;
+  const ownWords_ = new Set(lines.flatMap((l) => l.toLowerCase().normalize("NFC").match(/\p{L}+/gu) ?? []));
   // «Unas 166 al mes» no se vuelve una cifra exacta.
   for (const l of lines) for (const m of l.matchAll(/(?<!\p{L})(unas|unos|casi|cerca de|alrededor de|aproximadamente|más de|about|around|nearly|almost|over|more than) (\d[\d.,]*\d|\d)(?![\d%])/giu)) {
     const n = m[2].replace(/[.]/g, "\\.");
@@ -313,6 +320,7 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
     out = out.replace(new RegExp(`${at}((?:l[oae]s? |les? |me |se l[oae]s? )?)(\\p{L}{3,}(?:o|aba|ía))(?= (?!de ))`, "giu"), (all, who: string, w: string, at_: number, whole: string) => {
       // «…y la calificaba la psicóloga»: lo hizo otra persona.
       if (who && /^ (?:la|el|mi|su) \p{L}+(?:$|[.,;])/u.test(whole.slice(at_ + all.length))) return all;
+      if (steady && usedTo(w) && ownWords_.has(w.toLowerCase())) return all;
       const verb = usedTo(w) ?? (/o$/.test(w) && isVerb(w) && !/^(?:apoyo|manejo|control|registro|trabajo|cargo|recaudo|reparto|diseno|archivo|cuando|como|bajo|cobro|cuadro|pago|corte|turno)$/.test(bare(w)) ? fromPresent(bare(w)) || VERB_OF(w) : null);
       const next = verb ? conjugate(verb, false) : null;
       return next ? `${who}${/^\p{Lu}/u.test(w) ? upper(next) : next}` : all;
@@ -370,10 +378,26 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
       const h = lang === "en" && THIRD.test(said) ? said.replace(/ies$/, "y").replace(/(ch|ss)es$/, "$1").replace(/s$/, "") : said;
       const isNow = lang === "en" ? ENGLISH_NOW.test(`${h} `) : /o$/.test(h) && thenOf(h) !== h;
       const isPast = lang === "en" ? nowOf(h).some((v) => ENGLISH_NOW.test(`${v} `)) || Object.values(ENGLISH_PAST).includes(h) : /[éí]$/.test(h);
+      if (steady && usedTo(h)) continue;
       const half = lang === "es" && !ended && usedTo(h) ? conjugate(usedTo(h)!, false) : null;
       const [good, bad] = half ? [half, [toNow(`${upper(half)} la`).split(" ")[0].toLowerCase()]] : isNow ? (over ? [thenOf(h), [h]] : [h, lang === "en" ? [`${h}s`, thenOf(h)] : [thenOf(h)]]) : isPast ? [h, nowOf(h)] : ["", []];
       for (const b of bad) if (good && b !== good) out = out.replace(new RegExp(`${at}${b}${lang === "en" ? "s?" : ""}(?!\\p{L})`, "giu"), (w) => (/^\p{Lu}/u.test(w) ? upper(good) : good));
     }
+  }
+  const once_ = out;
+  if (steady) for (const h of ownWords_) {
+    const verb = usedTo(h);
+    const once = verb && conjugate(verb, false);
+    if (!once) continue;
+    for (const b of [once, toNow(`${upper(once)} la`).split(" ")[0].toLowerCase()]) out = out.replace(new RegExp(`${at}((?:l[oae]s? |les? |me |se l[oae]s? )?)${b}(?!\\p{L})`, "giu"), (w, who: string) => { const said = w.slice(who.length); return `${who}${/^\p{Lu}/u.test(said) ? upper(h) : h}`; });
+  }
+  // «Miré las cámaras y hacía rondas» mezcla dos tiempos: o todos los verbos vuelven, o ninguno.
+  if (out !== once_ && [...out.matchAll(new RegExp(`${at}(?:l[oae]s? |les? |me |se l[oae]s? )?(\\p{L}+[éí]|hice|tuve|puse|di|fui)(?!\\p{L})`, "giu"))].some((m) => !ownWords_.has(m[1].toLowerCase()))) out = once_;
+  // «Diseño en AutoCAD y EPANET de redes»: ahí «diseño» es la cosa, no el verbo; «diseñé en EPANET de redes» no se dice.
+  if (steady) {
+    const thing = /^[^\p{L}]*(\p{L}+) en [^,;.]+? del? /iu.exec(lines[0])?.[1];
+    const verb = thing && NOUNS[bare(thing)];
+    if (verb) out = out.replace(new RegExp(`^(?:${conjugate(verb, false)}|${conjugate(verb, true)}) en (?=[^,;.]+? del? )`, "iu"), `${ended ? "Hice" : "Hago"} el ${thing.toLowerCase()} en `);
   }
   // «y hice» se dice «e hice», y a un paciente no se le «cambia de pañal»: se le cambia el pañal.
   return lang === "es" ? out.replace(/ y (?=h?i(?![aeo])\p{L})/giu, " e ").replace(/(?<=\bcambi)(?<!(?:el|un|del?|al|del) cambi)(é|o) de pañal(?:es)?(?!\p{L})/gu, "$1 pañales") : out;

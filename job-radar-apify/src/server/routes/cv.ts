@@ -134,7 +134,13 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
   // POST /api/cv/job — lee la vacante de un link.
   if (path[0] === "job" && path.length === 1 && method === "POST") {
     if (!checkRateLimit(clientIp, 15, 60_000, "cv-link")) return no(429, "Vas muy rápido. Espera un minuto.", "slow_down");
-    const input = await body(8 * 1024);
+    const input = await body(100 * 1024);
+    // El texto pegado: solo se adelanta su lectura.
+    if (typeof input?.text === "string") {
+      const pasted = jobOf(input.title, input.text);
+      if (pasted.text.length >= JOB_TEXT_MIN) readAhead(pasted, config);
+      return json(200, { ok: true });
+    }
     if (typeof input?.url !== "string") return no(400, "Pega el link de la vacante.");
     const result = await resolveJobLink(input.url, jobLinkDeps());
     void recordLinkOutcome(hostOf(input.url), result.status === "resolved" ? "resolved" : result.reason);

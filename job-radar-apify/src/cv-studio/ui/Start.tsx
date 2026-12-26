@@ -4,6 +4,9 @@ import { api, ApiError, type Home, type JobDraft } from "./api.js";
 import { Demo } from "./Demo.js";
 import { field, Notice, primary, quiet, secondary } from "./Sheet.js";
 
+/** La primera línea con texto hace de título. */
+const titleOf = (text: string) => (text.split("\n").find((l) => l.trim().length > 3)?.trim() ?? "").slice(0, 90);
+
 export interface Draft {
   job: JobDraft | null;
   cv: string;
@@ -129,8 +132,7 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
   const go = () => {
     let next = draft;
     if (!next.job && job.at === "paste" && jobText.trim().length >= 80) {
-      const first = jobText.split("\n").find((l) => l.trim().length > 3)?.trim() ?? "";
-      next = { ...next, job: { title: first.slice(0, 90), company: "", text: jobText, url: job.url || null } };
+      next = { ...next, job: { title: titleOf(jobText), company: "", text: jobText, url: job.url || null } };
     }
     if (!next.cv && file.at === "paste" && cvText.trim().length >= 60) next = { ...next, cv: cvText, file: "Texto pegado" };
     if (next !== draft) setDraft(next);
@@ -190,7 +192,7 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
                 </div>
               )}
               {job.why && <p className="mb-2.5 text-[14px] leading-snug" role="status">{job.why}{job.url && <> <a href={job.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 font-semibold text-primary underline underline-offset-4">Abrir la vacante<ExternalLink size={13} aria-hidden="true" /></a></>}</p>}
-              <textarea id="cvs-link" ref={jobBox} autoFocus value={jobText} onChange={(e) => { setJobText(e.target.value); setSay(null); }} rows={6} placeholder="Pega aquí el cargo, las funciones y los requisitos" className={field} />
+              <textarea id="cvs-link" ref={jobBox} autoFocus value={jobText} onBlur={() => jobText.trim().length >= 80 && api.pasted(titleOf(jobText), jobText)} onChange={(e) => { setJobText(e.target.value); setSay(null); }} rows={6} placeholder="Pega aquí el cargo, las funciones y los requisitos" className={field} />
               <button type="button" className={quiet} onClick={() => { setJob({ at: "empty" }); setSay(null); }}>Usar un link</button>
             </div>
           ) : (
