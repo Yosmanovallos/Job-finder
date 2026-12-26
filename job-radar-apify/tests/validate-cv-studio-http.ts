@@ -296,6 +296,18 @@ async function main() {
   assert.deepEqual(alike.map((j) => [j.title, j.company]), [["Auxiliar de Nómina", "Empresa Ejemplo SAS"]], "sin tildes también, y solo la vigente");
   assert.deepEqual(await findAlike({ title: "conductor", company: null } as never), [], "un cargo suelto no identifica nada");
   ok("un link de otro portal encuentra la misma vacante en nuestra base, si sigue vigente");
+  // Leer el link ya adelanta la lectura de la vacante; con el botón no se paga dos veces.
+  const asked = async () => (await readFile(`${CONTROL}.log`, "utf8")).split("\n").filter((x) => x === "cv_requirements").length;
+  const before = await asked();
+  const linked = await nuevo.call("POST", "/job", { url: "https://www.linkedin.com/jobs/view/4100000001" });
+  assert.equal(linked.body.ok, true, JSON.stringify(linked.body));
+  for (let i = 0; i < 40 && (await asked()) === before; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.equal(await asked(), before + 1);
+  await nuevo.call("POST", "/job", { url: "https://www.linkedin.com/jobs/view/4100000001" });
+  const begun = await nuevo.start({ job: linked.body.job });
+  assert.equal((await nuevo.finish(begun.body.id)).status, "done");
+  assert.equal(await asked(), before + 1);
+  ok("la vacante se empieza a leer al pegar el link y no se lee dos veces");
 
   // ---------- Borrar ----------
   assert.equal((await ana.call("DELETE", `/runs/${id}`)).status, 200);
