@@ -14,6 +14,7 @@
     "server:cron": "ENABLE_CRON=true tsx src/server.ts",
     "dev": "vite",
     "cli": "tsx src/index.ts",
+    "direct:census": "tsx scripts/employer-census.ts",
     "test:unit": "tsx scripts/run-isolated-tests.ts unit",
     "audit:job-trust": "tsx scripts/audit-job-trust.ts",
     "test:job-render": "tsx scripts/run-isolated-tests.ts job-render",

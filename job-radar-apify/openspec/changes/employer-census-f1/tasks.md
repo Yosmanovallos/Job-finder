@@ -1,0 +1,8 @@
+## F1
+- [x] Consolidar los cortes públicos sin borrar variantes de nombre.
+- [x] Conciliar decisiones, alias, inventario, lecturas y proyecciones en modo de solo lectura.
+- [x] Mantener las pistas manuales separadas de la propiedad confirmada.
+- [x] Incorporar pruebas al corredor aislado.
+- [x] Validar tipos, lint de los archivos modificados, 84 suites unitarias, compilación, baseline y 31 suites de integración con PostgreSQL desechable.
+- [ ] Lint global pendiente por nueve errores de origen en cinco archivos ajenos al cambio (base 319d216).
+- [x] Revisar el informe de la instantánea y la reversión.
