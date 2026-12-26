@@ -82,3 +82,47 @@ de ofertas complementarias antes y después de cada cambio.
 Por entrega, validar tipos, lint, unitarias e integración, SEO, sitemap, JSON-LD
 y contratos de agentes. Si cambia la web, medir además arranque frío y MISS único
 según el runbook. Para integrar en main esperar PR gate.
+
+## Historial local de lecturas
+
+Agregar `--history /ruta/lecturas.json` a cualquiera de los dos modos.
+Es un archivo JSON de hasta 32 MiB con 1 a 100 ejecuciones exitosas de
+Direct Employers Tick. Seleccionar una ventana fija, anotar sus extremos
+y no mezclar ejecuciones manuales con las programadas. Guardar solo estos
+campos del listado de ejecuciones y del informe de scripts/run-direct-tick.ts.
+
+```json
+[{
+  "databaseId": 1,
+  "createdAt": "2026-01-01T00:00:00Z",
+  "conclusion": "success",
+  "expected": 1,
+  "rows": [{"ats": "lever", "ref": "example", "status": "ok", "co": 4}]
+}]
+```
+
+El ejemplo es sintético. expected suma los totales de tableros que declaran
+los dos grupos. Cada fila corresponde a un tablero del informe de esa corrida.
+co toma el numerador de CO para ok y suspect y vale null para error, not_found
+o not_modified. Nunca guardar el cuerpo del log o respuestas externas. Comprobar
+que estén ambos resúmenes antes de exportar. Se rechazan conteos incompletos,
+corridas repetidas o una misma referencia repetida dentro de una corrida.
+Límite de 5.000 lecturas por corrida. El comando no consulta GitHub.
+
+history.boards agrega por tecnología y referencia. lastHealthyRun acepta
+ok y not_modified. lastCountCO conserva solo el último conteo de una lectura
+ok, incluso si fue cero. Consultar lastCountRun antes de usar ese dato.
+history.connectors enlaza por catalogId, índice desde cero. No observar un
+tablero en la ventana no demuestra que esté deshabilitado. Ninguna lectura
+histórica acredita identidad ni activa una fuente.
+
+### Corte semanal de referencia del 26 de diciembre de 2026
+
+Entre [la primera ejecución incluida](https://github.com/Yosmanovallos/Job-finder/actions/runs/50546667786)
+y [la última](https://github.com/Yosmanovallos/Job-finder/actions/runs/52007553082)
+se contabilizaron 28 ejecuciones programadas, 11.596 lecturas, 497 referencias,
+357 errores o no encontrados y 18 lecturas sospechosas. De las 863 referencias
+compatibles del catálogo, se observaron 453. Otras 44 observadas estaban fuera
+de ese conjunto. De los 34 tableros sin ok ni 304, 28 correspondían a Workday
+con HTTP 429 en el último intento. Investigar límites por proveedor antes de
+aumentar la frecuencia. Esta medición no es un recuento de vacantes publicadas.

@@ -21,3 +21,8 @@ The command SHALL operate outside public requests and avoid writes to the databa
 #### Scenario: Database mode
 - **WHEN** reading discovery, inventory and active sources
 - **THEN** use one read-only repeatable snapshot with time and row limits or fail without publishing partial counts
+
+#### Scenario: Historical runs are supplied
+- **WHEN** supplied runs include errors, 304 responses and suspect reads
+- **THEN** preserve the last complete count, flag missing observations separately and never infer activation
+- **AND** reject duplicate runs or boards and inconsistent totals

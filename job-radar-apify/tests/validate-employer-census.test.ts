@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { directoryFile, fromPublic, leadFile, reconcile, type Board } from "../src/direct/discovery/employer-census.js";
 
+import { historyFile, summarizeHistory } from "../src/direct/discovery/census-history.js";
+
 const portal = {
   companyName: "Orquídea", mode: "connector" as const, atsType: "lever", atsRef: "Orchid",
   atsTechnology: "Lever", careerPortalUrl: "https://example.org/orchid"
@@ -51,4 +53,31 @@ test("leads survive without a listing, never verify an employer or grant ownersh
   assert.deepEqual(result.directory[0].ownedBoards, []);
   assert.equal(reconcile([], [], null, leadFile.parse([lead])).leads.length, 1);
   assert.equal(leadFile.safeParse([{ ...lead, url: "javascript:alert()" }]).success, false);
+});
+
+const reading = { ats: "lever", ref: "Orchid", status: "ok", co: 4 };
+function run(databaseId: number, status: string, co: number | null) {
+  return { databaseId, createdAt: "2026-12-12T10:00:0" + databaseId + "Z", conclusion: "success",
+    expected: 1, rows: [{ ...reading, status, co }] };
+}
+
+test("tick history keeps last complete count separate from errors, 304s and suspect reads", () => {
+  const history = historyFile.parse([run(4, "error", null), run(3, "not_modified", null), run(1, "ok", 4), run(2, "suspect", 0)]);
+  const result = summarizeHistory(history, [portal, { ...portal, atsRef: "unseen" }]);
+  assert.deepEqual(result.summary, { runs: 4, attempts: 4, boards: 1, observedConnectors: 1,
+    unobservedConnectors: 1, outsideCatalog: 0, errors: 1, suspect: 1 });
+  assert.deepEqual(result.boards[0], { key: "lever:orchid", attempts: 4, errors: 1, ok: 1, notModified: 1,
+    suspect: 1, lastRun: 4, lastStatus: "error", lastHealthyRun: 3, lastCountRun: 1, lastCountCO: 4 });
+  const unchanged = summarizeHistory(historyFile.parse([run(1, "not_modified", null)]), []);
+  assert.equal(unchanged.boards[0].lastCountCO, null);
+  assert.equal(unchanged.summary.outsideCatalog, 1);
+});
+
+test("reject incomplete, duplicated and inconsistent evidence", () => {
+  const one = run(1, "ok", 4);
+  assert.throws(() => historyFile.parse([{ ...one, expected: 2 }]));
+  assert.throws(() => historyFile.parse([run(1, "not_modified", 0)]));
+  assert.throws(() => summarizeHistory(historyFile.parse([one, one]), []));
+  const two = { ...one, expected: 2, rows: [reading, { ...reading, ref: "ORCHID" }] };
+  assert.throws(() => summarizeHistory(historyFile.parse([two]), []));
 });

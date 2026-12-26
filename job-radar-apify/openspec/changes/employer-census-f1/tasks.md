@@ -6,3 +6,4 @@
 - [x] Validar tipos, lint de los archivos modificados, 84 suites unitarias, compilación, baseline y 31 suites de integración con PostgreSQL desechable.
 - [ ] Lint global pendiente por nueve errores de origen en cinco archivos ajenos al cambio (base 319d216).
 - [x] Revisar el informe de la instantánea y la reversión.
+- [x] Contrastar las 863 referencias compatibles con 28 ejecuciones programadas y validar los casos de respuesta parcial.

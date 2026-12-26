@@ -2,6 +2,7 @@ import { open, readFile, realpath, stat } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { assertDirectDatabaseAllowed } from "../src/direct/db-guard.js";
+import { historyFile, summarizeHistory } from "../src/direct/discovery/census-history.js";
 import { catalogFile, directoryFile, fromPublic, leadFile, reconcile } from "../src/direct/discovery/employer-census.js";
 
 async function json(path: string): Promise<unknown> {
@@ -27,13 +28,14 @@ async function database() {
 
 async function main() {
   const { values } = parseArgs({ options: {
-    snapshot: { type: "string" }, database: { type: "boolean" }, out: { type: "string" },
+    history: { type: "string" }, snapshot: { type: "string" }, database: { type: "boolean" }, out: { type: "string" },
     "dry-run": { type: "boolean" }, "allow-remote-db": { type: "boolean" }
   } });
   if (Boolean(values.snapshot) === Boolean(values.database) || (values.snapshot && values["allow-remote-db"])) {
     throw new Error("Select one input");
   }
   const catalog = catalogFile.parse(await json("data/verified-official-portals-co.json"));
+  const history = values.history ? summarizeHistory(historyFile.parse(await json(values.history)), catalog.portals) : null;
   const { candidates, boards } = values.snapshot ? await snapshot(values.snapshot) : await database();
   const leads = leadFile.parse(await json("data/employer-census-leads.json"));
   const report = reconcile(candidates, catalog.portals, boards, leads);
@@ -46,12 +48,12 @@ async function main() {
     }
     const file = await open(path, "wx", 0o600);
     try {
-      await file.writeFile(JSON.stringify({ source, ...report }));
+      await file.writeFile(JSON.stringify({ source, ...report, history }));
     } finally {
       await file.close();
     }
   }
-  console.log(JSON.stringify({ source, ...report.summary }));
+  console.log(JSON.stringify({ source, ...report.summary, history: history?.summary ?? null }));
 }
 
 main().catch(() => {
