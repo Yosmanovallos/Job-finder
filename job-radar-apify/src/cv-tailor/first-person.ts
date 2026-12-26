@@ -160,7 +160,7 @@ export function verbFor(text: string, current: boolean): string {
 }
 
 /** Verbos que en primera persona no se confunden con un sustantivo. Lo que no está aquí («baño», «desayuno», «empaque») no se conjuga si le sigue un nombre. */
-const VERBS = new Set("saludar explicar alistar preparar organizar revisar verificar elaborar digitar archivar instalar reparar limpiar cocinar programar publicar aplicar entrevistar negociar coordinar supervisar capacitar atender vender recibir emitir visitar conciliar causar liquidar manejar administrar desarrollar implementar ejecutar gestionar realizar documentar escalar resolver reportar redactar escribir crear editar facturar cobrar recaudar surtir repartir entregar conducir operar cortar soldar pintar coser diseñar planear planificar tomar llevar usar utilizar mantener hacer dictar enseñar acompañar apoyar registrar controlar analizar presentar filtrar seleccionar reclutar contactar llamar responder contestar cotizar comprar despachar descargar cargar automatizar probar integrar configurar desplegar migrar optimizar construir reducir producir medir pesar empacar clasificar inspeccionar lavar desinfectar tramitar radicar auditar evaluar orientar asesorar abrir cerrar cuadrar contar ayudar colaborar participar armar anotar mirar mandar buscar pasar sacar pagar ofrecer dirigir marcar ordenar separar trasladar pegar enchapar calificar explicar reforzar informar avisar actualizar confirmar agendar alquilar cambiar comparar completar comunicar corregir costear decorar ensamblar etiquetar firmar guardar hablar investigar levantar montar notificar pactar parquear pesar picar plantar procesar promocionar rotar trapear tratar validar vigilar mezclar fundir pañetar instruir untar moler amasar".split(" ").map(bare));
+const VERBS = new Set("saludar explicar alistar preparar organizar revisar verificar elaborar digitar archivar instalar reparar limpiar cocinar programar publicar aplicar entrevistar negociar coordinar supervisar capacitar atender vender recibir emitir visitar conciliar causar liquidar manejar administrar desarrollar implementar ejecutar gestionar realizar documentar escalar resolver reportar redactar escribir crear editar facturar cobrar recaudar surtir repartir entregar conducir operar cortar soldar pintar coser diseñar planear planificar tomar llevar usar utilizar mantener hacer dictar enseñar acompañar apoyar registrar controlar analizar presentar filtrar seleccionar reclutar contactar llamar responder contestar cotizar comprar despachar descargar cargar automatizar probar integrar configurar desplegar migrar optimizar construir reducir producir medir pesar empacar clasificar inspeccionar lavar desinfectar tramitar radicar auditar evaluar orientar asesorar abrir cerrar cuadrar contar ayudar colaborar participar armar anotar mirar mandar buscar pasar sacar pagar ofrecer dirigir marcar ordenar separar trasladar pegar enchapar calificar explicar reforzar informar avisar actualizar confirmar agendar alquilar cambiar comparar completar comunicar corregir costear decorar ensamblar etiquetar firmar guardar hablar investigar levantar montar notificar pactar parquear pesar picar plantar procesar promocionar rotar trapear tratar validar vigilar mezclar fundir pañetar instruir untar moler amasar sumar restar dejar saldar barrer servir separar reforzar".split(" ").map(bare));
 export const isVerb = (word: string) => {
   const w = bare(word);
   return Boolean(fromPresent(w)) || [`${w.slice(0, -1)}ar`, `${w.slice(0, -1)}er`, `${w.slice(0, -1)}ir`].some((v) => VERBS.has(v));
@@ -307,14 +307,18 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
     const n = m[2].replace(/[.]/g, "\\.");
     if (!new RegExp(`(?:unas|unos|casi|cerca de|alrededor de|aproximadamente|m[aá]s de|about|around|nearly|almost|over|more than|some|roughly) ${n}(?![\\d])`, "iu").test(out)) out = out.replace(new RegExp(`(?<![\\d.,$])${n}(?![\\d.,%]*\\d)`, "u"), `${m[1].toLowerCase()} ${m[2]}`);
   }
-  const at = `(?<=^|[.;,] |[.;,] (?:and|y|e) | and | y | e | that (?:the|my) \\p{L}+ )`;
+  const at = `(?<=^|[.;,:] |[.;,] (?:and|y|e) | and | y | e | that (?:the|my) \\p{L}+ )`;
   if (lang === "es" && ended) {
     // En un trabajo que ya terminó, ningún verbo se queda en presente ni a medio camino: «subí las guías y refuerzo…», «mandaba… y contesté».
-    out = out.replace(new RegExp(`${at}((?:l[oae]s? |les? |me |se l[oae]s? )?)(\\p{L}{4,}(?:o|aba|ía))(?= )`, "giu"), (all, who: string, w: string) => {
+    out = out.replace(new RegExp(`${at}((?:l[oae]s? |les? |me |se l[oae]s? )?)(\\p{L}{3,}(?:o|aba|ía))(?= (?!de ))`, "giu"), (all, who: string, w: string, at_: number, whole: string) => {
+      // «…y la calificaba la psicóloga»: lo hizo otra persona.
+      if (who && /^ (?:la|el|mi|su) \p{L}+(?:$|[.,;])/u.test(whole.slice(at_ + all.length))) return all;
       const verb = usedTo(w) ?? (/o$/.test(w) && isVerb(w) && !/^(?:apoyo|manejo|control|registro|trabajo|cargo|recaudo|reparto|diseno|archivo|cuando|como|bajo|cobro|cuadro|pago|corte|turno)$/.test(bare(w)) ? fromPresent(bare(w)) || VERB_OF(w) : null);
       const next = verb ? conjugate(verb, false) : null;
       return next ? `${who}${/^\p{Lu}/u.test(w) ? upper(next) : next}` : all;
-    }).replace(/ (a l[oa]s? que) van (?=\p{L}+ndo)/giu, " $1 iban ");
+    }).replace(/ (a l[oa]s? que) van (?=\p{L}+ndo)/giu, " $1 iban ")
+      // «Apliqué la prueba y la califica la psicóloga»: si ya terminó, «la calificaba».
+      .replace(/ y (l[ao]s?) (\p{L}{3,})a (?=(?:la|el|mi|su) )/gu, (all, it: string, stem: string) => (VERBS.has(bare(`${stem}ar`)) ? ` y ${it} ${stem}aba ` : all));
   }
   // «Mandé la cotización, vendió pólizas y buscó clientes»: lo que la persona contó en primera persona no lo hizo «él».
   if (lang === "es" && /^\p{L}+[éí](?= )/u.test(out)) {
@@ -349,6 +353,8 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
     const over = ended || (Number(DONE_YEAR.exec(bare(l))?.[1] ?? 9999) < new Date().getFullYear());
     for (const said of heads) {
       // «Manages 6 accounts»: un CV no habla de «él» ni de «ella».
+      // «Notes tool: splits my notes and answers…»: ahí habla de la herramienta.
+      if (lang === "en" && THIRD.test(said) && !THIRD.test(heads[0])) continue;
       const h = lang === "en" && THIRD.test(said) ? said.replace(/ies$/, "y").replace(/(ch|ss)es$/, "$1").replace(/s$/, "") : said;
       const isNow = lang === "en" ? ENGLISH_NOW.test(`${h} `) : /o$/.test(h) && thenOf(h) !== h;
       const isPast = lang === "en" ? nowOf(h).some((v) => ENGLISH_NOW.test(`${v} `)) || Object.values(ENGLISH_PAST).includes(h) : /[éí]$/.test(h);
@@ -358,7 +364,7 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
     }
   }
   // «y hice» se dice «e hice», y a un paciente no se le «cambia de pañal»: se le cambia el pañal.
-  return lang === "es" ? out.replace(/ y (?=h?i(?![aeo])\p{L})/giu, " e ").replace(/(?<=\bcambi)(é|o) de pañal(?:es)?(?!\p{L})/gu, "$1 pañales") : out;
+  return lang === "es" ? out.replace(/ y (?=h?i(?![aeo])\p{L})/giu, " e ").replace(/(?<=\bcambi)(?<!(?:el|un|del?|al|del) cambi)(é|o) de pañal(?:es)?(?!\p{L})/gu, "$1 pañales") : out;
 }
 
 /** «Concilié 7 cuentas, digitación de facturas y reunión de papeles»: si la frase empieza con un verbo, lo demás también es algo que hizo. */

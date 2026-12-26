@@ -146,6 +146,8 @@ export function checkClaim(claim: Claim, lines: string, terms: string[], whole: 
   const facts = claimIssues(claim.id, claim.text, evidence, `${whole}\n${terms.join("\n")}`).filter((i) => i.kind === "fact");
   if (!claim.src.length) facts.push({ id: claim.id, kind: "fact", code: "no_source", message: "No cita ninguna línea." });
   for (const moved of movedNumbers(claim.text, lines)) facts.push({ id: claim.id, kind: "fact", code: "moved_number", message: `«${moved}»: el CV pone esa cifra con otra palabra. Usa la misma.` });
+  // «En 2022 y 2024» son dos años sueltos; «2022-2024» diría tres seguidos.
+  for (const [all, a, b] of norm(claim.text).matchAll(/\b((?:19|20)\d\d) ?(?:-|–|—| a | al | to |hasta) ?((?:19|20)\d\d)\b/g)) if (new RegExp(`\\b${a}(?:,| y| e| and) ?${b}\\b`).test(norm(lines))) facts.push({ id: claim.id, kind: "fact", code: "number", message: `«${all}»: la línea nombra dos años sueltos, no un período. Escríbelos igual.` });
   // «Coordiné 34 personas, implementando el WMS»: con dos líneas, el gerundio inventa que una cosa fue parte de la otra.
   const tied = new Set(claim.src).size > 1 ? /\s(while|mientras|para (?:el|la|los|las)|mediante|through)\s/i.exec(claim.text)?.[1] ?? /,\s+(\p{L}{3,}(?:ando|iendo|yendo|ing))\b/u.exec(claim.text)?.[1] : undefined;
   if (tied && !norm(lines).includes(norm(tied))) facts.push({ id: claim.id, kind: "fact", code: "joined", message: `«${tied}» une dos hechos que el CV cuenta aparte. Júntalos con «y» o deja uno.` });

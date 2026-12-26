@@ -9,6 +9,7 @@ import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.
 import { openingOf } from "../src/cv-tailor/opening.js";
 import { properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
+import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
@@ -1038,11 +1039,24 @@ test("lecturas del banco 39: fechas, cifras aproximadas y frases a medio camino"
   assert.equal(asTold("Preparo platos calientes, hago el pedido y controlé la temperatura de neveras", ["Preparación de platos calientes", "Hago el pedido", "Control de temperatura de neveras"], false, "es"), "Preparo platos calientes, hago el pedido y controlo la temperatura de neveras");
   assert.equal(asTold("Apoyé la facturación y el archivo de historias, organicé en Excel la base de pacientes", ["Apoyé la facturación", "Organicé en Excel la base"], true, "es"), "Apoyé la facturación y el archivo de historias, y organicé en Excel la base de pacientes");
   assert.equal(asTold("Own 55 accounts and hold a renewal rate of 90% in 2024", ["Own 55 accounts", "Renewal rate of 90% in 2024"], false, "en"), "Own 55 accounts and held a renewal rate of 90% in 2024");
+  assert.equal(asTold("Filtré la base y sumo en Excel básico", ["Excel básico: filtro la base y sumo"], true, "es"), "Filtré la base y sumé en Excel básico");
+  assert.equal(asTold("Excel básico: filtro la base y sumo columnas", ["Excel básico: filtro la base y sumo columnas"], true, "es"), "Excel básico: filtré la base y sumé columnas");
+  assert.equal(asTold("Manejé la fileteadora, y dejo limpia la máquina", ["Dejo limpia la máquina"], true, "es"), "Manejé la fileteadora, y dejé limpia la máquina");
+  assert.equal(asTold("Apliqué la prueba Wartegg y la califica la psicóloga", ["Aplico la prueba wartegg y la califica la psicóloga"], true, "es"), "Apliqué la prueba Wartegg y la calificaba la psicóloga");
+  assert.equal(asTold("Hice baño en cama y el cambio de pañal", ["Baño en cama y cambio de pañal"], true, "es"), "Hice baño en cama y el cambio de pañal");
+  assert.equal(asTold("Refuerzo los martes a los que van perdiendo", ["Refuerzo los martes a los que van perdiendo"], true, "es"), "Reforcé los martes a los que iban perdiendo");
   assert.equal(asTold("Tagged each case and pass the hard ones", ["Tag each case and pass the hard ones"], true, "en"), "Tagged each case and passed the hard ones");
   // Dos vacantes iguales, una traducida y otra no, reciben el mismo veredicto.
   const need = (term: string) => ({ term, kind: "herramienta" as const, must: true, src: [1], quote: "" });
   const dev = [{ id: 1, text: "Built the checkout page in React", section: "" }] as never;
   for (const [a, b, c] of [["React", "angular", "graphql"], ["Manejo de React", "Conocimiento de Angular", "Uso de GraphQL"]]) assert.equal(namesMissing({ covered: [need(a)], near: [], missing: [need(b), need(c)] } as never, dev), true);
+});
+
+test("dos años sueltos no son un período", () => {
+  const own = "Auditorías con INVIMA, sin hallazgos críticos en 2022 y 2024";
+  const facts = (text: string) => checkClaim({ id: "b", text, src: [1] }, own, [], own).facts.map((f) => f.message).join();
+  assert.match(facts("Hago auditorías con INVIMA sin hallazgos críticos (2022-2024)"), /dos años sueltos/);
+  assert.doesNotMatch(facts("Auditorías con INVIMA, sin hallazgos críticos en 2022 y 2024"), /dos años sueltos/);
 });
 
 test("solo se conjuga lo que es un verbo, y una frase mal armada no entra al perfil", () => {
@@ -1073,4 +1087,16 @@ test("a quien viene de otro oficio el perfil le dice a qué cargo se postula, y 
     assert.match(goal?.text ?? "", /^Me postulo al cargo de /);
     assert.match(goal?.from[0].text ?? "", /^Vacante: /);
   }
+});
+
+test("con el proveedor lento la persona no espera de más, y nada sale sin comprobar", async () => {
+  const { transport } = fakeModel();
+  // Todo lo que revisa o piensa el CV se queda pegado: vuelven las palabras de la persona.
+  const stuck: Transport = (r) => (/^cv_(?:verify|compose|arbiter|repair|versions)$/.test(r.promptId) ? new Promise(() => undefined) : transport(r));
+  const began = Date.now();
+  const r = await run(stuck, { second: "c", composer: "d", compose: "whole", hardMs: 700 });
+  assert.ok(Date.now() - began < 4000);
+  assert.ok(r.cv.experience[0].bullets.length > 2);
+  const own = contentWords(pair("D01").cv);
+  for (const b of r.trace.filter((t) => /^b/.test(t.id))) assert.ok(contentWords(b.text).filter((w) => !own.some((x) => sameWord(w, x))).length <= 1, b.text);
 });
