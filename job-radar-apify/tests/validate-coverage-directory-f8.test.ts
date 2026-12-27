@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getOfficialCareersUrl } from "../src/data/official-careers-links.js";
 import {
+  collectAllOfficialCompanyPages,
   mergeOfficialCompaniesWithVerifiedCatalog,
   VERIFIED_OFFICIAL_PORTALS_CO
 } from "../src/data/verified-official-directory.js";
 import { evaluateDirectCoverageHealth } from "../src/direct/health-monitor.js";
 
-test("F8 verified official directory holds 1,400+ non-agency portals and merges active + 0-vacancy portals safely", () => {
+test("F8 verified official directory holds 1,400+ non-agency portals and merges active + 0-vacancy portals safely", async () => {
   assert.ok(
     VERIFIED_OFFICIAL_PORTALS_CO.length >= 1400,
     `expected >= 1400 verified official portals, got ${VERIFIED_OFFICIAL_PORTALS_CO.length}`
@@ -46,6 +47,14 @@ test("F8 verified official directory holds 1,400+ non-agency portals and merges 
   );
   assert.equal(eaFiltered.companies.length, 1);
   assert.equal(eaFiltered.companies[0].count, 3);
+
+  // collectAllOfficialCompanyPages walks 100-row SQL pages up to total:
+  const total345 = Array.from({ length: 345 }, (_, idx) => ({ company: `Official Co ${idx + 1}`, count: 345 - idx }));
+  const collected = await collectAllOfficialCompanyPages(async (lim, off) => ({
+    companies: total345.slice(off, off + lim),
+    total: total345.length
+  }));
+  assert.equal(collected.length, 345);
 });
 
 test("F8 getOfficialCareersUrl covers unsupported/link_only employers (McKinsey, Stefanini) while keeping connector boards null", () => {

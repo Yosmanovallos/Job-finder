@@ -8707,6 +8707,22 @@ const CATALOG_BY_KEY: ReadonlyMap<string, VerifiedOfficialPortalEntry> = new Map
   VERIFIED_OFFICIAL_PORTALS_CO.map((entry) => [entry.key, entry])
 );
 
+export async function collectAllOfficialCompanyPages(
+  fetchPage: (limit: number, offset: number) => Promise<{ companies: { company: string; count: number }[]; total: number }>,
+  pageSize = 100,
+  maxPages = 25
+): Promise<{ company: string; count: number }[]> {
+  const first = await fetchPage(pageSize, 0);
+  const all = [...first.companies];
+  if (first.total <= all.length || first.companies.length === 0) return all;
+  const totalPages = Math.min(maxPages, Math.ceil(first.total / pageSize));
+  const rest = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, idx) => fetchPage(pageSize, (idx + 1) * pageSize))
+  );
+  for (const page of rest) all.push(...page.companies);
+  return all;
+}
+
 export function mergeOfficialCompaniesWithVerifiedCatalog(
   liveOfficialCompanies: readonly { company: string; count: number }[],
   rawQuery: string,
