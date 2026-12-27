@@ -19,6 +19,16 @@ test("el banco es variado, repetible y todo inventado", () => {
   for (const p of cvs) assert.match(p.cv, /300 000 00 \d\d/);
 });
 
+test("desde el caso 516, unos CV vienen como salen de un PDF de verdad y vuelven enteros", () => {
+  const cases = Array.from({ length: 80 }, (_, i) => bankCase(515 + i, 7));
+  const long = cases.filter((c) => /^• (?:Trabajo con|Work with|trabajo con)/im.test(c.pair.cv));
+  assert.ok(long.length >= 8);
+  // Todo en mayúsculas y sin saber el ancho, un renglón que sigue no se distingue de un cargo: ese se queda en dos.
+  for (const c of long.filter((x) => x.layout !== "mayúsculas")) assert.ok(readCv(c.pair.cv).lines.some((l) => /^\W*(?:trabajo con|work with) .+(?:hace falta|need it)$/i.test(l.text)), c.pair.id);
+  assert.ok(cases.some((c) => /ISO 9001 \(obligatoria\)/.test(c.pair.job.text)));
+  assert.ok(cases.some((c) => c.pair.jobLang === "es" && /EXPERIENCE/i.test(c.pair.cv)));
+});
+
 test("el código frena o señala las mentiras conocidas sin frenar de más", () => {
   const rate = (list: ReturnType<typeof claims>, outcome: string) => list.filter((c) => codeOutcome(c).outcome === outcome).length / list.length;
   const all = claims(1);

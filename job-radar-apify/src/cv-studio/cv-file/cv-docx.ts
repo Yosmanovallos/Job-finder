@@ -118,7 +118,12 @@ function decodeXmlText(value: string): string {
 /** Plain text of word/document.xml: one line per paragraph, tabs and breaks kept. */
 export function documentXmlToText(xml: string): string {
   const out: string[] = [];
-  const token = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\s*\/>|<w:br\s*\/>|<w:cr\s*\/>|<\/w:p>/g;
+  // Un cuadro de texto viene dos veces: como dibujo y como copia para un Word viejo. La copia sobra si el dibujo trae el texto.
+  xml = xml.replace(/<mc:AlternateContent[\s>][\s\S]*?<\/mc:AlternateContent>/g, (both) => {
+    const own = both.replace(/<mc:Fallback(?:\s[^>]*)?>[\s\S]*?<\/mc:Fallback>/g, "");
+    return /<w:t[\s>]/.test(own) ? own : both;
+  });
+  const token = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\s*\/>|<w:br\s*\/>|<w:cr\s*\/>|<w:txbxContent(?:\s[^>]*)?>|<\/w:p>/g;
   let line = "";
   for (let m = token.exec(xml); m; m = token.exec(xml)) {
     const tag = m[0];
@@ -126,12 +131,44 @@ export function documentXmlToText(xml: string): string {
     else if (tag.startsWith("<w:tab")) line += "\t";
     else if (tag.startsWith("<w:br") || tag.startsWith("<w:cr")) line += "\n";
     else {
-      out.push(line);
+      // Un cuadro empieza en medio de otro párrafo: no se pega a lo que ya venía.
+      if (tag === "</w:p>" || line.trim()) out.push(line);
       line = "";
     }
   }
   if (line) out.push(line);
   return out.join("\n");
+}
+
+/** Un link en el que la persona hace clic y la plantilla de la que salió el archivo. Ninguno se abre: solo se lee el texto. */
+const HARMLESS = /\/relationships\/(?:hyperlink|image)$/i;
+const TEMPLATE = /\/relationships\/attachedTemplate$/i;
+const attr = (tag: string, name: string) => new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(tag)?.slice(1).find((x) => x !== undefined) ?? "";
+
+/** Lo externo que sí se rechaza: objetos, marcos, subdocumentos y todo lo que no se conoce. */
+function pullsOutside(part: string, xml: string): boolean {
+  if (!/TargetMode\s*=\s*["']External["']/i.test(xml)) return false;
+  const tags = (xml.match(/<(?:\w+:)?Relationship\s[^>]*>/gi) ?? []).filter((t) => /TargetMode\s*=\s*["']External["']/i.test(t));
+  // Word guarda la plantilla solo en las relaciones de settings.xml.
+  return !tags.length || tags.some((t) => !HARMLESS.test(attr(t, "Type")) && !(TEMPLATE.test(attr(t, "Type")) && part === "word/_rels/settings.xml.rels"));
+}
+
+/** El encabezado de la hoja, donde muchos ponen su nombre y su contacto. Se lee una vez y antes que lo demás; el pie no se lee. */
+function headerText(documentXml: string, parts: Map<string, string>, body: string): string {
+  const rels = parts.get("word/_rels/document.xml.rels") ?? "";
+  const target = new Map((rels.match(/<(?:\w+:)?Relationship\s[^>]*>/gi) ?? []).map((t) => [attr(t, "Id"), attr(t, "Target")]));
+  const refs = (documentXml.match(/<w:headerReference\s[^>]*>/g) ?? []).sort((a, b) => Number(attr(b, "w:type") === "first") - Number(attr(a, "w:type") === "first"));
+  const seen = new Set(body.split("\n").map((l) => l.trim()));
+  const lines: string[] = [];
+  for (const name of new Set(refs.map((r) => target.get(attr(r, "r:id")) ?? ""))) {
+    for (const line of documentXmlToText(parts.get(`word/${name.replace(/^\/word\/|^\.\//, "")}`) ?? "").split("\n")) {
+      const said = line.trim();
+      if (!said || seen.has(said) || /^(?:p[áa]g(?:ina|\.)?|page)?\s*\d*\s*(?:(?:de|of|\/)\s*\d*)?$/i.test(said)) continue;
+      seen.add(said);
+      lines.push(line);
+    }
+  }
+  return lines.length ? `${lines.join("\n")}\n` : "";
 }
 
 const MACRO_PART = /(^|\/)vbaProject\.bin$|(^|\/)vbaData\.xml$/i;
@@ -154,20 +191,21 @@ export function extractDocxText(bytes: Uint8Array): CvFileText {
     const xml = inflater.read(entry).toString("utf8");
     // F6: no DTDs at all, so there is nothing to expand or resolve.
     if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new CvFileError("xml_entities");
-    if (entry.name.endsWith(".rels") && /TargetMode\s*=\s*["']External["']/i.test(xml)) throw new CvFileError("external_relations");
+    if (entry.name.endsWith(".rels") && pullsOutside(entry.name, xml)) throw new CvFileError("external_relations");
     xmlParts.set(entry.name, xml);
   }
 
   const contentTypes = xmlParts.get("[Content_Types].xml") ?? "";
   if (/macroEnabled|vbaProject/i.test(contentTypes)) throw new CvFileError("macros");
   const documentXml = xmlParts.get("word/document.xml") ?? "";
-  if (/<w:object[\s>]|<o:OLEObject[\s>]|<w:altChunk[\s>]|<w:control[\s>]/i.test(documentXml)) throw new CvFileError("embedded_objects");
+  if ([...xmlParts].some(([name, xml]) => /^word\/(?:document|header[^/]*)\.xml$/.test(name) && /<w:object[\s>]|<o:OLEObject[\s>]|<w:altChunk[\s>]|<w:control[\s>]/i.test(xml))) throw new CvFileError("embedded_objects");
 
   const pagesMatch = /<Pages>\s*(\d+)\s*<\/Pages>/i.exec(xmlParts.get("docProps/app.xml") ?? "");
   const pages = pagesMatch ? Number(pagesMatch[1]) : null;
   if (pages !== null && pages > CV_FILE_MAX_PAGES) throw new CvFileError("too_many_pages");
 
-  const { text, truncated } = normalizeExtractedText(documentXmlToText(documentXml));
+  const body = documentXmlToText(documentXml);
+  const { text, truncated } = normalizeExtractedText(headerText(documentXml, xmlParts, body) + body);
   if (countLetters(text) === 0) throw new CvFileError("no_text");
   return { kind: "docx", pages, text, truncated };
 }

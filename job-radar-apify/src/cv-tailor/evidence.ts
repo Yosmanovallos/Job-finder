@@ -92,7 +92,7 @@ export function newWords(text: string, evidence: string): string[] {
 /** «diarios», «al día», «cada mes»… en una sola escala. */
 const FREQUENCY: [string, RegExp][] = [
   ["hora", /\b(por hora|cada hora|hourly|per hour|an hour)\b/],
-  ["día", /\b(diari\w+|al dia|por dia|cada dia|todos los dias|daily|per day|a day|every day|each day|por turno|per shift)\b/],
+  ["día", /\b(diari\w+|al dia|por dia|cada dia|todos los dias|daily|per day|a day|every day|each day|por turno|per shift|turnos? de \d+ (?!h(?:ora|r)?s?\b)[a-z]+)\b/],
   ["semana", /\b(semanal\w*|a la semana|por semana|cada semana|cada \d+ dias|weekly|per week|a week|every week)\b/],
   ["quincena", /\b(quincenal\w*|cada quincena|biweekly)\b/],
   ["mes", /\b(mensual\w*|al mes|por mes|cada mes|monthly|per month|a month|every month|each month)\b/],

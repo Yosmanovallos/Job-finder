@@ -75,7 +75,9 @@ const INTRO = /\b\d{1,2} (?:años|years) (?:de|of) (?:experiencia|experience)\b/
 const CLOSES = /^(?:y|e|o|u|and|or|&) /i;
 
 function splitLong(line: string): string[] {
-  if (INTRO.test(line) && line.length > 100) return line.split(/(?<=[.;])\s+(?=\p{Lu})/u).flatMap((s) => (INTRO.test(s) && s.length <= 260 ? [s] : splitLong(s)));
+  const whole = INTRO.test(line) && line.length > 100 ? line.split(/(?<=[.;])\s+(?=\p{Lu})/u) : [];
+  // Una sola frase muy larga no se puede partir por aquí: sigue abajo, o se llamaría a sí misma sin fin.
+  if (whole.length > 1 || (whole.length === 1 && line.length <= 260)) return whole.flatMap((s) => (INTRO.test(s) && s.length <= 260 ? [s] : splitLong(s)));
   const label = /^[^:,;]{3,24}:\s+/.exec(line)?.[0] ?? "";
   const pieces = line.slice(label.length).split(/[,;]\s+(?![^(]*\))/);
   // «REPARTO EN MEDELLIN, ENTREGA DE FACTURAS Y RECAUDO, …»: cada tarea se cita y se cuenta por separado. «Excel, Word, SAP» queda junto.

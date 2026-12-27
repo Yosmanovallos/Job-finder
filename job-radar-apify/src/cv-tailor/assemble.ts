@@ -209,7 +209,7 @@ export function languageLabel<T extends { name: string; level: string }>(l: T, w
   if (!names || !line) return [];
   const near = line.slice(line.search(new RegExp(names.join("|"))));
   const words = LEVELS.filter(([re]) => re.test(own) && re.test(near)).map(([re]) => re.source);
-  return [{ ...l, name: names[0], level: code && near.includes(code) ? code : words.join("+") }];
+  return [{ ...l, name: names[0], level: code && near.includes(code) ? (new RegExp(`(?:[abc][12]\\s*[/–-]\\s*${code}|${code}\\s*[/–-]\\s*[abc][12])`).exec(near)?.[0].replace(/\s*[/–-]\s*/, "/") ?? code) : words.join("+") }];
 }
 
 const MONTHS = {
@@ -228,7 +228,7 @@ export const sameDegree = (text: string, studies: { name: string; place: string;
 export function assemble(input: { source: CvSource; structure: Structure; heads: Heads; headline: string; summary: Trace[]; bullets: Trace[][]; terms: Term[]; skills: string[]; lang: Lang; extra: string[] }): TailoredCv {
   const { source, structure, heads, headline, summary, bullets, terms, lang } = input;
   // «TOOLS: Intercom, Notion» que quedó suelta es la lista de habilidades, no un dato aparte.
-  const loose = input.extra.filter((x) => /^(tools|software|skills|stack|herramientas|sistemas|programas|habilidades)\s*:/i.test(x));
+  const loose = input.extra.filter((x) => /^(?:tools|software|skills|stack|herramientas|sistemas|programas|habilidades)(?:\s*\([^)]*\)| (?:and|y|&) \p{L}+)?\s*:/iu.test(x));
   const skills = [...input.skills, ...splitSkills(loose)];
   const studied = [...heads.education, ...heads.credentials].map((e) => [e.name, e.place, e.date, e.detail].join(" "));
   const extra = input.extra.filter((x) => !loose.includes(x) && !/\b(?:looking for|seeking|en busca de|busco|buscando)\b/i.test(x)).flatMap((x) => {
@@ -272,11 +272,11 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
     education: heads.education.map(({ name, place, date, detail }) => ({ name: capital(name.replace(/,\s*(?:licenciatura|bachelor(?:'s)?(?: degree)?)$/i, "")), place, date, detail })),
     credentials: heads.credentials.map(({ name, place, date, detail }) => ({ name: capital(courseOf(capital(detail && !mentions(name, detail) ? `${name} (${detail})` : name))), place, date })),
     // «Transportadoras» suelto no dice qué sabe hacer: se ve copiado de la vacante.
-    skills: all.filter((x) => !/^(?:transportadoras?|entidades|contratistas|clientes|proveedores)$/i.test(x) || input.source.lines.some((l) => input.structure.skills.includes(l.id) && l.text.toLowerCase().includes(x.toLowerCase()))).slice(0, 22),
+    skills: all.filter((x) => !/^(?:transportadoras?|entidades|contratistas|clientes|proveedores)$/i.test(x) || input.source.lines.some((l) => input.structure.skills.includes(l.id) && l.text.toLowerCase().includes(x.toLowerCase()))).slice(0, 40),
     languages: structure.languages.map((l) => {
       const i = NAMES.findIndex((x) => x[0] === l.name);
       const words = LEVELS.filter(([re]) => l.level.split("+").includes(re.source)).map((x) => x[lang === "es" ? 1 : 2]);
-      const level = /^[abc][12]$/.test(l.level) ? l.level.toUpperCase() : words.join(", ");
+      const level = /^[abc][12](?:\/[abc][12])?$/.test(l.level) ? l.level.toUpperCase() : words.join(", ");
       return level ? `${LABELS[lang][i]} (${level})` : LABELS[lang][i];
     }),
     ...(more.length ? { extra: more } : {})
