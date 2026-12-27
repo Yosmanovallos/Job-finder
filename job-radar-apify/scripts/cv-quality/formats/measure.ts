@@ -125,7 +125,7 @@ async function main(): Promise<void> {
     if (!who) continue;
     total++;
     try {
-      const text = texts ? readFileSync(join(texts, `${file}.txt`), "utf8") : (await parseCvFile(readFileSync(join(dir, file)))).text;
+      const text = texts ? readFileSync(join(texts, `${file}.txt`), "utf8") : (await parseCvFile(readFileSync(join(dir, file)), { firstPages: true })).text;
       const r = compare(text, PEOPLE[who]);
       out[file] = r;
       if (!problems(r)) clean++;
