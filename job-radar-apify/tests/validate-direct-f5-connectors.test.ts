@@ -13,7 +13,7 @@ const NOW = new Date("2026-12-26T12:00:00Z");
 interface MockPage {
   status: number;
   body: unknown;
-  headers?: { etag?: string; "last-modified"?: string };
+  headers?: { etag?: string; "last-modified"?: string; location?: string };
 }
 
 function fakeHttp(pages: Record<string, MockPage>): HttpGet & { calls: { url: string; init?: HttpRequestInit }[] } {
@@ -85,11 +85,16 @@ test("Avature: Electronic Arts Bogotá RSS + JobDetail enrichment strips qtvc an
         <rss version="2.0"><channel><title>Electronic Arts Careers</title>
           <item>
             <title>Senior QA Lead - The Sims</title>
-            <link>https://jobs.ea.com/en_US/careers/JobDetail/Senior-QA-Lead-The-Sims/210451?qtvc=secret</link>
+            <link>https://jobs.ea.com/careers/JobDetail/Senior-QA-Lead-The-Sims/210451?qtvc=secret</link>
             <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
-            <description>Bogotá, Colombia</description>
+            <description>- 12345</description>
           </item>
         </channel></rss>`
+    },
+    "https://jobs.ea.com/careers/JobDetail/Senior-QA-Lead-The-Sims/210451": {
+      status: 302,
+      body: "",
+      headers: { location: "https://jobs.ea.com/en_US/careers/JobDetail/Senior-QA-Lead-The-Sims/210451?qtvc=redir" }
     },
     "https://jobs.ea.com/en_US/careers/JobDetail/Regional-Counsel/210100": {
       status: 200,

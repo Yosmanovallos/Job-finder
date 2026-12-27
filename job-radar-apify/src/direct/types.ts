@@ -111,6 +111,7 @@ export type BoardListing =
 export interface ListOptions {
   knownIds?: ReadonlySet<string>;
   detailBudget?: number;
+  now?: Date;
   ifNoneMatch?: string | null;
   ifModifiedSince?: string | null;
   /** Optional override for transient gateway retry pause (ms) in connectors that support one retry. */
