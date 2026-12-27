@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { companyKey, isPlaceholderKey, isWeakKey } from "../../lib/company-key.js";
 import { DIRECT_ATS_TYPES } from "../types.js";
+import { curatedAliasBoardMap, type ResolvedCuratedAliasEntry } from "./employer-identity.js";
 import { inventoryKey } from "./inventory.js";
 
 export const ROW_LIMIT = 100_000;
@@ -114,7 +115,13 @@ function catalogCoverage(catalog: (Portal & { boardIds: number[] | null })[], re
 }
 
 // Indices reference the report arrays. Never multiply projections by the number of aliases.
-export function reconcile(candidates: Candidate[], portals: Portal[], boards: Board[] | null, leads: z.infer<typeof leadFile> = []) {
+export function reconcile(
+  candidates: Candidate[],
+  portals: Portal[],
+  boards: Board[] | null,
+  leads: z.infer<typeof leadFile> = [],
+  curatedAliases: readonly ResolvedCuratedAliasEntry[] = []
+) {
   const leadIndex = group(leads.flatMap((lead, index) => lead.names.map(value => ({ value, index }))),
     item => item.value.toLowerCase());
   const records = boards ?? [];
@@ -126,11 +133,19 @@ export function reconcile(candidates: Candidate[], portals: Portal[], boards: Bo
     const boardIds = ref && boards ? byRef.get(ref) ?? [] : null;
     return { ...p, boardIds };
   });
+  const catalogByBoardKey = group(
+    catalog.map((_, i) => i).filter(i => Boolean(catalog[i].atsType && catalog[i].atsRef)),
+    i => inventoryKey(catalog[i].atsType!, catalog[i].atsRef!)
+  );
+  const aliasBoards = curatedAliasBoardMap(curatedAliases);
   const byName = group(catalog.map((_, i) => i), i => companyKey(catalog[i].companyName));
   const spellings = group(candidates, c => c.key);
   const directory = candidates.map(c => {
     const placeholder = isPlaceholderKey(c.key);
-    const hints = placeholder ? [] : byName.get(c.key) ?? [];
+    const aliasBoardKey = placeholder ? undefined : aliasBoards.get(c.key);
+    const aliasCatalogHints = aliasBoardKey ? (catalogByBoardKey.get(aliasBoardKey) ?? []) : [];
+    const nameHints = placeholder ? [] : (byName.get(c.key) ?? []);
+    const hints = [...new Set([...aliasCatalogHints, ...nameHints])];
     const leadIds = (leadIndex.get(c.name.toLowerCase()) ?? []).map(item => item.index);
     const owner = c.discovery?.employer;
     const owned = owner ? byOwner.get(owner) ?? [] : [];

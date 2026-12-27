@@ -2,8 +2,10 @@ import { open, readFile, realpath, stat } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { assertDirectDatabaseAllowed } from "../src/direct/db-guard.js";
+import { parseAgencyKeys } from "../src/direct/discovery/candidates.js";
 import { historyFile, summarizeHistory } from "../src/direct/discovery/census-history.js";
 import { catalogFile, directoryFile, fromPublic, leadFile, reconcile } from "../src/direct/discovery/employer-census.js";
+import { parseCuratedEmployerAliases } from "../src/direct/discovery/employer-identity.js";
 
 async function json(path: string): Promise<unknown> {
   if ((await stat(path)).size > 32 * 1024 * 1024) throw new Error("Oversize input");
@@ -38,7 +40,9 @@ async function main() {
   const history = values.history ? summarizeHistory(historyFile.parse(await json(values.history)), catalog.portals) : null;
   const { candidates, boards } = values.snapshot ? await snapshot(values.snapshot) : await database();
   const leads = leadFile.parse(await json("data/employer-census-leads.json"));
-  const report = reconcile(candidates, catalog.portals, boards, leads);
+  const agencyKeys = parseAgencyKeys(await json("data/direct-discovery-agencies.json"));
+  const curatedAliases = parseCuratedEmployerAliases(await json("data/curated-employer-aliases.json"), agencyKeys);
+  const report = reconcile(candidates, catalog.portals, boards, leads, curatedAliases);
   const source = values.snapshot ? "public_snapshot" : "database_co";
   if (values.out && !values["dry-run"]) {
     const path = resolve(values.out);
