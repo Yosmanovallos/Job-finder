@@ -125,3 +125,27 @@ test("banco 51: un CV en párrafos y sin viñetas no se parte en la mitad de una
   const done = "Hacía el aseo de los pisos. Servía los tintos y organizaba la sala de juntas del lugar.\nAvisaba cuando se acababan los productos.";
   assert.equal(unwrapText(done), done);
 });
+
+test("sin punto final, el cargo que sigue no se mete dentro de la tarea anterior", () => {
+  const cv = [
+    "EXPERIENCIA",
+    "Asesora comercial",
+    "Comercial Tres Esquinas | enero 2022 - actualidad",
+    "Llevo 98 clientes activos en mi cartera. Respondo por teléfono y WhatsApp",
+    "Auxiliar contable",
+    "Central Campo Abierto | enero 2018 - enero 2020",
+    "Digitaba facturas de proveedores en World Office. Reunía los papeles de IVA",
+    "Archivaba los soportes de pago de cada mes y los entregaba a la contadora",
+    "Auxiliar de archivo",
+    "Industrias Valle Sereno | enero 2016 - enero 2018",
+    "Organizaba las carpetas de 200 empleados. Escaneaba los contratos nuevos"
+  ].join("\n");
+  assert.equal(unwrapText(cv), cv);
+});
+
+test("banco 52: en un CV todo en mayúsculas, la frase que sigue en otro renglón no se parte", () => {
+  const cv = "EXPERIENCIA\nANALISTA DE SELECCIÓN\nCENTRAL CAMPO ABIERTO | DICIEMBRE 2020 - ACTUALIDAD\n• LLENÉ 66 VACANTES EN 2025\n• TRABAJO CON ENTREVISTA POR COMPETENCIAS, COMPUTRABAJO, Y EXCEL INTERMEDIO, EN LA SEDE\nPRINCIPAL Y EN LAS OTRAS DOS SEDES DE LA EMPRESA CUANDO HACE FALTA\n• PUBLICO LAS VACANTES EN COMPUTRABAJO Y EN GRUPOS DE FACEBOOK\n\nEDUCACIÓN\nPSICOLOGÍA, UNIVERSIDAD COSTA SERENA, 2015";
+  const out = unwrapText(cv).split("\n");
+  assert.ok(out.some((l) => l.includes("EN LA SEDE PRINCIPAL Y EN LAS OTRAS DOS SEDES")), out.join("\n"));
+  assert.equal(out.length, cv.split("\n").length - 1);
+});

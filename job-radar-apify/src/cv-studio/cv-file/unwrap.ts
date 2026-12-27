@@ -41,6 +41,22 @@ const FOLLOWS = /^\s*(?:y|e|o|de|del|al|que|and|or|of|Y|E|O|AND|OR)\s/;
 const CLOSED = /[.;:!?]\s*$/;
 /** «…for 11 trips in 2024. Type receipts into a Google Sheet every»: un párrafo con varias frases y la última sin terminar. */
 const PROSE = /[\p{L}\d)][.!?] +\p{Lu}/u;
+/**
+ * Quien cierra sus párrafos con punto deja una línea abierta solo si la frase sigue. Quien no pone punto final puede
+ * empezar ahí otra tarea u otro cargo: con mayúscula, eso no se une.
+ */
+const endsClosed = (next: string[]): boolean => {
+  const stop = next.findIndex((l, i) => !l.trim() || (i > 0 && (isHeading(l) || HEADER.test(l) || MARK.test(l) || CONTACT.test(l))));
+  return /[.!?]["”)]?\s*$/.test(next[(stop < 0 ? next.length : stop) - 1] ?? "");
+};
+/** «Auxiliar contable» y, debajo, «Empresa | enero 2020 – enero 2022»: ahí empieza otro trabajo. «Designation:» es una etiqueta. */
+const opensAnother = (next: string[]): boolean => {
+  const [line = "", ...rest] = next.map((l) => l.trim());
+  if (/^\p{Lu}[\p{L} /]{2,30}:/u.test(line)) return true;
+  if (!/^\p{Lu}/u.test(line) || CLOSED.test(line) || line.length > 70) return false;
+  const blank = rest.findIndex((l) => !l);
+  return rest.slice(0, blank < 0 ? 2 : Math.min(blank, 2)).some((l) => HEADER.test(l));
+};
 const isHeading = (t: string) => /^[\p{Lu}\s,&/|()-]{4,}:?$/u.test(t.trim()) && t.trim().split(/\s+/).length <= 6;
 
 /** Une «compu-» con «tador», y el resto con un espacio. */
@@ -127,7 +143,7 @@ export function unwrapPdf(pages: PdfPiece[][]): string[] {
   const solid = rows.filter((r) => r.text.trim());
   const lower = loose(solid.map((r) => r.text));
   const spacing = (a: Row, b: Row) => (a.y - b.y) / Math.max(a.size, b.size, 1);
-  for (const row of rows) {
+  for (const [at, row] of rows.entries()) {
     if (row.page !== page) {
       out.push("");
       page = row.page;
@@ -144,7 +160,7 @@ export function unwrapPdf(pages: PdfPiece[][]): string[] {
       marked = true;
       continue;
     }
-    if (last && joins(last, row)) {
+    if (last && joins(last, row, at)) {
       out[out.length - 1] = glue(out[out.length - 1], row.text);
       // Lo que sigue se compara con el último renglón, no con el primero.
       last = { ...row, x: last.x };
@@ -156,14 +172,15 @@ export function unwrapPdf(pages: PdfPiece[][]): string[] {
   }
   return [...out, ""];
 
-  function joins(a: Row, b: Row): boolean {
+  function joins(a: Row, b: Row, at: number): boolean {
     // Un párrafo justificado tiene huecos, y uno con sangría empieza más adentro: si sigue en minúscula, es el mismo.
     const goes = /^\p{Ll}{2}/u.test(b.text.trim()) && !lower && a.text.trim().length > 40;
     if ((a.gap && !(goes && !DATE_END.test(a.text))) || Math.abs(a.size - b.size) > 0.6 || out[out.length - 1].trim() === "") return false;
     const says = reads(a.text, b.text, marked);
+    const after = rows.slice(at).filter((r, i, all) => r.page === b.page && (!i || spacing(all[i - 1], r) < 2.1)).map((r) => r.text);
     const far = spacing(a, b);
     // Otra columna, o un espacio de sección.
-    if (says === "no" || far < 0.6 || far > 2.1) return false;
+    if (says === "no" || far < 0.6 || far > 2.1 || (says === "maybe" && opensAnother(after))) return false;
     if (b.x < a.x - (goes ? 75 : 3) || b.x > a.x + 60) return false;
     // El ancho de su columna: hasta dónde llegan los renglones que empiezan donde este.
     const column = solid.filter((r) => r.page === a.page && Math.abs(r.x - a.x) < 40 && !r.gap && Math.abs(r.size - a.size) < 1.5);
@@ -173,7 +190,7 @@ export function unwrapPdf(pages: PdfPiece[][]): string[] {
     const open = OPEN.test(a.text);
     if (wide < 60 || (a.right + word * 1.15 + a.size * 0.25 < limit - 2 && !(open && a.right > limit - wide * 0.2))) return false;
     if (says === "yes" && (open || marked || FOLLOWS.test(b.text) || !lower)) return true;
-    if (PROSE.test(out[out.length - 1]) && a.font === b.font && a.text.trim().length >= 60) return true;
+    if (PROSE.test(out[out.length - 1]) && a.font === b.font && a.text.trim().length >= 60 && (says === "yes" || endsClosed(after))) return true;
     // Empieza con mayúscula («Automate», «SAP»): hace falta que la hoja no deje duda.
     if (marked) return b.x > a.x + 2 || column.filter((r) => MARK.test(r.text)).length > 1;
     return a.font === b.font && column.filter((r) => r.right > limit - wide * 0.1).length >= 3;
@@ -192,16 +209,21 @@ export function unwrapText(text: string): string {
   const few = full < 3;
   const bullets = lines.filter((l) => MARK.test(l) && l.trim().length > 12).length;
   const lower = loose(lines);
+  const worded = lines.filter((l) => /\p{L}{4}/u.test(l));
+  const shouted = worded.filter((l) => !/\p{Ll}{3}/u.test(l)).length > worded.length * 0.7;
   const out: string[] = [];
   let marked = false;
   let last = "";
   for (const [i, line] of lines.entries()) {
-    const says = last && line.trim() ? reads(last, line, marked) : "no";
+    const read = last && line.trim() ? reads(last, line, marked) : "no";
+    const says = read === "maybe" && opensAnother(lines.slice(i, i + 3)) ? "no" : read;
     const reached = last.trim().length + 1 + (line.trim().split(/\s+/)[0]?.length ?? 0) >= limit * 0.86;
     const open = marked && bullets >= 2 && last.trim().length >= 70 && says === "yes" && (OPEN.test(last) || FOLLOWS.test(line) || !lower || MARK.test(lines[i + 1] ?? ""));
     // Un CV en párrafos y sin viñetas: la frase que quedó abierta sigue en el otro renglón, aunque empiece con mayúscula.
-    const prose = !marked && says !== "no" && reached && last.trim().length >= 65 && PROSE.test(out[out.length - 1]);
-    if (prose || (few ? open : reached && ((says === "yes" && (OPEN.test(last) || marked || FOLLOWS.test(line) || !lower)) || (says === "maybe" && marked && bullets >= 2 && limit >= 75)))) out[out.length - 1] = glue(out[out.length - 1], line);
+    const prose = !marked && says !== "no" && reached && last.trim().length >= 65 && PROSE.test(out[out.length - 1]) && (says === "yes" || endsClosed(lines.slice(i)));
+    // Con todo en mayúsculas, la mayúscula no dice que empiece otra frase: «…EN LA SEDE» y, sin viñeta, «PRINCIPAL Y EN LAS OTRAS DOS».
+    const capped = shouted && marked && bullets >= 2 && reached && last.trim().length >= 60 && Boolean(line.trim()) && !MARK.test(line) && !CLOSED.test(last) && !HEADER.test(line) && !CONTACT.test(line) && !opensAnother(lines.slice(i, i + 3)) && (!lines[i + 1]?.trim() || MARK.test(lines[i + 1]));
+    if (prose || capped || (few ? open : reached && ((says === "yes" && (OPEN.test(last) || marked || FOLLOWS.test(line) || !lower)) || (says === "maybe" && marked && bullets >= 2 && limit >= 75)))) out[out.length - 1] = glue(out[out.length - 1], line);
     else {
       marked = MARK.test(line);
       out.push(line);

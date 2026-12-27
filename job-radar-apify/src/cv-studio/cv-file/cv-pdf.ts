@@ -42,6 +42,24 @@ function normalizedLatin1(bytes: Uint8Array): string {
   return unescapeNames(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("latin1"));
 }
 
+/** ASCII85 → bytes. null si no es ASCII85 bien cerrado. */
+function fromAscii85(body: string): Buffer | null {
+  const end = body.indexOf("~>");
+  const text = body.slice(0, end).replace(/\s+/g, "").replace(/^<~/, "").replace(/z/g, "!!!!!");
+  if (end < 0 || !/^[!-u]*$/.test(text)) return null;
+  const out = Buffer.alloc(Math.ceil(text.length / 5) * 4);
+  let n = 0;
+  for (let i = 0; i < text.length; i += 5) {
+    const group = text.slice(i, i + 5);
+    let value = 0;
+    for (let k = 0; k < 5; k++) value = value * 85 + (k < group.length ? group.charCodeAt(k) - 33 : 84);
+    out.writeUInt32BE(value % 2 ** 32, n);
+    n += group.length - 1;
+  }
+  return out.subarray(0, n);
+}
+const IN_LETTERS = /\/Filter\s*\[?\s*\/(?:ASCII85Decode|A85)(?![A-Za-z0-9])/;
+
 function inspectStreams(buf: Buffer): void {
   const raw = buf.toString("latin1");
   let budget = PDF_MAX_INFLATED_BYTES;
@@ -54,10 +72,13 @@ function inspectStreams(buf: Buffer): void {
     const end = raw.indexOf("endstream", start);
     if (end < 0) break;
     marker.lastIndex = end + "endstream".length;
+    // Un bloque escrito en letras se revisa por lo que dice al decodificarlo.
+    const letters = IN_LETTERS.test(dict) ? fromAscii85(raw.slice(start, end)) : null;
+    if (letters && !/\/Subtype\s*\/Image(?![A-Za-z])/.test(dict) && !/\/(FlateDecode|Fl)(?![A-Za-z])/.test(dict) && ACTIVE_NAMES.test(unescapeNames(letters.toString("latin1")))) throw new CvFileError("active_content");
     if (!/\/(FlateDecode|Fl)(?![A-Za-z])/.test(dict) || /\/Subtype\s*\/Image(?![A-Za-z])/.test(dict)) continue;
     let out: Buffer;
     try {
-      out = inflateSync(buf.subarray(start, end), { maxOutputLength: Math.max(1, budget), finishFlush: zlibConstants.Z_SYNC_FLUSH });
+      out = inflateSync(letters ?? buf.subarray(start, end), { maxOutputLength: Math.max(1, budget), finishFlush: zlibConstants.Z_SYNC_FLUSH });
     } catch (error) {
       const code = (error as { code?: string }).code;
       if (error instanceof RangeError || code === "ERR_BUFFER_TOO_LARGE") throw new CvFileError("zip_bomb");
@@ -81,8 +102,11 @@ export function withoutStreamBodies(raw: string): string {
   // Only BINARY bodies are dropped (compressed data: ~half its bytes ≥ 0x80). A
   // «stream … endstream» faked inside a string literal is plain text and stays
   // scanned, so it can't be used to hide an action from this check.
-  return raw.replace(/stream\r?\n([\s\S]*?)endstream/g, (whole, body: string) => {
+  return raw.replace(/stream\r?\n([\s\S]*?)endstream/g, (whole, body: string, at: number) => {
     if (body.length < 16) return whole;
+    // En ASCII85 «/JS» sale por azar. Solo se quita si de verdad lo es: bien cerrado, sin espacios y sin objetos dentro.
+    // Lo que dice al decodificarlo se revisa en inspectStreams.
+    if (/~>\s*$/.test(body) && !/[ \t]|obj/.test(body.trim()) && IN_LETTERS.test(raw.slice(Math.max(0, raw.lastIndexOf("obj", at)), at)) && fromAscii85(body)) return "stream endstream";
     let binary = 0;
     for (let i = 0; i < body.length; i++) {
       const c = body.charCodeAt(i);

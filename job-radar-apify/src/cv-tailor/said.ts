@@ -27,7 +27,7 @@ const SAME: [asked: RegExp, said: RegExp][] = [
   [/^(?:operar|operacion de|manejar|manejo de) maquinas? de (?:produccion|confeccion)$/, /\b(?:maquina plana|fileteadora|collarin|troqueladora|inyectora|empacadora)\b/],
   [/^(?:realizar |hacer |hacer las )?ventas$/, /\b(?:vendedor|vendi|vendo|vendia)\w*/],
   [/^(?:atender |atencion de |dar |brindar |resolver )?(?:incidentes|casos|tickets|soporte)(?: tecnico)? (?:de|en) primer nivel$/, /\bsoporte tecnico (?:de )?(?:primer nivel|nivel (?:1|uno)\b)|\b(?:level|tier) 1 (?:technical )?support\b/],
-  [/^(?:realizar |hacer |ejecutar |aplicar )?(?:los )?acabados(?: (?:de|en) (?:la )?(?:obra|construccion))?$/, /\b(?:enchap|panet|estuc)\w*/]
+  [/^(?:realizar |hacer |ejecutar |ejecucion de |realizacion de |aplicar )?(?:los )?acabados(?: (?:de|en) (?:la )?(?:obra|construccion))?$/, /\b(?:enchap|panet|estuc)\w*/]
 ];
 
 /** Lo que tiene que aparecer en la línea para decir que el CV nombra eso. */
