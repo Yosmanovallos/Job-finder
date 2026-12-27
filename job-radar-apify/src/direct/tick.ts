@@ -120,6 +120,7 @@ export async function runSource(source: EmployerSourceRow, deps: TickDeps, now =
   const listing = await listBoard(source, deps.http, {
     knownIds,
     detailBudget: DETAIL_BUDGET,
+    now,
     ifNoneMatch: bypassConditional ? null : (source.lastEtag ?? null),
     ifModifiedSince: bypassConditional ? null : (source.lastModified ?? null)
   });

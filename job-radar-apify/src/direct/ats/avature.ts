@@ -1,6 +1,7 @@
+import { jobStaleReason } from "../../lib/job-freshness.js";
 import { matchColombia, workplaceFromText } from "../colombia-location.js";
 import { decodeEntities, htmlToText, isoDate, text } from "../text.js";
-import type { BoardListing, HttpGet, ListOptions, RawAtsPosting, Workplace } from "../types.js";
+import type { BoardListing, HttpGet, HttpRequestInit, HttpResponse, ListOptions, RawAtsPosting, Workplace } from "../types.js";
 import { allowedUrl, innerHtmlAt, readRobots } from "./site.js";
 
 /**
@@ -52,10 +53,44 @@ const WORKPLACE_MAP: Record<string, Workplace> = {
   hibrido: "hybrid",
   "híbrido": "hybrid",
   "on-site": "onsite",
+  "on site": "onsite",
   onsite: "onsite",
   office: "onsite",
   presencial: "onsite"
 };
+
+/**
+ * Follows up to 2 same-origin, robots-allowed 3xx redirects (Avature RSS links
+ * often omit `/{locale}/` and 302-redirect to `/{locale}/{portal}/JobDetail/...`).
+ */
+async function getSameOrigin(
+  url: string,
+  origin: string,
+  policy: Awaited<ReturnType<typeof readRobots>>,
+  http: HttpGet,
+  init: HttpRequestInit
+): Promise<{ response: HttpResponse; finalUrl: string } | null> {
+  let current = stripQtvc(url, origin);
+  if (!current) return null;
+  for (let hop = 0; hop <= 2; hop++) {
+    let parsed: URL;
+    try {
+      parsed = new URL(current);
+    } catch {
+      return null;
+    }
+    if (parsed.origin !== origin || !allowedUrl(policy, current)) return null;
+    const response = await http(current, init);
+    if (response.status >= 300 && response.status < 400 && response.headers?.location) {
+      const next = stripQtvc(response.headers.location, current);
+      if (!next || next === current) return null;
+      current = next;
+      continue;
+    }
+    return { response, finalUrl: current };
+  }
+  return null;
+}
 
 /** Removes any `qtvc` parameter (forbidden by Avature robots.txt) and URL fragment. */
 export function stripQtvc(rawUrl: string, baseOrigin?: string): string | null {
@@ -239,7 +274,17 @@ export function parseAvatureDetail(html: string): AvatureDetail {
   const dlRe = /<dt\b[^>]*>([\s\S]{1,120}?)<\/dt>\s*<dd\b[^>]*>([\s\S]{1,400}?)<\/dd>/gi;
   for (const m of html.matchAll(dlRe)) addField(m[1], m[2]);
 
-  // Avature detail pattern 3: label/span pairs
+  // Avature detail pattern 3: MultipleDataSetFieldLabel + MultipleDataSetFieldValue (e.g. Electronic Arts)
+  const multiSetRe =
+    /class="[^"]*MultipleDataSetFieldLabel[^"]*"[^>]*>([\s\S]{1,100}?)<\/span>\s*<span[^>]*class="[^"]*MultipleDataSetFieldValue[^"]*"[^>]*>([\s\S]{1,300}?)<\/span>/gi;
+  for (const m of html.matchAll(multiSetRe)) addField(m[1], m[2]);
+
+  // Avature detail pattern 4: <strong>Locations</strong>: Bogota - Salitre, Colombia
+  const strongColonRe =
+    /<strong>\s*(Locations?|Location\(s\)|Ubicaci[oó]n(?:es)?|Work\s*Mode(?:l)?|Company|Empresa)\s*<\/strong>\s*:\s*([^<\n]{2,200})/gi;
+  for (const m of html.matchAll(strongColonRe)) addField(m[1], m[2]);
+
+  // Avature detail pattern 5: label/span pairs
   const spanLabelRe =
     /<(?:span|strong|div)\b[^>]*class="[^"]*label[^"]*"[^>]*>([\s\S]{1,100}?)<\/(?:span|strong|div)>\s*<(?:span|div)\b[^>]*>([\s\S]{1,300}?)<\/(?:span|div)>/gi;
   for (const m of html.matchAll(spanLabelRe)) addField(m[1], m[2]);
@@ -256,16 +301,27 @@ export function parseAvatureDetail(html: string): AvatureDetail {
   const pickFirst = (pattern: RegExp): string | null => pickAll(pattern)[0] ?? null;
 
   const rawLocations = pickAll(/^(locations?|location\(s\)|ubicaci[oó]n(?:es)?|ciudad|city|primary location|office)$/);
+  const rawCountries = pickAll(/^(country|pa[ií]s)$/);
   const locations = rawLocations
     .flatMap((entry) => entry.split(/\s*\|\s*|\s*;\s*/))
     .map((entry) => entry.trim())
     .filter(Boolean);
+  if (rawCountries.length === 1 && locations.length > 0) {
+    const countryName = rawCountries[0];
+    for (let idx = 0; idx < locations.length; idx++) {
+      if (!locations[idx].toLowerCase().includes(countryName.toLowerCase())) {
+        locations[idx] = `${locations[idx]}, ${countryName}`;
+      }
+    }
+  } else if (locations.length === 0 && rawCountries.length > 0) {
+    locations.push(...rawCountries);
+  }
 
-  const workMode = pickFirst(/^(work\s*mode|workplace(?:\s*type)?|modalidad|remote(?:\s*status)?|arreglo laboral)$/);
+  const workMode = pickFirst(/^(work\s*mode(?:l)?|workplace(?:\s*type)?|modalidad|remote(?:\s*status)?|arreglo laboral)$/);
   const postedRaw = pickFirst(/^(posted(?:\s*since|\s*date|\s*on)?|date\s*posted|fecha(?:\s*de\s*publicaci[oó]n)?)$/);
   const companyName = pickFirst(/^(company|empresa|organization|legal\s*entity)$/);
-  const department = pickFirst(/^(department|category|job\s*category|area|[aá]rea|team|business\s*unit)$/);
-  const employmentType = pickFirst(/^(job\s*type|employment\s*type|contract\s*type|tipo\s*de\s*contrato|schedule)$/);
+  const department = pickFirst(/^(studio\/department|department|category|job\s*category|area|[aá]rea|team|business\s*unit)$/);
+  const employmentType = pickFirst(/^(worker\s*type|job\s*type|employment\s*type|contract\s*type|tipo\s*de\s*contrato|schedule)$/);
 
   // Extract main job description section while stripping scripts/nav/forms.
   let descriptionText: string | null = null;
@@ -310,13 +366,15 @@ export async function listAvature(ref: string, http: HttpGet, options: ListOptio
     let feedNotFound = false;
 
     if (allowedUrl(policy, feedUrl)) {
-      const feedResp = await http(feedUrl, { accept: "application/rss+xml, application/xml, text/xml" });
-      if (feedResp.status === 200) {
-        parsedItems = parseAvatureFeed(feedResp.body, origin);
-      } else if (feedResp.status === 404) {
+      const fetched = await getSameOrigin(feedUrl, origin, policy, http, {
+        accept: "application/rss+xml, application/xml, text/xml"
+      });
+      if (fetched && fetched.response.status === 200) {
+        parsedItems = parseAvatureFeed(fetched.response.body, origin);
+      } else if (fetched && fetched.response.status === 404) {
         feedNotFound = true;
-      } else if (i === 0) {
-        return { kind: "error", detail: `HTTP ${feedResp.status}` };
+      } else if (fetched && i === 0) {
+        return { kind: "error", detail: `HTTP ${fetched.response.status}` };
       }
     } else if (i === 0) {
       return { kind: "error", detail: "bloqueado por robots.txt" };
@@ -328,18 +386,18 @@ export async function listAvature(ref: string, http: HttpGet, options: ListOptio
         if (i === 0) return { kind: "error", detail: "bloqueado por robots.txt" };
         continue;
       }
-      const htmlResp = await http(htmlUrl, { accept: "text/html" });
-      if (htmlResp.status === 404) {
+      const fetchedHtml = await getSameOrigin(htmlUrl, origin, policy, http, { accept: "text/html" });
+      if (!fetchedHtml || fetchedHtml.response.status === 404) {
         if (i === 0 && feedNotFound) {
           return { kind: "not_found", detail: "Avature respondió 404 para este portal" };
         }
         continue;
       }
-      if (htmlResp.status !== 200) {
-        if (i === 0) return { kind: "error", detail: `HTTP ${htmlResp.status}` };
+      if (fetchedHtml.response.status !== 200) {
+        if (i === 0) return { kind: "error", detail: `HTTP ${fetchedHtml.response.status}` };
         continue;
       }
-      parsedItems = parseAvatureSearchHtml(htmlResp.body, origin);
+      parsedItems = parseAvatureSearchHtml(fetchedHtml.response.body, origin);
       if (parsedItems === null && i === 0) {
         return { kind: "error", detail: "Avature devolvió forma inesperada" };
       }
@@ -368,7 +426,14 @@ export async function listAvature(ref: string, http: HttpGet, options: ListOptio
   let deferred = 0;
   const postings: RawAtsPosting[] = [];
 
-  for (const item of merged.values()) {
+  // Read newest postings first so limited probe detailBudgets always inspect fresh roles before stale ones.
+  const orderedItems = [...merged.values()].sort((a, b) => {
+    const ta = a.publishedAt ? Date.parse(a.publishedAt) : Number.MAX_SAFE_INTEGER;
+    const tb = b.publishedAt ? Date.parse(b.publishedAt) : Number.MAX_SAFE_INTEGER;
+    return tb - ta;
+  });
+
+  for (const item of orderedItems) {
     if (known.has(item.externalId)) {
       postings.push({
         externalId: item.externalId,
@@ -389,11 +454,18 @@ export async function listAvature(ref: string, http: HttpGet, options: ListOptio
       continue;
     }
 
+    // Never spend detailBudget on postings whose RSS pubDate is already > 30 days stale.
+    if (options.now && item.publishedAt && jobStaleReason(item.publishedAt, null, options.now)) {
+      continue;
+    }
+
     if (budget > 0 && allowedUrl(policy, item.applyUrl)) {
       budget--;
-      const detailResp = await http(item.applyUrl, { accept: "text/html" }).catch(() => null);
-      if (detailResp && detailResp.status === 200) {
-        const detail = parseAvatureDetail(detailResp.body);
+      const detailFetched = await getSameOrigin(item.applyUrl, origin, policy, http, { accept: "text/html" }).catch(
+        () => null
+      );
+      if (detailFetched && detailFetched.response.status === 200) {
+        const detail = parseAvatureDetail(detailFetched.response.body);
         const locationTexts =
           detail.locations.length > 0
             ? detail.locations
@@ -403,7 +475,7 @@ export async function listAvature(ref: string, http: HttpGet, options: ListOptio
         postings.push({
           externalId: item.externalId,
           title: item.title,
-          applyUrl: item.applyUrl,
+          applyUrl: detailFetched.finalUrl,
           locationTexts,
           countryCodes: [],
           structuredCity: null,

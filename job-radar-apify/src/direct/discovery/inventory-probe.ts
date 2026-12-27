@@ -89,7 +89,11 @@ function clip(value: string): string {
 /** Lists one board and counts its live Colombian postings. Never throws. */
 export async function readBoard(board: InventoryBoard, http: HttpGet, now: Date): Promise<BoardRead> {
   const ref = { atsType: board.atsType, atsRef: board.atsRef };
-  const listing = await listBoard(ref, http, DETAIL_NEEDED_IN_PROBE.has(board.atsType) ? { detailBudget: PROBE_DETAIL_BUDGET } : {});
+  const listing = await listBoard(
+    ref,
+    http,
+    DETAIL_NEEDED_IN_PROBE.has(board.atsType) ? { detailBudget: PROBE_DETAIL_BUDGET, now } : { now }
+  );
   if (listing.kind === "not_found") return { kind: "failed", status: "error", reason: `tablero inexistente: ${clip(listing.detail)}`, notFound: true };
   if (listing.kind === "not_modified") return { kind: "listed", totalCount: 0, colombiaCount: 0, deferred: 0, declaredNames: [] };
   if (listing.kind === "error") return { kind: "failed", status: failureStatus(listing.detail), reason: clip(listing.detail), notFound: false };
