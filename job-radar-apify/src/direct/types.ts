@@ -26,7 +26,8 @@ export const DIRECT_ATS_TYPES = [
   "pinpoint",
   "breezy",
   "bamboohr",
-  "rippling"
+  "rippling",
+  "jsonld_site"
 ] as const;
 export type DirectAtsType = (typeof DIRECT_ATS_TYPES)[number];
 

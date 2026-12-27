@@ -37,7 +37,8 @@ export const NAME_DECLARING_ATS = [
   "workable",
   "recruitee",
   "breezy",
-  "avature"
+  "avature",
+  "jsonld_site"
 ] as const;
 
 export type ProbeStatus ="enabled" | "no_colombia" | "agency" | "ambiguous" | "blocked" | "error" | "owned";
@@ -53,7 +54,8 @@ const DETAIL_NEEDED_IN_PROBE = new Set<DirectAtsType>([
   "magneto",
   "avature",
   "bamboohr",
-  "rippling"
+  "rippling",
+  "jsonld_site"
 ]);
 
 export interface InventoryBoard {

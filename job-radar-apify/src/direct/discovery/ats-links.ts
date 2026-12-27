@@ -10,7 +10,7 @@ import { SMARTRECRUITERS_NOT_A_COMPANY, workdayRefFromUrl } from "./cc-refs.js";
 export const DETECTABLE_ATS_TYPES = [
   "greenhouse", "lever", "ashby", "smartrecruiters",
   "workday", "successfactors", "gupy", "buk", "teamtailor", "eightfold", "icims", "magneto", "phenom", "google", "tp", "workable",
-  "avature", "recruitee", "pinpoint", "breezy", "bamboohr", "rippling"
+  "avature", "recruitee", "pinpoint", "breezy", "bamboohr", "rippling", "jsonld_site"
 ] as const;
 export type DetectableAtsType = (typeof DETECTABLE_ATS_TYPES)[number];
 

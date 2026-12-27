@@ -7,6 +7,7 @@ import { BREEZY_REF, listBreezy } from "./ats/breezy.js";
 import { EIGHTFOLD_REF, listEightfold } from "./ats/eightfold.js";
 import { listFrisby } from "./ats/frisby.js";
 import { listGoogle } from "./ats/google.js";
+import { JSONLD_SITE_REF, listJsonLdSite, splitJsonLdSiteRef } from "./ats/jsonld-site.js";
 import { listMagneto, MAGNETO_REF } from "./ats/magneto.js";
 import { listPhenom, PHENOM_REF } from "./ats/phenom.js";
 import { listPinpoint, PINPOINT_REF } from "./ats/pinpoint.js";
@@ -569,6 +570,15 @@ const CONNECTORS: Record<DirectAtsType, Connector> = {
     refPattern: RIPPLING_REF,
     portalUrl: (ref) => `https://ats.rippling.com/${ref}/jobs`,
     list: listRippling
+  },
+  // Generic official corporate career portals publishing Sitemap + Schema.org/JobPosting JSON-LD.
+  jsonld_site: {
+    refPattern: JSONLD_SITE_REF,
+    portalUrl: (ref) => {
+      const { origin, entryPath } = splitJsonLdSiteRef(ref);
+      return `${origin}${entryPath}`;
+    },
+    list: listJsonLdSite
   }
 };
 

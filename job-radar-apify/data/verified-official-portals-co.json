@@ -3,9 +3,9 @@
   "total": 1435,
   "stats": {
     "excluded_agency": 5,
-    "connector": 964,
+    "connector": 966,
     "link_only": 296,
-    "unsupported": 175
+    "unsupported": 173
   },
   "portals": [
     {
@@ -2805,9 +2805,9 @@
     {
       "companyName": "CFA Cooperativa Financiera",
       "atsTechnology": "Portal propio (JSON-LD)",
-      "atsType": null,
-      "atsRef": null,
-      "mode": "unsupported",
+      "atsType": "jsonld_site",
+      "atsRef": "www.cfa.com.co/trabaja-con-nosotros",
+      "mode": "connector",
       "careerPortalUrl": "https://www.cfa.com.co/trabaja-con-nosotros/",
       "colombiaJobsUrl": "https://www.cfa.com.co/trabaja-con-nosotros/",
       "website": "https://www.cfa.com.co",
@@ -14520,9 +14520,9 @@
     {
       "companyName": "UNAD",
       "atsTechnology": "Portal propio (JSON-LD)",
-      "atsType": null,
-      "atsRef": null,
-      "mode": "unsupported",
+      "atsType": "jsonld_site",
+      "atsRef": "unad.hoytrabajas.com/ofertas-empleo-colombia",
+      "mode": "connector",
       "careerPortalUrl": "https://unad.hoytrabajas.com/ofertas-empleo-colombia",
       "colombiaJobsUrl": "https://unad.hoytrabajas.com/ofertas-empleo-colombia",
       "website": "https://www.unad.edu.co/",
