@@ -89,6 +89,28 @@ function rowsOf(pages: PdfPiece[][]): Row[] {
   return rows;
 }
 
+/** Un nombre: dos a cinco palabras, sin cifras. */
+export const NAME = /^\p{Lu}[\p{L}'’.-]*(?: [\p{L}'’.-]+){1,4}$/u;
+/** Con la barra lateral guardada de primera, el nombre queda en la mitad: la letra más grande de la primera hoja va arriba. */
+export function titleFirst(pages: PdfPiece[][]): PdfPiece[][] {
+  const [first = [], ...rest] = pages;
+  const rows: PdfPiece[][] = [[]];
+  for (const p of first) {
+    rows[rows.length - 1].push(p);
+    if (p.eol) rows.push([]);
+  }
+  const text = (r: PdfPiece[]) => r.map((p) => p.str).join("").trim();
+  const size = (r: PdfPiece[]) => Math.max(0, ...r.filter((p) => p.str.trim()).map((p) => p.size));
+  const full = rows.filter((r) => text(r));
+  const sizes = full.map(size).sort((a, b) => a - b);
+  const top = full.reduce((best, r) => (size(r) > size(best) ? r : best), full[0] ?? []);
+  const name = text(top);
+  // Un nombre: dos a cinco palabras, sin cifras, claramente más grande que lo demás, y no ya entre los tres primeros renglones.
+  const others = full.filter((r) => r !== top && size(r) > size(top) * 0.9).length;
+  if (full.indexOf(top) < 3 || others || size(top) < (sizes[Math.floor(sizes.length / 2)] ?? 0) * 1.4 || !NAME.test(name)) return pages;
+  return [[...top.map((p, i) => ({ ...p, eol: i === top.length - 1 })), ...rows.filter((r) => r !== top).flat()], ...rest];
+}
+
 /** Los renglones de un PDF, con cada frase entera. Una línea vacía separa las páginas. */
 export function unwrapPdf(pages: PdfPiece[][]): string[] {
   const rows = rowsOf(pages);

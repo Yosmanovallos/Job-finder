@@ -108,6 +108,7 @@ export interface ParseOptions {
   timeoutMs?: number;
   /** Heap ceiling for the worker, in MB. */
   maxHeapMb?: number;
+  firstPages?: boolean;
 }
 
 /**
@@ -117,7 +118,8 @@ export interface ParseOptions {
 export async function parseCvFile(bytes: Buffer, options: ParseOptions = {}): Promise<CvFileText> {
   if (bytes.length > CV_FILE_MAX_BYTES) throw new CvFileError("too_large");
   const kind = sniffCvFile(bytes);
-  if (!kind) throw new CvFileError("unsupported_type");
+  // Un .doc antiguo y un .docx con contraseña empiezan igual.
+  if (!kind) throw new CvFileError(bytes.subarray(0, 4).toString("hex") === "d0cf11e0" ? "old_word" : "unsupported_type");
   if (parsing) throw new CvFileError("busy");
   parsing = true;
   // A copy, so the worker owns its memory and the request buffer can go.
@@ -132,7 +134,7 @@ export async function parseCvFile(bytes: Buffer, options: ParseOptions = {}): Pr
   try {
     worker = new Worker(new URL("./cv-parse-worker.ts", import.meta.url), {
       execArgv: [],
-      workerData: { kind, bytes: copy },
+      workerData: { kind, bytes: copy, limits: { firstPages: options.firstPages } },
       transferList: [copy.buffer],
       resourceLimits: { maxOldGenerationSizeMb: options.maxHeapMb ?? CV_WORKER_HEAP_MB, maxYoungGenerationSizeMb: 16 },
       stdout: true,

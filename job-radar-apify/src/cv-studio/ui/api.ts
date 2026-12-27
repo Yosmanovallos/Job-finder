@@ -57,6 +57,14 @@ async function call<T>(path: string, init: RequestInit & { ms?: number; retry?: 
     }
   }
 }
+/** Lo que se leyó del archivo, para que la persona lo compruebe de un vistazo. */
+export interface Reading {
+  name: string;
+  email: string;
+  phone: string;
+  doubt: string;
+}
+
 const send = (method: string, body?: unknown, ms?: number): RequestInit & { ms?: number } => ({ method, ms, ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
 
 export const api = {
@@ -67,7 +75,7 @@ export const api = {
   readFile: (file: File) => {
     const form = new FormData();
     form.append("file", file, "cv");
-    return call<{ text: string; pages: number | null; truncated: boolean }>("/file", { method: "POST", body: form, ms: 60_000 });
+    return call<{ text: string; pages: number | null; pagesRead: number | null; truncated: boolean; read: Reading }>("/file", { method: "POST", body: form, ms: 60_000 });
   },
   start: (cv: string, job: JobDraft, consent: string) => call<{ id: string }>("/runs", send("POST", { cv, job, consent }, 30_000)),
   run: (id: string) => call<RunState>(`/runs/${id}`),

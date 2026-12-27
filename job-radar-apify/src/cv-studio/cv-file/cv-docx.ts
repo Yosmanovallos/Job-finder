@@ -1,4 +1,6 @@
 import { inflateRawSync } from "node:zlib";
+import { tidyText } from "./tidy.ts";
+import { NAME } from "./unwrap.ts";
 import {
   CV_FILE_MAX_PAGES,
   CvFileError,
@@ -7,7 +9,8 @@ import {
   ZIP_MAX_TOTAL_UNCOMPRESSED,
   countLetters,
   normalizeExtractedText,
-  type CvFileText
+  type CvFileText,
+  type ReadLimits
 } from "./cv-file-types.ts";
 
 // DOCX without a library (doc 06 §5, doc 08): a DOCX is a ZIP of XML parts.
@@ -171,11 +174,27 @@ function headerText(documentXml: string, parts: Map<string, string>, body: strin
   return lines.length ? `${lines.join("\n")}\n` : "";
 }
 
+/** El nombre puede venir en el segundo cuadro de texto: la letra más grande del comienzo va arriba. */
+function nameFirst(xml: string, body: string): string {
+  const found: { text: string; size: number }[] = [];
+  for (const part of xml.slice(0, 400_000).split("</w:p>")) {
+    const own = part.slice(Math.max(part.lastIndexOf("<w:p>"), part.lastIndexOf("<w:p ")));
+    const text = documentXmlToText(own).trim();
+    if (text) found.push({ text, size: Math.max(0, ...[...own.matchAll(/<w:sz w:val="(\d{1,3})"/g)].map((m) => Number(m[1]))) });
+  }
+  const sizes = found.map((f) => f.size).filter(Boolean).sort((a, b) => b - a);
+  const top = found.find((f) => f.size === sizes[0]);
+  const lines = body.split("\n");
+  const at = top ? lines.findIndex((l) => l.trim() === top.text) : -1;
+  if (!top || !NAME.test(top.text) || (sizes[1] ?? 0) > top.size * 0.9 || lines.slice(0, at).filter((l) => l.trim()).length < 3) return body;
+  return [top.text, ...lines.slice(0, at), ...lines.slice(at + 1)].join("\n");
+}
+
 const MACRO_PART = /(^|\/)vbaProject\.bin$|(^|\/)vbaData\.xml$/i;
 const EMBEDDED_PART = /^word\/(embeddings|activeX)\//i;
 const OLE_NAME = /(^|\/)oleObject[^/]*$/i;
 
-export function extractDocxText(bytes: Uint8Array): CvFileText {
+export function extractDocxText(bytes: Uint8Array, limits: ReadLimits = {}): CvFileText {
   const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const entries = readEntries(buf);
   const names = new Set(entries.map((entry) => entry.name));
@@ -197,15 +216,24 @@ export function extractDocxText(bytes: Uint8Array): CvFileText {
 
   const contentTypes = xmlParts.get("[Content_Types].xml") ?? "";
   if (/macroEnabled|vbaProject/i.test(contentTypes)) throw new CvFileError("macros");
-  const documentXml = xmlParts.get("word/document.xml") ?? "";
+  let documentXml = xmlParts.get("word/document.xml") ?? "";
   if ([...xmlParts].some(([name, xml]) => /^word\/(?:document|header[^/]*)\.xml$/.test(name) && /<w:object[\s>]|<o:OLEObject[\s>]|<w:altChunk[\s>]|<w:control[\s>]/i.test(xml))) throw new CvFileError("embedded_objects");
 
   const pagesMatch = /<Pages>\s*(\d+)\s*<\/Pages>/i.exec(xmlParts.get("docProps/app.xml") ?? "");
   const pages = pagesMatch ? Number(pagesMatch[1]) : null;
-  if (pages !== null && pages > CV_FILE_MAX_PAGES) throw new CvFileError("too_many_pages");
+  let pagesRead: number | undefined;
+  if (pages !== null && pages > CV_FILE_MAX_PAGES) {
+    if (!limits.firstPages) throw new CvFileError("too_many_pages");
+    // Word marca dónde empezó cada página la última vez que la mostró. Sin esas marcas, se lee todo.
+    const breaks = [...documentXml.matchAll(/<w:lastRenderedPageBreak\s*\/>/g)];
+    if (breaks.length >= CV_FILE_MAX_PAGES) {
+      documentXml = documentXml.slice(0, breaks[CV_FILE_MAX_PAGES - 1].index);
+      pagesRead = CV_FILE_MAX_PAGES;
+    }
+  }
 
-  const body = documentXmlToText(documentXml);
-  const { text, truncated } = normalizeExtractedText(headerText(documentXml, xmlParts, body) + body);
+  const body = nameFirst(documentXml, documentXmlToText(documentXml));
+  const { text, truncated } = normalizeExtractedText(tidyText(headerText(xmlParts.get("word/document.xml") ?? "", xmlParts, body) + body));
   if (countLetters(text) === 0) throw new CvFileError("no_text");
-  return { kind: "docx", pages, text, truncated };
+  return { kind: "docx", pages, text, truncated, ...(pagesRead ? { pagesRead } : {}) };
 }

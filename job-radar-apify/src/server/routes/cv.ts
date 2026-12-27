@@ -4,6 +4,7 @@ import { adjustCv, canEdit, confirmPoint, setText, settlePoint } from "../../cv-
 import { openingOf } from "../../cv-tailor/opening.js";
 import { ModelClient, ModelFailure } from "../../cv-tailor/model.js";
 import { parseCvFile, readBodyCapped, multipartBoundary, extractFilePart, CV_UPLOAD_BODY_MAX_BYTES } from "../../cv-studio/cv-file/cv-file-import.js";
+import { readingOf } from "../../cv-studio/cv-file/doubt.js";
 import { CV_FILE_MESSAGES, CV_TEXT_MAX_CHARS, CvFileError, normalizeExtractedText } from "../../cv-studio/cv-file/cv-file-types.js";
 import { readAhead } from "../../cv-studio/service/ahead.js";
 import { jobLinkDeps } from "../../cv-studio/job-link/deps.js";
@@ -164,8 +165,8 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
     const file = extractFilePart(read.body, boundary);
     if (!file?.length) return no(400, CV_FILE_MESSAGES.malformed, "malformed");
     try {
-      const { text, pages, truncated } = await inTurn(() => parseCvFile(file));
-      return json(200, { text, pages, truncated });
+      const { text, pages, truncated, pagesRead, kind } = await inTurn(() => parseCvFile(file, { firstPages: true }));
+      return json(200, { text, pages, truncated, pagesRead: pagesRead ?? pages, read: readingOf(text, kind === "pdf" ? (pagesRead ?? pages) : null, kind) });
     } catch (error) {
       const code = error instanceof CvFileError ? error.code : "malformed";
       return no(code === "busy" ? 503 : 422, CV_FILE_MESSAGES[code], code);
