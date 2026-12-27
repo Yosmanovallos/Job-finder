@@ -16,13 +16,16 @@ on:
           - dry-run
           - execute
       focus:
-        description: "computrabajo (Colombia) | browser-boards (Indeed + Glassdoor, Colombia) | all (todas las bolsas)"
+        description: "rotate (rotación multi-bolsa) | computrabajo | professional-boards (LinkedIn + Torre) | browser-boards (Indeed + Glassdoor) | regional-boards (Elempleo + Magneto + Jooble) | all"
         required: true
-        default: computrabajo
+        default: rotate
         type: choice
         options:
+          - rotate
           - computrabajo
+          - professional-boards
           - browser-boards
+          - regional-boards
           - all
 
 permissions:
@@ -68,20 +71,18 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           MODE: ${{ github.event_name == 'schedule' && 'execute' || inputs.mode }}
-          FOCUS: ${{ github.event_name == 'schedule' && 'computrabajo' || inputs.focus }}
+          FOCUS: ${{ github.event_name == 'schedule' && 'rotate' || inputs.focus }}
+          DISCOVERY_SCHEDULE_FOCUS: ${{ vars.DISCOVERY_SCHEDULE_FOCUS }}
         run: |
-          if [ "$FOCUS" = computrabajo ]; then
-            focus_arg="--focus-computrabajo"
-          elif [ "$FOCUS" = browser-boards ]; then
-            # Same queue and budgets; Indeed/Glassdoor companies go first.
-            # The schedule keeps the Computrabajo focus (user decision).
-            focus_arg="--focus-sources Indeed,Glassdoor"
-          elif [ "$FOCUS" = all ]; then
-            focus_arg=""
-          else
-            echo "Unsupported discovery focus" >&2
-            exit 1
-          fi
+          case "$FOCUS" in
+            rotate)              focus_arg="--focus-preset rotate" ;;
+            computrabajo)        focus_arg="--focus-computrabajo" ;;
+            professional-boards) focus_arg="--focus-sources LinkedIn,Torre" ;;
+            browser-boards)      focus_arg="--focus-sources Indeed,Glassdoor" ;;
+            regional-boards)     focus_arg="--focus-sources Elempleo,Magneto,Jooble" ;;
+            all)                 focus_arg="" ;;
+            *) echo "Unsupported discovery focus" >&2; exit 1 ;;
+          esac
           if [ "$MODE" = dry-run ]; then
             npx tsx scripts/discover-direct-employers.ts --dry-run --allow-remote-db --limit 100 --min-count 1 --deadline-min 9 $focus_arg
           elif [ "$MODE" = execute ]; then
