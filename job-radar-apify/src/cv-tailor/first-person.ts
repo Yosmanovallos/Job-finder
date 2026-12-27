@@ -527,7 +527,12 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
 export function verbal(text: string, current: boolean): string {
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   if (!(/[éí]$/.test(first) || (/o$/.test(first) && isVerb(first))) || /^(?:hice|hago|tuve|tengo|brindé|brindo|llevé|llevo|realicé|realizo|apoyé|apoyo|trabajé|trabajo|recibí|recibo|participé|participo|coordiné|coordino|controlé|controlo|manejé|manejo|incluí)$/iu.test(first)) return text;
-  return text.replace(/(, (?:y |e )?| y | e )(\p{Ll}+) de(l)? (?:(la|las|los|el) )?/gu, (all, by: string, w: string, l?: string, art?: string) => {
+  return text.replace(/(, (?:y |e )?| y | e )(\p{Ll}+) de(l)? (?:(la|las|los|el) )?/gu, (all, by: string, w: string, l: string | undefined, art: string | undefined, at: number) => {
+    // «Usé Jira para el análisis de requisitos, diseño de casos y reporte de errores»: todo eso es para qué lo usó, no lo que hizo después.
+    const aim = / para (?:el|la|los|las) (\p{Ll}+)(?: del? [^,;.]+)?(?:, [^,;.]+)*$/u.exec(text.slice(0, at))?.[1];
+    if (aim && (NOUNS[bare(aim)] || /(?:ci[oó]n|miento|sis)$/.test(aim))) return all;
+    // «Preparo platos, con mise en place y control de temperatura»: las dos cosas cuelgan de «con».
+    if (/^ [ye] $/.test(by) && /, con (?:\p{Ll}+ ?){1,4}$/u.test(text.slice(0, at))) return all;
     const verb = bare(w) === "reunion" ? "reunir" : NOUNS[bare(w)];
     const told = verb && conjugate(verb, current && !/[éí]$/.test(first));
     return told ? `${by}${told} ${l ? "el " : art ? `${art} ` : ""}` : all;

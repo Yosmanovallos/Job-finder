@@ -4,7 +4,7 @@ import { Loader2 } from "lucide-react";
 import { api, ApiError, type Home } from "./api.js";
 import { field, Notice, primary, quiet, secondary } from "./Sheet.js";
 
-const pesos = (cents: number) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(cents / 100);
+export const pesos = (cents: number) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(cents / 100);
 
 /** Un pago, sin renovación. El precio siempre viene del servidor. */
 export function PassOffer({ home, onBalance }: { home: Home; onBalance: (b: Home["balance"]) => void }) {
@@ -52,7 +52,7 @@ export function PassOffer({ home, onBalance }: { home: Home; onBalance: (b: Home
           <p className="mt-2.5 text-center text-[13px] text-muted-foreground">{offer.test ? "Modo de prueba: no se cobra dinero real." : offer.terms.methods.length ? `Puedes pagar con ${new Intl.ListFormat("es", { type: "disjunction" }).format(offer.terms.methods)}, en la página segura de Wompi.` : "Los medios de pago los ves en la página segura de Wompi, antes de pagar."}</p>
           <dl className="mt-4 space-y-2.5 border-t border-border pt-3 text-[14px] leading-snug">
             {[
-              ["Tus CV", `Cada CV adaptado se borra solo a las ${home.hours} horas, por tu privacidad. Descárgalo apenas esté. El pase sigue.`],
+              ["Tus CV", `Cada CV adaptado se borra automáticamente a las ${home.hours} horas, por tu privacidad. Descárgalo apenas esté. El pase sigue.`],
               ["Si cambias o pierdes el celular", "Escribe en el nuevo la referencia de tu pago y el pase vuelve. Está en el recibo de Wompi y en «Tu pase». No necesitas cuenta."],
               ["Si algo falla con el pago", <>Escríbenos a <a href={`mailto:${mail}`} className="font-semibold underline underline-offset-2">{mail}</a> con esa referencia. {offer.terms.refund}</>],
               ...(offer.terms.seller ? [["Quién vende", offer.terms.seller]] : [])

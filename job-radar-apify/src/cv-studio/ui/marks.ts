@@ -41,3 +41,17 @@ export function plainReason(problem: string): string {
     .replace(/que la persona lo logró/, "que fue gracias a ti").replace(/que lo hizo la persona/, "que lo hiciste tú")
     .replace(/\bla línea\b/g, "tu CV").replace(/\bLa línea\b/g, "Tu CV").replace(/\bel CV\b/g, "tu CV").replace(/\bEl CV\b/g, "Tu CV");
 }
+
+const wordsOf = (text: string) => new Set(flat(text).match(/[a-z0-9]{3,}/g) ?? []);
+/** ¿Dicen casi lo mismo? Compara las palabras, sin contar el orden. */
+const alike = (a: string, b: string) => {
+  const [x, y] = [wordsOf(a), wordsOf(b)];
+  const both = [...x].filter((w) => y.has(w)).length;
+  return both >= Math.min(x.size, y.size) * 0.7;
+};
+/** Una frase frenada se muestra solo si el motivo se entiende al leerla: afirmaba un logro, otra acción o una cifra que no están. */
+const PLAIN = /afirma un resultado|afirma gesti[oó]n|que la persona lo logr[oó]|que lo hizo la persona|es otra acci[oó]n|^La cifra /;
+/** Las frases frenadas que se muestran. Si el CV terminó diciendo casi lo mismo, enseñarla tachada contradice la hoja. */
+export function clearStops<T extends { text: string; problem: string }>(caught: T[], final: string[] = []): T[] {
+  return caught.filter((c, i) => PLAIN.test(c.problem) && !final.some((t) => alike(c.text, t)) && !caught.slice(0, i).some((x) => alike(x.text, c.text)));
+}

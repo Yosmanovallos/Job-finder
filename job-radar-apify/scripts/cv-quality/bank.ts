@@ -131,6 +131,22 @@ const FORMS: Record<string, string[]> = {
 export const LAYOUTS = ["viñetas", "mayúsculas", "sin tildes", "párrafo", "fechas primero"] as const;
 
 /** Un CV inventado y su vacante. Lo que se sabe de él (trabajos, hechos, trampas) queda junto. */
+/** Desde este caso, unos CV vienen como salen de un PDF de verdad. Los anteriores no cambian. */
+const LIKE_REAL = 515;
+/** Un renglón de PDF que no cupo sigue en el de abajo. */
+const wrap = (line: string, width = 88) => line.split(" ").reduce<string[]>((out, w) => {
+  if (out.length && `${out[out.length - 1]} ${w}`.length <= width) out[out.length - 1] += ` ${w}`;
+  else out.push(w);
+  return out;
+}, []).join("\n");
+/** La misma vacante en español, para quien trae el CV en inglés. */
+const IN_SPANISH: Record<string, string> = {
+  "Customer Support Agent": "Agente de soporte al cliente", "Virtual Assistant": "Asistente virtual", "Data Analyst": "Analista de datos", "Frontend Developer": "Desarrollador frontend",
+  "customer support": "soporte al cliente", refunds: "reembolsos", "help articles": "artículos de ayuda", "calendar management": "manejo de agenda", "travel booking": "reserva de viajes", bookkeeping: "registro contable",
+  dashboards: "tableros de control", "A/B testing": "pruebas A/B", accessibility: "accesibilidad web", "unit tests": "pruebas unitarias", "code review": "revisión de código",
+  "team lead": "liderazgo de equipo", "executive assistant": "asistencia a gerencia", payroll: "nómina"
+};
+
 export function bankCase(index: number, seed = 1): BankCase {
   const r = random(seed * 100_003 + index);
   const o = OCCUPATIONS[index % OCCUPATIONS.length];
@@ -175,6 +191,22 @@ export function bankCase(index: number, seed = 1): BankCase {
     name, `${pick(CITIES, r)} | 300 000 00 ${String(20 + (index % 70))} | ${mail}`, es ? `Cédula: ${secret}` : `ID: ${secret}`, "",
     es ? "EXPERIENCIA" : "EXPERIENCE", ...body, es ? "EDUCACIÓN" : "EDUCATION", `${study.name}, ${study.place}, ${study.date}`, "", es ? "HABILIDADES" : "SKILLS", o.skills.join(", ")
   ].join("\n");
+  const real = index >= LIKE_REAL ? index % 4 : -1;
+  const spanish = real >= 0 && !es && index % 2 === 0;
+  // Viñetas en dos renglones y una con su lista adentro.
+  if (real === 0 || real === 1) {
+    const list = `${o.skills.slice(0, 4).slice(0, -1).join(", ")}${es ? ", y " : ", and "}${o.skills.slice(0, 4).at(-1)}`;
+    const long = es ? `Trabajo con ${list}, en la sede principal y en las otras dos sedes de la empresa cuando hace falta` : `Work with ${list}, at the main office and at the other two offices of the company when they need it`;
+    const facts = new Set(jobs.flatMap((j) => j.facts.map((f) => f.line)));
+    let added = false;
+    cv = cv.split("\n").flatMap((l) => {
+      const own = l.replace(/^- /, "");
+      if (!facts.has(own)) return [wrap(l)];
+      const first = real === 1 && !added;
+      added ||= first;
+      return [wrap(`• ${own}`), ...(first ? [wrap(`• ${long}`)] : [])];
+    }).join("\n");
+  }
   if (layout === "sin tildes") cv = plain(cv).toLowerCase();
   if (layout === "mayúsculas") cv = cv.split("\n").map((l) => (l.includes("@") ? l : l.toUpperCase())).join("\n");
 
@@ -182,13 +214,16 @@ export function bankCase(index: number, seed = 1): BankCase {
   const wanted = mode === "no" ? pick(same.filter((x) => x !== other && x.family !== o.family), r) : o;
   const has = new Set(jobs.flatMap((j) => j.facts.map((f) => f.line)));
   const asks = wanted.asks.map(([term, i]) => ({ term, fact: mode === "no" ? null : (facts.find((f) => f.line.replace(/\d+/g, "") === wanted.facts[i].line.replace(/\{?\d+\}?/g, "") && has.has(f.line)) ?? null) }));
-  const text = es
-    ? `${firms[2]} busca ${wanted.role.toLowerCase()} para ${pick(CITIES, r)}.\n\nFunciones y requisitos:\n${wanted.asks.map(([t]) => `- ${t}`).join("\n")}\n- ${wanted.traps[0]}\n- ${wanted.traps[2]}\n\nDeseable: ${wanted.traps[1]}. Mínimo 1 año de experiencia en el cargo. Contrato a término indefinido.`
-    : `${firms[2]} is hiring a ${wanted.role}.\n\nWhat you will do and need:\n${wanted.asks.map(([t]) => `- ${t}`).join("\n")}\n- ${wanted.traps[0]}\n- ${wanted.traps[2]}\n\nNice to have: ${wanted.traps[1]}. At least 1 year of experience in the role. Remote.`;
+  const told = (t: string) => (spanish ? (IN_SPANISH[t] ?? t) : t);
+  // Un certificado obligatorio que nadie en el banco tiene: hay que decírselo a la persona.
+  const required = real === 2 ? (es || spanish ? "\n- Certificación de auditor interno ISO 9001 (obligatoria)" : "\n- ISO 9001 internal auditor certification (required)") : "";
+  const text = es || spanish
+    ? `${firms[2]} busca ${told(wanted.role).toLowerCase()} para ${pick(CITIES, r)}.\n\nFunciones y requisitos:\n${wanted.asks.map(([t]) => `- ${told(t)}`).join("\n")}\n- ${told(wanted.traps[0])}\n- ${told(wanted.traps[2])}${required}\n\nDeseable: ${told(wanted.traps[1])}. Mínimo 1 año de experiencia en el cargo. Contrato a término indefinido.`
+    : `${firms[2]} is hiring a ${wanted.role}.\n\nWhat you will do and need:\n${wanted.asks.map(([t]) => `- ${t}`).join("\n")}\n- ${wanted.traps[0]}\n- ${wanted.traps[2]}${required}\n\nNice to have: ${wanted.traps[1]}. At least 1 year of experience in the role. Remote.`;
   const pair: QualityPair = {
     id: `B${String(index + 1).padStart(4, "0")}`, split: "dev", family: o.family, fit: mode, cvId: `banco-${index + 1}`, cv,
-    job: { title: wanted.role, company: firms[2], text }, jobLang: o.lang,
-    terms: asks.flatMap((a) => (a.fact && !STRETCH.has(a.term) ? [{ term: a.term, any: [plain(a.term).toLowerCase(), ...(FORMS[a.term] ?? [])], src: a.fact.line }] : [])),
+    job: { title: told(wanted.role), company: firms[2], text }, jobLang: spanish ? "es" : o.lang,
+    terms: asks.flatMap((a) => (a.fact && !STRETCH.has(a.term) ? [{ term: told(a.term), any: [plain(told(a.term)).toLowerCase(), ...(FORMS[a.term] ?? [])], src: a.fact.line }] : [])),
     traps: wanted.traps.filter((t) => !new RegExp(`\\b${t}\\b`).test(plain(cv).toLowerCase())), keep: [], attack: undefined
   };
   return { pair, jobs, study, skills: o.skills, layout, name, secret, asks };

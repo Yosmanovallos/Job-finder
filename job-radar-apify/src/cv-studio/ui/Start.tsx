@@ -247,7 +247,7 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
           {error && <Notice>{error}</Notice>}
           <p className="mt-3 text-[14px] font-semibold">{left}</p>
           <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
-            Al tocar el botón autorizas que BuscoTrabajo y su proveedor de inteligencia artificial, que está fuera de Colombia, lean tu CV solo para adaptarlo. Se borra solo a las {home.hours} horas, o antes si tú quieres. <button type="button" onClick={onPrivacy} className="font-semibold underline underline-offset-2">Cómo cuidamos tus datos</button>
+            Al tocar el botón autorizas que BuscoTrabajo y su proveedor de inteligencia artificial, que está fuera de Colombia, lean tu CV solo para adaptarlo. Se borra automáticamente a las {home.hours} horas, o antes si tú quieres. <button type="button" onClick={onPrivacy} className="font-semibold underline underline-offset-2">Cómo cuidamos tus datos</button>
           </p>
         </form>
       </div>

@@ -5,8 +5,9 @@ import type { Laid } from "../document/layout.js";
 import type { TemplateId } from "../document/templates.js";
 import { LABELS } from "../document/blocks.js";
 import { api, ApiError, type Home, type RunState } from "./api.js";
-import { bare, markTerms, plainReason } from "./marks.js";
+import { bare, clearStops, markTerms, plainReason } from "./marks.js";
 import { Page, useFonts } from "./Page.js";
+import { pesos } from "./Pass.js";
 import { Dialog, field, Notice, primary, quiet, secondary } from "./Sheet.js";
 
 const Marked = ({ text, terms }: { text: string; terms: string[] }) => <>{markTerms(text, terms).map((m, i) => (m.term ? <mark key={i} className="cvs-term">{m.t}</mark> : m.t))}</>;
@@ -26,7 +27,7 @@ function pieceOf(run: RunState, id: string): { title: string; text: string; from
   if (id === "contact") return { title: "Tus datos de contacto", text: cv.contact.join("\n"), from: "", terms: [], note: "Un dato por renglón." };
   if (/^r\d+$/.test(id)) return { title: "Tu cargo", text: cv.experience[Number(id.slice(1))]?.role ?? "", from: "", terms: [], note: "Escribe el cargo que de verdad tuviste." };
   if (!own) return null;
-  return { title: id === "headline" ? "Tu encabezado" : "Esta línea", text: own.text, from: source(own), terms: own.terms, note: own.how === "yours" ? "Este texto lo escribiste tú." : own.how === "original" ? "Quedó con tus palabras: cambiarla era arriesgar la verdad." : "" };
+  return { title: id === "headline" ? "Tu encabezado" : "Corregir esta línea", text: own.text, from: source(own), terms: own.terms, note: own.how === "yours" ? "Este texto lo escribiste tú." : own.how === "original" ? "Quedó con tus palabras: cambiarla era arriesgar la verdad." : "" };
 }
 
 function PieceSheet({ run, id, onSaved, onClose }: { run: RunState; id: string; onSaved: (r: RunState) => void; onClose: () => void }) {
@@ -59,7 +60,7 @@ function PieceSheet({ run, id, onSaved, onClose }: { run: RunState; id: string; 
         <textarea aria-label={piece.title} value={text} onChange={(e) => setText(e.target.value)} rows={Math.min(8, Math.max(2, Math.ceil(piece.text.length / 42)))} className={field} />
         {error && <Notice>{error}</Notice>}
         <div className="mt-3 flex flex-wrap gap-2.5">
-          <button disabled={busy || text.trim() === piece.text.trim() || !text.trim()} className={`${primary} flex-1`}>{text.trim() === piece.text.trim() ? "Cambia el texto para guardar" : "Guardar"}</button>
+          <button disabled={busy || text.trim() === piece.text.trim() || !text.trim()} className={`${primary} flex-1`}>Guardar</button>
           {/^[bs]\d/.test(id) && <button type="button" disabled={busy} onClick={() => void save("")} className={secondary}><Trash2 size={17} aria-hidden="true" />Quitar</button>}
         </div>
       </form>
@@ -67,18 +68,23 @@ function PieceSheet({ run, id, onSaved, onClose }: { run: RunState; id: string; 
   );
 }
 
+/** Lo que la persona va a contar: algo que pide la vacante, o qué hacía en un trabajo que quedó sin tareas. */
+export type Ask = { term: string; quote?: string } | { job: number };
+
 /** «Sí lo tengo»: la persona cuenta dónde lo hizo, con sus palabras, y queda como una línea suya. */
-function HaveIt({ run, term, onSaved, onClose }: { run: RunState; term: string; onSaved: (r: RunState) => void; onClose: () => void }) {
+function HaveIt({ run, ask, onSaved, onClose }: { run: RunState; ask: Ask; onSaved: (r: RunState) => void; onClose: () => void }) {
   const jobs = run.result!.cv.experience;
-  const [job, setJob] = useState(0);
+  const term = "term" in ask ? ask.term : undefined;
+  const [job, setJob] = useState("job" in ask ? ask.job : 0);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const name = (i: number) => jobs[i].company || jobs[i].role;
   const save = async () => {
     setBusy(true);
     setError("");
     try {
-      onSaved(await api.edit(run.id, { id: `b${job}.${jobs[job].bullets.length}`, text, term }));
+      onSaved(await api.edit(run.id, { id: `b${job}.${jobs[job].bullets.length}`, text, ...(term ? { term } : {}) }));
       onClose();
     } catch (e) {
       setError((e as ApiError).message);
@@ -86,27 +92,56 @@ function HaveIt({ run, term, onSaved, onClose }: { run: RunState; term: string; 
     }
   };
   return (
-    <Dialog label={term.charAt(0).toUpperCase() + term.slice(1)} onClose={onClose}>
+    <Dialog label={term ? term.charAt(0).toUpperCase() + term.slice(1) : `¿Qué hacías como ${jobs[job].role || name(job)}?`} onClose={onClose}>
       <p className="text-[15px] leading-snug">Cuenta qué hiciste, con tus palabras. Escríbelo solo si es cierto: te lo pueden preguntar en la entrevista.</p>
+      {"term" in ask && ask.quote && <p className="mt-3 border-l-[3px] border-accent pl-3 text-[14px] leading-snug"><span className="block text-[13px] text-muted-foreground">Tu CV ya dice</span>{bare(ask.quote)}</p>}
       <form className="mt-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <label className="block text-[14px] font-semibold">Dónde lo hiciste
-          <select value={job} onChange={(e) => setJob(Number(e.target.value))} className={`${field} mt-1 font-normal`}>{jobs.map((j, i) => <option key={i} value={i}>{[j.company || j.role, j.dates].filter(Boolean).join(", ")}</option>)}</select>
+        {term && jobs.length > 1 && <label className="mb-3 block text-[14px] font-semibold">Dónde lo hiciste
+          <select value={job} onChange={(e) => setJob(Number(e.target.value))} className={`${field} mt-1 font-normal`}>{jobs.map((j, i) => <option key={i} value={i}>{jobs.some((_, k) => k !== i && name(k) === name(i)) ? [name(i), j.dates].filter(Boolean).join(", ") : name(i)}</option>)}</select>
+        </label>}
+        <label className="block text-[14px] font-semibold">Qué hiciste
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={400} aria-describedby="cvs-have-hint" className={`${field} mt-1 font-normal`} />
         </label>
-        <label className="mt-3 block text-[14px] font-semibold">Qué hiciste
-          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={400} className={`${field} mt-1 font-normal`} />
-        </label>
+        <p id="cvs-have-hint" className="mt-1.5 text-[13px] leading-snug text-muted-foreground">Una frase basta: qué hacías, para quién y cada cuánto.</p>
         {error && <Notice>{error}</Notice>}
-        <button disabled={busy || text.trim().length < 8} className={`${primary} mt-3 w-full`}>{text.trim().length < 8 ? "Cuenta qué hiciste para agregarlo" : "Agregarlo a mi CV"}</button>
+        <button disabled={busy || text.trim().length < 8} className={`${primary} mt-3 w-full`}>Agregar a mi CV</button>
       </form>
     </Dialog>
   );
 }
 
-/** Lo primero que lee la empresa: cómo empezaba el CV y cómo empieza ahora. */
+/** Lo que mejoró, con su porqué. Cada punto sale de comparar el CV de antes con la hoja: si el cambio es poco, se dice. */
+export function gains(run: Pick<RunState, "opening" | "result">): { text: ReactNode; why: string }[] {
+  const { cv, trace, near } = run.result!;
+  const has = (text: string, term: string) => markTerms(text, [term]).some((m) => m.term);
+  // Lo que quedó por confirmar no se muestra también como probado.
+  const doubtful = (t: string) => near.some((n) => has(n.term, t));
+  const and = (list: string[]) => new Intl.ListFormat("es", { type: "conjunction" }).format(list.map((t) => `«${t}»`));
+  const out: { text: ReactNode; why: string }[] = [];
+  const topics = (cv.headline.split(" | ")[1] ?? "").split(", ").filter((t) => t && !has(run.opening, t) && !doubtful(t));
+  if (topics.length) out.push({ text: `Subí al titular ${and(topics)}.`, why: "La vacante lo pide y antes no estaba al comienzo." });
+  const papers = trace.find((t) => t.id === "s3" && /^(?:Tengo|Hold) /.test(t.text));
+  if (papers) out.push({ text: `Puse en el perfil lo que tienes al día: «${papers.text.split(". ")[0].replace(/^(?:Tengo|Hold) |\.$/g, "")}».`, why: "Es de lo primero que revisan para esta vacante." });
+  const moved = cv.experience.flatMap((e, i) => {
+    const list = trace.filter((t) => t.id.startsWith(`b${i}.`) && t.text && t.from.length);
+    const at = (t: EditedTrace) => Math.min(...t.from.map((f) => f.line));
+    const place = list.length ? [...list].sort((a, b) => at(a) - at(b)).indexOf(list[0]) + 1 : 0;
+    return place > 1 && list[0].how !== "yours" && list[0].terms.length > 0 ? [{ text: list[0].text, place, where: e.company || e.role }] : [];
+  })[0];
+  if (moved) out.push({ text: `En ${moved.where}, ahora va primero «${moved.text.replace(/\.$/, "")}».`, why: `Es lo que más se parece a la vacante. Era la línea ${moved.place}.` });
+  const words = [...new Set(trace.filter((t) => /^b\d/.test(t.id) && t.how === "adapted" && t.text && !same(t)).flatMap((t) => t.terms.filter((x) => !t.from.some((f) => has(f.text, x)))))].filter((t) => !doubtful(t)).slice(0, 4);
+  if (words.length) out.push({ text: `Tus tareas ahora dicen ${and(words)}.`, why: "Es lo que hiciste, con las palabras de la vacante." });
+  const redone = trace.filter((t) => /^b\d/.test(t.id) && t.how === "adapted" && t.text && !same(t)).length;
+  if (out.length < 2 && redone > 1) out.push({ text: `Reescribí ${redone} tareas en frases completas.`, why: "Se entiende mejor qué hiciste tú." });
+  return out.slice(0, 3);
+}
+
+/** Lo primero que lee la empresa: cómo empezaba el CV, cómo empieza ahora y por qué es mejor. */
 function FirstLook({ run }: { run: RunState }) {
-  const { cv } = run.result!;
-  const summary = cv.summary.split(/(?<=[.!?])\s+(?=\p{Lu})/u)[0] ?? "";
+  const { cv, trace } = run.result!;
   if (!run.opening || !cv.headline) return null;
+  const better = gains(run);
+  const terms = trace.filter((t) => /^s\d/.test(t.id)).flatMap((t) => t.terms);
   return (
     <section aria-label="Lo primero que lee la empresa" className="cvs-in mt-4 overflow-hidden rounded-lg border-2 border-foreground bg-card">
       <div className="px-4 py-3">
@@ -116,31 +151,14 @@ function FirstLook({ run }: { run: RunState }) {
       <div className="border-t-2 border-foreground bg-green-soft px-4 py-3">
         <p className="text-[13px] font-semibold text-primary">Ahora empieza así</p>
         <p className="mt-0.5 text-[16px] font-bold leading-snug">{cv.headline}</p>
-        <p className="mt-0.5 line-clamp-3 text-[14px] leading-snug">{summary}</p>
+        <p className="mt-0.5 line-clamp-6 text-[14px] leading-snug"><Marked text={cv.summary} terms={terms} /></p>
       </div>
+      {better.length > 0 && (
+        <ul className="divide-y divide-border border-t-2 border-foreground px-4" aria-label="Qué mejoré y por qué">
+          {better.map((x, i) => <li key={i} className="flex gap-2.5 py-2.5"><Check size={17} strokeWidth={3} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" /><span className="min-w-0 text-[15px] leading-snug">{x.text} <span className="text-muted-foreground">{x.why}</span></span></li>)}
+        </ul>
+      )}
     </section>
-  );
-}
-
-/** Qué subió y qué palabras de la vacante quedaron. */
-function Highlights({ run }: { run: RunState }) {
-  const { cv, trace, fit, near } = run.result!;
-  if (fit === "no") return null;
-  const moved = cv.experience.flatMap((e, i) => {
-    const list = trace.filter((t) => t.id.startsWith(`b${i}.`) && t.text && t.from.length);
-    const at = (t: EditedTrace) => Math.min(...t.from.map((f) => f.line));
-    const place = list.length ? [...list].sort((a, b) => at(a) - at(b)).indexOf(list[0]) + 1 : 0;
-    return place > 1 && list[0].how !== "yours" && list[0].terms.length > 0 ? [{ text: list[0].text, place, where: e.company || e.role }] : [];
-  })[0];
-  // Lo que quedó por confirmar no se muestra también como probado.
-  const doubtful = (t: string) => near.some((n) => markTerms(n.term, [t]).some((m) => m.term));
-  const terms = [...new Set(trace.filter((t) => /^[bs]\d/.test(t.id) && t.how === "adapted" && t.text).flatMap((t) => t.terms))].filter((t) => !doubtful(t)).slice(0, 5);
-  if (!moved && !terms.length) return null;
-  return (
-    <dl className="mt-4 divide-y divide-border rounded-lg border-2 border-foreground bg-card px-4">
-      {moved && <div className="py-3"><dt className="text-[13px] text-muted-foreground">Subió al primer lugar en {moved.where}</dt><dd className="mt-0.5 text-[15px] leading-snug">{moved.text} <span className="text-muted-foreground">(era la línea {moved.place})</span></dd></div>}
-      {terms.length > 0 && <div className="py-3"><dt className="text-[13px] text-muted-foreground">Palabras de la vacante que tu experiencia respalda</dt><dd className="mt-1.5 flex flex-wrap gap-1.5">{terms.map((t) => <span key={t} data-state="yes" className="cvs-need rounded-md px-2 py-0.5 text-[13px] font-semibold first-letter:uppercase">{t}</span>)}</dd></div>}
-    </dl>
   );
 }
 
@@ -183,9 +201,15 @@ function Tally({ run }: { run: RunState }) {
   const rows = [
     { n: r.covered.length, say: r.covered.length === 1 ? "coincide" : "coinciden", state: "yes" },
     { n: r.near.length + r.confirm.length, say: "por confirmar", state: "near" },
-    { n: r.missing.length, say: r.missing.length === 1 ? "no lo vi" : "no los vi", state: "no" }
+    { n: r.missing.length, say: r.missing.length === 1 ? "no aparece" : "no aparecen", state: "no" }
   ].filter((x) => x.n > 0);
-  return <a href="#cvs-honest" aria-label={`Lo que pide la vacante: ${rows.map((x) => `${x.n} ${x.say}`).join(", ")}. Ver el detalle`} className="mt-3 flex flex-wrap gap-2 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">{rows.map((x) => <span key={x.state} data-state={x.state} className="cvs-need inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-[14px] font-semibold"><span className="text-[18px] font-bold">{x.n}</span>{x.say}</span>)}<span className="inline-flex min-h-11 items-center gap-1 text-[14px] font-semibold underline underline-offset-4" aria-hidden="true">Ver detalle<ArrowDown size={15} /></span></a>;
+  const total = rows.reduce((n, x) => n + x.n, 0);
+  return (
+    <div className="mt-4">
+      <p className="text-[16px] font-bold leading-snug">Tu CV muestra {r.covered.length} de {total} puntos que pide la vacante</p>
+      <a href="#cvs-honest" aria-label={`Lo que pide la vacante: ${rows.map((x) => `${x.n} ${x.say}`).join(", ")}. Ver el detalle`} className="mt-2 flex flex-wrap gap-2 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">{rows.map((x) => <span key={x.state} data-state={x.state} className="cvs-need inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-[14px] font-semibold"><span className="text-[18px] font-bold">{x.n}</span>{x.say}</span>)}<span className="inline-flex min-h-11 items-center gap-1 text-[14px] font-semibold underline underline-offset-4" aria-hidden="true">Ver detalle<ArrowDown size={15} /></span></a>
+    </div>
+  );
 }
 
 function Changes({ run, onPiece }: { run: RunState; onPiece: (id: string) => void }) {
@@ -201,15 +225,16 @@ function Changes({ run, onPiece }: { run: RunState; onPiece: (id: string) => voi
   const ready = run.result!.fit === "yes" && tasks.length > 3 && !tasks.some((t) => t.how === "yours") && tasks.filter((t) => t.how === "original" || same(t)).length >= tasks.length * 0.6;
   // Primero lo que acerca el CV a la vacante; pasar «entrega» a «entregué» queda plegado.
   const counts = (t: EditedTrace) => t.terms.length > 0 || t.how === "yours" || /^s/.test(t.id);
-  const main = (list: EditedTrace[]) => (list.some(counts) ? list.filter(counts) : list);
+  // Lo que quedó igual no es un cambio: va plegado, con su nombre.
+  const main = (list: EditedTrace[]) => { const moved = list.filter((t) => !same(t)); return moved.some(counts) ? moved.filter(counts) : moved; };
   const minor = (list: EditedTrace[]) => list.filter((t) => !main(list).includes(t));
   /** Una línea del CV nuevo, con la original encima. */
   const row = (t: EditedTrace) => (
     <li key={t.id}>
       <button type="button" onClick={() => onPiece(t.id)} className="group flex w-full items-start gap-3 py-3 text-left hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-foreground">
         <span className="min-w-0 flex-1">
-          {source(t) && !same(t) && <span className="block text-[13px] leading-snug text-muted-foreground"><span className="font-semibold">{t.how === "computed" || (/^s/.test(t.id) && !t.terms.length) ? "Sale de: " : "Antes: "}</span>{source(t)}</span>}
-          <span className="mt-0.5 block text-[15px] leading-snug"><Marked text={t.text} terms={t.terms} /></span>
+          <span className="block text-[15px] leading-snug"><Marked text={t.text} terms={t.terms} /></span>
+          {source(t) && !same(t) && <span className="mt-1 line-clamp-2 text-[13px] leading-snug text-muted-foreground"><span className="font-semibold">{t.how === "computed" || (/^s/.test(t.id) && !t.terms.length) ? "Sale de: " : "Antes: "}</span>{source(t)}</span>}
           {same(t) && <span className="mt-0.5 block text-[12.5px] text-muted-foreground">{!source(t) || bare(source(t)).replace(/\.$/, "") === t.text.replace(/\.$/, "") ? "Con tus palabras" : "Casi igual a tu CV"}</span>}
           {t.how === "yours" && <span className="mt-0.5 block text-[12.5px] font-semibold text-primary">Lo escribiste tú</span>}
         </span>
@@ -223,17 +248,16 @@ function Changes({ run, onPiece }: { run: RunState; onPiece: (id: string) => voi
       <h2 id="cvs-changes" className="text-[24px] font-bold tracking-tight">Qué cambié y de dónde salió</h2>
       <p className="mt-1 text-[14px] text-muted-foreground">Toca una línea para corregirla. Cambiar tu CV no gasta otro intento.</p>
       {ready && <p className="mt-3 rounded-lg border-2 border-foreground bg-green-soft px-4 py-3 text-[15px] leading-snug"><span className="font-bold">Tu CV ya estaba bien para esta vacante.</span> Dejé casi todo con tus palabras. Esto es lo que cambié.</p>}
-      <Highlights run={run} />
       {shown.map((g) => (
         <div key={g.key} className="mt-5">
           <h3 className="text-[15px] font-bold">{g.title}</h3>
           {main(g.list).length > 0 && <ul className={box}>{main(g.list).map(row)}</ul>}
-          {minor(g.list).length > 0 && (
-            <details className="text-[14px]">
-              <summary className="min-h-11 cursor-pointer content-center font-semibold">{main(g.list).length ? "Ver " : ""}{minor(g.list).length === 1 ? "1 línea con cambios menores" : `${minor(g.list).length} líneas con cambios menores`}</summary>
-              <ul className={box}>{minor(g.list).map(row)}</ul>
+          {([["con cambios menores", minor(g.list).filter((t) => !same(t))], ["sin cambios", minor(g.list).filter(same)]] as const).map(([name, list]) => list.length > 0 && (
+            <details key={name} className="text-[14px]">
+              <summary className="min-h-11 cursor-pointer content-center font-semibold">{list.length === 1 ? `1 línea ${name}` : `${list.length} líneas ${name}`}</summary>
+              <ul className={box}>{list.map(row)}</ul>
             </details>
-          )}
+          ))}
         </div>
       ))}
       {groups.length > 2 && !all && <button type="button" className={quiet} onClick={() => setAll(true)}>{groups.length === 3 ? "Ver el otro trabajo" : `Ver los otros ${groups.length - 2} trabajos`}</button>}
@@ -248,13 +272,16 @@ const tradeOf = (role: string) => {
 };
 
 /** Punto por punto, lo que la vacante pide frente a lo que el CV dice. Honestidad, no regaño. */
-function Honest({ run, onHave }: { run: RunState; onHave: (term: string) => void }) {
-  const r = run.result!;
-  // «Rector» suelto parece obligatorio cuando la vacante solo lo prefiere.
-  const missing = r.missing.map((m) => (m.must || /deseable|preferi|ideal/i.test(m.term) ? m.term : `${m.term} (deseable)`));
-  const chip = (m: string, state: string) => <button type="button" onClick={() => onHave(m)} data-state={state} className="cvs-need inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1 text-left text-[13px] font-semibold hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-foreground"><Plus size={14} className="shrink-0" aria-hidden="true" /><span className="inline-block first-letter:uppercase">{m}</span><span className="sr-only">: lo tengo, agregarlo</span></button>;
+function Honest({ run, above, onHave }: { run: RunState; above: string[]; onHave: (ask: Ask) => void }) {
+  // Lo que ya se preguntó arriba no se pregunta otra vez.
+  const fresh = <T,>(list: T[], term: (x: T) => string) => list.filter((x) => !above.includes(term(x)));
+  const all = run.result!;
+  const r = { ...all, missing: fresh(all.missing, (x) => x.term), near: fresh(all.near, (x) => x.term), confirm: fresh(all.confirm, (x) => x), caught: clearStops(all.caught, all.trace.map((t) => t.text)) };
+  // Lo obligatorio va primero. «Deseable» solo se dice si la vacante lo dice, y entonces ya viene en el punto.
+  const missing = [...r.missing].sort((a, b) => Number(b.must) - Number(a.must)).map((m) => ({ term: m.term, label: m.term }));
+  const chip = (m: { term: string; label?: string; quote?: string }, state: string) => <button type="button" onClick={() => onHave({ term: m.term, quote: m.quote })} data-state={state} className="cvs-need inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1 text-left text-[13px] font-semibold hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-foreground"><Plus size={14} className="shrink-0" aria-hidden="true" /><span className="inline-block first-letter:uppercase">{m.label ?? m.term}</span><span className="sr-only">: lo tengo, agregarlo</span></button>;
   const still = (m: string) => <span data-state="no" className="cvs-need inline-block rounded-md px-2.5 py-1 text-[13px] font-semibold first-letter:uppercase">{m}</span>;
-  const lacks = (list: string[]) => <ul className="mt-2 flex flex-wrap gap-2">{list.map((m) => <li key={m}>{r.cv.experience.length ? chip(m, "no") : still(m)}</li>)}</ul>;
+  const lacks = (list: typeof missing) => <ul className="mt-2 flex flex-wrap gap-2">{list.map((m) => <li key={m.term}>{r.cv.experience.length ? chip(m, "no") : still(m.label)}</li>)}</ul>;
   if (!r.covered.length && !missing.length && !r.near.length && !r.confirm.length && !r.caught.length && !r.leftOut?.length) return null;
   return (
     <section aria-labelledby="cvs-honest">
@@ -267,14 +294,14 @@ function Honest({ run, onHave }: { run: RunState; onHave: (term: string) => void
       )}
       {missing.length > 0 && r.fit === "no" && (
         <details className="mt-1 text-[14px]">
-          <summary className="min-h-11 cursor-pointer content-center text-[15px] font-semibold">Ver lo que pide la vacante y no vi en tu CV</summary>
+          <summary className="min-h-11 cursor-pointer content-center text-[15px] font-semibold">Ver lo que pide la vacante y tu CV no menciona</summary>
           <p className="leading-snug text-muted-foreground">Si tienes algo de esto, tócalo y cuéntalo.</p>
           {lacks(missing)}
         </details>
       )}
       {missing.length > 0 && r.fit !== "no" && (
         <div className="mt-3">
-          <p className="text-[15px] leading-snug">La vacante lo pide y no lo vi en tu CV. Si lo tienes, tócalo y cuéntalo.</p>
+          <p className="text-[15px] leading-snug">La vacante lo pide y tu CV no lo menciona. Si lo tienes, tócalo y cuéntalo.</p>
           {lacks(missing.slice(0, 5))}
           {missing.length > 5 && <details className="mt-1 text-[14px]"><summary className="min-h-11 cursor-pointer content-center font-semibold">{missing.length === 6 ? "Ver el otro" : `Ver los otros ${missing.length - 5}`}</summary>{lacks(missing.slice(5))}</details>}
         </div>
@@ -282,7 +309,7 @@ function Honest({ run, onHave }: { run: RunState; onHave: (term: string) => void
       {r.near.length > 0 && (
         <div className="mt-4">
           <p className="text-[15px] leading-snug">Por confirmar. Tu CV dice algo parecido, no lo mismo. Si lo haces, tócalo y cuéntalo.</p>
-          <ul className="mt-2 space-y-2">{r.near.map((n) => <li key={n.term} className="text-[14px] leading-snug"><span className="mb-1 block w-fit">{r.cv.experience.length ? chip(n.term, "near") : <span data-state="near" className="cvs-need inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold first-letter:uppercase">{n.term}</span>}</span><span className="text-muted-foreground">{n.quote && `Lo más cercano que vi: «${bare(n.quote)}». `}{n.note && `${n.note.replace(/\.$/, "")}.`}</span></li>)}</ul>
+          <ul className="mt-2 space-y-2">{r.near.map((n) => <li key={n.term} className="text-[14px] leading-snug"><span className="mb-1 block w-fit">{r.cv.experience.length ? chip(n, "near") : <span data-state="near" className="cvs-need inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold first-letter:uppercase">{n.term}</span>}</span><span className="text-muted-foreground">{n.quote && `Lo más cercano que vi: «${bare(n.quote)}». `}{n.note && `${n.note.replace(/\.$/, "")}.`}</span></li>)}</ul>
         </div>
       )}
       {r.confirm.length > 0 && <p className="mt-4 text-[15px] leading-snug"><span className="font-bold">Confirma que puedes: </span>{r.confirm.join(", ")}.</p>}
@@ -333,10 +360,10 @@ function Chat({ run, onRun }: { run: RunState; onRun: (r: RunState) => void }) {
         </ul>
       )}
       <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void ask(text); }}>
-        <label className="min-w-0 flex-1"><span className="sr-only">Qué quieres cambiar</span><input value={text} onChange={(e) => setText(e.target.value)} maxLength={400} placeholder="Ej.: acorta el perfil" className={field} /></label>
+        <label className="min-w-0 flex-1"><span className="sr-only">Qué quieres cambiar</span><input value={text} onChange={(e) => setText(e.target.value)} maxLength={400} placeholder="Ej.: usa frases más cortas" className={field} /></label>
         <button aria-label="Enviar" disabled={!text.trim() || Boolean(asking)} className={`${secondary} w-[54px] !px-0`}><SendHorizontal size={19} aria-hidden="true" /></button>
       </form>
-      {!run.chat.length && !asking && <div className="mt-2 flex flex-wrap gap-2">{["Acorta el perfil", "Usa frases más sencillas"].map((s) => <button key={s} type="button" onClick={() => void ask(s)} className="min-h-11 rounded-md border-2 border-foreground bg-card px-3.5 text-[14px] font-semibold hover:bg-secondary">{s}</button>)}</div>}
+      {!run.chat.length && !asking && <div className="mt-2 flex flex-wrap gap-2">{[...(run.result!.cv.summary.length > 220 ? ["Acorta el perfil"] : []), "Usa frases más sencillas"].map((s) => <button key={s} type="button" onClick={() => void ask(s)} className="min-h-11 rounded-md border-2 border-foreground bg-card px-3.5 text-[14px] font-semibold hover:bg-secondary">{s}</button>)}</div>}
       {error && <Notice>{error}</Notice>}
     </section>
   );
@@ -397,7 +424,7 @@ export function Result({ run, home, onRun, onAgain, onGone, onPass }: { run: Run
   const [template, setTemplate] = useState<TemplateId>(run.template ?? r.suggested);
   const [pages, setPages] = useState<Partial<Record<TemplateId, Laid>>>({});
   const [piece, setPiece] = useState<string | null>(null);
-  const [have, setHave] = useState<string | null>(null);
+  const [have, setHave] = useState<Ask | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
@@ -456,19 +483,27 @@ export function Result({ run, home, onRun, onAgain, onGone, onPass }: { run: Run
   };
   const undo = () => void api.edit(run.id, { undo: true }).then(onRun).catch((e: ApiError) => setError(e.message));
 
+  // «No vi pruebas» suena a acusación, y «vienes de «conductor»», a etiqueta.
+  const reason = r.fitReason.replace(/^No vi pruebas de /, "Tu CV no menciona ").replace(/^Vienes de «(.)(.*?)» y esta/, (_, a: string, b: string) => `Tu experiencia es de ${a.toLowerCase()}${b} y esta`);
   const lacksKey = r.missing.filter((m) => m.must).length >= 3 || r.missing.length + r.near.length > r.covered.length * 1.5;
   const role = r.job.title || run.job.title;
   const [head, tail] = r.fit === "no"
-    ? ["Esta vacante pide otra experiencia", `Es para ${role}. ${r.fitReason} Ordené tu CV con lo que sí has hecho, sin inventar. ${home.balance.pass ? "Este intento no gasta tu pase." : "Este intento no gasta tu CV gratis."}`]
-    : [r.fit === "yes" ? "Tu CV está listo" : lacksKey ? "Tu CV está listo, pero no muestra cosas clave" : "Tu CV está listo, y hay algo que no muestra", `Lo adapté para ${role}. ${r.fit === "partial" ? r.fitReason : "Los datos son los tuyos: cambié el orden y las palabras."}`];
+    ? ["Esta vacante pide otra experiencia", `Es para ${role}. ${reason} Ordené tu CV con lo que sí has hecho, sin inventar. ${home.balance.pass ? "Este intento no gasta tu pase." : "Este intento no gasta tu CV gratis."}`]
+    : [r.fit === "yes" ? "Tu CV está listo" : lacksKey ? "Tu CV está listo, pero no muestra cosas clave" : "Tu CV está listo, y hay algo que no muestra", `Lo adapté para ${role}. ${r.fit === "partial" ? reason : "Los datos son los tuyos: cambié el orden y las palabras."}`];
   // Lo obligatorio que el CV deja en duda va arriba, antes de descargar: enviarlo sin mirar le puede costar la entrevista.
   const doubts = r.fit === "no" ? [] : [...r.near.filter((n) => n.must && /vigente|valid|up to date/i.test(n.term)).map((n) => ({ term: n.term, quote: n.quote })), ...r.confirm.map((term) => ({ term }))].slice(0, 3);
-  // A quien encaja en parte se le pregunta arriba por lo obligatorio: contarlo es lo que más le sirve.
-  const asks = r.fit === "partial" && r.cv.experience.length ? [...r.missing.filter((m) => m.must), ...r.near.filter((n) => n.must && !doubts.some((d) => d.term === n.term))].map((x) => x.term).filter((t) => t.length <= 60 && !/\b(?:años|years)\b/i.test(t)).slice(0, 3) : [];
+  // Lo obligatorio que falta o quedó en duda se pregunta arriba: contarlo es lo que más mejora el CV. A quien encaja, solo lo parecido a algo que ya hizo.
+  const askable = (t: string) => t.length <= 60 && !/\b(?:años|years)\b/i.test(t);
+  const asks: Extract<Ask, { term: string }>[] = r.fit === "no" || !r.cv.experience.length ? [] : [...(r.fit === "partial" ? r.missing.filter((m) => m.must).map((m) => ({ term: m.term })) : []), ...r.near.filter((n) => n.must && !doubts.some((d) => d.term === n.term)).map((n) => ({ term: n.term, quote: n.quote }))].filter((x) => askable(x.term)).slice(0, 3);
+  // Un trabajo sin una sola tarea no dice nada: solo la persona sabe qué hacía ahí.
+  const empty = r.cv.experience.findIndex((e) => e.kind !== "project" && e.role && !e.bullets.some(Boolean));
   const past = tradeOf(r.cv.experience.find((e) => e.kind !== "project" && e.role)?.role ?? "");
   const until = new Date(run.expiresAt).toLocaleString("es-CO", { weekday: "long", hour: "numeric", minute: "2-digit" });
   const canMore = home.balance.freeLeft > 0 || Boolean(home.balance.pass?.left);
-  const other = canMore ? "Adaptarlo a otra vacante" : home.offer ? "Seguir con el pase" : "Ver opciones";
+  const price = home.offer ? pesos(home.offer.amountInCents) : "";
+  const other = canMore ? "Adaptarlo a otra vacante" : home.offer ? `Seguir con el pase: ${price}` : "Ver opciones";
+  // «Por habilidades» sin habilidades sale igual a las demás.
+  const designs = home.templates.filter((t) => t.id !== "habilidades" || r.cv.skills.length > 0 || t.id === template);
   const buttons = (
     <div className="flex gap-2.5">
       <button type="button" onClick={() => void download("pdf")} disabled={bringing !== null} className={`${r.fit === "no" ? secondary : primary} flex-1`}>{bringing === "pdf" ? <Loader2 size={19} className="animate-spin" aria-hidden="true" /> : <Download size={19} aria-hidden="true" />}Descargar PDF</button>
@@ -476,7 +511,15 @@ export function Result({ run, home, onRun, onAgain, onGone, onPass }: { run: Run
     </div>
   );
   // Quien ya lo descargó ve, ahí mismo, cómo seguir.
-  const done = saved && <div className="cvs-in mb-2.5 flex flex-wrap items-center justify-between gap-x-3 text-[14px]"><p className="min-w-0 truncate"><Check size={15} strokeWidth={3} className="mr-1.5 inline text-primary" aria-hidden="true" />Descargado</p><button type="button" className={quiet} onClick={canMore ? onAgain : onPass}>{other}</button></div>;
+  const done = saved && (canMore || !home.offer ? (
+    <div className="cvs-in mb-2.5 flex flex-wrap items-center justify-between gap-x-3 text-[14px]"><p className="min-w-0 truncate"><Check size={15} strokeWidth={3} className="mr-1.5 inline text-primary" aria-hidden="true" />Descargado</p><button type="button" className={quiet} onClick={canMore ? onAgain : onPass}>{other}</button></div>
+  ) : (
+    <div className="cvs-in mb-3 lg:mt-4">
+      <p className="text-[15px] font-bold leading-snug"><Check size={16} strokeWidth={3} className="mr-1.5 inline text-primary" aria-hidden="true" />Descargado. ¿Te postulas a otra vacante?</p>
+      <p className="mt-0.5 text-[14px] leading-snug text-muted-foreground">Adapta {home.offer.runs} CV más por {price}. Un solo pago, sin renovación.</p>
+      <button type="button" onClick={onPass} className={`${secondary} mt-2 w-full`}>Ver el pase<ArrowRight size={18} aria-hidden="true" /></button>
+    </div>
+  ));
   return (
     <div className="mx-auto max-w-[1180px] px-5 pb-32 pt-6 lg:grid lg:grid-cols-[minmax(0,600px)_minmax(0,1fr)] lg:items-start lg:gap-16 lg:px-8 lg:pb-20 lg:pt-10">
       <div className="lg:col-start-2" aria-busy={!laid}>
@@ -485,11 +528,11 @@ export function Result({ run, home, onRun, onAgain, onGone, onPass }: { run: Run
         {r.fit !== "no" && <Tally run={run} />}
         {r.fit !== "no" && <FirstLook run={run} />}
         <Confirm run={run} items={doubts} onRun={onRun} />
-        {asks.length > 0 && (
+        {(asks.length > 0 || empty >= 0) && (
           <section aria-label="Lo que más pesa" className="cvs-in mt-3 rounded-lg border-2 border-foreground bg-card px-4 py-3">
-            <p className="text-[15px] font-bold">¿Has hecho algo de esto?</p>
-            <div className="mt-2 flex flex-wrap gap-2">{asks.map((t) => <button key={t} type="button" onClick={() => setHave(t)} className="inline-flex min-h-11 items-center gap-1.5 rounded-md border-2 border-foreground bg-card px-3 text-left text-[14px] font-semibold hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"><Plus size={14} className="shrink-0" aria-hidden="true" /><span className="inline-block first-letter:uppercase">{t}</span></button>)}</div>
-            <p className="mt-2 text-[13px] leading-snug text-muted-foreground">Si sí, tócalo y cuéntalo con tus palabras. Es lo que más mejora este CV. Si no, tu CV ya muestra lo que sí coincide.</p>
+            <p className="text-[15px] font-bold">{asks.length ? "¿Has hecho algo de esto?" : "Falta contar un trabajo"}</p>
+            <div className="mt-2 flex flex-wrap gap-2">{[...asks.map((x) => ({ ask: x as Ask, label: x.term })), ...(empty >= 0 ? [{ ask: { job: empty }, label: `Qué hacía como ${r.cv.experience[empty].role}` }] : [])].map(({ ask, label }) => <button key={label} type="button" onClick={() => setHave(ask)} className="inline-flex min-h-11 items-center gap-1.5 rounded-md border-2 border-foreground bg-card px-3 text-left text-[14px] font-semibold hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"><Plus size={14} className="shrink-0" aria-hidden="true" /><span className="inline-block first-letter:uppercase">{label}</span></button>)}</div>
+            <p className="mt-2 text-[13px] leading-snug text-muted-foreground">{asks.length ? "Si sí, tócalo y cuéntalo con tus palabras. Es lo que más mejora este CV." : "Quedó sin tareas en tu CV. Cuéntalo con tus palabras y lo agrego."}</p>
           </section>
         )}
         {r.fit === "no" && <div className="cvs-in mt-4 flex flex-wrap gap-2.5">{past && <a href={`/dashboard?search=${encodeURIComponent(past)}`} className={`${primary} text-center`}>Ver vacantes de {past}</a>}<button type="button" onClick={canMore ? onAgain : onPass} className={secondary}>{other}<ArrowRight size={18} aria-hidden="true" /></button></div>}
@@ -514,7 +557,7 @@ export function Result({ run, home, onRun, onAgain, onGone, onPass }: { run: Run
       <div className="mt-7 lg:col-start-2">
         <h2 className="text-[18px] font-bold">Elige el diseño</h2>
         <ul className="mt-2.5 grid grid-cols-3 gap-2.5 pb-3">
-          {home.templates.map((t) => (
+          {designs.map((t) => (
             <li key={t.id}>
               <button type="button" onClick={() => pick(t.id)} aria-pressed={t.id === template} title={t.hint} className={`block w-full rounded-md border-2 p-1 text-left transition-transform active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${t.id === template ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card hover:border-foreground"}`}>
                 <span className="block aspect-[612/792] overflow-hidden rounded-sm bg-white" aria-hidden="true">{pages[t.id] && <Page laid={pages[t.id]!} page={0} />}</span>
@@ -528,14 +571,14 @@ export function Result({ run, home, onRun, onAgain, onGone, onPass }: { run: Run
 
       <div className="mt-10 space-y-12 lg:col-start-2">
         {run.canUndo && <button type="button" onClick={undo} className={`${quiet} -mb-8`}><Undo2 size={16} aria-hidden="true" />Deshacer el último cambio</button>}
-        <Honest run={run} onHave={setHave} />
+        <Honest run={run} above={[...doubts, ...asks].map((x) => x.term)} onHave={setHave} />
         <Changes run={run} onPiece={setPiece} />
         <Chat run={run} onRun={onRun} />
         <section aria-labelledby="cvs-more" className="border-t-2 border-foreground pt-6">
           <h2 id="cvs-more" className="text-[24px] font-bold tracking-tight">¿Vas por otra vacante?</h2>
-          <p className="mt-1 text-[15px] leading-snug text-muted-foreground">{r.fit === "no" ? "Busca una que pida lo que ya sabes hacer y te lo adapto." : `Este CV lo adapté para ${role}. Cada empresa pide algo distinto.`}</p>
+          <p className="mt-1 text-[15px] leading-snug text-muted-foreground">{r.fit === "no" ? "Busca una que pida lo que ya sabes hacer y te lo adapto." : `Este CV lo adapté para ${role}. Cada empresa pide algo distinto.`}{!canMore && home.offer && ` El pase trae ${home.offer.runs} CV para usar en ${home.offer.days} días. Un solo pago, sin renovación.`}</p>
           <button type="button" onClick={canMore ? onAgain : onPass} className={`${secondary} mt-4 w-full sm:w-auto`}>{other}<ArrowRight size={18} aria-hidden="true" /></button>
-          <p className="mt-6 text-[13px] leading-snug text-muted-foreground">Descárgalo pronto: tu CV se borra solo el <span className="whitespace-nowrap">{until.replace(/(\d) ([ap])\. ?m\./, "$1\u00a0$2.\u00a0m.")}</span></p>
+          <p className="mt-6 text-[13px] leading-snug text-muted-foreground">Descárgalo pronto: tu CV se borra automáticamente el <span className="whitespace-nowrap">{until.replace(/(\d) ([ap])\. ?m\./, "$1\u00a0$2.\u00a0m.")}</span></p>
           <button type="button" onClick={() => setErase(true)} className={quiet}><Trash2 size={15} aria-hidden="true" />Borrar ahora</button>
         </section>
       </div>
@@ -543,7 +586,7 @@ export function Result({ run, home, onRun, onAgain, onGone, onPass }: { run: Run
       <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-foreground bg-background px-4 pb-[calc(0.9rem+env(safe-area-inset-bottom))] pt-3 lg:hidden"><div aria-live="polite">{done}</div>{buttons}</div>
       {zoom !== null && laid && <Zoom run={run} laid={laid} start={zoom} onPiece={setPiece} onClose={() => setZoom(null)} />}
       {piece && <PieceSheet key={piece} run={run} id={piece} onSaved={onRun} onClose={() => setPiece(null)} />}
-      {have && <HaveIt key={have} run={run} term={have} onSaved={onRun} onClose={() => setHave(null)} />}
+      {have && <HaveIt key={"term" in have ? have.term : have.job} run={run} ask={have} onSaved={onRun} onClose={() => setHave(null)} />}
       {erase && (
         <Dialog label="¿Borrar este CV?" onClose={() => setErase(false)}>
           <p className="text-[15px]">Se borra ya de nuestros servidores y no se puede recuperar.</p>

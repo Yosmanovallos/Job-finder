@@ -108,6 +108,45 @@ test("T-FILE-4 a DOCX with macros, embedded objects or external relations is rej
   assert.equal(await rejection(makeDocx({ documentRels: externalTemplate })), "external_relations");
 });
 
+const relations = (...tags: string[]) => `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${tags.join("")}</Relationships>`;
+const relation = (id: string, type: string, target: string, external = true) =>
+  `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"${external ? ' TargetMode="External"' : ""}/>`;
+
+test("T-FILE-4b a clickable email, the source template and a linked picture are accepted, and nothing outside is ever fetched", async (t) => {
+  const net = t.mock.method(globalThis, "fetch", () => assert.fail("the reader went to the network"));
+  const sample = SAMPLE_CV_LINES.join("\n");
+  const links = relations(relation("rId1", "hyperlink", "mailto:laura@ejemplo.test"), relation("rId2", "hyperlink", "https://www.linkedin.com/in/laura-prueba"), relation("rId3", "image", "http://169.254.169.254/x.png"));
+  assert.equal((await parseCvFile(makeDocx({ documentRels: links }))).text, sample);
+  const template = relations(relation("rId1", "attachedTemplate", "file:///C:/Plantillas/cv.dotx"));
+  assert.equal((await parseCvFile(makeDocx({ extra: [{ name: "word/_rels/settings.xml.rels", data: template }] }))).text, sample);
+  for (const type of ["oleObject", "frame", "subDocument", "aFChunk", "somethingNew"]) {
+    assert.equal(await rejection(makeDocx({ documentRels: relations(relation("rId1", "hyperlink", "mailto:a@b.test"), relation("rId2", type, "http://169.254.169.254/x")) })), "external_relations", type);
+  }
+  assert.equal(net.mock.callCount(), 0);
+});
+
+test("T-FILE-4c the page header is read first and once; the footer and page numbers are not", async () => {
+  const doc = documentXml(["PERFIL", "Analista de datos"]).replace("</w:body>", '<w:sectPr><w:headerReference w:type="default" r:id="rId1"/><w:headerReference w:type="first" r:id="rId2"/><w:footerReference w:type="default" r:id="rId3"/></w:sectPr></w:body>');
+  const cv = await parseCvFile(makeDocx({
+    documentXml: doc,
+    documentRels: relations(relation("rId1", "header", "header1.xml", false), relation("rId2", "header", "header2.xml", false), relation("rId3", "footer", "footer1.xml", false)),
+    extra: [
+      { name: "word/header1.xml", data: documentXml(["Laura Prueba Sintetica", "Página 2 de 3"]) },
+      { name: "word/header2.xml", data: documentXml(["Laura Prueba Sintetica", "300 000 00 00 | laura@ejemplo.test"]) },
+      { name: "word/footer1.xml", data: documentXml(["Hecho con una plantilla"]) }
+    ]
+  }));
+  assert.equal(cv.text, "Laura Prueba Sintetica\n300 000 00 00 | laura@ejemplo.test\nPERFIL\nAnalista de datos");
+});
+
+test("T-FILE-4d a text box is read once", async () => {
+  const box = (inside: string) => `<w:txbxContent>${inside}</w:txbxContent>`;
+  const p = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
+  const both = `<w:p><w:r><w:t>EXPERIENCIA</w:t></w:r><w:r><mc:AlternateContent><mc:Choice Requires="wps">${box(p("Bogotá") + p("Inglés B2"))}</mc:Choice><mc:Fallback>${box(p("Bogotá") + p("Inglés B2"))}</mc:Fallback></mc:AlternateContent></w:r></w:p>`;
+  const cv = await parseCvFile(makeDocx({ documentXml: documentXml(["Laura"]).replace("</w:body>", `${both}${p("Analista")}</w:body>`) }));
+  assert.equal(cv.text.replace(/\n+/g, "\n"), "Laura\nEXPERIENCIA\nBogotá\nInglés B2\nAnalista");
+});
+
 test("T-FILE-5 a ZIP bomb is stopped by the declared size and by the inflate ceiling", async () => {
   const zeros = Buffer.alloc(30 * 1024 * 1024); // deflates to ~30 KB
   // Honest header: the declared size alone is over the budget.

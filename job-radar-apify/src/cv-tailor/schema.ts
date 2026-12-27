@@ -28,13 +28,19 @@ const yes = z.preprocess((v) => v === true || v === "true" || v === "si" || v ==
 /** Lo que pide la vacante. Sale solo de la vacante: quien lo lee no ve el CV. */
 export const KINDS = ["tarea", "herramienta", "conocimiento", "estudio", "licencia", "idioma", "anos", "condicion", "personal"] as const;
 export type Kind = (typeof KINDS)[number];
+/** Hasta 24. Si la vacante pide más, sobra primero lo personal y luego lo deseable del final: lo obligatorio no se pierde por venir de último. */
+function mostAsked<T extends { kind: Kind; must: boolean }>(all: T[], max = 24): T[] {
+  const spare = [...all.filter((r) => r.kind === "personal").reverse(), ...all.filter((r) => r.kind !== "personal" && !r.must).reverse(), ...all.filter((r) => r.kind !== "personal" && r.must).reverse()];
+  const out = new Set(spare.slice(0, Math.max(0, all.length - max)));
+  return all.filter((r) => !out.has(r));
+}
 export const requirementsSchema = z.object({
   title: text(120),
   company: text(120),
   requirements: list(
     z.object({ term: text(90), ask: text(110), kind: z.enum(KINDS).catch("conocimiento"), must: yes, years: z.coerce.number().min(0).max(40).catch(0) }).refine((r) => r.term.length > 1),
-    18
-  )
+    40
+  ).transform((all) => mostAsked(all))
 });
 type Asked = z.output<typeof requirementsSchema>;
 /** `skipped`: lo leyó el código en la lista de la vacante porque el modelo se lo saltó; si nadie lo compara con el CV, no se cuenta. */

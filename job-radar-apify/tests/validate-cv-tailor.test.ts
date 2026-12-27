@@ -1,23 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { capital, CASUAL, courseOf, ownOpening } from "../src/cv-tailor/assemble.js";
+import { capital, CASUAL, courseOf, languageLabel, ownOpening } from "../src/cv-tailor/assemble.js";
 import { alternatives, languageNeeds, untold } from "../src/cv-tailor/gaps.js";
 import { datesIn, claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
-import { bare, plainReason } from "../src/cv-studio/ui/marks.js";
+import { degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { bare, clearStops, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
-import { checkClaim, lostFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
+import { checkClaim, lostFrequencies, newFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { usedToDo, sameHabit, sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { byOther, onlyHelped, onlyTitle, rule, trueLack, type Doubt, type Ruling, otherPost } from "../src/cv-tailor/arbiter.js";
 import { namedIn, plainlySaid, whyNear, levelNote } from "../src/cv-tailor/said.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
-import { cleanSchema, type JobNeeds, type Structure } from "../src/cv-tailor/schema.js";
+import { cleanSchema, requirementsSchema, type JobNeeds, type Structure } from "../src/cv-tailor/schema.js";
 import { jobCity, readCv, readJob } from "../src/cv-tailor/source.js";
 import { calm, numbersIn } from "../src/cv-tailor/text.js";
 import { agree, fakeModel, fakeReply } from "./fixtures/cv-fake-model.js";
@@ -1453,4 +1453,60 @@ test("banco 48: «dicto matemáticas» es enseñarlas, y haber ayudado con table
 
 test("un certificado sacado de otra frase empieza con mayúscula", () => {
   assert.equal(capital(courseOf("Auxiliar de enfermería con registro RETHUS vigente")), "Registro RETHUS vigente");
+});
+
+test("«a turnos de 12 pacientes» ya dice que son por turno; «turnos de 12 horas» no dice cuántos atendía", () => {
+  assert.deepEqual(newFrequencies("Atendí 12 pacientes por turno", "Signos vitales, a turnos de 12 pacientes"), []);
+  assert.deepEqual(newFrequencies("Atendí 12 pacientes por turno", "Atendí 12 pacientes en turnos de 12 horas"), ["día"]);
+});
+
+test("un certificado obligatorio al final de una vacante larga no se pierde: sobra lo personal y lo deseable", () => {
+  const one = (term: string, kind: string, must = true) => ({ term, ask: term, kind, must, years: 0 });
+  const requirements = [...Array.from({ length: 20 }, (_, i) => one(`tarea ${i}`, "tarea")), one("inglés deseable", "conocimiento", false), one("puntualidad", "personal"), one("orden", "personal"), one("técnico en Sistemas", "estudio"), one("curso deseable", "conocimiento", false), one("Scrum Master", "licencia")];
+  const kept = requirementsSchema.parse({ title: "", company: "", requirements }).requirements.map((r) => r.term);
+  assert.equal(kept.length, 24);
+  assert.ok(kept.includes("Scrum Master") && kept.includes("técnico en Sistemas") && kept.includes("curso deseable"));
+  assert.ok(!kept.includes("puntualidad") && !kept.includes("orden"));
+});
+
+test("«deseable» se dice solo donde la vacante lo dice", () => {
+  const text = "Requisitos:\n- Chef ejecutivo\n- Conocimientos: Scrum Fundamentals (deseable), servicios web";
+  const asks = settleNeeds({ title: "", company: "", requirements: [{ term: "Scrum Fundamentals", ask: "Scrum Fundamentals", kind: "licencia", must: false, years: 0 }, { term: "servicios web", ask: "servicios web", kind: "conocimiento", must: false, years: 0 }, { term: "Chef ejecutivo", ask: "Chef ejecutivo", kind: "conocimiento", must: false, years: 0 }] }, { title: "Cocinero", text }).requirements.map((r) => r.ask);
+  assert.deepEqual(asks.slice(0, 3).map((a) => /deseable/.test(a)), [true, false, false], JSON.stringify(asks));
+});
+
+test("un título de otro país se nombra como aquí, y una licenciatura sigue siéndolo", () => {
+  assert.equal(degreeHere("Licenciatura en Ingeniería Civil", "B.S. in Civil Engineering"), "Ingeniería Civil");
+  assert.equal(degreeHere("Título Técnico en Sistemas", "Technical Degree in Systems"), "Técnico en Sistemas");
+  assert.equal(degreeHere("Licenciatura en matemáticas", "Licenciatura en matemáticas, 2015"), "Licenciatura en matemáticas");
+  assert.equal(degreeHere("Licenciatura en Educación Infantil", "B.A. in Early Childhood Education"), "Licenciatura en Educación Infantil");
+});
+
+test("«B1 / B2» no se queda en «B1»", () => {
+  const line = "Spanish: Native (C2), English: Intermediate (B1 / B2)";
+  assert.equal(languageLabel({ name: "English", level: "B1" }, line)[0].level, "b1/b2");
+  assert.equal(languageLabel({ name: "Spanish", level: "Native (C2)" }, line)[0].level, "c2");
+});
+
+test("lo que sigue a «para el análisis de…» es para qué usó el programa, no otra cosa que hizo", () => {
+  const text = "Utilicé Azure DevOps y Jira para el análisis de requisitos, diseño de casos de prueba y reporte de errores";
+  assert.equal(verbal(text, false), text);
+  const with_ = "Preparo platos calientes, con mise en place y control de temperatura de neveras";
+  assert.equal(verbal(with_, true), with_);
+  assert.equal(verbal("Cargué camiones y registro de entradas", false), "Cargué camiones y registro de entradas".replace("registro de", "registré"));
+});
+
+test("una sola frase muy larga con «años de experiencia» se lee sin repetirse sin fin", () => {
+  const { lines } = readCv(`PERFIL\nTengo 5 años de experiencia en ventas, ${"y muchas cosas más ".repeat(15)}`);
+  assert.ok(lines.some((l) => l.text.includes("5 años de experiencia")));
+});
+
+test("el tema del perfil no repite el cargo", () => {
+  assert.ok(sameTradeAs("Enseñanza de matemáticas", "Docente de matemáticas"));
+  assert.ok(!sameTradeAs("Dirección de grupo", "Docente de matemáticas"));
+});
+
+test("una frase frenada que el CV terminó diciendo no se muestra tachada", () => {
+  const caught = [{ text: "Reduje los errores de despacho en un 20 %", problem: "La cifra 20 no está en el CV" }, { text: "Revisé la mercancía antes de despacharla", problem: "La cifra 3 no está en el CV" }];
+  assert.deepEqual(clearStops(caught, ["Revisé la mercancía antes de despacharla."]).map((c) => c.text), ["Reduje los errores de despacho en un 20 %"]);
 });

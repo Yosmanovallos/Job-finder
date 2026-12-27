@@ -163,7 +163,7 @@ export function Needs({ needs }: { needs: Scene["needs"] }) {
 /** Al terminar de comparar, en celular la fila se resume: si no, solo se ven los últimos puntos, casi siempre los que faltan. */
 function Counts({ needs }: { needs: Scene["needs"] }) {
   const of = (...states: string[]) => needs.filter((n) => states.includes(n.state)).length;
-  const rows = [{ n: of("yes"), say: of("yes") === 1 ? "coincide" : "coinciden", state: "yes" }, { n: of("near", "ask"), say: "por confirmar", state: "near" }, { n: of("no"), say: of("no") === 1 ? "no lo vi" : "no los vi", state: "no" }].filter((x) => x.n > 0);
+  const rows = [{ n: of("yes"), say: of("yes") === 1 ? "coincide" : "coinciden", state: "yes" }, { n: of("near", "ask"), say: "por confirmar", state: "near" }, { n: of("no"), say: of("no") === 1 ? "no aparece" : "no aparecen", state: "no" }].filter((x) => x.n > 0);
   return <p className="flex flex-wrap gap-2 px-5 py-1">{rows.map((x) => <span key={x.state} data-state={x.state} className="cvs-need rounded-md px-2.5 py-1 text-[13px] font-semibold">{x.n} {x.say}</span>)}</p>;
 }
 

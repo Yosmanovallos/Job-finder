@@ -1,5 +1,5 @@
 import type { Trace } from "../../cv-tailor/pipeline.js";
-import { bare, plainReason } from "./marks.js";
+import { bare, clearStops, plainReason } from "./marks.js";
 import type { Failure, RunEvent } from "../service/runner.js";
 
 // Lo que se ve mientras el agente trabaja. Cada paso real del servidor se
@@ -67,6 +67,15 @@ export function waiting(s: Scene, turn: number): Beat | null {
   return { ms: 1700, apply: (now) => ({ ...now, phase: 2, dock: { tone: "find", title: `Busco en tu CV: ${short(term, 60)}`, filler: true } }) };
 }
 
+/** Los puntos como los va a leer en el resultado: lo que el informe ya no pregunta (vive en la misma ciudad) sale, y lo que agrega entra. */
+const settled = (needs: Scene["needs"], e: Extract<RunEvent, { type: "match" }>): Scene["needs"] => {
+  const state = (term: string): NeedState | null => (e.covered.some((c) => c.term === term) ? "yes" : e.near.some((c) => c.term === term) ? "near" : e.missing.includes(term) ? "no" : !e.confirm || e.confirm.includes(term) ? "ask" : null);
+  return [
+    ...needs.flatMap((n) => { const now = state(n.term); return now ? [{ ...n, state: now }] : []; }),
+    ...(e.confirm ?? []).filter((term) => !needs.some((n) => n.term === term)).map((term) => ({ term, must: true, state: "ask" as const }))
+  ];
+};
+
 export function beatsOf(e: RunEvent): Beat[] {
   const one = (ms: number, apply: Beat["apply"]): Beat[] => [{ ms, apply }];
   switch (e.type) {
@@ -95,7 +104,7 @@ export function beatsOf(e: RunEvent): Beat[] {
       });
     case "match": {
       // La última lectura del informe: los puntos quedan como los va a leer en el resultado, sin otra animación.
-      if (e.final) return one(0, (s) => ({ ...s, needs: s.needs.map((n) => ({ ...n, state: e.covered.some((c) => c.term === n.term) ? "yes" : e.near.some((c) => c.term === n.term) ? "near" : e.missing.includes(n.term) ? "no" : "ask" })) }));
+      if (e.final) return one(0, (s) => ({ ...s, needs: settled(s.needs, e) }));
       return [
         ...e.covered.slice(0, 7).map((c): Beat => ({
           ms: 850, apply: (s) => ({ ...s, phase: 2, needs: setNeed(s, c.term, "yes"), line: c.line, dock: { tone: "find", title: `«${c.term}»: mira esta línea`, quote: short(bare(c.quote)) } })
@@ -105,16 +114,10 @@ export function beatsOf(e: RunEvent): Beat[] {
         })),
         {
           ms: 1500,
-          apply: (s) => {
-            const yes = new Set(e.covered.map((c) => c.term));
-            const near = new Set(e.near.map((c) => c.term));
-            const no = new Set(e.missing);
-            return {
-              ...s, phase: 3, line: null,
-              needs: s.needs.map((n) => ({ ...n, state: yes.has(n.term) ? "yes" : near.has(n.term) ? "near" : no.has(n.term) ? "no" : "ask" })),
-              dock: { tone: "find", title: "Ya comparé tu CV con la vacante", note: e.fit === "no" ? "Esta vacante pide otra experiencia. Igual ordeno lo tuyo, sin inventar." : e.missing.length ? "Lo que no está en tu CV no lo voy a escribir." : "Ahora lo escribo con las palabras de la vacante." }
-            };
-          }
+          apply: (s) => ({
+            ...s, phase: 3, line: null, needs: settled(s.needs, e),
+            dock: { tone: "find", title: "Ya comparé tu CV con la vacante", note: e.fit === "no" ? "Esta vacante pide otra experiencia. Igual ordeno lo tuyo, sin inventar." : e.missing.length ? "Lo que no está en tu CV no lo voy a escribir." : "Ahora lo escribo con las palabras de la vacante." }
+          })
         }
       ];
     }
@@ -124,6 +127,8 @@ export function beatsOf(e: RunEvent): Beat[] {
         dock: s.dock.tone === "write" ? s.dock : { tone: "write", title: `Escribo tu experiencia${e.role ? ` como ${e.role}` : ""}` }
       }));
     case "caught":
+      // Un ajuste menor de palabras no es una frase inventada: mostrarlo tachado confunde.
+      if (!clearStops([e]).length) return [];
       return one(1500, (s) => ({ ...s, caught: [...s.caught, { text: e.text, problem: e.problem }], fresh: null, line: null, dock: { tone: "stop", title: "Frené una frase", quote: short(e.text), note: short(plainReason(e.problem), 110) } }));
     case "bullets":
       return [
@@ -140,7 +145,7 @@ export function beatsOf(e: RunEvent): Beat[] {
     case "summary":
       return one(1700, (s) => ({ ...s, headline: e.headline, sentences: e.sentences, line: null, fresh: "headline", dock: { tone: "write", title: "Tu perfil abre con lo que más pesa", quote: short(e.sentences.filter((t) => t.how === "adapted").flatMap((t) => t.from.map((f) => bare(f.text)))[0] ?? "") || undefined } }));
     case "checked":
-      return one(1500, (s) => ({ ...s, phase: 4, fresh: null, line: null, dock: { tone: "done", title: `Revisé ${plural(e.texts, "texto", "textos")} contra tu CV`, note: e.fixed ? `No puse ${plural(e.fixed, "frase", "frases")}: tu CV no ${e.fixed === 1 ? "la respalda" : "las respalda"}.` : "Todo tiene de dónde salir." } }));
+      return one(1500, (s) => ({ ...s, phase: 4, fresh: null, line: null, dock: { tone: "done", title: `Revisé ${plural(e.texts, "texto", "textos")} contra tu CV`, note: clearStops(s.caught).length ? `No puse ${plural(clearStops(s.caught).length, "frase", "frases")}: tu CV no ${clearStops(s.caught).length === 1 ? "la respalda" : "las respalda"}.` : "Todo tiene de dónde salir." } }));
     case "done":
       return one(700, (s) => ({ ...s, phase: 5, dock: { tone: "done", title: "Tu CV está listo" } }));
     case "failed":
