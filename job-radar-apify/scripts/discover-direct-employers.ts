@@ -25,7 +25,14 @@ import dotenv from "dotenv";
 import { readFile } from "node:fs/promises";
 import { assertDirectDatabaseAllowed } from "../src/direct/db-guard.js";
 import { boundedGet } from "../src/direct/http.js";
-import { curatedDomains, parseAgencyKeys, parseDirectorySnapshot, toCandidates, type DirectoryEntry } from "../src/direct/discovery/candidates.js";
+import {
+  curatedDomainsWithPortals,
+  parseAgencyKeys,
+  parseDirectorySnapshot,
+  toCandidates,
+  type DirectoryEntry
+} from "../src/direct/discovery/candidates.js";
+import type { VerifiedPortalWebsiteRow } from "../src/direct/discovery/employer-identity.js";
 import { boundedSiteGet } from "../src/direct/discovery/html-http.js";
 import { probeCandidate, verifiedBoards, type DiscoveryCandidate, type ProbeOutcome } from "../src/direct/discovery/probe.js";
 import { probeSite } from "../src/direct/discovery/site-probe.js";
@@ -68,8 +75,13 @@ async function main() {
   const candidatesFile = argValue("--candidates-file");
   const focusSources = focusFromArgs(process.argv);
 
-  const agencyKeys = parseAgencyKeys(JSON.parse(await readFile(new URL("../data/direct-discovery-agencies.json", import.meta.url), "utf8")));
-  const domains = curatedDomains();
+  const [agenciesRaw, portalsRaw] = await Promise.all([
+    readFile(new URL("../data/direct-discovery-agencies.json", import.meta.url), "utf8"),
+    readFile(new URL("../data/verified-official-portals-co.json", import.meta.url), "utf8")
+  ]);
+  const agencyKeys = parseAgencyKeys(JSON.parse(agenciesRaw));
+  const verifiedPortals = (JSON.parse(portalsRaw) as { portals?: VerifiedPortalWebsiteRow[] }).portals ?? [];
+  const domains = curatedDomainsWithPortals(verifiedPortals, agencyKeys);
   const fileEntries: DirectoryEntry[] | null = candidatesFile ? parseDirectorySnapshot(JSON.parse(await readFile(candidatesFile, "utf8"))) : null;
 
   const needsDb = !dryRun || !fileEntries;
