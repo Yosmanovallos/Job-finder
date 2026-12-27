@@ -1,0 +1,524 @@
+{
+  "version": "2026-12-27",
+  "description": "Curated independent registry of multinational and Colombian corporate employers operating in Colombia, discovered independently of job-board presence.",
+  "seeds": [
+    {
+      "companyName": "Electronic Arts",
+      "sector": "tech_gaming",
+      "websiteDomain": "ea.com",
+      "careerPortalUrl": "https://jobs.ea.com/en_US/careers/SearchJobs/Bogota",
+      "knownBoard": { "atsType": "avature", "atsRef": "jobs.ea.com/en_US/careers" }
+    },
+    {
+      "companyName": "Ubisoft",
+      "sector": "tech_gaming",
+      "websiteDomain": "ubisoft.com",
+      "careerPortalUrl": "https://jobs.smartrecruiters.com/Ubisoft2",
+      "knownBoard": { "atsType": "smartrecruiters", "atsRef": "Ubisoft2" }
+    },
+    {
+      "companyName": "Microsoft",
+      "sector": "tech_gaming",
+      "websiteDomain": "microsoft.com",
+      "careerPortalUrl": "https://jobs.careers.microsoft.com/global/en/search",
+      "knownBoard": { "atsType": "eightfold", "atsRef": "microsoft.eightfold.ai@microsoft.com" }
+    },
+    {
+      "companyName": "Google",
+      "sector": "tech_gaming",
+      "websiteDomain": "google.com",
+      "careerPortalUrl": "https://www.google.com/about/careers/applications/jobs/results?location=Colombia",
+      "knownBoard": { "atsType": "google", "atsRef": "google" }
+    },
+    {
+      "companyName": "Oracle",
+      "sector": "tech_gaming",
+      "websiteDomain": "oracle.com",
+      "careerPortalUrl": "https://careers.oracle.com/en/sites/jobsearch/jobs?location=Colombia",
+      "knownBoard": null
+    },
+    {
+      "companyName": "SAP",
+      "sector": "tech_gaming",
+      "websiteDomain": "sap.com",
+      "careerPortalUrl": "https://jobs.sap.com/search/?q=&locationsearch=Colombia",
+      "knownBoard": { "atsType": "successfactors", "atsRef": "jobs.sap.com" }
+    },
+    {
+      "companyName": "Salesforce",
+      "sector": "tech_gaming",
+      "websiteDomain": "salesforce.com",
+      "careerPortalUrl": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site",
+      "knownBoard": { "atsType": "workday", "atsRef": "salesforce/wd12/External_Career_Site" }
+    },
+    {
+      "companyName": "Adobe",
+      "sector": "tech_gaming",
+      "websiteDomain": "adobe.com",
+      "careerPortalUrl": "https://adobe.wd5.myworkdayjobs.com/external_experienced",
+      "knownBoard": { "atsType": "workday", "atsRef": "adobe/wd5/external_experienced" }
+    },
+    {
+      "companyName": "NVIDIA",
+      "sector": "tech_gaming",
+      "websiteDomain": "nvidia.com",
+      "careerPortalUrl": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
+      "knownBoard": { "atsType": "workday", "atsRef": "nvidia/wd5/NVIDIAExternalCareerSite" }
+    },
+    {
+      "companyName": "Cisco",
+      "sector": "tech_gaming",
+      "websiteDomain": "cisco.com",
+      "careerPortalUrl": "https://careers.cisco.com/global/en/search-results",
+      "knownBoard": { "atsType": "phenom", "atsRef": "careers.cisco.com/global/en" }
+    },
+    {
+      "companyName": "Lenovo",
+      "sector": "tech_gaming",
+      "websiteDomain": "lenovo.com",
+      "careerPortalUrl": "https://jobs.lenovo.com/en_US/careers/SearchJobs/Colombia",
+      "knownBoard": { "atsType": "avature", "atsRef": "jobs.lenovo.com/en_US/careers" }
+    },
+    {
+      "companyName": "Hewlett Packard Enterprise",
+      "sector": "tech_gaming",
+      "websiteDomain": "hpe.com",
+      "careerPortalUrl": "https://careers.hpe.com/us/en/search-results",
+      "knownBoard": { "atsType": "phenom", "atsRef": "careers.hpe.com/us/en" }
+    },
+    {
+      "companyName": "Motorola Solutions",
+      "sector": "tech_gaming",
+      "websiteDomain": "motorolasolutions.com",
+      "careerPortalUrl": "https://motorolasolutions.wd5.myworkdayjobs.com/Careers",
+      "knownBoard": { "atsType": "workday", "atsRef": "motorolasolutions/wd5/Careers" }
+    },
+    {
+      "companyName": "Ericsson",
+      "sector": "tech_gaming",
+      "websiteDomain": "ericsson.com",
+      "careerPortalUrl": "https://jobs.ericsson.com/careers",
+      "knownBoard": { "atsType": "eightfold", "atsRef": "jobs.ericsson.com@ericsson.com" }
+    },
+    {
+      "companyName": "Globant",
+      "sector": "tech_gaming",
+      "websiteDomain": "globant.com",
+      "careerPortalUrl": "https://career.globant.com/",
+      "knownBoard": null
+    },
+    {
+      "companyName": "EPAM Systems",
+      "sector": "tech_gaming",
+      "websiteDomain": "epam.com",
+      "careerPortalUrl": "https://www.epam.com/careers/job-listings?country=Colombia",
+      "knownBoard": null
+    },
+    {
+      "companyName": "Endava",
+      "sector": "tech_gaming",
+      "websiteDomain": "endava.com",
+      "careerPortalUrl": "https://jobs.smartrecruiters.com/Endava",
+      "knownBoard": { "atsType": "smartrecruiters", "atsRef": "Endava" }
+    },
+    {
+      "companyName": "SoftServe",
+      "sector": "tech_gaming",
+      "websiteDomain": "softserveinc.com",
+      "careerPortalUrl": "https://career.softserveinc.com/en-us/vacancies/country-colombia",
+      "knownBoard": null
+    },
+    {
+      "companyName": "Softtek",
+      "sector": "tech_gaming",
+      "websiteDomain": "softtek.com",
+      "careerPortalUrl": "https://softtek.eightfold.ai/careers",
+      "knownBoard": { "atsType": "eightfold", "atsRef": "softtek.eightfold.ai@softtek.com" }
+    },
+    {
+      "companyName": "inDrive",
+      "sector": "tech_gaming",
+      "websiteDomain": "indrive.com",
+      "careerPortalUrl": "https://indrive.pinpointhq.com/",
+      "knownBoard": { "atsType": "pinpoint", "atsRef": "indrive" }
+    },
+    {
+      "companyName": "Bitfinex",
+      "sector": "tech_gaming",
+      "websiteDomain": "bitfinex.com",
+      "careerPortalUrl": "https://bitfinex.recruitee.com/",
+      "knownBoard": { "atsType": "recruitee", "atsRef": "bitfinex" }
+    },
+    {
+      "companyName": "McKinsey & Company",
+      "sector": "consulting_services",
+      "websiteDomain": "mckinsey.com",
+      "careerPortalUrl": "https://www.mckinsey.com/careers/search-jobs",
+      "knownBoard": null
+    },
+    {
+      "companyName": "Boston Consulting Group",
+      "sector": "consulting_services",
+      "websiteDomain": "bcg.com",
+      "careerPortalUrl": "https://careers.bcg.com/global/en/search-results",
+      "knownBoard": { "atsType": "phenom", "atsRef": "careers.bcg.com/global/en" }
+    },
+    {
+      "companyName": "Bain & Company",
+      "sector": "consulting_services",
+      "websiteDomain": "bain.com",
+      "careerPortalUrl": "https://www.bain.com/careers/find-a-role/",
+      "knownBoard": null
+    },
+    {
+      "companyName": "Deloitte",
+      "sector": "consulting_services",
+      "websiteDomain": "deloitte.com",
+      "careerPortalUrl": "https://www.deloitte.com/latam/es/careers.html",
+      "knownBoard": null
+    },
+    {
+      "companyName": "EY",
+      "sector": "consulting_services",
+      "websiteDomain": "ey.com",
+      "careerPortalUrl": "https://careers.ey.com/ey/search/?q=&locationsearch=Colombia",
+      "knownBoard": { "atsType": "successfactors", "atsRef": "careers.ey.com/ey" }
+    },
+    {
+      "companyName": "KPMG",
+      "sector": "consulting_services",
+      "websiteDomain": "kpmg.com",
+      "careerPortalUrl": "https://www.magneto365.com/co/empresas/kpmg/empleos",
+      "knownBoard": { "atsType": "magneto", "atsRef": "kpmg" }
+    },
+    {
+      "companyName": "PwC",
+      "sector": "consulting_services",
+      "websiteDomain": "pwc.com",
+      "careerPortalUrl": "https://pwc.wd3.myworkdayjobs.com/Global_Experienced_Careers",
+      "knownBoard": { "atsType": "workday", "atsRef": "pwc/wd3/Global_Experienced_Careers" }
+    },
+    {
+      "companyName": "Accenture",
+      "sector": "consulting_services",
+      "websiteDomain": "accenture.com",
+      "careerPortalUrl": "https://accenture.wd103.myworkdayjobs.com/AccentureCareers",
+      "knownBoard": { "atsType": "workday", "atsRef": "accenture/wd103/AccentureCareers" }
+    },
+    {
+      "companyName": "Stefanini",
+      "sector": "consulting_services",
+      "websiteDomain": "stefanini.com",
+      "careerPortalUrl": "https://stefaninilatam.gupy.io/",
+      "knownBoard": { "atsType": "gupy", "atsRef": "stefaninilatam" }
+    },
+    {
+      "companyName": "Capgemini",
+      "sector": "consulting_services",
+      "websiteDomain": "capgemini.com",
+      "careerPortalUrl": "https://www.capgemini.com/co-es/carreras/",
+      "knownBoard": null
+    },
+    {
+      "companyName": "Slalom Consulting",
+      "sector": "consulting_services",
+      "websiteDomain": "slalom.com",
+      "careerPortalUrl": "https://jobs.slalom.com/en_US/careersmarketplace/SearchJobs/Colombia",
+      "knownBoard": { "atsType": "avature", "atsRef": "jobs.slalom.com/en_US/careersmarketplace" }
+    },
+    {
+      "companyName": "Kyndryl",
+      "sector": "consulting_services",
+      "websiteDomain": "kyndryl.com",
+      "careerPortalUrl": "https://kyndryl.wd5.myworkdayjobs.com/KyndrylProfessionalCareers",
+      "knownBoard": { "atsType": "workday", "atsRef": "kyndryl/wd5/KyndrylProfessionalCareers" }
+    },
+    {
+      "companyName": "Baker McKenzie",
+      "sector": "consulting_services",
+      "websiteDomain": "bakermckenzie.com",
+      "careerPortalUrl": "https://careers.bakermckenzie.com/en_US/opportunities/SearchJobs/Colombia",
+      "knownBoard": { "atsType": "avature", "atsRef": "careers.bakermckenzie.com/en_US/opportunities" }
+    },
+    {
+      "companyName": "Concentrix",
+      "sector": "consulting_services",
+      "websiteDomain": "concentrix.com",
+      "careerPortalUrl": "https://cnx.wd1.myworkdayjobs.com/external_global",
+      "knownBoard": { "atsType": "workday", "atsRef": "cnx/wd1/external_global" }
+    },
+    {
+      "companyName": "Foundever",
+      "sector": "consulting_services",
+      "websiteDomain": "foundever.com",
+      "careerPortalUrl": "https://jobs.foundever.com/",
+      "knownBoard": { "atsType": "successfactors", "atsRef": "jobs.foundever.com" }
+    },
+    {
+      "companyName": "Citi",
+      "sector": "banking_fintech",
+      "websiteDomain": "citi.com",
+      "careerPortalUrl": "https://citi.eightfold.ai/careers",
+      "knownBoard": { "atsType": "eightfold", "atsRef": "citi.eightfold.ai@citi.com" }
+    },
+    {
+      "companyName": "Mastercard",
+      "sector": "banking_fintech",
+      "websiteDomain": "mastercard.com",
+      "careerPortalUrl": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers",
+      "knownBoard": { "atsType": "workday", "atsRef": "mastercard/wd1/CorporateCareers" }
+    },
+    {
+      "companyName": "Visa",
+      "sector": "banking_fintech",
+      "websiteDomain": "visa.com",
+      "careerPortalUrl": "https://visa.wd5.myworkdayjobs.com/Visa",
+      "knownBoard": { "atsType": "workday", "atsRef": "visa/wd5/Visa" }
+    },
+    {
+      "companyName": "Scotiabank",
+      "sector": "banking_fintech",
+      "websiteDomain": "scotiabank.com",
+      "careerPortalUrl": "https://jobs.scotiabank.com/",
+      "knownBoard": { "atsType": "successfactors", "atsRef": "jobs.scotiabank.com" }
+    },
+    {
+      "companyName": "BBVA",
+      "sector": "banking_fintech",
+      "websiteDomain": "bbva.com",
+      "careerPortalUrl": "https://bbva.wd3.myworkdayjobs.com/BBVA",
+      "knownBoard": { "atsType": "workday", "atsRef": "bbva/wd3/BBVA" }
+    },
+    {
+      "companyName": "JPMorgan Chase",
+      "sector": "banking_fintech",
+      "websiteDomain": "jpmorganchase.com",
+      "careerPortalUrl": "https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001",
+      "knownBoard": null
+    },
+    {
+      "companyName": "Experian",
+      "sector": "banking_fintech",
+      "websiteDomain": "experian.com",
+      "careerPortalUrl": "https://jobs.smartrecruiters.com/Experian",
+      "knownBoard": { "atsType": "smartrecruiters", "atsRef": "Experian" }
+    },
+    {
+      "companyName": "TransUnion",
+      "sector": "banking_fintech",
+      "websiteDomain": "transunion.com",
+      "careerPortalUrl": "https://transunion.wd5.myworkdayjobs.com/TransUnion",
+      "knownBoard": { "atsType": "workday", "atsRef": "transunion/wd5/TransUnion" }
+    },
+    {
+      "companyName": "Fiserv",
+      "sector": "banking_fintech",
+      "websiteDomain": "fiserv.com",
+      "careerPortalUrl": "https://careers.fiserv.com/us/en/search-results",
+      "knownBoard": { "atsType": "phenom", "atsRef": "careers.fiserv.com/us/en" }
+    },
+    {
+      "companyName": "Nubank",
+      "sector": "banking_fintech",
+      "websiteDomain": "nubank.com.br",
+      "careerPortalUrl": "https://boards.greenhouse.io/nubank",
+      "knownBoard": { "atsType": "greenhouse", "atsRef": "nubank" }
+    },
+    {
+      "companyName": "Mercado Libre",
+      "sector": "banking_fintech",
+      "websiteDomain": "mercadolibre.com",
+      "careerPortalUrl": "https://mercadolibre.eightfold.ai/careers",
+      "knownBoard": { "atsType": "eightfold", "atsRef": "mercadolibre.eightfold.ai@mercadolibre.com" }
+    },
+    {
+      "companyName": "Bold",
+      "sector": "banking_fintech",
+      "websiteDomain": "bold.co",
+      "careerPortalUrl": "https://bold.bamboohr.com/careers",
+      "knownBoard": { "atsType": "bamboohr", "atsRef": "bold" }
+    },
+    {
+      "companyName": "Pfizer",
+      "sector": "pharma_healthcare",
+      "websiteDomain": "pfizer.com",
+      "careerPortalUrl": "https://pfizer.wd1.myworkdayjobs.com/PfizerCareers",
+      "knownBoard": { "atsType": "workday", "atsRef": "pfizer/wd1/PfizerCareers" }
+    },
+    {
+      "companyName": "Roche",
+      "sector": "pharma_healthcare",
+      "websiteDomain": "roche.com",
+      "careerPortalUrl": "https://careers.roche.com/global/en/search-results",
+      "knownBoard": { "atsType": "phenom", "atsRef": "careers.roche.com/global/en" }
+    },
+    {
+      "companyName": "Bayer",
+      "sector": "pharma_healthcare",
+      "websiteDomain": "bayer.com",
+      "careerPortalUrl": "https://bayer.eightfold.ai/careers",
+      "knownBoard": { "atsType": "eightfold", "atsRef": "bayer.eightfold.ai@bayer.com" }
+    },
+    {
+      "companyName": "Johnson & Johnson",
+      "sector": "pharma_healthcare",
+      "websiteDomain": "jnj.com",
+      "careerPortalUrl": "https://jj.wd5.myworkdayjobs.com/JJ",
+      "knownBoard": { "atsType": "workday", "atsRef": "jj/wd5/JJ" }
+    },
+    {
+      "companyName": "Medtronic",
+      "sector": "pharma_healthcare",
+      "websiteDomain": "medtronic.com",
+      "careerPortalUrl": "https://medtronic.wd1.myworkdayjobs.com/MedtronicCareers",
+      "knownBoard": { "atsType": "workday", "atsRef": "medtronic/wd1/MedtronicCareers" }
+    },
+    {
+      "companyName": "Abbott",
+      "sector": "pharma_healthcare",
+      "websiteDomain": "abbott.com",
+      "careerPortalUrl": "https://abbott.wd5.myworkdayjobs.com/abbottcareers",
+      "knownBoard": { "atsType": "workday", "atsRef": "abbott/wd5/abbottcareers" }
+    },
+    {
+      "companyName": "GSK",
+      "sector": "pharma_healthcare",
+      "websiteDomain": "gsk.com",
+      "careerPortalUrl": "https://gsk.wd5.myworkdayjobs.com/GSKCareers",
+      "knownBoard": { "atsType": "workday", "atsRef": "gsk/wd5/GSKCareers" }
+    },
+    {
+      "companyName": "AstraZeneca",
+      "sector": "pharma_healthcare",
+      "websiteDomain": "astrazeneca.com",
+      "careerPortalUrl": "https://careers.astrazeneca.com/",
+      "knownBoard": null
+    },
+    {
+      "companyName": "Sanofi",
+      "sector": "pharma_healthcare",
+      "websiteDomain": "sanofi.com",
+      "careerPortalUrl": "https://sanofi.wd3.myworkdayjobs.com/SanofiCareers",
+      "knownBoard": { "atsType": "workday", "atsRef": "sanofi/wd3/SanofiCareers" }
+    },
+    {
+      "companyName": "Unilever",
+      "sector": "consumer_industrial",
+      "websiteDomain": "unilever.com",
+      "careerPortalUrl": "https://careers.unilever.com/",
+      "knownBoard": null
+    },
+    {
+      "companyName": "Nestlé",
+      "sector": "consumer_industrial",
+      "websiteDomain": "nestle.com",
+      "careerPortalUrl": "https://www.nestle.com.co/jobs",
+      "knownBoard": null
+    },
+    {
+      "companyName": "Procter & Gamble",
+      "sector": "consumer_industrial",
+      "websiteDomain": "pg.com",
+      "careerPortalUrl": "https://pg.wd5.myworkdayjobs.com/1000",
+      "knownBoard": { "atsType": "workday", "atsRef": "pg/wd5/1000" }
+    },
+    {
+      "companyName": "Coca-Cola FEMSA",
+      "sector": "consumer_industrial",
+      "websiteDomain": "coca-colafemsa.com",
+      "careerPortalUrl": "https://coca-colafemsa.com/trabaja-con-nosotros/",
+      "knownBoard": null
+    },
+    {
+      "companyName": "PepsiCo",
+      "sector": "consumer_industrial",
+      "websiteDomain": "pepsico.com",
+      "careerPortalUrl": "https://www.pepsicojobs.com/main/jobs?location=Colombia",
+      "knownBoard": null
+    },
+    {
+      "companyName": "Mondelez International",
+      "sector": "consumer_industrial",
+      "websiteDomain": "mondelezinternational.com",
+      "careerPortalUrl": "https://mdlz.wd3.myworkdayjobs.com/External",
+      "knownBoard": { "atsType": "workday", "atsRef": "mdlz/wd3/External" }
+    },
+    {
+      "companyName": "Diageo",
+      "sector": "consumer_industrial",
+      "websiteDomain": "diageo.com",
+      "careerPortalUrl": "https://diageo.wd3.myworkdayjobs.com/Diageo_Careers",
+      "knownBoard": { "atsType": "workday", "atsRef": "diageo/wd3/Diageo_Careers" }
+    },
+    {
+      "companyName": "Siemens",
+      "sector": "consumer_industrial",
+      "websiteDomain": "siemens.com",
+      "careerPortalUrl": "https://jobs.siemens.com/en_US/externaljobs/SearchJobs/Colombia",
+      "knownBoard": { "atsType": "avature", "atsRef": "jobs.siemens.com/en_US/externaljobs" }
+    },
+    {
+      "companyName": "ABB",
+      "sector": "consumer_industrial",
+      "websiteDomain": "abb.com",
+      "careerPortalUrl": "https://careers.abb/global/en/search-results",
+      "knownBoard": { "atsType": "phenom", "atsRef": "careers.abb/global/en" }
+    },
+    {
+      "companyName": "UPS",
+      "sector": "consumer_industrial",
+      "websiteDomain": "ups.com",
+      "careerPortalUrl": "https://www.jobs-ups.com/ccsa/es/search-results",
+      "knownBoard": { "atsType": "phenom", "atsRef": "www.jobs-ups.com/ccsa/es" }
+    },
+    {
+      "companyName": "Maersk",
+      "sector": "consumer_industrial",
+      "websiteDomain": "maersk.com",
+      "careerPortalUrl": "https://maersk.wd3.myworkdayjobs.com/Maersk_Careers",
+      "knownBoard": { "atsType": "workday", "atsRef": "maersk/wd3/Maersk_Careers" }
+    },
+    {
+      "companyName": "Bancolombia",
+      "sector": "colombia_enterprises",
+      "websiteDomain": "bancolombia.com",
+      "careerPortalUrl": "https://empleo.grupobancolombia.com/bancolombia/",
+      "knownBoard": { "atsType": "successfactors", "atsRef": "empleo.grupobancolombia.com/bancolombia" }
+    },
+    {
+      "companyName": "Ecopetrol",
+      "sector": "colombia_enterprises",
+      "websiteDomain": "ecopetrol.com.co",
+      "careerPortalUrl": "https://jobs.ecopetrol.com.co/",
+      "knownBoard": null
+    },
+    {
+      "companyName": "Grupo Nutresa",
+      "sector": "colombia_enterprises",
+      "websiteDomain": "gruponutresa.com",
+      "careerPortalUrl": "https://gruponutresa.com/talento-nutresa/",
+      "knownBoard": null
+    },
+    {
+      "companyName": "Avianca",
+      "sector": "colombia_enterprises",
+      "websiteDomain": "avianca.com",
+      "careerPortalUrl": "https://jobs.avianca.com/",
+      "knownBoard": { "atsType": "successfactors", "atsRef": "jobs.avianca.com" }
+    },
+    {
+      "companyName": "Enel Colombia",
+      "sector": "colombia_enterprises",
+      "websiteDomain": "enel.com.co",
+      "careerPortalUrl": "https://jobs.enel.com/es_ES/careers/JobOpeningsColombia/SearchJobs/Colombia",
+      "knownBoard": { "atsType": "avature", "atsRef": "jobs.enel.com/es_ES/careers/JobOpeningsColombia" }
+    },
+    {
+      "companyName": "Davivienda",
+      "sector": "colombia_enterprises",
+      "websiteDomain": "davivienda.com",
+      "careerPortalUrl": "https://www.magneto365.com/co/empresas/davivienda/empleos",
+      "knownBoard": { "atsType": "magneto", "atsRef": "davivienda" }
+    }
+  ]
+}
