@@ -239,15 +239,15 @@ jobs:
             ats-inventory)   cmd="npx tsx scripts/direct-ats-inventory.ts --execute --allow-remote-db --deadline-min 15" ;;
             ats-probe-dry-run) cmd="npx tsx scripts/direct-ats-probe.ts --allow-remote-db --limit 5000 --deadline-min 15" ;;
             ats-probe)       cmd="npx tsx scripts/direct-ats-probe.ts --execute --allow-remote-db --limit 1500 --max-enable 25 --deadline-min 15" ;;
-            ats-probe-recheck-dry-run) cmd="npx tsx scripts/direct-ats-probe.ts --allow-remote-db --reprobe-ats magneto,successfactors,phenom,workable --limit 500 --max-enable 100 --deadline-min 12" ;;
-            ats-probe-recheck)         cmd="npx tsx scripts/direct-ats-probe.ts --execute --allow-remote-db --reprobe-ats magneto,successfactors,phenom,workable --limit 500 --max-enable 100 --deadline-min 12" ;;
+            ats-probe-recheck-dry-run) cmd="npx tsx scripts/direct-ats-probe.ts --allow-remote-db --reprobe-ats workday,magneto,successfactors,phenom,workable --limit 500 --max-enable 100 --deadline-min 12" ;;
+            ats-probe-recheck)         cmd="npx tsx scripts/direct-ats-probe.ts --execute --allow-remote-db --reprobe-ats workday,magneto,successfactors,phenom,workable --limit 500 --max-enable 100 --deadline-min 12" ;;
             inventory-review-list) cmd="npx tsx scripts/direct-ats-inventory-review.ts list --status ambiguous --limit 200 --allow-remote-db" ;;
             inventory-approve-curated-dry-run)
               export REVIEW_NOTE="Aprobación curada Palancas 1-4"
-              cmd="npx tsx scripts/direct-ats-inventory-review.ts approve-curated --limit 300 --max-enable 100 --deadline-min 12 --allow-remote-db" ;;
+              cmd="npx tsx scripts/direct-ats-inventory-review.ts approve-curated --include-no-colombia --limit 400 --max-enable 100 --deadline-min 14 --allow-remote-db" ;;
             inventory-approve-curated)
               export REVIEW_NOTE="Aprobación curada Palancas 1-4"
-              cmd="npx tsx scripts/direct-ats-inventory-review.ts approve-curated --execute --limit 300 --max-enable 100 --deadline-min 12 --allow-remote-db" ;;
+              cmd="npx tsx scripts/direct-ats-inventory-review.ts approve-curated --execute --include-no-colombia --limit 400 --max-enable 100 --deadline-min 14 --allow-remote-db" ;;
             inventory-approve-dry-run|inventory-approve|inventory-revert-dry-run|inventory-revert)
               if [[ "$MODE" == inventory-revert* && "$BOARD" == all ]]; then target=all
               else

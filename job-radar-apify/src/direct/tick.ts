@@ -63,11 +63,13 @@ export const FAST_LANE_ATS = new Set<DirectAtsType>([
 export const WORKDAY_POD_PAUSE_MS = 2_500;
 export const WORKDAY_POD_429_COOLDOWN_MS = 10_000;
 export const WORKDAY_POD_MAX_CONSECUTIVE_429 = 3;
+export const MAGNETO_HOST_PAUSE_MS = 500;
 
 export interface DirectTickOptions {
   workdayPodPauseMs?: number;
   workdayPod429CooldownMs?: number;
   workdayPodMaxConsecutive429?: number;
+  magnetoHostPauseMs?: number;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -198,8 +200,12 @@ export async function runDirectTick(
   const pauseMs = options.workdayPodPauseMs ?? WORKDAY_POD_PAUSE_MS;
   const cooldownMs = options.workdayPod429CooldownMs ?? WORKDAY_POD_429_COOLDOWN_MS;
   const maxConsecutive429 = options.workdayPodMaxConsecutive429 ?? WORKDAY_POD_MAX_CONSECUTIVE_429;
+  const magnetoPauseMs =
+    options.magnetoHostPauseMs ?? (options.workdayPodPauseMs === 0 ? 0 : MAGNETO_HOST_PAUSE_MS);
   const sleep = options.sleep ?? defaultSleep;
   const podStates = new Map<string, WorkdayPodState>();
+  let magnetoChain: Promise<void> = Promise.resolve();
+  let magnetoLastFinishedAt = 0;
   const reports: SourceReport[] = [];
 
   const executeSource = async (source: EmployerSourceRow): Promise<SourceReport | null> => {
@@ -264,6 +270,26 @@ export async function runDirectTick(
       Array.from({ length: Math.min(CONCURRENCY, slowSources.length) }, async () => {
         while (slowNext < slowSources.length && Date.now() < deadline) {
           const source = slowSources[slowNext++];
+          if (source.atsType === "magneto") {
+            const magnetoPromise = magnetoChain.then(async (): Promise<SourceReport | null> => {
+              if (Date.now() >= deadline) return null;
+              if (magnetoLastFinishedAt > 0 && magnetoPauseMs > 0) {
+                const remainingMs = magnetoPauseMs - (Date.now() - magnetoLastFinishedAt);
+                if (remainingMs > 0) {
+                  if (Date.now() + remainingMs >= deadline) return null;
+                  await sleep(remainingMs);
+                }
+              }
+              if (Date.now() >= deadline) return null;
+              const report = await executeSource(source);
+              magnetoLastFinishedAt = Date.now();
+              return report;
+            });
+            magnetoChain = magnetoPromise.then(() => undefined, () => undefined);
+            const report = await magnetoPromise;
+            if (report) reports.push(report);
+            continue;
+          }
           const pod = workdayPodOf(source);
           if (!pod) {
             const report = await executeSource(source);

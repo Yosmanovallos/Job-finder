@@ -21,7 +21,9 @@ import { flightStream, objectAfter } from "../../lib/next-flight.js";
  */
 
 export const MAGNETO_REF = /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/;
+export const MAGNETO_RETRY_PAUSE_MS = 1_200;
 const ORIGIN = "https://www.magneto365.com";
+const TRANSIENT_GATEWAY_STATUSES = new Set([502, 503, 504]);
 
 const Row = z
   .object({
@@ -243,7 +245,20 @@ export async function listMagneto(ref: string, http: HttpGet, options: ListOptio
   const robots = await readRobots(ORIGIN, http);
   const url = `${ORIGIN}/co/empresas/${ref}/empleos`;
   if (!allowedUrl(robots, url)) return { kind: "error", detail: "robots.txt no permite la página de la empresa" };
-  const response = await http(url, { accept: "text/html" });
+  const retryPauseMs = options.retryPauseMs ?? MAGNETO_RETRY_PAUSE_MS;
+  let response;
+  try {
+    response = await http(url, { accept: "text/html" });
+  } catch (firstErr) {
+    if (retryPauseMs > 0) await new Promise((resolve) => setTimeout(resolve, retryPauseMs));
+    response = await http(url, { accept: "text/html" }).catch(() => {
+      throw firstErr;
+    });
+  }
+  if (TRANSIENT_GATEWAY_STATUSES.has(response.status)) {
+    if (retryPauseMs > 0) await new Promise((resolve) => setTimeout(resolve, retryPauseMs));
+    response = await http(url, { accept: "text/html" });
+  }
   // Magneto answers 500 (not 404) for a company that doesn't exist: never proof of anything.
   if (response.status !== 200) return { kind: "error", detail: `HTTP ${response.status}` };
   const page = parseCompanyPageInternal(response.body, ref);

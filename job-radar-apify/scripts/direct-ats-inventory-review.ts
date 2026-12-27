@@ -31,6 +31,7 @@ import { parseAgencyKeys } from "../src/direct/discovery/candidates.js";
 import { companyKey } from "../src/direct/discovery/company-key.js";
 import { canonicalStoredRef, inventoryKey } from "../src/direct/discovery/inventory.js";
 import { conflictOf, readBoard, reviewVerdict } from "../src/direct/discovery/inventory-probe.js";
+import { WORKDAY_POD_PAUSE_MS, workdayPodOf } from "../src/direct/tick.js";
 import { DIRECT_ATS_TYPES } from "../src/direct/types.js";
 
 dotenv.config();
@@ -155,9 +156,13 @@ async function main() {
           curatedMap.set(mapKey, { atsType: canonical.atsType, atsRef: canonical.atsRef, companyName: entry.companyName.trim() });
         }
       }
+      const includeNoColombia = process.argv.includes("--include-no-colombia");
+      const allowedStatuses = includeNoColombia
+        ? ["ambiguous", "blocked", "error", "pending", "no_colombia"]
+        : ["ambiguous", "blocked", "error", "pending"];
       const candidates = await repo.listCuratedInventoryRows(
         [...curatedMap.values()].map((item) => ({ atsType: item.atsType, atsRef: item.atsRef })),
-        ["ambiguous", "error", "pending"],
+        allowedStatuses,
         limit
       );
       const owned = await repo.ownedBoardKeys();
@@ -174,6 +179,7 @@ async function main() {
       let conflicts = 0;
       let stoppedByDeadline = false;
       const claimed = new Set<string>();
+      const podChains = new Map<string, { chain: Promise<void>; lastFinishedAt: number }>();
       let queue: Promise<unknown> = Promise.resolve();
       const exclusive = (task: () => Promise<void>): Promise<void> => {
         const run = queue.then(task);
@@ -202,7 +208,29 @@ async function main() {
               refused++;
               continue;
             }
-            const boardRead = await readBoard(row, boundedGet, new Date());
+            const pod = workdayPodOf(row);
+            let boardRead;
+            if (pod) {
+              let state = podChains.get(pod);
+              if (!state) {
+                state = { chain: Promise.resolve(), lastFinishedAt: 0 };
+                podChains.set(pod, state);
+              }
+              const currentState = state;
+              const readPromise = currentState.chain.then(async () => {
+                if (currentState.lastFinishedAt > 0) {
+                  const remainingMs = WORKDAY_POD_PAUSE_MS - (Date.now() - currentState.lastFinishedAt);
+                  if (remainingMs > 0) await new Promise((resolve) => setTimeout(resolve, remainingMs));
+                }
+                const res = await readBoard(row, boundedGet, new Date());
+                currentState.lastFinishedAt = Date.now();
+                return res;
+              });
+              currentState.chain = readPromise.then(() => undefined, () => undefined);
+              boardRead = await readPromise;
+            } else {
+              boardRead = await readBoard(row, boundedGet, new Date());
+            }
             const verdict = reviewVerdict(curatedName, boardRead, agencyKeys);
             if (verdict.status === "refused") {
               refused++;
@@ -225,7 +253,7 @@ async function main() {
               }
               if (execute) {
                 const reason = `${verdict.reason} (${reasonNote})`;
-                const outcome = await repo.promoteInventoryBoard(row, { ...verdict, reason }, ["ambiguous", "error", "pending"]);
+                const outcome = await repo.promoteInventoryBoard(row, { ...verdict, reason }, allowedStatuses);
                 if (outcome.kind === "conflict") {
                   conflicts++;
                   console.log(`  ${`${row.atsType}:${row.atsRef}`.padEnd(49)}conflict    ${curatedName.slice(0, 28).padEnd(29)}${outcome.reason}`);

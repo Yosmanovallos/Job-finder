@@ -89,6 +89,8 @@ export interface ListOptions {
   detailBudget?: number;
   ifNoneMatch?: string | null;
   ifModifiedSince?: string | null;
+  /** Optional override for transient gateway retry pause (ms) in connectors that support one retry. */
+  retryPauseMs?: number;
 }
 
 export interface EmployerSourceRef {
