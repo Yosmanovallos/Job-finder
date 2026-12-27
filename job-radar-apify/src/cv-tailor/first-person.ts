@@ -241,6 +241,8 @@ export function unowned(text: string, own: string, current: boolean): string {
 export function firstPerson(text: string, current: boolean): string {
   const fixed = fixedPhrase(text.trim(), current);
   if (fixed) return fixed;
+  // «Trabajo con datáfono y bandeja»: aquí «trabajo» ya es el verbo.
+  if (/^trabajo con /i.test(text)) return `${current ? "Trabajo" : "Trabajaba"}${text.slice(7)}`;
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   if (usedTo(first)) {
     const told = text.replace(/(^|,\s+(?:y |e )?| y | e )((?:l[oae]s? |les? |me |se l[oae]s? )?)(\p{L}+(?:aba|ía))(?=\s|$|,|\.)/gu, (all, by: string, who: string, verb: string) => {

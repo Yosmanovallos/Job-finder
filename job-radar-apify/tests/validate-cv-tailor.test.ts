@@ -7,7 +7,8 @@ import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
-import { degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { carried, journey } from "../src/cv-tailor/portrait.js";
+import { lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, clearStops, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, newFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
@@ -1509,4 +1510,60 @@ test("el tema del perfil no repite el cargo", () => {
 test("una frase frenada que el CV terminó diciendo no se muestra tachada", () => {
   const caught = [{ text: "Reduje los errores de despacho en un 20 %", problem: "La cifra 20 no está en el CV" }, { text: "Revisé la mercancía antes de despacharla", problem: "La cifra 3 no está en el CV" }];
   assert.deepEqual(clearStops(caught, ["Revisé la mercancía antes de despacharla."]).map((c) => c.text), ["Reduje los errores de despacho en un 20 %"]);
+});
+
+test("un certificado obligatorio que no está baja el encaje y se nombra primero", () => {
+  const posting = "Requisitos:\n- Java\n- Certificación Scrum Master (obligatoria).\n- BLS";
+  const points = [{ ask: "Java", terms: ["Java"], kind: "conocimiento" }, { ask: "Certificación Scrum Master", terms: ["Scrum Master"], kind: "licencia" }, { ask: "BLS", terms: ["BLS"], kind: "licencia" }];
+  const report = { near: [{ term: "Certificación Scrum Master", must: true, quote: "Scrum Fundamentals", note: "Tienes Scrum Fundamentals; piden Scrum Master." }], missing: [{ term: "Java", must: true }, { term: "BLS", must: true }] };
+  const binding = bindingLacks(report, points, posting);
+  assert.deepEqual(binding, ["Certificación Scrum Master"]);
+  assert.equal(reasonOf({ ...report, covered: [], fit: "partial" }, "", binding), "No vi pruebas de «Certificación Scrum Master», «Java» y «BLS».");
+  assert.deepEqual(bindingLacks({ near: [{ term: "Certificación Scrum Master", must: true, note: "No dice si sigue vigente." }], missing: [] }, points, posting), []);
+});
+
+test("«en Bogotá o Medellín» no se pregunta a quien vive en Medellín", () => {
+  assert.ok(eitherCity("Modalidad presencial en Bogotá o Medellín", "Bogotá", "Medellín"));
+  assert.ok(eitherCity("Medellín / Bogotá", "Bogotá", "Medellín"));
+  assert.ok(!eitherCity("En Bogotá, con viajes a Medellín", "Bogotá", "Medellín"));
+});
+
+test("banco 50: enseñar una tarea no es enseñar el oficio, y nadie dijo «mientras»", () => {
+  assert.ok(strayed("Enseñé mampostería a 3 ayudantes", ["LE ENSEÑÉ A PEGAR BLOQUE A 3 AYUDANTES"], ["mampostería"]));
+  assert.equal(strayed("Enseñé a pegar bloque a 3 ayudantes", ["LE ENSEÑÉ A PEGAR BLOQUE A 3 AYUDANTES"], ["mampostería"]), "");
+  assert.ok(strayed("Cobraba en efectivo y con datáfono, mientras la administradora cuadraba la caja", ["cobraba con datafono y en efectivo, la caja la cuadraba la administradora"], []));
+  assert.ok(unrelated(["Director de grupo de 9B", "Subo las guías a Google Classroom"]));
+});
+
+test("banco 50: «trabajo con» ya es el verbo, y en un trabajo terminado «cuando hacía falta»", () => {
+  assert.equal(firstPerson("trabajo con datafono y bandeja cuando hace falta", true), "Trabajo con datafono y bandeja cuando hace falta");
+  assert.equal(whenNeeded(firstPerson("trabajo con datafono y bandeja cuando hace falta", false)), "Trabajaba con datafono y bandeja cuando hacía falta");
+  assert.equal(firstPerson("Trabajo en alturas con arnés", false), "Hice trabajo en alturas con arnés");
+});
+
+test("banco 50: lo que hizo el jefe se sigue diciendo, y un título no pierde su nivel al traducirlo", () => {
+  assert.ok(lostOther("Escribí 8 artículos de ayuda", "Wrote 8 help articles that my manager edited"));
+  assert.equal(othersPart("Escribí 8 artículos de ayuda", "Wrote 8 help articles that my manager edited"), "que editó mi jefe");
+  assert.equal(othersPart("Escribí 8 artículos que mi jefe editó", "Wrote 8 help articles that my manager edited"), "");
+  assert.equal(degreeHere("Diploma de escuela secundaria", "High School Diploma, Instituto Los Almendros"), "Bachiller");
+  assert.equal(degreeHere("Estadística", "B.S. in Statistics, Instituto Los Almendros"), "Pregrado en estadística");
+  assert.equal(degreeHere("Ingeniería de Sistemas", "Bachelor in Systems Engineering"), "Ingeniería de Sistemas");
+});
+
+test("banco 50: la prueba es la línea donde lo hizo, y lo deseable no es la razón de que falte algo", () => {
+  const line = (id: number, text: string) => ({ id, text });
+  const own = [line(1, "LE ENSEÑÉ A PEGAR BLOQUE A 3 AYUDANTES"), line(2, "PEGUÉ BLOQUE Y PAÑETÉ 17 CASAS"), line(3, "tomaba el pedido en la tableta y lo mandaba a la cocina")];
+  assert.equal(plainlySaid("Realizar trabajos de mampostería", own)?.id, 2);
+  assert.equal(plainlySaid("Realizar servicio a la mesa", own)?.id, 3);
+  const why = reasonOf({ fit: "partial", covered: [], near: [], missing: [{ term: "Conocimiento deseable en SAP", must: false }, { term: "NIIF plenas", must: true }] } as never, "Auxiliar contable");
+  assert.ok(why.includes("NIIF") && !why.includes("SAP"));
+});
+
+test("banco 50: el perfil corto cuenta el recorrido y no copia las tareas", () => {
+  const before = { role: "Asesora Comercial", time: "2 años", months: 24, head: [1] };
+  assert.equal(journey("Mesera con 6 años de experiencia", [before], "es"), "Mesera con 6 años de experiencia; antes, 2 años como asesora comercial");
+  assert.equal(journey("Mesera con 6 años de experiencia", [{ ...before, months: 13 }], "es"), "Mesera con 6 años de experiencia");
+  const lines = [{ id: 1, text: "Llamo al cliente antes de que se le venza la póliza" }, { id: 2, text: "Llamo a los clientes con mora" }, { id: 3, text: "Escribía el informe cuando pasaba algo raro" }, { id: 4, text: "Ayudé a capacitar a 3 agentes nuevos" }];
+  assert.deepEqual(carried(lines, "Docente", "es"), { text: "Experiencia en trato con clientes y redacción de informes", src: [1, 3] });
+  assert.equal(carried(lines.slice(3), "Docente", "es"), null);
 });
