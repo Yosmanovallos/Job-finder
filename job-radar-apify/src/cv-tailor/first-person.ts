@@ -384,6 +384,15 @@ function theirs(text: string, lines: string[], ended: boolean): string {
   if (!ended) out = out.replace(/(?<= y l[ao]s? )(\p{L}{3,})ó(?= (?:el|la|mi) )/gu, (w, root: string) => (lines.some((l) => bare(l).includes(` ${bare(root)}a `)) && !lines.some((l) => bare(l).includes(` ${bare(root)}o `)) ? `${root}a` : w));
   // «Director de grupo de 9B», sin fecha y en el trabajo de hoy: lo sigue siendo, aunque otra frase del mismo párrafo tenga año.
   const post = /^Fui ((?:director|directora|monitor|monitora|líder|representante|tesorer[oa]) (?:de|del) [^,;.]+?)(?= y |[,.;]|$)/u.exec(out)?.[1];
+  // «Turno de disponibilidad», «Refunds up to 60 dollars», sin verbo y en el trabajo de hoy: lo sigue haciendo.
+  if (!ended && lines.length === 1 && /^\W*turno/i.test(lines[0])) out = out.replace(/^Tuve turno/, "Hago turno");
+  if (!ended && lines.length === 1 && /^\W*refunds up to/i.test(lines[0])) out = out.replace(/^Procesé /, "Proceso ").replace(/^Hice /, "Hago ");
+  // «En el sur de la ciudad» no es «del sur», que puede ser el del país. Y avisar cuando se están acabando no es avisar cuando se acabaron.
+  const side = lines.map((l) => /\b(norte|sur|oriente|occidente) de la ciudad\b/i.exec(l)?.[1].toLowerCase()).find(Boolean);
+  if (side && !/de la ciudad/i.test(out)) out = out.replace(new RegExp(`(?<!\\p{L})${side}(?!\\p{L})`, "iu"), `${side} de la ciudad`);
+  if (lines.some((l) => /se estaban? acabando/i.test(l))) out = out.replace(/(?<= )se acababa(n?)(?!\p{L})/u, "se estaba$1 acabando");
+  // «E hacía»: la «e» solo va antes del sonido i.
+  out = out.replace(/ e (?=(?:ha|he|ho|hu|hie)\p{L})/gu, " y ");
   if (!ended && post && lines.some((l) => l.split(/[.;•]\s*/).some((s) => bare(s).startsWith(bare(post)) && !/\b(?:19|20)\d\d\b/.test(s)))) out = out.replace(/^Fui /, "Soy ");
   // «Pedí los documentos y armé la carpeta del que entra»: era de siempre, no de un día.
   if (ended && lines.length === 1 && !/\d/.test(lines[0])) {
@@ -545,6 +554,7 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   // «Learning Next.js in my free time»: lo está aprendiendo; «Learned» dice que ya lo sabe.
   if (lang === "en" && lines.length === 1 && /^[^\p{L}]*learning /iu.test(lines[0]) && /^learn(?:ed|t)? /i.test(out)) out = out.replace(/^learn(?:ed|t)? /i, "Learning ");
   if (lang === "es") out = theirs(out, lines, ended);
+  if (lang === "en" && lines.some((l) => /\bthe\s+other\s+two\b/i.test(l))) out = out.replace(/(?<=\band )(?:other two|two other)(?= )/, "the other two");
   out = out.replace(/(?<=\d )([ap])\.? ?m\.?(?!\p{L})(?= |$)/giu, (_, x: string) => `${x.toLowerCase()}.m.`);
   // «y hice» se dice «e hice», y a un paciente no se le «cambia de pañal»: se le cambia el pañal.
   return lang === "es" ? out.replace(/ y (?=h?i(?![aeo])\p{L})/giu, " e ").replace(/(?<=\bcambi)(?<!(?:el|un|del?|al) cambi)(?<!cama y cambi(?=o))(é|o) de pañal(?:es)?(?!\p{L})/gu, "$1 pañales") : out;
@@ -582,6 +592,15 @@ export function sameTense(own: string, fixed: string): string {
 }
 
 /** «Conducted calls» en un trabajo que sigue y cuya línea está en presente: vuelve al presente. */
+/** «Tagged each case and escalated complex issues», de quien escribió «Tag each case» en su trabajo de hoy: todos los verbos van en presente. */
+export function englishToday(text: string, line: string): string {
+  if (!ENGLISH_NOW.test(line.replace(/^[^\p{L}]+/u, "")) || /\b(?:19|20)\d\d\b/.test(line)) return text;
+  return text.replace(/(^|, | and |, and )(\p{L}{3,})(?= )/gu, (all, by: string, w: string) => {
+    const said = w.toLowerCase();
+    const base = Object.keys(ENGLISH_PAST).find((v) => ENGLISH_PAST[v] === said && v !== said) ?? (/ed$/.test(said) ? [said.slice(0, -2), said.slice(0, -1)].find((v) => ENGLISH_NOW.test(`${v} `)) : undefined);
+    return base ? `${by}${/^\p{Lu}/u.test(w) ? upper(base) : base}` : all;
+  });
+}
 export function englishNow(text: string, line: string): string {
   const verb = /^\p{L}+/u.exec(text)?.[0].toLowerCase() ?? "";
   // «Presented monthly findings» en el trabajo de hoy sigue siendo «Presented», no «Present».

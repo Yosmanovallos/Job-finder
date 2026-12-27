@@ -8,11 +8,11 @@ import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.j
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
 import { carried, journey } from "../src/cv-tailor/portrait.js";
-import { asNoun, inTrade, lostAim, lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { asNoun, lostPurpose, inTrade, lostAim, lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, clearStops, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, newFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
-import { usedToDo, sameHabit, sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
+import { englishToday, usedToDo, sameHabit, sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { byOther, onlyHelped, onlyTitle, rule, trueLack, type Doubt, type Ruling, otherPost } from "../src/cv-tailor/arbiter.js";
 import { namedIn, unbacked, plainlySaid, whyNear, levelNote } from "../src/cv-tailor/said.js";
@@ -1590,4 +1590,53 @@ test("banco 51: el tiempo de los demás, los encargos de siempre y las pruebas q
   // «Clientes» no es nombrar el servicio al cliente.
   const calls = [{ id: 1, text: "Hago 132 llamadas al día a clientes con mora de 30 a 90 días" }] as never;
   assert.doesNotMatch(whyNear({ term: "Brindar servicio al cliente", quote: "Hago 132 llamadas al día a clientes con mora de 30 a 90 días" }, calls), /lo nombra/);
+});
+
+test("con el proveedor lento, un CV en inglés para una vacante en español nunca sale en dos idiomas", async () => {
+  const { transport } = fakeModel();
+  const cv = (end: string) => "Laura Prueba Inventada\nBogotá\n\nEXPERIENCE\nQA Analyst\nEmpresa Inventada | 2020 - " + end + "\n- Built automated tests with Playwright to increase coverage and reduce manual testing time\n- Reported 40 defects a month in Jira to the development team\n- Reviewed the acceptance criteria with the product owner every week\n\nEDUCATION\nB.S. in Statistics, Colegio Inventado, 2018\n\nSKILLS\nPlaywright, Jira";
+  const spanish: [RegExp, string][] = [
+    [/Built automated/, "Construí pruebas automatizadas con Playwright para aumentar la cobertura y reducir el tiempo de pruebas manuales"],
+    [/Reported 40/, "Reporté 40 defectos al mes en Jira al equipo de desarrollo"],
+    [/Reviewed the/, "Revisé los criterios de aceptación con el dueño del producto cada semana"]
+  ];
+  const slow = (objects: boolean): Transport => (r) => {
+    if (r.promptId === "cv_clean") {
+      const lines = [...r.user.matchAll(/^L(\d+): (.*)$/gm)].flatMap((m) => { const es = spanish.find(([re]) => re.test(m[2])); return es ? [{ id: Number(m[1]), text: objects ? es[1].replace(/^Reporté/, "Reporto") : es[1] }] : []; });
+      return Promise.resolve({ content: JSON.stringify({ lines }), inputTokens: 1, outputTokens: 1, costUsd: 0, latencyMs: 1 });
+    }
+    if (r.promptId === "cv_structure") {
+      const at = (re: RegExp) => Number(new RegExp(`^L(\\d+): .*${re.source}`, "m").exec(r.user)?.[1]);
+      const body = [at(/Built/), at(/Reported/), at(/Reviewed/)];
+      return Promise.resolve({ content: JSON.stringify({ ...(fakeReply("cv_structure") as object), title: { text: "QA Analyst", src: [at(/QA Analyst/)] }, about: [], jobs: [{ role: "QA Analyst", company: "Empresa Inventada", city: "", start: "2020", end: objects ? "2023" : "actual", kind: "job", head: [at(/QA Analyst/), at(/2020/)], body }], education: [{ name: "B.S. in Statistics", org: "Colegio Inventado", date: "2018", detail: "", src: [at(/Statistics/)] }], credentials: [], languages: [], skills: [at(/Playwright, Jira/)], tools: [] }), inputTokens: 1, outputTokens: 1, costUsd: 0, latencyMs: 1 });
+    }
+    if (/^cv_(?:compose|arbiter|repair|versions|bullets|summary)$/.test(r.promptId) || (r.promptId === "cv_verify" && !objects)) return new Promise(() => undefined);
+    if (r.promptId === "cv_verify") return Promise.resolve({ content: JSON.stringify({ words: [], bad: [...r.user.matchAll(/\b(o\d+)\b/g)].map((m) => ({ id: m[1], fragment: "", problem: "No dice lo mismo" })) }), inputTokens: 1, outputTokens: 1, costUsd: 0, latencyMs: 1 });
+    return transport(r);
+  };
+  for (const objects of [false, true]) {
+    const r = await tailorCv({ cv: cv(objects ? "2023" : "Present"), job: pair("D01").job }, new ModelClient(slow(objects), 1), { writer: "a", judge: "b", second: "c", composer: "d", compose: "whole", hardMs: 700, maxRepairs: 1 });
+    const text = r.cv.experience.flatMap((e) => e.bullets).join("\n");
+    assert.doesNotMatch(text, /\b(?:Built|Reported|Reviewed|the)\b/, text);
+    if (objects) assert.ok(!text.includes("40 defectos") && r.leftOut.join("\n").includes("40 defects"), `${text}\n--\n${r.leftOut.join("\n")}`);
+    else assert.equal(r.cv.experience[0].bullets.length, 3, text);
+    // Lo que no se pudo traducir con seguridad se le dice a la persona.
+    const said = `${r.leftOut.join("\n")}\n${text}`;
+    for (const [en, es] of [["40 defects", "40 defectos"], ["acceptance criteria", "criterios de aceptación"]]) assert.ok(said.includes(en) || said.includes(es), said);
+  }
+});
+
+test("banco 52: ni hechos pegados, ni programas que se dan por tareas, ni resultados perdidos", () => {
+  assert.equal(fused("Llevo el Instagram y el TikTok de 3 restaurantes, con una cuenta que pasó de 1339 a 4283 seguidores", ["Una cuenta pasó de 1339 a 4283 seguidores en 8 meses", "Manejo el Instagram y el TikTok de 3 restaurantes"]), true);
+  assert.equal(lostPurpose("Construí pruebas con Playwright", "Construí pruebas con Playwright para aumentar la cobertura y reducir el tiempo de pruebas manuales"), "para aumentar la cobertura y reducir el tiempo de pruebas manuales");
+  assert.equal(lostPurpose("Aumenté la cobertura y reduje el tiempo de pruebas manuales con Playwright", "Construí pruebas con Playwright para aumentar la cobertura y reducir el tiempo de pruebas manuales"), "");
+  assert.equal(inTrade("Escribí recibos en una hoja de cálculo de Google Sheets cada viernes", "TYPE RECEIPTS INTO A GOOGLE SHEET EVERY FRIDAY"), "Escribí recibos en Google Sheets cada viernes");
+  assert.equal(englishToday("Tagged each case in Freshdesk and escalated complex issues", "Tag each case in Freshdesk and pass the hard ones to tier 2"), "Tag each case in Freshdesk and escalate complex issues");
+  assert.equal(asTold("Contesto quejas e hacía 95 llamadas", ["Contesto quejas"], false, "es"), "Contesto quejas y hacía 95 llamadas");
+  assert.equal(asTold("Hacía entrega de mercancía en 34 tiendas del sur", ["Entregaba mercancía en 34 tiendas al día en el sur de la ciudad"], true, "es"), "Hacía entrega de mercancía en 34 tiendas del sur de la ciudad");
+  // «Experiencia escribiendo pruebas unitarias» cuenta como algo que sabe hacer: dos personas iguales reciben el mismo encaje.
+  const must = (term: string) => ({ term, must: true, kind: "tarea" as const, src: [1], quote: "" });
+  const gone = [must("Manejo de Angular"), must("Uso de GraphQL")];
+  const same = (test: string) => namesMissing({ covered: [must("Manejo de React"), must("Accesibilidad web"), must(test), must("Revisión de código")], near: [], missing: gone }, [{ id: 1, text: "React" }]);
+  assert.equal(same("Experiencia escribiendo pruebas unitarias"), same("Realización de pruebas unitarias"));
 });

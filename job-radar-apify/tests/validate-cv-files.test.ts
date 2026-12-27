@@ -288,3 +288,33 @@ test("R4E-PDF: random binary bytes in a compressed stream that spell «/JS» are
   assert.match(withoutStreamBodies(fake), /\/JS/);
   assert.equal(await rejection(makePdf({ catalogExtra: "/OpenAction 40 0 R", extraObjects: [fake] })), "active_content");
 });
+
+/** Bytes → ASCII85, como lo escribe ReportLab. */
+function toAscii85(bytes: Buffer): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 4) {
+    const part = bytes.subarray(i, i + 4);
+    let value = Buffer.concat([part, Buffer.alloc(4 - part.length)]).readUInt32BE(0);
+    let group = "";
+    for (let k = 0; k < 5; k++) {
+      group = String.fromCharCode(33 + (value % 85)) + group;
+      value = Math.floor(value / 85);
+    }
+    out += group.slice(0, part.length + 1);
+  }
+  return `${out}~>`;
+}
+
+test("ASCII85: «/JS» por azar no es contenido activo; lo que de verdad se esconde ahí se sigue rechazando", async () => {
+  const { precheckPdf } = await import("../src/cv-studio/cv-file/cv-pdf.js");
+  const { deflateSync } = await import("node:zlib");
+  const block = (dict: string, body: string) => makePdf({ extraObjects: [`30 0 obj\n<< ${dict} /Length ${body.length} >>\nstream\n${body}\nendstream\nendobj`] });
+  assert.doesNotThrow(() => precheckPdf(block("/Filter [ /ASCII85Decode ]", `${"9jqo^BlbD-".repeat(4)}/JS(${"9jqo^".repeat(4)}~>`)));
+  const action = Buffer.from("20 0 << /S /JavaScript /JS (app.alert(1)) >>");
+  assert.throws(() => precheckPdf(block("/Type /ObjStm /Filter [ /ASCII85Decode /FlateDecode ]", toAscii85(deflateSync(action)))), { code: "active_content" });
+  assert.throws(() => precheckPdf(block("/Filter /ASCII85Decode", toAscii85(action))), { code: "active_content" });
+  // Un bloque que dice ser ASCII85 y no lo es se revisa tal cual.
+  assert.throws(() => precheckPdf(block("/Filter /ASCII85Decode", "9 0 obj << /S /Launch /JS (x) >> endobj ~>")), { code: "active_content" });
+  // Y una bomba escrita en letras también se para.
+  assert.throws(() => precheckPdf(block("/Filter [ /ASCII85Decode /FlateDecode ]", toAscii85(deflateSync(Buffer.alloc(30 * 1024 * 1024))))), { code: "zip_bomb" });
+});
