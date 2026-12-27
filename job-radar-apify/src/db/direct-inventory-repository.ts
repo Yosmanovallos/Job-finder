@@ -147,7 +147,11 @@ export async function pickDueInventory(limit: number, forceAtsTypes: readonly Di
         WHERE ats_type = ANY($2::text[])
           AND (
             (status = ANY($1::text[]) AND (status = 'pending' OR next_probe_at IS NULL OR next_probe_at <= NOW()))
-            OR (array_length($5::text[], 1) IS NOT NULL AND status = 'error' AND ats_type = ANY($5::text[]))
+            OR (
+              array_length($5::text[], 1) IS NOT NULL
+              AND (status = 'error' OR (status = 'blocked' AND COALESCE(status_reason, '') LIKE '%HTTP 429%'))
+              AND ats_type = ANY($5::text[])
+            )
           )
         ORDER BY (status = 'pending') DESC,
                  (sources && ARRAY['job_link', 'site_probe', 'curated_research']) DESC,
