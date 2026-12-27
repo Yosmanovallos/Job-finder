@@ -1,3 +1,4 @@
+import { unwrapText } from "../cv-studio/cv-file/unwrap.js";
 import { norm } from "./text.js";
 
 // Lo que el modelo ve del CV: líneas numeradas, sin datos de contacto, sin
@@ -70,12 +71,15 @@ function looksLikeName(line: string): boolean {
 /** «Ingeniero civil con 14 años de experiencia en obras…»: la presentación de la persona se lee completa. */
 const INTRO = /\b\d{1,2} (?:años|years) (?:de|of) (?:experiencia|experience)\b/i;
 
+/** «…, and Microsoft Clarity»: con esa «y», la lista es parte de una frase. */
+const CLOSES = /^(?:y|e|o|u|and|or|&) /i;
+
 function splitLong(line: string): string[] {
   if (INTRO.test(line) && line.length > 100) return line.split(/(?<=[.;])\s+(?=\p{Lu})/u).flatMap((s) => (INTRO.test(s) && s.length <= 260 ? [s] : splitLong(s)));
   const label = /^[^:,;]{3,24}:\s+/.exec(line)?.[0] ?? "";
   const pieces = line.slice(label.length).split(/[,;]\s+(?![^(]*\))/);
   // «REPARTO EN MEDELLIN, ENTREGA DE FACTURAS Y RECAUDO, …»: cada tarea se cita y se cuenta por separado. «Excel, Word, SAP» queda junto.
-  if (line.length > 100 && pieces.length >= 4 && pieces.filter((p) => p.trim().split(/\s+/).length >= 3).length >= pieces.length * 0.6 && line.length / pieces.length < 60) return pieces.map((s) => s.trim()).filter(Boolean);
+  if (line.length > 100 && pieces.length >= 4 && !pieces.some((p) => CLOSES.test(p)) && pieces.filter((p) => p.trim().split(/\s+/).length >= 3).length >= pieces.length * 0.6 && line.length / pieces.length < 60) return pieces.map((s) => s.trim()).filter(Boolean);
   // «Leo planos. Enchape de baños en porcelanato. Le enseñé a 3 ayudantes.»: tres tareas en una línea corta. Juntas, una se podía perder sin aviso.
   const said = line.split(/(?<=(?:\p{Ll}{3}|\d%?|\b[ap]\.m)[.;]{1,2})\s+(?=\p{Lu}\p{Ll}*\s)/u);
   if (said.length > 1 && said.every((s) => s.trim().split(/\s+/).length >= 3)) return said.flatMap((s) => splitLong(s.trim().replace(/\.$/, "")));
@@ -87,11 +91,14 @@ function splitLong(line: string): string[] {
     if (told && tasks.length >= 3 && tasks.every((t) => t.length < 90)) return [told[1], ...tasks];
     // «cargue de camiones, recibir la mercancía, contar…»: cada función es una línea citable.
     const parts = s.split(/[,;]\s+(?![^(]*\))/);
-    return s.length > 170 && parts.length >= 4 && s.length / parts.length < 90 ? parts : [s];
+    // «Analicé datos con A, B, y C, identificando…» es una sola tarea con su lista; y una lista de programas se lee completa.
+    const listed = /^\s*[•·●▪■◦○‣►▶➢➤✓✔*]/u.test(line) || parts.some((p) => CLOSES.test(p)) || parts.slice(1).every((p) => p.trim().split(/\s+/).length <= 3);
+    return s.length > 170 && parts.length >= 4 && s.length / parts.length < 90 && !listed ? parts : [s];
   }).map((s) => s.trim()).filter(Boolean);
 }
 
-export function readCv(original: string): CvSource {
+export function readCv(pasted: string): CvSource {
+  const original = unwrapText(pasted);
   const removed = new Set<string>();
   const emails = original.match(EMAIL) ?? [];
   const links = [...new Set((original.match(URL_RE) ?? []).map((u) => (u.startsWith("http") ? u : `https://${u}`)))];

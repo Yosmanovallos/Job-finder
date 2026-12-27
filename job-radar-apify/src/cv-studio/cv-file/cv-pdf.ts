@@ -1,3 +1,4 @@
+import { unwrapPdf, type PdfPiece } from "./unwrap.ts";
 import { constants as zlibConstants, inflateSync } from "node:zlib";
 import {
   CV_FILE_MAX_PAGES,
@@ -123,23 +124,14 @@ export async function extractPdfText(bytes: Uint8Array): Promise<CvFileText> {
     if (jsActions || attachments || (openAction && (openAction as unknown as { action?: unknown }).action)) {
       throw new CvFileError("active_content");
     }
-    const lines: string[] = [];
+    const pages: PdfPiece[][] = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
       if (await page.getJSActions()) throw new CvFileError("active_content");
       const content = await page.getTextContent();
-      let line = "";
-      for (const item of content.items) {
-        if (!("str" in item)) continue;
-        line += item.str;
-        if (item.hasEOL) {
-          lines.push(line);
-          line = "";
-        }
-      }
-      if (line) lines.push(line);
-      lines.push("");
+      pages.push(content.items.flatMap((item) => ("str" in item ? [{ str: item.str, x: item.transform[4], y: item.transform[5], width: item.width, size: Math.hypot(item.transform[2], item.transform[3]) || item.height, font: item.fontName, eol: item.hasEOL }] : [])));
     }
+    const lines = unwrapPdf(pages);
     const { text, truncated } = normalizeExtractedText(lines.join("\n"));
     // F8: a scanned CV has pages but no text layer. OCR is out of scope.
     if (countLetters(text) < CV_MIN_TEXT_LETTERS) throw new CvFileError("no_text");
