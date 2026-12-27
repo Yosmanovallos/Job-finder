@@ -77,6 +77,7 @@
     "direct:report": "tsx scripts/direct-report.ts",
     "direct:local": "tsx scripts/direct-local.ts",
     "direct:discover": "tsx scripts/discover-direct-employers.ts",
+    "direct:independent-discovery": "tsx scripts/direct-independent-discovery.ts",
     "direct:coverage": "tsx scripts/direct-coverage.ts",
     "direct:computrabajo-coverage": "tsx scripts/direct-computrabajo-coverage.ts",
     "direct:review": "tsx scripts/direct-discovery-review.ts",
