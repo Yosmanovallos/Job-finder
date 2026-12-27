@@ -61,8 +61,10 @@ const HEADING_REFS = /^\s*referencias?(?:\s+(?:personales|laborales|familiares|p
 const HEADING = /^\s*(?:perfil|resumen|experi?encia|esperiencia|estudios?|formaci[óo]n|educaci[óo]n|habilidades|conocimientos|cursos|idiomas|summary|education|experience|skills|languages)\b.{0,30}$/i;
 
 function looksLikeName(line: string): boolean {
+  // «Bogotá, Colombia» al comienzo no es una persona.
+  if (/^\s*colombia\b|,\s*(?:colombia|venezuela)\b/i.test(line) || (findCity(line) && norm(line).replace(/[^a-z ]/g, "").trim() === norm(findCity(line)).replace(/[^a-z ]/g, ""))) return false;
   const t = line.trim();
-  if (!t || t.length > 60 || /\d|@|:|\|/.test(t) || /hoja de vida|curr[ií]cul|datos personales|perfil|resume\b/i.test(t)) return false;
+  if (!t || t.length > 60 || /\d|@|:|\|/.test(t) || /hoja de vida|curr[ií]cul|datos (?:personales|de contacto)|contact|perfil|resume\b/i.test(t)) return false;
   const w = t.split(/\s+/);
   return w.length >= 2 && w.length <= 6;
 }

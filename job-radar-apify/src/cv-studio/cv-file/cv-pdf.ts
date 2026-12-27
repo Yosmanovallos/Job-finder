@@ -1,4 +1,5 @@
-import { unwrapPdf, type PdfPiece } from "./unwrap.ts";
+import { tidyText } from "./tidy.ts";
+import { titleFirst, unwrapPdf, type PdfPiece } from "./unwrap.ts";
 import { constants as zlibConstants, inflateSync } from "node:zlib";
 import {
   CV_FILE_MAX_PAGES,
@@ -6,7 +7,8 @@ import {
   CvFileError,
   countLetters,
   normalizeExtractedText,
-  type CvFileText
+  type CvFileText,
+  type ReadLimits
 } from "./cv-file-types.ts";
 
 // PDF text with pdf.js (pdfjs-dist, Mozilla, Apache-2.0; audit in
@@ -98,7 +100,7 @@ export function precheckPdf(bytes: Uint8Array): void {
   inspectStreams(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
 }
 
-export async function extractPdfText(bytes: Uint8Array): Promise<CvFileText> {
+export async function extractPdfText(bytes: Uint8Array, limits: ReadLimits = {}): Promise<CvFileText> {
   precheckPdf(bytes);
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = pdfjs.getDocument({
@@ -118,24 +120,34 @@ export async function extractPdfText(bytes: Uint8Array): Promise<CvFileText> {
     throw new CvFileError("malformed");
   }
   try {
-    if (doc.numPages > CV_FILE_MAX_PAGES) throw new CvFileError("too_many_pages");
+    const reading = Math.min(doc.numPages, CV_FILE_MAX_PAGES);
+    if (doc.numPages > reading && !limits.firstPages) throw new CvFileError("too_many_pages");
     if (doc.numPages < 1) throw new CvFileError("malformed");
     const [jsActions, attachments, openAction] = await Promise.all([doc.getJSActions(), doc.getAttachments(), doc.getOpenAction()]);
     if (jsActions || attachments || (openAction && (openAction as unknown as { action?: unknown }).action)) {
       throw new CvFileError("active_content");
     }
     const pages: PdfPiece[][] = [];
-    for (let n = 1; n <= doc.numPages; n++) {
+    const behind: string[] = [];
+    for (let n = 1; n <= reading; n++) {
       const page = await doc.getPage(n);
       if (await page.getJSActions()) throw new CvFileError("active_content");
+      // Un correo detrás de un ícono no está en el texto: solo se lee la dirección, nunca se abre.
+      if (n === 1) for (const a of await page.getAnnotations()) {
+        const at = /^(?:mailto|tel):([^?]{5,80})/i.exec(String((a as { url?: string }).url ?? ""))?.[1];
+        if (at) behind.push(at.replace(/%20/g, " "));
+      }
       const content = await page.getTextContent();
       pages.push(content.items.flatMap((item) => ("str" in item ? [{ str: item.str, x: item.transform[4], y: item.transform[5], width: item.width, size: Math.hypot(item.transform[2], item.transform[3]) || item.height, font: item.fontName, eol: item.hasEOL }] : [])));
     }
-    const lines = unwrapPdf(pages);
-    const { text, truncated } = normalizeExtractedText(lines.join("\n"));
+    const lines = unwrapPdf(titleFirst(pages));
+    const bare = (t: string) => t.toLowerCase().replace(/[\s().+-]/g, "");
+    const seen = bare(lines.join(""));
+    lines.push(...new Set(behind.filter((x) => !seen.includes(bare(x)))));
+    const { text, truncated } = normalizeExtractedText(tidyText(lines.join("\n")));
     // F8: a scanned CV has pages but no text layer. OCR is out of scope.
     if (countLetters(text) < CV_MIN_TEXT_LETTERS) throw new CvFileError("no_text");
-    return { kind: "pdf", pages: doc.numPages, text, truncated };
+    return { kind: "pdf", pages: doc.numPages, text, truncated, ...(doc.numPages > reading ? { pagesRead: reading } : {}) };
   } finally {
     await task.destroy().catch(() => undefined);
   }

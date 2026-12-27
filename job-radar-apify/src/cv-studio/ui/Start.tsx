@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ClipboardPaste, ExternalLink, FileText, Link2, Loader2, Upload } from "lucide-react";
-import { api, ApiError, type Home, type JobDraft } from "./api.js";
+import { api, ApiError, type Home, type JobDraft, type Reading } from "./api.js";
 import { Demo } from "./Demo.js";
 import { field, Notice, primary, quiet, secondary } from "./Sheet.js";
 
@@ -11,6 +11,8 @@ export interface Draft {
   job: JobDraft | null;
   cv: string;
   file: string;
+  /** Qué se leyó del archivo y si quedaron páginas sin leer. */
+  read?: { who: Reading; note: string };
 }
 const KEY = "bt-cv-draft";
 /** Solo en esta pestaña: sobrevive a una recarga y se va al cerrarla. */
@@ -46,6 +48,22 @@ const Tile = ({ done, icon: Icon, title, detail, action, onAction }: { done: boo
     <button type="button" onClick={onAction} className="min-h-11 shrink-0 px-1 text-[14px] font-semibold underline underline-offset-4">{action}</button>
   </div>
 );
+
+/** Nombre, correo y teléfono, como se leyeron: si algo salió mal, se ve aquí y no en el CV terminado. */
+const Seen = ({ read: { who, note }, onFix }: { read: NonNullable<Draft["read"]>; onFix: () => void }) => {
+  const lost = [!who.name && "tu nombre", !who.email && "tu correo", !who.phone && "tu teléfono"].filter(Boolean);
+  const unseen = lost.length === 3 ? `${lost[0]}, ${lost[1]} ni ${lost[2]}` : lost.join(" ni ");
+  return (
+    <div className="mt-2 text-[14px] leading-snug">
+      {note && <p className="mb-1.5 rounded-md bg-accent px-3 py-2 font-semibold text-accent-foreground" role="status">{note}</p>}
+      <p className="text-muted-foreground">
+        {[who.name, who.email, who.phone].filter(Boolean).map((x) => <span key={x} className="block break-words">{x}</span>)}
+      </p>
+      {lost.length > 0 && <p className="font-semibold">No vi {unseen}. Si está en tu archivo, agrégalo.</p>}
+      <button type="button" onClick={onFix} className="min-h-11 font-semibold underline underline-offset-4">Corregir el texto</button>
+    </div>
+  );
+};
 
 export function Start({ home, draft, setDraft, onStart, busy, error, link, onPrivacy }: { home: Home; draft: Draft; setDraft: (d: Draft | ((d: Draft) => Draft)) => void; onStart: (d: Draft) => void; busy: boolean; error: string; link: string; onPrivacy: () => void }) {
   const [url, setUrl] = useState(link);
@@ -103,7 +121,16 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
     try {
       const r = await api.readFile(f);
       if (mine !== fileTurn.current) return;
-      setDraft((d) => ({ ...d, cv: r.text, file: f.name }));
+      const note = r.pages && r.pagesRead && r.pages > r.pagesRead ? `Leí las primeras ${r.pagesRead} páginas de ${r.pages}. Lo demás no entra en este CV.` : r.truncated ? "Tu archivo es muy largo: leí solo el comienzo." : "";
+      if (r.read.doubt) {
+        // La lectura salió rara: la persona la ve antes de gastar un CV. El botón sigue siendo el mismo.
+        setArmed(false);
+        setCvText(r.text);
+        setFile({ at: "paste" });
+        setSay({ where: "cv", text: `Revisa que «${f.name}» se leyó bien. Corrige aquí lo que veas raro.${note ? ` ${note}` : ""}` });
+        return;
+      }
+      setDraft((d) => ({ ...d, cv: r.text, file: f.name, read: { who: r.read, note } }));
       setFile({ at: "empty" });
     } catch (e) {
       if (mine !== fileTurn.current) return;
@@ -134,7 +161,7 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
     if (!next.job && job.at === "paste" && jobText.trim().length >= 80) {
       next = { ...next, job: { title: titleOf(jobText), company: "", text: jobText, url: job.url || null } };
     }
-    if (!next.cv && file.at === "paste" && cvText.trim().length >= 60) next = { ...next, cv: cvText, file: "Texto pegado" };
+    if (!next.cv && file.at === "paste" && cvText.trim().length >= 60) next = { ...next, cv: cvText, file: "Texto pegado", read: undefined };
     if (next !== draft) setDraft(next);
     if (ready(next)) return onStart(next);
     const reading = job.at === "reading" || file.at === "reading";
@@ -216,7 +243,10 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
           <p id="cvs-cv" className="mb-1.5 mt-4 font-heading text-[16px] font-bold">Tu CV</p>
           <input ref={picker} id="cvs-file" type="file" aria-labelledby="cvs-cv" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="peer sr-only" onChange={(e) => void readFile(e.target.files?.[0])} />
           {draft.cv ? (
-            <Tile done icon={FileText} title={draft.file || "Tu CV"} detail="Leído completo" action="Cambiar" onAction={() => { setDraft((d) => ({ ...d, cv: "", file: "" })); setFile({ at: "empty" }); setCvText(""); }} />
+            <div>
+              <Tile done icon={FileText} title={draft.file || "Tu CV"} detail={draft.read?.note ? "Leído en parte" : "Leído completo"} action="Cambiar" onAction={() => { setDraft((d) => ({ ...d, cv: "", file: "", read: undefined })); setFile({ at: "empty" }); setCvText(""); }} />
+              {draft.read && <Seen read={draft.read} onFix={() => { setCvText(draft.cv); setDraft((d) => ({ ...d, cv: "", file: "", read: undefined })); setFile({ at: "paste" }); setSay(null); }} />}
+            </div>
           ) : file.at === "reading" ? (
             <Tile done={false} icon={Loader2} title="Leo tu CV" detail={file.name ?? ""} action="Cancelar" onAction={() => { fileTurn.current++; setArmed(false); setFile({ at: "empty" }); }} />
           ) : file.at === "paste" ? (

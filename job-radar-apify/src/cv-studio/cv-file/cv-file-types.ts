@@ -19,6 +19,7 @@ export type CvFileKind = "pdf" | "docx";
 export type CvFileRejection =
   | "too_large"
   | "unsupported_type"
+  | "old_word"
   | "encrypted"
   | "active_content"
   | "macros"
@@ -49,13 +50,21 @@ export interface CvFileText {
   pages: number | null;
   text: string;
   truncated: boolean;
+  /** Cuántas se leyeron, si son menos que las que trae. */
+  pagesRead?: number;
+}
+
+export interface ReadLimits {
+  /** Con más de 4 páginas, lee las primeras 4 en vez de rechazar el archivo. Quien llama le avisa a la persona. */
+  firstPages?: boolean;
 }
 
 /** Messages shown to the user: clear, no internals, always offering «pegar texto». */
 export const CV_FILE_MESSAGES: Record<CvFileRejection, string> = {
   too_large: "El archivo pesa más de 5 MB. Sube uno más liviano o pega el texto.",
   unsupported_type: "Solo aceptamos PDF o Word (.docx). También puedes pegar el texto.",
-  encrypted: "El PDF tiene contraseña. Quítala o pega el texto de tu CV.",
+  old_word: "Este Word es antiguo o tiene contraseña. Ábrelo, guárdalo como .docx y súbelo, o pega el texto.",
+  encrypted: "El PDF tiene contraseña o está protegido. Ábrelo, imprímelo como un PDF nuevo y súbelo, o pega el texto.",
   active_content: "El PDF trae contenido activo (JavaScript, acciones o adjuntos) y no lo abrimos. Exporta uno nuevo o pega el texto.",
   macros: "El Word trae macros y no lo abrimos. Guárdalo como .docx normal o pega el texto.",
   embedded_objects: "El Word trae objetos incrustados y no lo abrimos. Quítalos o pega el texto.",

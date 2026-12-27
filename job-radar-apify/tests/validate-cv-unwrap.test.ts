@@ -2,9 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { extractPdfText } from "../src/cv-studio/cv-file/cv-pdf.js";
-import { unwrapText } from "../src/cv-studio/cv-file/unwrap.js";
+import { parseCvFile } from "../src/cv-studio/cv-file/cv-file-import.js";
+import { readingOf } from "../src/cv-studio/cv-file/doubt.js";
+import { tidyText } from "../src/cv-studio/cv-file/tidy.js";
+import { titleFirst, unwrapPdf, unwrapText } from "../src/cv-studio/cv-file/unwrap.js";
 import { readCv } from "../src/cv-tailor/source.js";
 import { bankCase } from "../scripts/cv-quality/bank.js";
+import { documentXml, makeDocx, makePdf, SAMPLE_CV_LINES } from "./fixtures/cv-files.js";
 
 // Un renglón cortado por el margen no es otro dato. Todo inventado; las hojas se hacen con fixtures/cv-layouts/make.mjs.
 const at = (name: string) => new URL(`./fixtures/cv-layouts/${name}`, import.meta.url);
@@ -48,4 +52,51 @@ test("una tarea con su lista de programas no se parte", () => {
   const task = "• Analicé datos de uso del sitio con Google Analytics, Microsoft Clarity, Looker Studio, y Tableau, identificando los pasos donde se iban las personas y proponiendo mejoras para el formulario de compra";
   const { lines } = readCv(`EXPERIENCIA\nAnalista, Empresa Inventada, 2021 - 2024\n${task}\n• Capacité a 9 compañeros`);
   assert.ok(lines.some((l) => l.text.includes("Google Analytics") && l.text.includes("formulario de compra")), JSON.stringify(lines));
+});
+
+test("con más de 4 páginas se leen las primeras 4 y se sabe cuántas faltaron", async () => {
+  const five = Array.from({ length: 6 }, (_, i) => [...SAMPLE_CV_LINES, `Hoja numero ${i + 1}`]);
+  const pdf = await parseCvFile(makePdf({ pages: five }), { firstPages: true });
+  assert.deepEqual([pdf.pages, pdf.pagesRead], [6, 4]);
+  assert.ok(pdf.text.includes("Hoja numero 4") && !pdf.text.includes("Hoja numero 5"));
+  const paged = documentXml(["uno", "dos", "tres", "cuatro", "cinco", "seis"].map((x) => `pagina ${x}`)).replace(/<w:p><w:r>(?=<w:t[^>]*>pagina (?!uno))/g, "<w:p><w:r><w:lastRenderedPageBreak/>");
+  const docx = await parseCvFile(makeDocx({ documentXml: paged, pages: 6 }), { firstPages: true });
+  assert.deepEqual([docx.pages, docx.pagesRead], [6, 4]);
+  assert.ok(docx.text.includes("pagina cuatro") && !docx.text.includes("pagina cinco"));
+  assert.equal((await parseCvFile(makePdf(), { firstPages: true })).pagesRead, undefined);
+});
+
+test("un Word antiguo o con contraseña dice qué hacer", async () => {
+  await assert.rejects(parseCvFile(Buffer.concat([Buffer.from("d0cf11e0a1b11ae1", "hex"), Buffer.alloc(600)])), { code: "old_word" });
+});
+
+test("letras separadas, tildes sueltas, links partidos y números de página", () => {
+  const raw = "E X P E R I E N C I A  L A B O R A L\nfacturaci´on de 3 a˜nos con M´ıa\nlinkedin.com/in/laura-\nprueba-19a\nPágina 1 de 2\nPágina web de la empresa\nauto\u00admatización";
+  assert.equal(tidyText(raw), "EXPERIENCIA LABORAL\nfacturación de 3 años con Mía\nlinkedin.com/in/laura-prueba-19a\nPágina web de la empresa\nautomatización");
+  assert.equal(tidyText("Nivel A B C en inglés"), "Nivel A B C en inglés");
+});
+
+test("el nombre en letra grande va primero aunque la barra lateral se haya guardado antes", () => {
+  const row = (str: string, size: number, y: number) => ({ str, size, y, x: 40, width: str.length * 5, font: "f", eol: true });
+  const page = [row("Contacto", 10, 700), row("Bogotá, Colombia", 10, 680), row("Idiomas", 10, 660), row("Español", 10, 640), row("Laura Prueba Inventada", 24, 700), row("Analista de datos", 11, 670)];
+  assert.equal(unwrapPdf(titleFirst([page]))[0], "Laura Prueba Inventada");
+  const usual = [page[4], page[5], ...page.slice(0, 4)];
+  assert.deepEqual(titleFirst([usual]), [usual]);
+});
+
+test("lo que se leyó se muestra, y solo se duda de una lectura rara", () => {
+  const good = readingOf(["Laura Prueba Inventada", "Bogotá | 300 000 00 00 | laura@ejemplo.test", "EXPERIENCIA", "Analista de datos, Empresa Inventada, 2020 - 2024", "Preparé tableros de ventas para 22 tiendas y los actualicé cada lunes"].join("\n"), 1);
+  assert.deepEqual([good.name, good.email, good.phone], ["Laura Prueba Inventada", "laura@ejemplo.test", "300 000 00 00"]);
+  assert.equal(readingOf("Bogotá, Colombia\nLaura Prueba Inventada", null).name, "Laura Prueba Inventada");
+  for (let i = 0; i < 300; i++) assert.equal(readingOf(bankCase(i, 7).pair.cv, null).doubt, "", `caso ${i}`);
+  assert.equal(readingOf(Array.from({ length: 4 }, () => "•\nTarea de la persona").join("\n"), null).doubt, "viñetas sin texto");
+  assert.equal(readingOf("Laura Prueba", 1).doubt, "casi sin letras");
+});
+
+test("en Word, el nombre en letra grande va primero aunque su cuadro se haya guardado después", async () => {
+  const p = (text: string, size: number) => `<w:p><w:r><w:rPr><w:sz w:val="${size}"/></w:rPr><w:t>${text}</w:t></w:r></w:p>`;
+  const xml = documentXml([]).replace("</w:body>", `${["Contacto", "300 000 00 00", "Idiomas", "Inglés B2"].map((t) => p(t, 20)).join("")}${p("Laura Prueba Inventada", 48)}${p("Analista de datos", 22)}</w:body>`);
+  const { text } = await parseCvFile(makeDocx({ documentXml: xml }));
+  assert.equal(text.split("\n")[0], "Laura Prueba Inventada");
+  assert.equal(text.match(/Laura/g)?.length, 1);
 });
