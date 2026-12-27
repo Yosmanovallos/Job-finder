@@ -91,6 +91,10 @@ function rowsOf(pages: PdfPiece[][]): Row[] {
 
 /** Un nombre: dos a cinco palabras, sin cifras. */
 export const NAME = /^\p{Lu}[\p{L}'’.-]*(?: [\p{L}'’.-]+){1,4}$/u;
+/** Títulos que también van en letra grande: «Professional Experience», «Hoja de vida». */
+const NOT_NAME = /experien|detail|letter|highlight|project|profile|objective|summary|skill|educat|curr[ií]cul|r[eé]sum|personal|career|qualific|employ|history|contact|perfil|proyecto|formaci|habilidad|educaci|estudio|datos|hoja de vida|laboral|profesional|certific|idiomas|languages|referenc|truly|sincerely|regards|atentamente|cordialmente/i;
+/** ¿Puede ir arriba? No, si es un título o si arriba ya hay un nombre. */
+export const canLead = (top: string, before: string[]): boolean => !NOT_NAME.test(top) && !before.slice(0, 3).some((l) => NAME.test(l.trim().replace(/\*$/, "")) && !NOT_NAME.test(l));
 /** Con la barra lateral guardada de primera, el nombre queda en la mitad: la letra más grande de la primera hoja va arriba. */
 export function titleFirst(pages: PdfPiece[][]): PdfPiece[][] {
   const [first = [], ...rest] = pages;
@@ -107,7 +111,7 @@ export function titleFirst(pages: PdfPiece[][]): PdfPiece[][] {
   const name = text(top);
   // Un nombre: dos a cinco palabras, sin cifras, claramente más grande que lo demás, y no ya entre los tres primeros renglones.
   const others = full.filter((r) => r !== top && size(r) > size(top) * 0.9).length;
-  if (full.indexOf(top) < 3 || others || size(top) < (sizes[Math.floor(sizes.length / 2)] ?? 0) * 1.4 || !NAME.test(name)) return pages;
+  if (full.indexOf(top) < 3 || others || size(top) < (sizes[Math.floor(sizes.length / 2)] ?? 0) * 1.4 || !NAME.test(name) || !canLead(name, full.map(text))) return pages;
   return [[...top.map((p, i) => ({ ...p, eol: i === top.length - 1 })), ...rows.filter((r) => r !== top).flat()], ...rest];
 }
 

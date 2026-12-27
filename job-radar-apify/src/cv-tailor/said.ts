@@ -15,14 +15,16 @@ const LEVEL = /\b(?:avanzad|intermedi|basic|experto|expert|advanced|fluid|fluent
 const SAME: [asked: RegExp, said: RegExp][] = [
   [/^(?:realizar |hacer )?(?:la )?inspeccion(?:es)? preoperacional(?:es)?(?: (?:del|de) (?:vehiculo|camion|moto))?$/, /\brevis\w+ (?:diaria )?(?:del?|el|la|los) (?:vehiculo|camion|moto|carro)\b.*\b(?:todos los dias|diari|antes de)|\brevis\w+ .*\b(?:aceite|llantas|frenos)\b.*\bantes de salir\b/],
   [/^(?:conocimientos? (?:de|en) |knowledge of |manejo de )?(?:sql databases|relational databases|bases de datos (?:sql|relacionales))$/, /\b(?:postgresql|mysql|mariadb|sql server|oracle)\b/],
-  [/^(?:gestion|labores|manejo) de (?:cobranza|cobro|cartera)$/, /\b(?:clientes|cuentas|cartera) .*\b(?:mora|vencid)|\bcobr\w+ .*\bcartera\b|\brecaud\w+ .*\bcartera\b/],
+  [/^(?:realizar |hacer |efectuar )?(?:la |las )?(?:gestion|labores|manejo) de (?:cobranza|cobro|cartera)$/, /\b(?:clientes|cuentas|cartera) .*\b(?:mora|vencid)|\bcobr\w+ .*\bcartera\b|\brecaud\w+ .*\bcartera\b/],
   [/^(?:manejo de |experiencia en )?(?:pauta digital|publicidad digital)$/, /\bpauta\w*\b.*\b(?:facebook|instagram|meta|google|tiktok)\b|\b(?:meta|google) ads\b/],
   [/^(?:realizar |hacer |efectuar |ejecutar )?(?:la )?revision del vehiculo$/, /\brevis\w+ .*\b(?:aceite|llantas|frenos)\b/],
   [/^(?:elaborar |elaboracion de |presentar |preparar |hacer )?(?:los )?informes$/, /\b(?:informes?|reportes?|resumen) (?:diari|semanal|mensual)/],
   [/^(?:gestion de |gestionar |manejo de |manejar |administrar )?(?:las )?redes sociales$/, /\b(?:instagram|tiktok|facebook)\b/],
   [/^(?:gestion de |gestionar |efectuar |realizar )?(?:el )?recaudo$/, /\brecib\w+ (?:la plata|el dinero|los pagos)\b/],
   [/^(?:realizar |hacer |gestionar |efectuar )?(?:la )?(?:prospeccion|busqueda) de clientes$/, /\bprospeccion\b|\bbus(?:c|qu)\w+ clientes\b/],
-  [/^(?:prestar |realizar )?(?:el )?servicio a la mesa$/, /\batend\w+ .*\bmesas\b/],
+  [/^(?:prestar |realizar )?(?:el )?servicio a la mesa$/, /\batend\w+ .*\bmesas\b|\btom\w+ (?:el|los) pedidos? .*\b(?:cocina|mesas?|carta)\b/],
+  [/^(?:realizar |hacer |ejecutar )?(?:trabajos? de |labores de |obras? de )?mamposteria$/, /\b(?:pegu?\w*|pega de) (?:bloque|ladrillo)/],
+  [/^(?:operar|operacion de|manejar|manejo de) maquinas? de (?:produccion|confeccion)$/, /\b(?:maquina plana|fileteadora|collarin|troqueladora|inyectora|empacadora)\b/],
   [/^(?:realizar |hacer |hacer las )?ventas$/, /\b(?:vendedor|vendi|vendo|vendia)\w*/],
   [/^(?:atender |atencion de |dar |brindar |resolver )?(?:incidentes|casos|tickets|soporte)(?: tecnico)? (?:de|en) primer nivel$/, /\bsoporte tecnico (?:de )?(?:primer nivel|nivel (?:1|uno)\b)|\b(?:level|tier) 1 (?:technical )?support\b/],
   [/^(?:realizar |hacer |ejecutar |aplicar )?(?:los )?acabados(?: (?:de|en) (?:la )?(?:obra|construccion))?$/, /\b(?:enchap|panet|estuc)\w*/]
@@ -72,7 +74,8 @@ export function plainlySaid(term: string, lines: SourceLine[]): SourceLine | nul
   return lines.find((l) => {
     const own = norm(l.text);
     if (HELPED.test(own)) return false;
-    if (same?.test(own)) return true;
+    // Haberlo enseñado, o nombrarlo entre lo que maneja, prueba menos que haberlo hecho.
+    if (same?.test(own) && !/^\W*(?:l[oae]s? |les? )?ensen|^\W*trabajo con /.test(own)) return true;
     if (subject && new RegExp(`\\b(?:dict|ensen)\\w+ (?:clases de )?(?:\\w+ y )?${subject}`).test(own)) return true;
     if (words.length < 2 || standing(l.text, term) !== "has") return false;
     // Juntas y no regadas: «control de fechas y calidad del servicio» no es «control de calidad».

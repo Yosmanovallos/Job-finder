@@ -17,6 +17,8 @@ function pdfString(text: string): string {
 export interface PdfOptions {
   /** Text lines per page; an empty array makes a page with no text layer (scanned). */
   pages?: string[][];
+  /** Pages (1-based) that are only a picture. */
+  photoPages?: number[];
   /** Extra entries for the catalog dictionary, e.g. "/OpenAction 9 0 R". */
   catalogExtra?: string;
   /** Extra objects appended as-is ("9 0 obj ... endobj"). */
@@ -36,7 +38,9 @@ export function makePdf(options: PdfOptions = {}): Buffer {
     const pageId = next++;
     const contentId = next++;
     pageIds.push(pageId);
-    const stream = lines.length
+    const stream = options.photoPages?.includes(pageIds.length)
+      ? "q 400 0 0 600 72 72 cm BI /W 1 /H 1 /CS /G /BPC 8 ID x EI Q"
+      : lines.length
       ? `BT /F1 12 Tf 72 720 Td 14 TL ${lines.map((line) => `${pdfString(line)} Tj T*`).join(" ")} ET`
       : "0 0 0 rg 72 72 400 600 re f"; // a filled box, like a scanned image: no text
     pageObjects.push(

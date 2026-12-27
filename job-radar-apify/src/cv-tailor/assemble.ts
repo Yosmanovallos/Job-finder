@@ -114,6 +114,18 @@ export function ownOpening(about: { id: number; text: string }[], title: string,
   return null;
 }
 
+/** «Más de 5 años», contado con las fechas de esos trabajos. */
+export function spanOf(dated: Job[], now: Date, lang: Lang): { months: number; time: string } {
+  const months = monthsIn(dated, now);
+  // «Enero 2015 – enero 2019» son 4 años justos: si la cifra redonda depende de contar enteros el primer y el último mes, se dice la anterior.
+  const strict = months - dated.filter((j) => j.end !== "actual" && j.end.length > 4).length;
+  const tight = months >= 24 && Math.floor(strict / 12) < Math.floor(months / 12);
+  const years = Math.floor((tight ? strict : months) / 12);
+  // «3 años» con 3 y medio le resta: se dice con las fechas en la mano, sin redondear hacia arriba.
+  const over = years && (tight || months % 12 >= 3) ? (lang === "es" ? "más de " : "over ") : "";
+  return { months, time: over + (lang === "es" ? (years ? `${years} ${years === 1 ? "año" : "años"}` : `${months} meses`) : years ? `${years} ${years === 1 ? "year" : "years"}` : `${months} months`) };
+}
+
 /** «Auxiliar de bodega con 5 años de experiencia en A y B.»: oficio, tiempo y empresas, todo calculado con las fechas del CV. */
 export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: Date, lang: Lang, own: { id: number; text: string }[] = [], shownAs = ""): Trace | null {
   const jobs = relevant(s, terms).filter((j) => heads.jobs[j.index].role);
@@ -142,18 +154,11 @@ export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: 
   // Solo cargos que dicen lo mismo o más: ser «analista contable» no suma años de «coordinadora contable».
   const chosen = jobs.filter((j) => j === main || contentWords(role).every((w) => contentWords(heads.jobs[j.index].role).some((x) => sameWord(w, x)))).map((x) => x.job);
   const dated = chosen.filter((j) => j.start && j.end);
-  const months = monthsIn(dated, now);
+  const { months, time } = spanOf(dated, now, lang);
   const names = dated.map((j) => calm(j.company, true)).filter(Boolean);
-  // «Enero 2015 – enero 2019» son 4 años justos: si la cifra redonda depende de contar enteros el primer y el último mes, se dice la anterior.
-  const strict = months - dated.filter((j) => j.end !== "actual" && j.end.length > 4).length;
-  const tight = months >= 24 && Math.floor(strict / 12) < Math.floor(months / 12);
-  const years = Math.floor((tight ? strict : months) / 12);
   if (chosen.some((j) => own.some((l) => [...j.head, ...j.body].includes(l.id) && CASUAL.test(norm(l.text))))) return null;
   if (months < 3 || names.length !== dated.length || !names.length) return null;
   const unique = [...new Set(names)];
-  // «3 años» con 3 y medio le resta: se dice con las fechas en la mano, sin redondear hacia arriba.
-  const over = years && (tight || months % 12 >= 3) ? (lang === "es" ? "más de " : "over ") : "";
-  const time = over + (lang === "es" ? (years ? `${years} ${years === 1 ? "año" : "años"}` : `${months} meses`) : years ? `${years} ${years === 1 ? "year" : "years"}` : `${months} months`);
   const where = unique.length <= 3 ? listed(unique, lang) : lang === "es" ? `${unique.length} empresas` : `${unique.length} companies`;
   // Un graduado se presenta con su profesión y dice que su experiencia fue de práctica.
   const who = graduateOf(heads, role);

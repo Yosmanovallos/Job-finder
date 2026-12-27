@@ -1,6 +1,6 @@
 import { inflateRawSync } from "node:zlib";
 import { tidyText } from "./tidy.ts";
-import { NAME } from "./unwrap.ts";
+import { NAME, canLead } from "./unwrap.ts";
 import {
   CV_FILE_MAX_PAGES,
   CvFileError,
@@ -186,7 +186,7 @@ function nameFirst(xml: string, body: string): string {
   const top = found.find((f) => f.size === sizes[0]);
   const lines = body.split("\n");
   const at = top ? lines.findIndex((l) => l.trim() === top.text) : -1;
-  if (!top || !NAME.test(top.text) || (sizes[1] ?? 0) > top.size * 0.9 || lines.slice(0, at).filter((l) => l.trim()).length < 3) return body;
+  if (!top || !NAME.test(top.text) || (sizes[1] ?? 0) > top.size * 0.9 || lines.slice(0, at).filter((l) => l.trim()).length < 3 || !canLead(top.text, lines.filter((l) => l.trim()))) return body;
   return [top.text, ...lines.slice(0, at), ...lines.slice(at + 1)].join("\n");
 }
 

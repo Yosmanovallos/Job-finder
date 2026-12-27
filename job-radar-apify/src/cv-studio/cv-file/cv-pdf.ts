@@ -140,6 +140,14 @@ export async function extractPdfText(bytes: Uint8Array, limits: ReadLimits = {})
       const content = await page.getTextContent();
       pages.push(content.items.flatMap((item) => ("str" in item ? [{ str: item.str, x: item.transform[4], y: item.transform[5], width: item.width, size: Math.hypot(item.transform[2], item.transform[3]) || item.height, font: item.fontName, eol: item.hasEOL }] : [])));
     }
+    // Una hoja escaneada dentro de un PDF con texto desaparecería sin que nadie lo note.
+    const photoPages: number[] = [];
+    const images = new Set<number>([pdfjs.OPS.paintImageXObject, pdfjs.OPS.paintInlineImageXObject, pdfjs.OPS.paintImageMaskXObject]);
+    for (const [i, page] of pages.entries()) {
+      if (countLetters(page.map((p) => p.str).join(" ")) >= CV_MIN_TEXT_LETTERS) continue;
+      const drawn = await (await doc.getPage(i + 1)).getOperatorList();
+      if (drawn.fnArray.some((op) => images.has(op))) photoPages.push(i + 1);
+    }
     const lines = unwrapPdf(titleFirst(pages));
     const bare = (t: string) => t.toLowerCase().replace(/[\s().+-]/g, "");
     const seen = bare(lines.join(""));
@@ -147,7 +155,7 @@ export async function extractPdfText(bytes: Uint8Array, limits: ReadLimits = {})
     const { text, truncated } = normalizeExtractedText(tidyText(lines.join("\n")));
     // F8: a scanned CV has pages but no text layer. OCR is out of scope.
     if (countLetters(text) < CV_MIN_TEXT_LETTERS) throw new CvFileError("no_text");
-    return { kind: "pdf", pages: doc.numPages, text, truncated, ...(doc.numPages > reading ? { pagesRead: reading } : {}) };
+    return { kind: "pdf", pages: doc.numPages, text, truncated, ...(doc.numPages > reading ? { pagesRead: reading } : {}), ...(photoPages.length ? { photoPages } : {}) };
   } finally {
     await task.destroy().catch(() => undefined);
   }
