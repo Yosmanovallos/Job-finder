@@ -1,11 +1,17 @@
 import { z } from "zod";
 import { matchColombia } from "./colombia-location.js";
 import { listAltipal } from "./ats/altipal.js";
+import { AVATURE_REF, listAvature } from "./ats/avature.js";
+import { BAMBOOHR_REF, listBambooHr } from "./ats/bamboohr.js";
+import { BREEZY_REF, listBreezy } from "./ats/breezy.js";
 import { EIGHTFOLD_REF, listEightfold } from "./ats/eightfold.js";
 import { listFrisby } from "./ats/frisby.js";
 import { listGoogle } from "./ats/google.js";
 import { listMagneto, MAGNETO_REF } from "./ats/magneto.js";
 import { listPhenom, PHENOM_REF } from "./ats/phenom.js";
+import { listPinpoint, PINPOINT_REF } from "./ats/pinpoint.js";
+import { listRecruitee, RECRUITEE_REF } from "./ats/recruitee.js";
+import { listRippling, RIPPLING_REF } from "./ats/rippling.js";
 import { listSuccessFactors } from "./ats/successfactors.js";
 import { listTeamtailor } from "./ats/teamtailor.js";
 import { listTp } from "./ats/tp.js";
@@ -527,6 +533,42 @@ const CONNECTORS: Record<DirectAtsType, Connector> = {
     refPattern: WORKABLE_REF,
     portalUrl: (ref) => (/^company\//i.test(ref) ? `https://jobs.workable.com/${ref}` : `https://apply.workable.com/${ref}/`),
     list: listWorkable
+  },
+  // Avature corporate career portals (RSS + HTML fallback + JobDetail under detailBudget).
+  avature: {
+    refPattern: AVATURE_REF,
+    portalUrl: (ref) => `https://${ref}/SearchJobs`,
+    list: listAvature
+  },
+  // Recruitee public offers API (GET https://{slug}.recruitee.com/api/offers/).
+  recruitee: {
+    refPattern: RECRUITEE_REF,
+    portalUrl: (ref) => `https://${ref}.recruitee.com/`,
+    list: listRecruitee
+  },
+  // Pinpoint public postings feed (GET https://{slug}.pinpointhq.com/postings.json).
+  pinpoint: {
+    refPattern: PINPOINT_REF,
+    portalUrl: (ref) => `https://${ref}.pinpointhq.com/`,
+    list: listPinpoint
+  },
+  // BreezyHR public JSON feed (GET https://{slug}.breezy.hr/json).
+  breezy: {
+    refPattern: BREEZY_REF,
+    portalUrl: (ref) => `https://${ref}.breezy.hr/`,
+    list: listBreezy
+  },
+  // BambooHR public careers JSON API (GET https://{slug}.bamboohr.com/careers/list).
+  bamboohr: {
+    refPattern: BAMBOOHR_REF,
+    portalUrl: (ref) => `https://${ref}.bamboohr.com/careers`,
+    list: listBambooHr
+  },
+  // Rippling ATS public board API (GET https://api.rippling.com/platform/api/ats/v1/board/{slug}/jobs).
+  rippling: {
+    refPattern: RIPPLING_REF,
+    portalUrl: (ref) => `https://ats.rippling.com/${ref}/jobs`,
+    list: listRippling
   }
 };
 
