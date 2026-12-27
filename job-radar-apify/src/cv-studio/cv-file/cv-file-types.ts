@@ -52,6 +52,8 @@ export interface CvFileText {
   truncated: boolean;
   /** Cuántas se leyeron, si son menos que las que trae. */
   pagesRead?: number;
+  /** Hojas que son una foto, sin texto que leer, dentro de un archivo que sí trae texto. */
+  photoPages?: number[];
 }
 
 export interface ReadLimits {

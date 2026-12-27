@@ -75,7 +75,7 @@ export const api = {
   readFile: (file: File) => {
     const form = new FormData();
     form.append("file", file, "cv");
-    return call<{ text: string; pages: number | null; pagesRead: number | null; truncated: boolean; read: Reading }>("/file", { method: "POST", body: form, ms: 60_000 });
+    return call<{ text: string; pages: number | null; pagesRead: number | null; photoPages?: number[]; truncated: boolean; read: Reading }>("/file", { method: "POST", body: form, ms: 60_000 });
   },
   start: (cv: string, job: JobDraft, consent: string) => call<{ id: string }>("/runs", send("POST", { cv, job, consent }, 30_000)),
   run: (id: string) => call<RunState>(`/runs/${id}`),

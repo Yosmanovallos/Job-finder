@@ -5,7 +5,7 @@ import { extractPdfText } from "../src/cv-studio/cv-file/cv-pdf.js";
 import { parseCvFile } from "../src/cv-studio/cv-file/cv-file-import.js";
 import { readingOf } from "../src/cv-studio/cv-file/doubt.js";
 import { tidyText } from "../src/cv-studio/cv-file/tidy.js";
-import { titleFirst, unwrapPdf, unwrapText } from "../src/cv-studio/cv-file/unwrap.js";
+import { canLead, titleFirst, unwrapPdf, unwrapText } from "../src/cv-studio/cv-file/unwrap.js";
 import { readCv } from "../src/cv-tailor/source.js";
 import { bankCase } from "../scripts/cv-quality/bank.js";
 import { documentXml, makeDocx, makePdf, SAMPLE_CV_LINES } from "./fixtures/cv-files.js";
@@ -99,4 +99,16 @@ test("en Word, el nombre en letra grande va primero aunque su cuadro se haya gua
   const { text } = await parseCvFile(makeDocx({ documentXml: xml }));
   assert.equal(text.split("\n")[0], "Laura Prueba Inventada");
   assert.equal(text.match(/Laura/g)?.length, 1);
+});
+
+test("una hoja que es solo una foto se avisa; una en blanco, no", async () => {
+  assert.deepEqual((await parseCvFile(makePdf({ pages: [SAMPLE_CV_LINES, []], photoPages: [2] }))).photoPages, [2]);
+  assert.equal((await parseCvFile(makePdf({ pages: [SAMPLE_CV_LINES, []] }))).photoPages, undefined);
+  await assert.rejects(parseCvFile(makePdf({ pages: [[]], photoPages: [1] })), { code: "no_text" });
+});
+
+test("un título en letra grande no pasa por nombre, ni reemplaza al que ya está arriba", () => {
+  for (const title of ["Professional Experience", "Cover Letter", "Hoja de Vida", "Datos Personales"]) assert.equal(canLead(title, ["Bogotá", "300 000 00 00"]), false, title);
+  assert.equal(canLead("Laura Prueba Inventada", ["Datos de contacto", "Bogotá", "laura@ejemplo.test"]), true);
+  assert.equal(canLead("Quality Analyst", ["Laura Prueba Inventada", "Bogotá"]), false);
 });

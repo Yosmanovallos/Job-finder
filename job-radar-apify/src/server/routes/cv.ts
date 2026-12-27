@@ -165,8 +165,8 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
     const file = extractFilePart(read.body, boundary);
     if (!file?.length) return no(400, CV_FILE_MESSAGES.malformed, "malformed");
     try {
-      const { text, pages, truncated, pagesRead, kind } = await inTurn(() => parseCvFile(file, { firstPages: true }));
-      return json(200, { text, pages, truncated, pagesRead: pagesRead ?? pages, read: readingOf(text, kind === "pdf" ? (pagesRead ?? pages) : null, kind) });
+      const { text, pages, truncated, pagesRead, photoPages, kind } = await inTurn(() => parseCvFile(file, { firstPages: true }));
+      return json(200, { text, pages, truncated, pagesRead: pagesRead ?? pages, photoPages: photoPages ?? [], read: readingOf(text, kind === "pdf" ? (pagesRead ?? pages) : null, kind) });
     } catch (error) {
       const code = error instanceof CvFileError ? error.code : "malformed";
       return no(code === "busy" ? 503 : 422, CV_FILE_MESSAGES[code], code);
