@@ -399,6 +399,8 @@ const firstLine = (text: string) => (text.split("\n").find((l) => l.trim().lengt
 
 /** Borra lo vencido cada 15 minutos, aunque nadie entre. */
 export function startCvStudio(): void {
+  // Con esta opción, Node deja sin efecto el límite de memoria de quien lee los archivos: un PDF dañino podría tumbar el sitio.
+  if (/--max[-_]old[-_]space[-_]size/.test(`${process.env.NODE_OPTIONS ?? ""} ${process.execArgv.join(" ")}`)) console.warn(JSON.stringify({ event: "cv_worker_memory_unbounded", reason: "max-old-space-size" }));
   if (!cvStudioConfig()) return;
   const sweep = () => void store.purgeExpired().catch((error) => console.warn(JSON.stringify({ event: "cv_purge_error", code: (error as { code?: string })?.code })));
   sweep();

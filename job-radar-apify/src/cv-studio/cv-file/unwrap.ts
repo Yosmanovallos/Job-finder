@@ -39,6 +39,8 @@ const OPEN = /(?:,|\/|-|(?<![\p{L}\d])(?:y|e|o|u|de|del|la|el|los|las|un|una|en|
 /** «y en las otras sedes…», «de la empresa»: nadie empieza así una tarea. */
 const FOLLOWS = /^\s*(?:y|e|o|de|del|al|que|and|or|of|Y|E|O|AND|OR)\s/;
 const CLOSED = /[.;:!?]\s*$/;
+/** «…for 11 trips in 2024. Type receipts into a Google Sheet every»: un párrafo con varias frases y la última sin terminar. */
+const PROSE = /[\p{L}\d)][.!?] +\p{Lu}/u;
 const isHeading = (t: string) => /^[\p{Lu}\s,&/|()-]{4,}:?$/u.test(t.trim()) && t.trim().split(/\s+/).length <= 6;
 
 /** Une «compu-» con «tador», y el resto con un espacio. */
@@ -50,7 +52,7 @@ const glue = (a: string, b: string) => {
 /** Lo que se sabe solo con las letras: si dos renglones seguidos pueden ser la misma frase. */
 function reads(a: string, b: string, marked: boolean): "yes" | "maybe" | "no" {
   const next = b.trimStart();
-  if (!next || !a.trim() || MARK.test(b) || CONTACT.test(a) || CONTACT.test(b) || HEADER.test(b) || isHeading(b) || isHeading(a)) return "no";
+  if (!next || !a.trim() || MARK.test(b) || CONTACT.test(a) || CONTACT.test(b) || HEADER.test(b) || isHeading(a) || (isHeading(b) && !(OPEN.test(a) && next.split(/\s+/).length >= 4))) return "no";
   if (OPEN.test(a) && !HEADER.test(a)) return "yes";
   if (CLOSED.test(a) || HEADER.test(a) || (!marked && DATE_END.test(a))) return "no";
   return /^\p{Ll}/u.test(next) || (marked && FOLLOWS.test(next)) ? "yes" : "maybe";
@@ -171,6 +173,7 @@ export function unwrapPdf(pages: PdfPiece[][]): string[] {
     const open = OPEN.test(a.text);
     if (wide < 60 || (a.right + word * 1.15 + a.size * 0.25 < limit - 2 && !(open && a.right > limit - wide * 0.2))) return false;
     if (says === "yes" && (open || marked || FOLLOWS.test(b.text) || !lower)) return true;
+    if (PROSE.test(out[out.length - 1]) && a.font === b.font && a.text.trim().length >= 60) return true;
     // Empieza con mayúscula («Automate», «SAP»): hace falta que la hoja no deje duda.
     if (marked) return b.x > a.x + 2 || column.filter((r) => MARK.test(r.text)).length > 1;
     return a.font === b.font && column.filter((r) => r.right > limit - wide * 0.1).length >= 3;
@@ -196,7 +199,9 @@ export function unwrapText(text: string): string {
     const says = last && line.trim() ? reads(last, line, marked) : "no";
     const reached = last.trim().length + 1 + (line.trim().split(/\s+/)[0]?.length ?? 0) >= limit * 0.86;
     const open = marked && bullets >= 2 && last.trim().length >= 70 && says === "yes" && (OPEN.test(last) || FOLLOWS.test(line) || !lower || MARK.test(lines[i + 1] ?? ""));
-    if (few ? open : reached && ((says === "yes" && (OPEN.test(last) || marked || FOLLOWS.test(line) || !lower)) || (says === "maybe" && marked && bullets >= 2 && limit >= 75))) out[out.length - 1] = glue(out[out.length - 1], line);
+    // Un CV en párrafos y sin viñetas: la frase que quedó abierta sigue en el otro renglón, aunque empiece con mayúscula.
+    const prose = !marked && says !== "no" && reached && last.trim().length >= 65 && PROSE.test(out[out.length - 1]);
+    if (prose || (few ? open : reached && ((says === "yes" && (OPEN.test(last) || marked || FOLLOWS.test(line) || !lower)) || (says === "maybe" && marked && bullets >= 2 && limit >= 75)))) out[out.length - 1] = glue(out[out.length - 1], line);
     else {
       marked = MARK.test(line);
       out.push(line);

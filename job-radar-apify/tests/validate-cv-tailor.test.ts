@@ -8,14 +8,14 @@ import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.j
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
 import { carried, journey } from "../src/cv-tailor/portrait.js";
-import { lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { asNoun, inTrade, lostAim, lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, clearStops, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, newFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { usedToDo, sameHabit, sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { byOther, onlyHelped, onlyTitle, rule, trueLack, type Doubt, type Ruling, otherPost } from "../src/cv-tailor/arbiter.js";
-import { namedIn, plainlySaid, whyNear, levelNote } from "../src/cv-tailor/said.js";
+import { namedIn, unbacked, plainlySaid, whyNear, levelNote } from "../src/cv-tailor/said.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
 import { cleanSchema, requirementsSchema, type JobNeeds, type Structure } from "../src/cv-tailor/schema.js";
@@ -1566,4 +1566,28 @@ test("banco 50: el perfil corto cuenta el recorrido y no copia las tareas", () =
   const lines = [{ id: 1, text: "Llamo al cliente antes de que se le venza la póliza" }, { id: 2, text: "Llamo a los clientes con mora" }, { id: 3, text: "Escribía el informe cuando pasaba algo raro" }, { id: 4, text: "Ayudé a capacitar a 3 agentes nuevos" }];
   assert.deepEqual(carried(lines, "Docente", "es"), { text: "Experiencia en trato con clientes y redacción de informes", src: [1, 3] });
   assert.equal(carried(lines.slice(3), "Docente", "es"), null);
+});
+
+test("CV real: el para qué no se pierde al traducir, y una habilidad se nombra", () => {
+  assert.equal(lostAim("Creé historias de usuario y planifiqué sprints con Jira", "Managed product quality by creating user stories and planning sprints, using Jira"), "así gestioné la calidad del producto");
+  assert.equal(lostAim("Gestioné la calidad creando historias de usuario", "Managed product quality by creating user stories"), "");
+  assert.equal(asNoun("Analizar requerimientos", "es"), "Análisis de requerimientos");
+  assert.equal(asNoun("Power Automate", "es"), "Power Automate");
+});
+
+test("banco 51: el tiempo de los demás, los encargos de siempre y las pruebas que no alcanzan", () => {
+  assert.equal(asTold("Aplico la prueba Wartegg y la calificó la psicóloga", ["Aplico la prueba Wartegg y la califica la psicóloga"], false, "es"), "Aplico la prueba Wartegg y la califica la psicóloga");
+  assert.equal(asTold("Fui director de grupo de 9B y subo las guías a Google Classroom", ["Jurado en la feria de ciencias de 2023. Director de grupo de 9B. Subo las guías a Google Classroom."], false, "es"), "Soy director de grupo de 9B y subo las guías a Google Classroom");
+  assert.equal(asTold("Pedí los documentos y armé la carpeta del que entra", ["Pido los documentos y armo la carpeta del que entra"], true, "es"), "Pedía los documentos y armaba la carpeta del que entraba");
+  assert.equal(inTrade("Revisé solicitudes de extracción de un desarrollador junior", "Review pull requests from one junior developer"), "Revisé pull requests de un desarrollador junior");
+  assert.equal(whenNeeded("Moví tarjetas en Trello cuando se completa una tarea"), "Moví tarjetas en Trello cuando se completaba una tarea");
+  // Digitar recibos se parece a la contabilidad, pero no la prueba.
+  const at = (text: string) => [{ id: 1, text }] as never;
+  assert.equal(unbacked("Registro contable", at("Type receipts into a Google Sheet every Friday")), true);
+  assert.equal(unbacked("Registro contable", at("Digitaba facturas de proveedores en World Office")), false);
+  assert.equal(unbacked("Documentación de pruebas", at("Creating user stories in Jira")), true);
+  assert.match(strayed("Trabajo con prospección y cotizaciones con WhatsApp Business", ["Trabajo con prospección, cotizaciones, y WhatsApp Business"], []), /nombró aparte/);
+  // «Clientes» no es nombrar el servicio al cliente.
+  const calls = [{ id: 1, text: "Hago 132 llamadas al día a clientes con mora de 30 a 90 días" }] as never;
+  assert.doesNotMatch(whyNear({ term: "Brindar servicio al cliente", quote: "Hago 132 llamadas al día a clientes con mora de 30 a 90 días" }, calls), /lo nombra/);
 });

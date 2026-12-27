@@ -38,6 +38,13 @@ const NEEDS: [asked: RegExp, said: RegExp][] = [
   [/\bacabados\b/, /\b(?:enchap|acabado|estuc|pint)\w*/]
 ];
 
+/** Lo que se da por hecho con facilidad y solo cuenta si la línea lo nombra, en español o en inglés. */
+const PLAIN_PROOF: [asked: RegExp, said: RegExp][] = [
+  [/\bdocument(?:acion|ar|ation|ing)\b/, /\bdocument|\bmanual(?:es|s)? (?:de|for)\b|\bwiki\b/],
+  [/\b(?:registros? contables?|contabilidad|bookkeeping)\b/, /\b(?:contab|contador|bookkeep|accounting|accounts? (?:payable|receivable)|concili|reconcil|causa|factur|invoic|ledger|impuest|nomina|payroll)/]
+];
+export const unbacked = (term: string, quoted: SourceLine[]): boolean => PLAIN_PROOF.some(([asked, said]) => asked.test(norm(term)) && !quoted.some((l) => said.test(norm(l.text))));
+
 export const needsProof = (term: string): boolean => NEEDS.some(([re]) => re.test(norm(term)));
 
 /**
@@ -114,6 +121,6 @@ export function whyNear(near: { term: string; quote: string }, lines: SourceLine
   const own = contentWords(near.quote);
   const verb = /^(?:causar|causacion|liquidar|liquidacion|declarar|registrar|elaborar|disenar|dirigir|liderar)/.exec(asked)?.[0];
   if (verb && !norm(near.quote).includes(verb.slice(0, 5))) return "Se parece a lo que hiciste, pero tu CV no lo dice así.";
-  if (contentWords(asked).some((w) => w.length >= 7 && own.some((x) => x.length >= 7 && x.slice(0, 6) === w.slice(0, 6)))) return "Tu CV lo nombra, pero no cuenta un ejemplo claro.";
+  if (contentWords(asked).some((w) => w.length >= 7 && !/^(?:client|empres|servic|trabaj|proces|person)/.test(w) && own.some((x) => x.length >= 7 && x.slice(0, 6) === w.slice(0, 6)))) return "Tu CV lo nombra, pero no cuenta un ejemplo claro.";
   return near.quote ? "Se parece a lo que hiciste, pero tu CV no lo dice así." : "";
 }
