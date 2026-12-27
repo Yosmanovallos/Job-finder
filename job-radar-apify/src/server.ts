@@ -119,6 +119,7 @@ import { COMPANY_LOGO_DOMAINS, getCompanyLogoUrl } from "./data/company-logo-dom
 import { handleLogoRoute, isLogoRoute } from "./server/routes/logo-proxy.js";
 import type { HomeSsrSeed } from "./lib/home-ssr-seed.js";
 import { getOfficialCareersUrl } from "./data/official-careers-links.js";
+import { mergeOfficialCompaniesWithVerifiedCatalog } from "./data/verified-official-directory.js";
 import { getCountryConfig } from "./countries/index.js";
 import { CITY_OPTIONS } from "./lib/job-filters.js";
 import { DEFAULT_ROLES_200 } from "./queue/scheduler.js";
@@ -1280,7 +1281,29 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const offset = Math.max(parseInt(params.get("offset") || "0", 10) || 0, 0);
     const country = params.get("country") || undefined;
     const onlyOfficial = params.get("onlyOfficial") === "true" || params.get("onlyOfficial") === "1";
+    const includeVerifiedCatalog =
+      onlyOfficial &&
+      (country === "CO" || !country) &&
+      (params.get("includeVerifiedCatalog") === "true" || params.get("includeVerifiedCatalog") === "1");
     const prioritized = Object.keys(COMPANY_LOGO_DOMAINS);
+    if (includeVerifiedCatalog) {
+      const liveOfficial = await searchOfficialCompanies("", "CO", 2500, 0, prioritized);
+      const mergedPage = mergeOfficialCompaniesWithVerifiedCatalog(liveOfficial.companies, q, limit, offset);
+      const companies = mergedPage.companies.map((item) => ({
+        ...item,
+        logoUrl: getCompanyLogoUrl(item.company)
+      }));
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          companies,
+          total: mergedPage.total,
+          activeOfficialTotal: mergedPage.activeOfficialTotal,
+          hasMore: mergedPage.hasMore
+        })
+      );
+      return;
+    }
     const companyPage = onlyOfficial
       ? await searchOfficialCompanies(q, country, limit, offset, prioritized)
       : await searchActiveCompanies(q, country, limit, offset, prioritized);
