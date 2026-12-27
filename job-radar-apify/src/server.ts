@@ -119,7 +119,10 @@ import { COMPANY_LOGO_DOMAINS, getCompanyLogoUrl } from "./data/company-logo-dom
 import { handleLogoRoute, isLogoRoute } from "./server/routes/logo-proxy.js";
 import type { HomeSsrSeed } from "./lib/home-ssr-seed.js";
 import { getOfficialCareersUrl } from "./data/official-careers-links.js";
-import { mergeOfficialCompaniesWithVerifiedCatalog } from "./data/verified-official-directory.js";
+import {
+  collectAllOfficialCompanyPages,
+  mergeOfficialCompaniesWithVerifiedCatalog
+} from "./data/verified-official-directory.js";
 import { getCountryConfig } from "./countries/index.js";
 import { CITY_OPTIONS } from "./lib/job-filters.js";
 import { DEFAULT_ROLES_200 } from "./queue/scheduler.js";
@@ -1287,8 +1290,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       (params.get("includeVerifiedCatalog") === "true" || params.get("includeVerifiedCatalog") === "1");
     const prioritized = Object.keys(COMPANY_LOGO_DOMAINS);
     if (includeVerifiedCatalog) {
-      const liveOfficial = await searchOfficialCompanies("", "CO", 2500, 0, prioritized);
-      const mergedPage = mergeOfficialCompaniesWithVerifiedCatalog(liveOfficial.companies, q, limit, offset);
+      const liveOfficialCompanies = await collectAllOfficialCompanyPages((pageLimit, pageOffset) =>
+        searchOfficialCompanies("", "CO", pageLimit, pageOffset, prioritized)
+      );
+      const mergedPage = mergeOfficialCompaniesWithVerifiedCatalog(liveOfficialCompanies, q, limit, offset);
       const companies = mergedPage.companies.map((item) => ({
         ...item,
         logoUrl: getCompanyLogoUrl(item.company)
