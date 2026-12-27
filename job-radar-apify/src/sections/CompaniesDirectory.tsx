@@ -18,6 +18,8 @@ interface CompanyResult {
   company: string;
   count: number;
   logoUrl: string | null;
+  portalUrl?: string | null;
+  portalMode?: "active" | "connector" | "link_only" | "unsupported";
 }
 
 export interface CompaniesDirectoryProps {
@@ -51,6 +53,7 @@ export default function CompaniesDirectory({ onlyOfficial = false }: CompaniesDi
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [showVerifiedCatalog, setShowVerifiedCatalog] = useState(false);
   const [companies, setCompanies] = useState<CompanyResult[]>([]);
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -77,12 +80,17 @@ export default function CompaniesDirectory({ onlyOfficial = false }: CompaniesDi
       const params = new URLSearchParams();
       if (debouncedSearch.trim()) params.set("q", debouncedSearch.trim());
       params.set("country", country);
-      if (isOfficialView) params.set("onlyOfficial", "true");
+      if (isOfficialView) {
+        params.set("onlyOfficial", "true");
+        if (showVerifiedCatalog && country === "CO") {
+          params.set("includeVerifiedCatalog", "true");
+        }
+      }
       params.set("limit", String(PAGE_SIZE));
       params.set("offset", String(offset));
       return params.toString();
     },
-    [debouncedSearch, country, isOfficialView]
+    [debouncedSearch, country, isOfficialView, showVerifiedCatalog]
   );
 
   // Reset + fetch the first page whenever the (debounced) search changes.
@@ -102,6 +110,7 @@ export default function CompaniesDirectory({ onlyOfficial = false }: CompaniesDi
       ssrCompanies &&
       ssrCompanies.country === country &&
       Boolean(ssrCompanies.onlyOfficial) === isOfficialView &&
+      !showVerifiedCatalog &&
       debouncedSearch.trim() === ""
     ) {
       const ssrList = Array.isArray(ssrCompanies.companies) ? ssrCompanies.companies : [];
@@ -219,7 +228,9 @@ export default function CompaniesDirectory({ onlyOfficial = false }: CompaniesDi
         <p>
           {total > 0
             ? isOfficialView
-              ? `${total.toLocaleString("es-CO")} empresas con vacantes activas directamente desde su portal oficial.`
+              ? showVerifiedCatalog
+                ? `${total.toLocaleString("es-CO")} portales corporativos oficiales verificados en Colombia (con vacantes activas primero y enlace directo al portal oficial).`
+                : `${total.toLocaleString("es-CO")} empresas con vacantes activas directamente desde su portal oficial.`
               : `${total.toLocaleString("es-CO")} empresas con vacantes activas ahora mismo.`
             : "Busca cualquier empresa por nombre."}{" "}
           Haz clic en una para ver su reputación y vacantes.
@@ -228,26 +239,53 @@ export default function CompaniesDirectory({ onlyOfficial = false }: CompaniesDi
 
       <section className="max-w-[1240px] w-full mx-auto px-4 md:px-6 py-8 md:py-12">
         {country === "CO" && (
-          <nav aria-label="Tipo de directorio" className="mb-6 inline-flex flex-wrap items-center gap-1.5 ink-card-sm rounded-2xl bg-[#fbfaf6] p-1.5 shadow-none">
-            <Link
-              to="/empresas"
-              aria-current={!isOfficialView ? "page" : undefined}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors no-underline ${
-                !isOfficialView ? "bg-foreground text-white" : "text-foreground hover:bg-white"
-              }`}
-            >
-              Todas las empresas
-            </Link>
-            <Link
-              to="/empresas-oficiales"
-              aria-current={isOfficialView ? "page" : undefined}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors no-underline ${
-                isOfficialView ? "bg-foreground text-white" : "text-foreground hover:bg-white"
-              }`}
-            >
-              Portales oficiales
-            </Link>
-          </nav>
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <nav aria-label="Tipo de directorio" className="inline-flex flex-wrap items-center gap-1.5 ink-card-sm rounded-2xl bg-[#fbfaf6] p-1.5 shadow-none">
+              <Link
+                to="/empresas"
+                aria-current={!isOfficialView ? "page" : undefined}
+                className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors no-underline ${
+                  !isOfficialView ? "bg-foreground text-white" : "text-foreground hover:bg-white"
+                }`}
+              >
+                Todas las empresas
+              </Link>
+              <Link
+                to="/empresas-oficiales"
+                aria-current={isOfficialView ? "page" : undefined}
+                className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors no-underline ${
+                  isOfficialView ? "bg-foreground text-white" : "text-foreground hover:bg-white"
+                }`}
+              >
+                Portales oficiales
+              </Link>
+            </nav>
+
+            {isOfficialView && (
+              <div role="group" aria-label="Alcance de portales oficiales" className="inline-flex flex-wrap items-center gap-1.5 ink-card-sm rounded-2xl bg-[#fbfaf6] p-1.5 shadow-none">
+                <button
+                  type="button"
+                  aria-pressed={!showVerifiedCatalog}
+                  onClick={() => setShowVerifiedCatalog(false)}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs md:text-sm font-semibold transition-colors cursor-pointer ${
+                    !showVerifiedCatalog ? "bg-foreground text-white" : "text-foreground hover:bg-white"
+                  }`}
+                >
+                  Con vacantes hoy
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={showVerifiedCatalog}
+                  onClick={() => setShowVerifiedCatalog(true)}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs md:text-sm font-semibold transition-colors cursor-pointer ${
+                    showVerifiedCatalog ? "bg-foreground text-white" : "text-foreground hover:bg-white"
+                  }`}
+                >
+                  Catálogo verificado (1.400+)
+                </button>
+              </div>
+            )}
+          </div>
         )}
 
         {isLoading ? (
@@ -267,6 +305,29 @@ export default function CompaniesDirectory({ onlyOfficial = false }: CompaniesDi
         ) : (
           <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
             {companies.map((c) => {
+              if (c.count === 0 && c.portalUrl) {
+                const statusLabel =
+                  c.portalMode === "connector"
+                    ? "Sin vacantes hoy · Portal oficial"
+                    : "Portal oficial verificado";
+                return (
+                  <li key={c.company}>
+                    <a
+                      href={c.portalUrl}
+                      target="_blank"
+                      rel="nofollow noopener noreferrer"
+                      className="ink-card-sm ink-lift h-full flex items-center gap-3 rounded-2xl bg-white p-4 text-foreground no-underline"
+                    >
+                      <CompanyAvatar name={c.company} logoUrl={c.logoUrl} className="w-12 h-12 text-lg" />
+                      <span className="min-w-0 flex-1">
+                        <strong className="block font-heading font-bold text-[15px] md:text-base truncate">{c.company}</strong>
+                        <span className="mt-0.5 block text-[13px] text-muted-foreground">{statusLabel}</span>
+                      </span>
+                      <span aria-hidden="true" className="font-bold text-muted-foreground">↗</span>
+                    </a>
+                  </li>
+                );
+              }
               const linkProps = companyLinkProps({ companyName: c.company, logoUrl: c.logoUrl, count: c.count }, country, accessToken);
               const to = isOfficialView ? `${linkProps.to}?origen=oficial` : linkProps.to;
               return (
