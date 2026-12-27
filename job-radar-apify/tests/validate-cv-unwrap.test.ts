@@ -112,3 +112,16 @@ test("un título en letra grande no pasa por nombre, ni reemplaza al que ya est�
   assert.equal(canLead("Laura Prueba Inventada", ["Datos de contacto", "Bogotá", "laura@ejemplo.test"]), true);
   assert.equal(canLead("Quality Analyst", ["Laura Prueba Inventada", "Bogotá"]), false);
 });
+
+test("banco 51: un CV en párrafos y sin viñetas no se parte en la mitad de una frase", () => {
+  const en = "EXPERIENCE\nVirtual Assistant\nCompañía La Ceiba Azul | May 2020 - Present\nBooked flights and hotels for 11 trips in 2024. Type receipts into a Google Sheet every\nFriday. Keep the calendars of 2 founders and move meetings when they clash.\n\nVirtual Assistant\nSoluciones Puerto Nuevo | Jan 2018 - Jan 2020\nBasic Canva for birthday cards. Worked with clients in 2 time zones. Move cards in\nTrello when a task is done.";
+  const out = unwrapText(en).split("\n");
+  assert.ok(out.some((l) => l.includes("every Friday. Keep the calendars")), out.join("\n"));
+  assert.ok(out.some((l) => l.includes("Move cards in Trello when")));
+  assert.equal(out[1], "Virtual Assistant");
+  const es = "Comercial Tres Esquinas | enero 2018 - enero 2020\nAseo de 3 pisos de oficinas y 14 baños. Servía los tintos y organizaba la sala de\njuntas. Avisaba cuando se estaban acabando los productos de aseo.\n\nEDUCACIÓN";
+  assert.ok(unwrapText(es).includes("la sala de juntas. Avisaba"));
+  // Cada renglón terminado es otra cosa.
+  const done = "Hacía el aseo de los pisos. Servía los tintos y organizaba la sala de juntas del lugar.\nAvisaba cuando se acababan los productos.";
+  assert.equal(unwrapText(done), done);
+});

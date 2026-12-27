@@ -100,6 +100,26 @@ export function precheckPdf(bytes: Uint8Array): void {
   inspectStreams(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
 }
 
+/** Cuánto de la hoja ocupan sus imágenes, en puntos cuadrados. Cada imagen llena un cuadro de 1 × 1 que las transformaciones agrandan. */
+export function pictured(drawn: { fnArray: number[]; argsArray: unknown[] }, ops: Record<string, number>): number {
+  const images = new Set([ops.paintImageXObject, ops.paintInlineImageXObject, ops.paintImageMaskXObject]);
+  const size = (m: unknown) => { const [a, b, c, d] = Array.from((m ?? [1, 0, 0, 1]) as ArrayLike<number>); return Math.abs(a * d - b * c); };
+  const before: number[] = [];
+  let scale = 1;
+  let area = 0;
+  drawn.fnArray.forEach((op, i) => {
+    const args = drawn.argsArray[i] as unknown[] | null;
+    if (op === ops.save) before.push(scale);
+    else if (op === ops.restore || op === ops.paintFormXObjectEnd) scale = before.pop() ?? 1;
+    else if (op === ops.transform) scale *= size(args);
+    else if (op === ops.paintFormXObjectBegin) {
+      before.push(scale);
+      scale *= size(args?.[0]);
+    } else if (images.has(op)) area += scale;
+  });
+  return area;
+}
+
 export async function extractPdfText(bytes: Uint8Array, limits: ReadLimits = {}): Promise<CvFileText> {
   precheckPdf(bytes);
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -142,11 +162,12 @@ export async function extractPdfText(bytes: Uint8Array, limits: ReadLimits = {})
     }
     // Una hoja escaneada dentro de un PDF con texto desaparecería sin que nadie lo note.
     const photoPages: number[] = [];
-    const images = new Set<number>([pdfjs.OPS.paintImageXObject, pdfjs.OPS.paintInlineImageXObject, pdfjs.OPS.paintImageMaskXObject]);
     for (const [i, page] of pages.entries()) {
       if (countLetters(page.map((p) => p.str).join(" ")) >= CV_MIN_TEXT_LETTERS) continue;
-      const drawn = await (await doc.getPage(i + 1)).getOperatorList();
-      if (drawn.fnArray.some((op) => images.has(op))) photoPages.push(i + 1);
+      const sheet = await doc.getPage(i + 1);
+      const { width, height } = sheet.getViewport({ scale: 1 });
+      // Una firma, un logo o un ícono no son una hoja escaneada: solo cuenta lo que ocupa casi media hoja.
+      if (pictured(await sheet.getOperatorList(), pdfjs.OPS) >= 0.45 * width * height) photoPages.push(i + 1);
     }
     const lines = unwrapPdf(titleFirst(pages));
     const bare = (t: string) => t.toLowerCase().replace(/[\s().+-]/g, "");

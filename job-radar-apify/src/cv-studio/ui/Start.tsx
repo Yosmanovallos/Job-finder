@@ -123,7 +123,7 @@ export function Start({ home, draft, setDraft, onStart, busy, error, link, onPri
       if (mine !== fileTurn.current) return;
       const partial = r.pages && r.pagesRead && r.pages > r.pagesRead ? `Leí las primeras ${r.pagesRead} páginas de ${r.pages}. Lo demás no entra en este CV.` : r.truncated ? "Tu archivo es muy largo: leí solo el comienzo." : "";
       const photos = r.photoPages ?? [];
-      const photo = photos.length ? `${photos.length > 1 ? `Las páginas ${photos.slice(0, -1).join(", ")} y ${photos[photos.length - 1]} son fotos` : `La página ${photos[0]} es una foto`} y no pude leer lo que dice. Si falta algo importante, agrégalo al texto.` : "";
+      const photo = photos.length ? `${photos.length > 1 ? `Las páginas ${photos.slice(0, -1).join(", ")} y ${photos[photos.length - 1]} son fotos y no pude leer lo que dicen` : `La página ${photos[0]} es una foto y no pude leer lo que dice`}. Si falta algo importante, agrégalo al texto.` : "";
       const note = [partial, photo].filter(Boolean).join(" ");
       if (r.read.doubt) {
         // La lectura salió rara: la persona la ve antes de gastar un CV. El botón sigue siendo el mismo.

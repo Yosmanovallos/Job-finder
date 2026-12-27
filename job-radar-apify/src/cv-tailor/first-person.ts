@@ -315,7 +315,7 @@ function imperfect(word: string): string | null {
   const w = word.toLowerCase();
   const odd = Object.keys(PAST).find((v) => PAST[v] === w && v !== "ser");
   const stem = w.slice(0, -1);
-  const verb = odd ?? (/é$/.test(w) ? [`${stem}ar`, stem.replace(/qu$/, "c") + "ar", stem.replace(/gu$/, "g") + "ar", stem.replace(/c$/, "z") + "ar"] : /í$/.test(w) ? [`${stem}er`, `${stem}ir`] : []).find((v) => VERBS.has(bare(v)) || ER_IR_VERBS.has(bare(v)));
+  const verb = odd ?? (/é$/.test(w) ? [`${stem}ar`, stem.replace(/qu$/, "c") + "ar", stem.replace(/gu$/, "g") + "ar", stem.replace(/c$/, "z") + "ar"] : /í$/.test(w) ? [`${stem}er`, `${stem}ir`] : []).find((v) => VERBS.has(bare(v)) || ER_IR_VERBS.has(bare(v)) || /^(?:pedir|armar)$/.test(v));
   if (!verb) return null;
   if (verb === "ir") return "iba";
   if (verb === "ver") return "veía";
@@ -374,6 +374,27 @@ function habitual(text: string, line: string): string {
   });
   // Con más verbos que la línea, alguno viene de otra parte.
   return known && count <= words.filter(usedTo).length ? out : text;
+}
+
+const COMES: Record<string, string> = { entra: "entraba", llega: "llegaba", sale: "salía", falta: "faltaba", ingresa: "ingresaba", va: "iba" };
+/** Lo que hacen otros y los encargos de siempre también tienen su tiempo. */
+function theirs(text: string, lines: string[], ended: boolean): string {
+  let out = text;
+  // «Aplico la prueba y la calificó la psicóloga»: la persona escribió «la califica».
+  if (!ended) out = out.replace(/(?<= y l[ao]s? )(\p{L}{3,})ó(?= (?:el|la|mi) )/gu, (w, root: string) => (lines.some((l) => bare(l).includes(` ${bare(root)}a `)) && !lines.some((l) => bare(l).includes(` ${bare(root)}o `)) ? `${root}a` : w));
+  // «Director de grupo de 9B», sin fecha y en el trabajo de hoy: lo sigue siendo, aunque otra frase del mismo párrafo tenga año.
+  const post = /^Fui ((?:director|directora|monitor|monitora|líder|representante|tesorer[oa]) (?:de|del) [^,;.]+?)(?= y |[,.;]|$)/u.exec(out)?.[1];
+  if (!ended && post && lines.some((l) => l.split(/[.;•]\s*/).some((s) => bare(s).startsWith(bare(post)) && !/\b(?:19|20)\d\d\b/.test(s)))) out = out.replace(/^Fui /, "Soy ");
+  // «Pedí los documentos y armé la carpeta del que entra»: era de siempre, no de un día.
+  if (ended && lines.length === 1 && !/\d/.test(lines[0])) {
+    const comes = / (?:del|al|de la|de los) que (\p{L}+?)(n?)$/u.exec(out);
+    const then = comes && COMES[comes[1]];
+    if (then) {
+      const always = usedToDo(out);
+      if (always !== out) out = `${always.slice(0, always.length - comes[1].length - comes[2].length)}${then}${comes[2]}`;
+    }
+  }
+  return out;
 }
 
 /** El tiempo que la persona usó, verbo por verbo: «Built 7 dashboards and write queries» en el trabajo de hoy no es «Build 7 dashboards», y en uno que ya terminó nada queda en presente. */
@@ -447,8 +468,11 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   for (const l of lines) {
     const heads = l.normalize("NFC").split(/[.;:,•]+|\s+(?:y|e|and|that|que|when|cuando)\s+(?:(?:my|the|mi|el|la) \p{L}+ )?/u).flatMap((part) => /^[^\p{L}]*(\p{L}{3,})/u.exec(part)?.[1].toLowerCase() ?? []);
     // «Mantengo la satisfacción en 92% durante 2024»: ese año ya pasó, aunque siga en el trabajo.
-    const over = ended || (Number(DONE_YEAR.exec(bare(l))?.[1] ?? 9999) < new Date().getFullYear());
+    // En un párrafo, el año de una frase no cambia el tiempo de las demás.
+    const sentences = l.normalize("NFC").toLowerCase().split(/(?<=[.;])\s+/);
     for (const said of heads) {
+      const own = sentences.find((x) => new RegExp(`(?<!\\p{L})${said}(?!\\p{L})`, "u").test(x)) ?? l;
+      const over = ended || (Number(DONE_YEAR.exec(bare(own))?.[1] ?? 9999) < new Date().getFullYear());
       // «Manages 6 accounts»: un CV no habla de «él» ni de «ella».
       // «Notes tool: splits my notes and answers…»: ahí habla de la herramienta.
       if (lang === "en" && THIRD.test(said) && !THIRD.test(heads[0])) continue;
@@ -520,6 +544,7 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   if (lang === "en") out = out.replace(/(\p{L}+ed and )(\p{Ll}+)(?= )/gu, (all, by: string, w: string) => (!/ed$/.test(w) && lines.some((l) => bare(l).includes(bare(`${by}${past(w)}`))) ? `${by}${past(w)}` : all));
   // «Learning Next.js in my free time»: lo está aprendiendo; «Learned» dice que ya lo sabe.
   if (lang === "en" && lines.length === 1 && /^[^\p{L}]*learning /iu.test(lines[0]) && /^learn(?:ed|t)? /i.test(out)) out = out.replace(/^learn(?:ed|t)? /i, "Learning ");
+  if (lang === "es") out = theirs(out, lines, ended);
   out = out.replace(/(?<=\d )([ap])\.? ?m\.?(?!\p{L})(?= |$)/giu, (_, x: string) => `${x.toLowerCase()}.m.`);
   // «y hice» se dice «e hice», y a un paciente no se le «cambia de pañal»: se le cambia el pañal.
   return lang === "es" ? out.replace(/ y (?=h?i(?![aeo])\p{L})/giu, " e ").replace(/(?<=\bcambi)(?<!(?:el|un|del?|al) cambi)(?<!cama y cambi(?=o))(é|o) de pañal(?:es)?(?!\p{L})/gu, "$1 pañales") : out;

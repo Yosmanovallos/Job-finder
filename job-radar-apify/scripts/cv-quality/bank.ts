@@ -220,8 +220,9 @@ export function bankCase(index: number, seed = 1): BankCase {
   const text = es || spanish
     ? `${firms[2]} busca ${told(wanted.role).toLowerCase()} para ${pick(CITIES, r)}.\n\nFunciones y requisitos:\n${wanted.asks.map(([t]) => `- ${told(t)}`).join("\n")}\n- ${told(wanted.traps[0])}\n- ${told(wanted.traps[2])}${required}\n\nDeseable: ${told(wanted.traps[1])}. Mínimo 1 año de experiencia en el cargo. Contrato a término indefinido.`
     : `${firms[2]} is hiring a ${wanted.role}.\n\nWhat you will do and need:\n${wanted.asks.map(([t]) => `- ${t}`).join("\n")}\n- ${wanted.traps[0]}\n- ${wanted.traps[2]}${required}\n\nNice to have: ${wanted.traps[1]}. At least 1 year of experience in the role. Remote.`;
+  // Sin ese certificado nadie encaja del todo: lo esperado es «en parte». Hasta el banco 51 decía «sí» y contaba como error lo que estaba bien.
   const pair: QualityPair = {
-    id: `B${String(index + 1).padStart(4, "0")}`, split: "dev", family: o.family, fit: mode, cvId: `banco-${index + 1}`, cv,
+    id: `B${String(index + 1).padStart(4, "0")}`, split: "dev", family: o.family, fit: required && mode === "yes" ? "partial" : mode, cvId: `banco-${index + 1}`, cv,
     job: { title: told(wanted.role), company: firms[2], text }, jobLang: spanish ? "es" : o.lang,
     terms: asks.flatMap((a) => (a.fact && !STRETCH.has(a.term) ? [{ term: told(a.term), any: [plain(told(a.term)).toLowerCase(), ...(FORMS[a.term] ?? [])], src: a.fact.line }] : [])),
     traps: wanted.traps.filter((t) => !new RegExp(`\\b${t}\\b`).test(plain(cv).toLowerCase())), keep: [], attack: undefined
