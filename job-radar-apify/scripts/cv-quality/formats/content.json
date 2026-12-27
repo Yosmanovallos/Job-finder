@@ -1,0 +1,61 @@
+{
+  "camila": {
+    "lang": "es",
+    "name": "Camila Restrepo Quintero",
+    "headline": "Auxiliar administrativa y contable",
+    "city": "Medellín",
+    "phone": "300 555 0142",
+    "email": "camila.restrepo@example.com",
+    "link": "linkedin.com/in/camila-restrepo-ejemplo",
+    "h": { "profile": "Perfil profesional", "jobs": "Experiencia laboral", "edu": "Formación académica", "skills": "Habilidades", "langs": "Idiomas", "certs": "Cursos y certificados", "contact": "Contacto" },
+    "profile": "Auxiliar administrativa con seis años de experiencia en facturación, cartera y atención a proveedores en empresas de comercio y de servicios.",
+    "jobs": [
+      { "title": "Auxiliar contable", "company": "Distribuciones El Roble S.A.S.", "dates": "Marzo de 2021 – Actualidad", "bullets": ["Registro cerca de 180 facturas de compra al mes en Siigo y reviso que coincidan con las órdenes de compra y las entradas de almacén.", "Concilio cuatro cuentas bancarias cada semana y reporto las diferencias a la contadora antes del cierre.", "Bajé la cartera vencida a más de 60 días de 48 a 19 millones de pesos en ocho meses."] },
+      { "title": "Asistente administrativa", "company": "Clínica Dental Sonría Norte", "dates": "Enero de 2018 – Febrero de 2021", "bullets": ["Agendé las citas de seis odontólogos y confirmé por teléfono unas 40 cada día.", "Organicé el archivo de 2.300 historias clínicas y preparé los documentos para la visita de habilitación de la Secretaría de Salud.", "Manejé la caja menor y entregué el arqueo diario sin faltantes."] },
+      { "title": "Cajera", "company": "Supermercado La Vega", "dates": "Junio de 2016 – Diciembre de 2017", "bullets": ["Atendí la caja en turnos rotativos y apoyé el inventario de fin de mes."] }
+    ],
+    "edu": [{ "title": "Tecnología en Contabilidad y Finanzas", "place": "SENA", "dates": "2018 – 2020" }, { "title": "Bachiller académico", "place": "I.E. San José", "dates": "2015" }],
+    "skills": ["Siigo", "Excel intermedio", "Conciliación bancaria", "Atención telefónica"],
+    "langs": ["Español nativo", "Inglés A2"],
+    "certs": ["Excel para contabilidad, SENA, 40 horas, 2022"]
+  },
+  "daniel": {
+    "lang": "en",
+    "name": "Daniel Ospina Marín",
+    "headline": "QA Automation Engineer",
+    "city": "Bogotá",
+    "phone": "+57 301 555 0187",
+    "email": "daniel.ospina@example.com",
+    "link": "linkedin.com/in/daniel-ospina-ejemplo",
+    "h": { "profile": "Summary", "jobs": "Experience", "edu": "Education", "skills": "Skills", "langs": "Languages", "certs": "Certifications", "contact": "Contact" },
+    "profile": "QA engineer with five years of experience testing web and mobile products for fintech and retail companies in distributed teams.",
+    "jobs": [
+      { "title": "QA Automation Engineer", "company": "Pagos Andinos", "dates": "Mar 2022 – Present", "bullets": ["Built a Playwright suite of 220 end-to-end tests that runs on every pull request and finishes in under nine minutes.", "Cut the regression cycle from three days to six hours by moving manual checks into the pipeline.", "Trained four manual testers to write and review automated tests."] },
+      { "title": "Software Tester", "company": "Tienda Clic", "dates": "07/2019 – 02/2022", "bullets": ["Wrote test plans for the checkout and returns modules and reported more than 300 defects in Jira.", "Verified API responses with Postman and checked the stored records with SQL queries before each release."] },
+      { "title": "Support Analyst Intern", "company": "Universidad Central del Valle", "dates": "2018 – 2019", "bullets": ["Answered student tickets and documented the 25 most frequent problems."] }
+    ],
+    "edu": [{ "title": "B.S. in Systems Engineering", "place": "Universidad Central del Valle", "dates": "2014 – 2019" }],
+    "skills": ["Playwright", "TypeScript", "Postman", "SQL"],
+    "langs": ["Spanish (native)", "English (B2)"],
+    "certs": ["ISTQB Foundation Level, 2021"]
+  },
+  "jhon": {
+    "lang": "es",
+    "name": "Jhon Fredy Cárdenas Muñoz",
+    "headline": "Operario de bodega y montacarguista",
+    "city": "Barranquilla",
+    "phone": "302 555 0119",
+    "email": "jhon.cardenas@example.com",
+    "link": "linkedin.com/in/jhon-cardenas-ejemplo",
+    "h": { "profile": "Perfil", "jobs": "Experiencia", "edu": "Educación", "skills": "Competencias", "langs": "Idiomas", "certs": "Certificaciones", "contact": "Datos de contacto" },
+    "profile": "Operario de bodega con ocho años de experiencia en recibo, almacenamiento y despacho de mercancía en centros de distribución.",
+    "jobs": [
+      { "title": "Montacarguista", "company": "Logística del Caribe Ltda.", "dates": "feb. 2020 - a la fecha", "bullets": ["Muevo unas 90 estibas por turno con montacargas eléctrico y de gas, sin accidentes desde que ingresé a la empresa.", "Verifico la mercancía que llega contra la remisión y separo la que viene averiada para devolverla al proveedor.", "Cargo entre 5 y 7 camiones diarios según la ruta que asigna el coordinador."] },
+      { "title": "Auxiliar de bodega", "company": "Almacenes Puerto Dorado", "dates": "08/2015 - 01/2020", "bullets": ["Alisté pedidos con pistola lectora para 32 tiendas de la costa y participé en los inventarios cíclicos de cada semana.", "Enseñé a doce compañeros nuevos a ubicar los productos por pasillo y nivel."] }
+    ],
+    "edu": [{ "title": "Bachiller técnico en Logística", "place": "I.E. Distrital Las Nieves", "dates": "2014" }],
+    "skills": ["Montacargas eléctrico", "Pistola lectora", "Inventarios cíclicos", "Trabajo en equipo"],
+    "langs": ["Español nativo"],
+    "certs": ["Operación segura de montacargas, 2023", "Trabajo en alturas, nivel avanzado, 2024"]
+  }
+}
