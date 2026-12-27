@@ -32,7 +32,7 @@ import { DIRECT_ATS_TYPES, type DirectAtsType } from "../direct/types.js";
 
 // ATS hosts the parsers recognise (ats-links.ts). Only URLs on these hosts
 // leave the database — never description text, e-mails or other links.
-export const ATS_URL_PATTERN = String.raw`https?://(?:[a-z0-9_-]+\.)*(?:greenhouse\.io|lever\.co|ashbyhq\.com|smartrecruiters\.com|myworkdayjobs\.com|successfactors\.(?:com|eu)|gupy\.io|buk\.co|teamtailor\.com|icims\.com|eightfold\.ai)[^][:space:]"'<>()]*`;
+export const ATS_URL_PATTERN = String.raw`https?://(?:[a-z0-9_-]+\.)*(?:greenhouse\.io|lever\.co|ashbyhq\.com|smartrecruiters\.com|myworkdayjobs\.com|successfactors\.(?:com|eu)|gupy\.io|buk\.co|teamtailor\.com|icims\.com|eightfold\.ai|workable\.com|recruitee\.com|pinpointhq\.com|breezy\.hr|bamboohr\.com|rippling\.com|avature\.net)[^][:space:]"'<>()]*`;
 
 /** inventoryKey()s of every board an employer already owns. */
 export async function ownedBoardKeys(): Promise<Set<string>> {

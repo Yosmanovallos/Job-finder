@@ -57,7 +57,12 @@ export const FAST_LANE_ATS = new Set<DirectAtsType>([
   "ashby",
   "smartrecruiters",
   "workable",
-  "teamtailor"
+  "teamtailor",
+  "recruitee",
+  "pinpoint",
+  "breezy",
+  "bamboohr",
+  "rippling"
 ]);
 
 export const WORKDAY_POD_PAUSE_MS = 2_500;

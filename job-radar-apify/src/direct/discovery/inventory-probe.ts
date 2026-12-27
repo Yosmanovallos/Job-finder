@@ -29,7 +29,16 @@ export const DUE_STATUSES = ["pending", "error", "blocked", "no_colombia"] as co
  * them. Read first: the first two scheduled runs (2026-10-28) spent their
  * whole budget on Ashby boards, which can never be enabled automatically.
  */
-export const NAME_DECLARING_ATS = ["greenhouse", "smartrecruiters", "teamtailor", "workday", "workable"] as const;
+export const NAME_DECLARING_ATS = [
+  "greenhouse",
+  "smartrecruiters",
+  "teamtailor",
+  "workday",
+  "workable",
+  "recruitee",
+  "breezy",
+  "avature"
+] as const;
 
 export type ProbeStatus ="enabled" | "no_colombia" | "agency" | "ambiguous" | "blocked" | "error" | "owned";
 
@@ -37,7 +46,15 @@ export type ProbeStatus ="enabled" | "no_colombia" | "agency" | "ambiguous" | "b
 // a bounded detail read per board in probe confirms live Colombia presence.
 export const WORKDAY_DETAIL_BUDGET = 5;
 export const PROBE_DETAIL_BUDGET = 5;
-const DETAIL_NEEDED_IN_PROBE = new Set<DirectAtsType>(["workday", "successfactors", "phenom", "magneto"]);
+const DETAIL_NEEDED_IN_PROBE = new Set<DirectAtsType>([
+  "workday",
+  "successfactors",
+  "phenom",
+  "magneto",
+  "avature",
+  "bamboohr",
+  "rippling"
+]);
 
 export interface InventoryBoard {
   id: string;

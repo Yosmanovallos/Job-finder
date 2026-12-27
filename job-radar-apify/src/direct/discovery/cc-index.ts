@@ -27,7 +27,14 @@ export const CC_PATTERNS: { atsType: DirectAtsType; pattern: string; sample: str
   { atsType: "greenhouse", pattern: "job-boards.greenhouse.io/*", sample: "https://job-boards.greenhouse.io/vtex/jobs/1" },
   { atsType: "lever", pattern: "jobs.lever.co/*", sample: "https://jobs.lever.co/yuno/1" },
   { atsType: "ashby", pattern: "jobs.ashbyhq.com/*", sample: "https://jobs.ashbyhq.com/addi/1" },
-  { atsType: "teamtailor", pattern: "*.teamtailor.com", sample: "https://qualacompany.teamtailor.com/jobs" }
+  { atsType: "teamtailor", pattern: "*.teamtailor.com", sample: "https://qualacompany.teamtailor.com/jobs" },
+  { atsType: "workable", pattern: "apply.workable.com/*", sample: "https://apply.workable.com/nubank/" },
+  { atsType: "recruitee", pattern: "*.recruitee.com", sample: "https://bitfinex.recruitee.com/" },
+  { atsType: "pinpoint", pattern: "*.pinpointhq.com", sample: "https://indrive.pinpointhq.com/" },
+  { atsType: "breezy", pattern: "*.breezy.hr", sample: "https://vald.breezy.hr/" },
+  { atsType: "bamboohr", pattern: "*.bamboohr.com/careers*", sample: "https://bold.bamboohr.com/careers" },
+  { atsType: "rippling", pattern: "ats.rippling.com/*", sample: "https://ats.rippling.com/fountain/jobs" },
+  { atsType: "avature", pattern: "*.avature.net/*", sample: "https://acme.avature.net/en_US/careers/SearchJobs" }
 ];
 
 /** Retries stop at `deadline`: a slow index ends the read, it never outlives the run. */
