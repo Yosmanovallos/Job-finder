@@ -71,7 +71,7 @@ async function main() {
                   COUNT(*) FILTER (WHERE consecutive_failures > 0)::int AS failures,
                   COUNT(*) FILTER (WHERE last_error LIKE '%429%')::int AS http_429
              FROM employer_sources
-            WHERE enabled = TRUE AND last_attempt_at >= NOW() - INTERVAL '24 hours'
+            WHERE enabled = TRUE AND last_run_at >= NOW() - INTERVAL '24 hours'
             GROUP BY ats_type`
         );
         const row = boardsRes.rows[0] ?? { enabled_total: 0, stale_6h: 0, never_ok: 0 };
