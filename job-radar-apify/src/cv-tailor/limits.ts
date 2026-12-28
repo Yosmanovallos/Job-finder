@@ -12,6 +12,20 @@ const HELPED = /^[^a-z]*(?:(?:le|les) )?(?:ayud(?:e|o|aba|ar|ando|amos)|apoy(?:e
 const SMALL = /\b([a-z]{4,}) (sencill[oa]s?|pequen[oa]s?|basic[oa]s?|menores|simples?)\b|\b(small|simple|basic|minor) ([a-z]{4,})\b/g;
 const SMALLER = /\b(?:sencill|pequen|basic|menor|simpl|small|minor|algo|poco|nocion|little|some)/;
 
+/**
+ * «Lectura de planos» cuando la persona siempre dijo «planos sencillos»: el límite vuelve junto a la palabra.
+ * Si en algún lado la nombró sin límite, no se toca.
+ */
+export function keepLimit(text: string, lines: string[]): string {
+  let out = text;
+  for (const m of lines.join("\n").matchAll(/(?<!\p{L})(\p{L}{4,}) ((?:sencill|pequeñ|básic|basic)[oa]s?)(?!\p{L})/giu)) {
+    const [, noun, limit] = m;
+    const alone = new RegExp(`(?<!\\p{L})${noun}(?!\\p{L})(?! \\(?(?:sencill|pequeñ|básic|basic))`, "giu");
+    if (!lines.some((l) => l.search(alone) >= 0)) out = out.replace(alone, (w) => `${w} ${limit.toLowerCase()}`);
+  }
+  return out;
+}
+
 const ACTORS = [
   /\b(?:que|l[oa]s?) (?<verb>[a-z]{4,}(?:aba|ia|a|e)) (?:el|la|los|las|mi|un|una) (?<who>[a-z]{4,})\b/g,
   /\b(?:el|la|mi|un|una) (?<who>[a-z]{4,}) l[oa]s? (?<verb>[a-z]{4,}(?:aba|ia|a|e))\b/g,

@@ -8,14 +8,14 @@ import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.j
 import { confirmPoint, settlePoint, type EditedTrace, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
 import { carried, journey } from "../src/cv-tailor/portrait.js";
-import { asNoun, kindred, postOf, ungerund, lostPurpose, inTrade, lostAim, lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, faithfulNote, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { asNoun, kindred, postOf, ungerund, lostPurpose, inTrade, lostAim, lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, faithfulNote, literalAsk, tied, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, clearStops, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, newFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { habitNow, englishToday, usedToDo, sameHabit, presentAgain, sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { byOther, onlyHelped, onlyTitle, rule, trueLack, type Doubt, type Ruling, otherPost } from "../src/cv-tailor/arbiter.js";
-import { limitIssues } from "../src/cv-tailor/limits.js";
+import { keepLimit, limitIssues } from "../src/cv-tailor/limits.js";
 import { namedIn, overclaims, unbacked, plainlySaid, whyNear, levelNote } from "../src/cv-tailor/said.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
@@ -1863,4 +1863,31 @@ test("banco56: con tantas funciones ausentes como cumplidas, la respuesta es «e
   assert.equal(fitOf("mismo", even), "partial");
   const more = { covered: [item("Conciliaciones bancarias"), item("Facturación"), item("Impuestos")], near: [], missing: [item("Nómina"), item("SAP")], confirm: [] } as never;
   assert.equal(fitOf("mismo", more), "yes");
+});
+
+test("banco57: cada requisito se cuenta con las palabras de la vacante", () => {
+  const said = "Auxiliar\n- impuestos\n- parrilla\n- cobro juridico\n- operación de máquinas\n- jefe de linea\nDeseable: rector. Contrato fijo.";
+  assert.equal(literalAsk("Liquidar impuestos", "impuestos", said), "Impuestos");
+  assert.equal(literalAsk("Operar parrilla", "parrilla", said), "Parrilla");
+  assert.equal(literalAsk("Conocimiento y aplicación de procesos de cobro jurídico", "cobro juridico", said), "Cobro jurídico");
+  assert.equal(literalAsk("Operar máquinas", "operación de máquinas", said), "Operar máquinas");
+  assert.equal(literalAsk("Reportar al jefe de línea", "jefe de linea", said), "Jefe de línea");
+  assert.equal(literalAsk("Diseño y análisis de pruebas A/B", "A/B testing", "Data Analyst\nIndustrias Valle Sereno is hiring a Data Analyst.\nWhat you will do and need:\n- A/B testing\n- dashboards\nAt least 1 year of experience in the role."), "Pruebas A/B");
+  assert.equal(literalAsk("Construir tableros en Looker", "tableros en Looker", "Vas a construir y mantener tableros en Looker para ventas"), "Construir tableros en Looker");
+});
+
+test("banco57: «orden y aseo» se compara como los demás y lo deseable no pasa por obligatorio", () => {
+  const need = (term: string, kind: string) => ({ term, ask: `Tener ${term}`, kind, must: true, years: 0 }) as JobNeeds["requirements"][number];
+  const got = settleNeeds({ title: "Operaria", company: "", requirements: [need("orden y aseo", "personal"), need("rector", "conocimiento")] }, { title: "Operaria", text: "Funciones y requisitos:\n- orden y aseo\n\nDeseable: rector. Contrato fijo." }).requirements;
+  assert.deepEqual(got.map((r) => [r.ask, r.kind, r.must]), [["Orden y aseo", "tarea", true], ["Rector (deseable)", "conocimiento", false]]);
+});
+
+test("banco57: lo que la persona puso en una lista no se une, y su límite va también en el perfil", () => {
+  const own = "trabajo con prospeccion, cotizaciones, y whatsapp business, en la sede principal";
+  assert.equal(tied("Trabajo con prospección y cotizaciones en WhatsApp Business, en la sede principal", own), "cotizaciones en whatsapp");
+  assert.equal(tied("Hago prospección y cotizaciones mediante WhatsApp Business", `${own}\nTrabajo con prospección, cotizaciones y WhatsApp Business`), "cotizaciones mediante whatsapp");
+  assert.equal(tied("Trabajo con prospección, cotizaciones y WhatsApp Business, en la sede principal", own), "");
+  assert.equal(tied("Armo reportes en Excel", "reportes y cuadros en Excel"), "");
+  assert.equal(keepLimit("Experiencia en mampostería y lectura de planos.", ["Leo planos sencillos", "Mampostería, lectura de planos sencillos"]), "Experiencia en mampostería y lectura de planos sencillos.");
+  assert.equal(keepLimit("Lectura de planos.", ["Leo planos sencillos", "Interpreto planos estructurales"]), "Lectura de planos.");
 });

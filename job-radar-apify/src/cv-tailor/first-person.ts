@@ -558,6 +558,8 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   // «Manejo brilladora» suena cortado, y los calendarios no se «mantienen»: se llevan.
   if (lang === "es") out = out.replace(/^(Manej(?:é|o|aba)) (brilladora|máquina plana)(?: y (?=fileteadora))?/u, (all, v: string, x: string) => `${v} la ${x}${/ y $/.test(all) ? " y la " : ""}`)
     .replace(/^Mant(uve|enía|engo) (?=(?:el|los) calendarios?(?!\p{L}))/u, (_, end: string) => `${{ uve: "Llevé", "enía": "Llevaba", engo: "Llevo" }[end]} `);
+  // «Aseé 3 pisos» no lo dice nadie.
+  if (lang === "es") out = out.replace(/^Ase(é|o|aba) (?=\d|los |las |la )/u, (_, end: string) => `${({ "é": "Hice", "o": "Hago", "aba": "Hacía" } as Record<string, string>)[end]} el aseo de `);
   // En Colombia los datos se digitan, no se teclean.
   if (lang === "es") out = out.replace(/^Tecle([éo]) /u, "Digit$1 ");
   // «Entregué turno» y «Di baño» no los dice nadie en el oficio.
