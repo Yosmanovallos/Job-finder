@@ -4,11 +4,11 @@ import { bankCase, MESSY } from "../scripts/cv-quality/bank.js";
 import { SHAPES } from "../scripts/cv-quality/bank-shapes.js";
 import { pastedCv, splitColumns } from "../src/cv-studio/cv-file/columns.js";
 import { yearsInFigures } from "../src/cv-tailor/checks.js";
-import { pastYear } from "../src/cv-tailor/first-person.js";
+import { pastYear, toPast } from "../src/cv-tailor/first-person.js";
 import { HEADING } from "../src/cv-tailor/headings.js";
-import { splitSkills } from "../src/cv-tailor/assemble.js";
+import { latest, splitSkills } from "../src/cv-tailor/assemble.js";
 import { hardLacks, proves, trueNote, unheard } from "../src/cv-tailor/honest.js";
-import { brokenVoice, cased, chooseWording, ownProfile, sound, type Wording } from "../src/cv-tailor/own-words.js";
+import { brokenVoice, cased, chooseWording, ownProfile, sound, unprovenLabel, type Wording } from "../src/cv-tailor/own-words.js";
 import { accented, inThePast, PROMOTED, settleStructure, thenOf, timeOf, wholeName, type Trace } from "../src/cv-tailor/pipeline.js";
 import { noteToMachine, readCv } from "../src/cv-tailor/source.js";
 import { norm } from "../src/cv-tailor/text.js";
@@ -181,4 +181,32 @@ test("«desde 2020» sin un final sigue vigente; «trabajé desde 2015» no lo d
   assert.equal(read("Mi trabajo es en Taller Hilo Claro de bordadora, desde 2020"), "actual");
   assert.equal(read("Trabajé en Taller Hilo Claro de bordadora desde 2015"), "");
   assert.equal(inThePast("Tengo el curso de alturas vencido", "es"), "Tengo el curso de alturas vencido");
+});
+
+test("lo que la vacante pide no se cuela delante de lo que la persona contó", () => {
+  const own = "El promedio de mis grupos pasó de 41 a 58 entre 2021 y 2023";
+  assert.ok(unprovenLabel("Llevo la preparación de pruebas: el promedio de mis grupos pasó de 41 a 58 entre 2021 y 2023", own, []));
+  assert.ok(!unprovenLabel("Promedio de grupos: el promedio de mis grupos pasó de 41 a 58", own, []));
+  assert.ok(!unprovenLabel("Gestión de cobranza: hacía 90 llamadas al día", "Hacía 90 llamadas al día", ["Gestión de cobranza"]));
+  const w = wording(["Líder del plan: la tasa bajó de 7 a 3 por mil días de ventilador", "Vacunación y programas de crónicos", "Le mando al dueño un resumen mensual"]);
+  assert.ok(!sound(task("Lideré el plan; la tasa bajó de 7 a 3 por mil días", 1), w));
+  assert.ok(!sound(task("Vacuné y ejecuté programas de crónicos", 2), w));
+  assert.ok(!sound(task("Mando un resumen mensual", 3), w));
+  assert.ok(brokenVoice("Moved the closing to RabbitMQ message queues workers", "Moved the closing to RabbitMQ workers", "en", (t) => timeOf(t, "en")));
+});
+
+test("un ordinal no se conjuga, «le mando» pasa entero al pasado y arriba va el último cargo", () => {
+  assert.equal(toPast("Primero a quinto en una sola aula"), "Primero a quinto en una sola aula");
+  assert.equal(toPast("Mantenimiento de equipos"), "Mantenimiento de equipos");
+  assert.equal(inThePast("Le mando al dueño un resumen mensual", "es"), "Le mandaba al dueño un resumen mensual");
+  assert.equal(latest("Auxiliar y promovida a bordadora"), "bordadora");
+  assert.equal(latest("Assistant, promoted to data analyst"), "data analyst");
+  assert.ok(notASkill("Remoto y Global") && notASkill("Learning Next.js in my free time") && !notASkill("Soporte remoto"));
+});
+
+test("«Excel básico: filtro la base» entre las tareas de un trabajo es de ese trabajo, y una lista suelta al final son habilidades", () => {
+  const source = { name: "", email: "", phone: "", city: "", links: [], removed: [], lines: lines("Taller Hilo Claro | Bordadora | 2019 - 2023", "Bordaba uniformes de colegio", "Excel básico: filtro la base y sumo", "FORMACIÓN", "Bachiller, Colegio Río Azul, 2015", "tijera eléctrica, bordado a mano, corte de tela") };
+  const out = settleStructure({ title: { text: "", src: [] }, jobs: [{ kind: "job", role: "Bordadora", company: "Taller Hilo Claro", city: "", start: "2019", end: "2023", head: [1], body: [2] }], education: [{ name: "Bachiller", place: "Colegio Río Azul", date: "2015", detail: "", src: [5] }], credentials: [], tools: [], languages: [], skills: [3], about: [] }, source);
+  assert.deepEqual(out.jobs[0].body, [2, 3]);
+  assert.deepEqual(out.skills, [6]);
 });

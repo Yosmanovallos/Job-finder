@@ -106,6 +106,8 @@ export function calm(text: string, title = false): string {
     .map((w, i, all) => {
       // «Pruebas A/B»; y en un nombre, «Compañía La Ceiba Azul», pero «Jefe de la tienda».
       if (/^\W*\p{Lu}\/\p{Lu}\W*$/u.test(w)) return w;
+      // «AFTER I COMPRESSED THE IMAGES»: en inglés, «I» siempre va en mayúscula.
+      if (w === "I" && /\b(?:THE|MY|AND|AFTER|WHEN|WITH)\b/.test(text)) return w;
       if (title && i > 0 && /^(?:LA|EL|LOS|LAS)$/.test(w) && !SMALL.test(all[i - 2] ?? "de")) return w.charAt(0) + w.slice(1).toLowerCase();
       // «WHEN THEY NEED IT»: ahí «it» es la palabra inglesa. La sigla va al comienzo, tras «in», «the» o «de», o antes de su área.
       if (/^IT\W*$/.test(w) && i > 0 && !/^(?:IN|OF|THE|FOR|AND|DE|DEL|EN|Y|AN)$/.test(all[i - 2] ?? "") && !/^(?:SUPPORT|DEPARTMENT|TEAM|MANAGER|SPECIALIST|TECHNICIAN|ANALYST|SERVICES?|SYSTEMS?|SECURITY|INFRASTRUCTURE|EQUIPMENT|ASSETS|PROJECTS?|STAFF|HELP|ENGINEER|CONSULTANT|DIRECTOR)\b/.test(all[i + 2] ?? "") && !title) return w.toLowerCase();

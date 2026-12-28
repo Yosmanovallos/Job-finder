@@ -192,6 +192,8 @@ export const joinedVerbs = (text: string) => {
 
 /** «Ejecuto entrevistas» en un trabajo que ya terminó → «Ejecuté entrevistas». */
 export function toPast(text: string): string {
+  // «Primero a quinto en una sola aula», «Mantenimiento de equipos»: termina en -o y no es un verbo.
+  if (/^(?:primero|segundo|tercero|cuarto|quinto|sexto|s[eé]ptimo|octavo|noveno|d[eé]cimo|\p{L}+miento|equipo|grupo|proyecto|proceso|servicio|inventario|horario|piso|mercadeo|m[aá]ximo|m[ií]nimo|medio|nuevo|[uú]nico)(?!\p{L})/iu.test(text)) return text;
   // «Tengo el curso de alturas vencido»: un papel se tiene hoy, aunque ese trabajo haya terminado.
   if (/^tengo (?:el |la |mi |un |una )?(?:curso|licencia|certificad|libreta|carn[eé]|tarjeta|t[ií]tulo|diplomado)/iu.test(text)) return text;
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";

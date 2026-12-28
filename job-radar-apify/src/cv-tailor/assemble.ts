@@ -87,9 +87,12 @@ export function chooseHeadline(heads: Heads, terms: Term[], s: Structure, more: 
     const tool = s.tools.find((t) => more.posting && t.name.length <= 24 && !WEAK_TOOL.test(norm(t.name)) && !/^excel/i.test(t.name) && mentions(more.posting, t.name));
     if (tool) picked.push({ term: tool.name, kind: "herramienta", must: false, src: tool.src, quote: tool.name });
   }
-  const text = [capital(role), trade, picked.map((p) => capital(p.term)).join(", ")].filter(Boolean).join(" | ");
+  const text = [capital(latest(role)), trade && latest(trade), picked.map((p) => capital(p.term)).join(", ")].filter(Boolean).join(" | ");
   return { text, role, terms: picked.map((p) => p.term), src: [...new Set([...(own || trade ? heads.titleSrc : (main?.job.head ?? [])), ...picked.map((p) => p.src[0])])] };
 }
+
+/** «Auxiliar y promovida a cajera»: arriba va el último cargo que tuvo; la historia completa está en su trabajo. */
+export const latest = (role: string): string => /(?:promovid[oa]|ascendid[oa]|ascenso|promoted) (?:a|to) (\p{L}.+)$/iu.exec(role)?.[1] ?? role;
 
 /** Ayudar los fines de semana en el negocio de la familia no son «2 años de experiencia» como cargo. */
 /** Ayudar los fines de semana no es un cargo; un turno de disponibilidad en un empleo fijo sí es parte de él. */
@@ -107,7 +110,8 @@ export function ownOpening(about: { id: number; text: string }[], title: string,
         if (!title) continue;
         return { id: "s0", text: `${capital(title)} ${lang === "es" ? "con" : "with"} ${text}`, from: [{ line: l.id, text: "" }], terms: [], how: "computed" };
       }
-      if (contentWords(text).length < 5) continue;
+      // «Persona responsable con 8 años de experiencia» no dice qué hace: se dice su cargo con esos años.
+      if (contentWords(text).length < 5 || /^(?:persona|(?:\w+ )?person|individu[oa]l?)\b/.test(norm(text))) continue;
       return { id: "s0", text: capital(text), from: [{ line: l.id, text: "" }], terms: [], how: "computed" };
     }
   }
@@ -150,7 +154,7 @@ export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: 
     const who = heads.title && (heads.titleSrc.includes(claimed.line) || covers(heads.title)) ? heads.title : role;
     const same = who === heads.title || covers(role);
     // «Laboral» cuando los años son de toda su vida de trabajo y no de este cargo.
-    const label = lang === "es" ? `${capital(who)} con ${claimed.n} ${claimed.n === 1 ? "año" : "años"} de experiencia${same ? "" : " laboral"}` : `${capital(who)} with ${claimed.n} ${claimed.n === 1 ? "year" : "years"} of ${same ? "" : "work "}experience`;
+    const label = lang === "es" ? `${capital(latest(who))}${same ? "" : ","} con ${claimed.n} ${claimed.n === 1 ? "año" : "años"} de experiencia${same ? "" : " laboral en total"}` : `${capital(latest(who))}${same ? "" : ","} with ${claimed.n} ${claimed.n === 1 ? "year" : "years"} of ${same ? "" : "total work "}experience`;
     return { id: "s0", text: label, from: [...new Set([claimed.line, ...main.job.head])].map((line) => ({ line, text: "" })), terms: [], how: "computed" };
   }
   // Solo cargos que dicen lo mismo o más: ser «analista contable» no suma años de «coordinadora contable».

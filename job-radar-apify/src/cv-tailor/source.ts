@@ -109,7 +109,7 @@ function splitLong(line: string): string[] {
     const [, where, did] = (p.length > 100 && TOLD.exec(p)) || [];
     if (!did) return phrases.length > 1 ? splitLong(p) : [p];
     // «vendo pólizas, en promedio 31 al mes»: lo que sigue de la coma es de la misma tarea.
-    const tasks = did.split(/,\s+(?![^(]*\))/).reduce<string[]>((out, t) => (out.length && /^(?:en|con|de|del|para|por|sin|un[oa]s?|cerca|casi|hasta|desde|like|about|around|with|for|in|on|from|and|y|e|\d)(?!\p{L})|^\p{L}+ (?:y|e|o|u|and|or) \p{L}+$/iu.test(t) ? [...out.slice(0, -1), `${out[out.length - 1]}, ${t}`] : [...out, t]), []);
+    const tasks = did.split(/,\s+(?![^(]*\))/).reduce<string[]>((out, t) => (out.length && /^(?:en|con|de|del|para|por|sin|unos|unas|cerca|casi|hasta|desde|like|about|around|with|for|in|on|from|and|y|e|\d)(?!\p{L})|^\p{L}+ (?:y|e|o|u|and|or) \p{L}+$/iu.test(t) ? [...out.slice(0, -1), `${out[out.length - 1]}, ${t}`] : [...out, t]), []);
     return tasks.length >= 2 && tasks.every((t) => t.trim().split(/\s+/).length >= 3) ? [where, ...tasks] : [where, did];
   });
   const caps = line.split(/(?<=\p{Lu}{4}\.)\s+(?=\p{Lu}{2})/u);
@@ -237,7 +237,7 @@ export function readCv(pasted: string): CvSource {
 }
 
 const CITIES =
-  "Bogotá D.C.|Bogotá|Medellín|Cali|Barranquilla|Cartagena|Cúcuta|Bucaramanga|Pereira|Manizales|Ibagué|Armenia|Neiva|Villavicencio|Pasto|Santa Marta|Montería|Popayán|Valledupar|Tunja|Sincelejo|Soacha|Itagüí|Envigado|Bello|Palmira|Caracas|Maracaibo|Valencia|Barquisimeto|Maracay|Mérida|San Cristóbal|Puerto Ordaz";
+  "Bogotá D.C.|Bogotá|Medellín|Cali|Barranquilla|Cartagena|Cúcuta|Bucaramanga|Pereira|Manizales|Ibagué|Armenia|Neiva|Villavicencio|Pasto|Santa Marta|Montería|Popayán|Valledupar|Tunja|Sincelejo|Soacha|Itagüí|Envigado|Bello|Palmira|Caracas|Maracaibo|Valencia|Barquisimeto|Maracay|Mérida|San Cristóbal|Puerto Ordaz|Acarigua|Araure|Guanare|Barinas|Maturín|Cumaná|Puerto La Cruz|Los Teques|Cabimas|Ciudad Bolívar|Ciudad Guayana|Yopal|Riohacha|Quibdó|Barrancabermeja|Buenaventura|Tuluá|Cartago|Rionegro|Chía|Zipaquirá|Facatativá|Floridablanca|Piedecuesta|Dosquebradas|Apartadó|Ocaña|Ipiales|Sabaneta|Fusagasugá|Girardot|Duitama|Sogamoso";
 
 /** La ciudad donde es el trabajo: «en Bucaramanga, con viajes a Cúcuta» es Bucaramanga. */
 export const jobCity = (posting: string): string => new RegExp(`(?<!\\p{L})(?:en|in) (${CITIES.replace(/\./g, "\\.")})(?!\\p{L})`, "u").exec(posting)?.[1] ??

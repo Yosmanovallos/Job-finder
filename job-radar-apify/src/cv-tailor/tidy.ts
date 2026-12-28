@@ -27,11 +27,15 @@ export function withoutPlace(text: string, city = ""): string {
 
 const PAPER = /^(?:soat|libreta militar.*|licencias? .*|licencia|driver'?s license.*|rut|arl|eps|pase .*|carne .*|cedula.*|pasaporte.*|tarjeta profesional.*|antecedentes.*|certificados? .*|diplomado .*|curso .*)$/;
 const PEOPLE = /^(?:auxiliares|asistentes|ayudantes|obreros|operarios|proveedores|clientes|transportadores|transportistas|estudiantes|pacientes|conductores|supervisores|vendedores|tecnicos|ingenieros|practicantes|pasantes|empleados|suppliers|customers|clients|students|patients|drivers|assistants|employees)(?: (?:contables|administrativos|de \p{L}+))?$/u;
+/** «Remoto y global»: dónde o cómo trabaja, no lo que sabe hacer. */
+const PLACED = /^(?:(?:remot[oa]|global|hibrid[oa]|presencial|remote|hybrid|on-?site)(?: (?:y|and|&|\/) )?)+$/;
+/** «Learning Next.js in my free time»: todavía lo está aprendiendo. */
+const LEARNING = /^(?:learning|aprendiendo|estudiando|studying) /;
 const BARE = /^(?:ciencias|desperdicio|calidad|servicio|trabajo|produccion|materiales|equipos?|proyectos?|personal|office|quality|service|projects?|waste|science)$/;
 /** Lo que no se anuncia como habilidad: un lugar, un papel, la gente con la que trabajó o una palabra que sola no dice nada. */
 export function notASkill(text: string, city = ""): boolean {
   const t = norm(text).trim();
-  return isPlace(text, city) || PAPER.test(t) || PEOPLE.test(t) || BARE.test(t);
+  return isPlace(text, city) || PAPER.test(t) || PEOPLE.test(t) || BARE.test(t) || PLACED.test(t) || LEARNING.test(t);
 }
 
 /** «Esperiencia» y «experiencia», «porselanato» y «porcelanato» suenan igual: es la misma palabra con otra ortografía. */

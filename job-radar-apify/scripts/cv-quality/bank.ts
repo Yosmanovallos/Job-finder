@@ -136,6 +136,8 @@ export const LAYOUTS = ["viñetas", "mayúsculas", "sin tildes", "párrafo", "fe
 const LIKE_REAL = 515;
 /** Y desde este, vienen desordenados como los de la prueba final que no se pasó (bank-shapes.ts). */
 export const MESSY = 790;
+/** Desde este, uno desordenado y uno bien escrito, por turnos: la prueba final también falló con los bien escritos. */
+export const MIXED = 815;
 /** Un renglón de PDF que no cupo sigue en el de abajo. */
 const wrap = (line: string, width = 88) => line.split(" ").reduce<string[]>((out, w) => {
   if (out.length && `${out[out.length - 1]} ${w}`.length <= width) out[out.length - 1] += ` ${w}`;
@@ -194,8 +196,9 @@ export function bankCase(index: number, seed = 1): BankCase {
     name, `${pick(CITIES, r)} | 300 000 00 ${String(20 + (index % 70))} | ${mail}`, es ? `Cédula: ${secret}` : `ID: ${secret}`, "",
     es ? "EXPERIENCIA" : "EXPERIENCE", ...body, es ? "EDUCACIÓN" : "EDUCATION", `${study.name}, ${study.place}, ${study.date}`, "", es ? "HABILIDADES" : "SKILLS", o.skills.join(", ")
   ].join("\n");
-  const shape = index >= MESSY ? SHAPES[index % SHAPES.length] : null;
-  const real = index >= LIKE_REAL ? index % 4 : -1;
+  const turn = index >= MIXED ? Math.floor(index / 2) : index;
+  const shape = index >= MESSY && (index < MIXED || index % 2 === 1) ? SHAPES[turn % SHAPES.length] : null;
+  const real = index >= LIKE_REAL ? turn % 4 : -1;
   const spanish = real >= 0 && !es && index % 2 === 0;
   // Viñetas en dos renglones y una con su lista adentro.
   if (shape) cv = shapeCv(shape, { name, city: pick(CITIES, r), phone: `300 000 00 ${String(20 + (index % 70))}`, mail, secret, role: o.role, jobs, study, skills: o.skills, lang: o.lang });

@@ -24,6 +24,8 @@ export function brokenVoice(text: string, own: string, lang: Lang, timeOf: (t: s
   // El tiempo lo da el primer verbo: «Added caching and fix queries» empieza en pasado aunque adentro cambie.
   const lead = USED_TO.test(text) ? "then" : timeOf(text.split(/\s+/).slice(0, 2).join(" "));
   const joined = [...text.matchAll(/(?:,| y| e| and|;) (?:(?:l[oae]s?|les?|me|se|then) )?(\p{L}+)/giu)].map((m) => m[1].toLowerCase()).filter((w) => !said.has(w));
+  // «RabbitMQ workers» → «RabbitMQ message queues workers»: la palabra de la vacante, metida a la fuerza.
+  if (lang === "en" && [...text.toLowerCase().matchAll(/\b([a-z]{4,}[^s\W]s) ([a-z]{4,}s)\b/g)].some(([, a, b]) => !said.has(a) && said.has(b))) return true;
   if (lang === "en") return joined.some((w) => { const t = timeOf(`${w} it`); return t !== "" && lead !== "" && t !== lead; });
   const fresh = words(text).slice(1).filter((w) => !said.has(w));
   // Un verbo conjugado que la persona no escribió, en una frase que no empieza con verbo o que va en otro tiempo.
@@ -42,6 +44,8 @@ export interface Wording {
   /** Otras formas de esa línea que ya pasaron las dos revisiones, y los términos comprobados que se apoyan en ella. */
   forms: (id: number) => string[];
   termsOf: (ids: number[]) => string[];
+  /** Todo lo que pide la vacante y quedó comprobado en alguna línea. */
+  known?: string[];
   timeOf: (t: string) => "now" | "then" | "";
   /** La línea contada en pasado, para un trabajo que ya terminó. */
   past?: (t: string) => string;
@@ -63,12 +67,27 @@ export function sound(b: Trace, w: Wording, current?: boolean): boolean {
   const said = contentWords(b.text);
   const gone = contentWords(own).slice(1).filter((x) => !/^(?:mes|semana|dia|ano|month|week|day|year|cada|every)s?$/.test(x) && !said.some((y) => sameWord(y, x) || y.slice(0, 4) === x.slice(0, 4) || (/^\p{L}+[aei]r(?:l[oae]s?|se)?$/u.test(x) && y.slice(0, 3) === x.slice(0, 3))));
   if (gone.length > 1) return false;
+  // «Por mil días de ventilador»: la medida de una tasa se copia entera.
+  if ((norm(own).match(/\bpor (?:cada )?(?:mil|cien|\d+) [a-z]+(?: de [a-z]+)?/g) ?? []).some((x) => !norm(b.text).includes(x))) return false;
+  // «Le mando al dueño un resumen» sin «al dueño»: a quién se le entrega también es del dato.
+  if ((norm(own).match(/^\W*les? [a-z]+ (?:al?|a la) ([a-z]+)/)?.slice(1) ?? []).some((x) => !norm(b.text).includes(x))) return false;
+  // «Programas de crónicos» → «ejecuté programas»: ese verbo de peso no lo dijo.
+  if ([...norm(b.text).matchAll(/\b(ejecut|implement|lider|dirig|gestion|execut|implement)[a-z]*/g)].some((m) => !norm(own).includes(m[1]))) return false;
   const [mine, theirs] = [w.timeOf(own.split("\n")[0]), USED_TO.test(b.text) ? "then" : w.timeOf(b.text)];
   const dated = /\b(?:19|20)\d\d\b/.test(own);
   // En un trabajo que ya terminó, «manejo» puede contarse como «manejaba»; en el de hoy, lo que hace no pasa a «manejé», ni al revés.
   if (mine && theirs !== mine && !(current === false && theirs === "then")) return false;
   if (!mine && theirs && current !== undefined && theirs !== (current ? "now" : "then") && !(current && dated)) return false;
+  if (unprovenLabel(b.text, own, [...w.termsOf(ids), ...(w.known ?? [])])) return false;
   return !brokenVoice(b.text, own, w.lang, w.timeOf);
+}
+
+/** «Llevo la preparación de grupos: el promedio subió de 51 a 65» de quien solo escribió el promedio: lo de delante no lo dijo nadie ni quedó probado. */
+export function unprovenLabel(text: string, own: string, terms: string[]): boolean {
+  const [, label = "", rest = ""] = /^([^:.\d]{3,60}): (.+)$/su.exec(text) ?? [];
+  if (!label || norm(own).includes(norm(label))) return false;
+  const added = contentWords(label).slice(/^\p{L}+(?:o|é|í|aba|ía|ed)(?= )/u.test(label) ? 1 : 0).filter((x) => !contentWords(own).some((y) => sameWord(x, y)));
+  return added.length > 0 && contentWords(rest).length > 2 && !added.every((x) => terms.some((t) => contentWords(t).some((y) => sameWord(x, y))));
 }
 
 /** «react» de la persona y «React» en la otra forma: vale la mayúscula del nombre. */
