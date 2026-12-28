@@ -4190,17 +4190,7 @@ async function handleMarketReportRoute(
       res.end(JSON.stringify({ error: "Informe no encontrado." }));
       return;
     }
-    await sendBody(
-      req,
-      res,
-      404,
-      {
-        "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "private, no-store",
-        Vary: "Accept"
-      },
-      NOT_FOUND_HTML
-    );
+    await sendBody(req, res, 404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", Vary: "Accept" }, NOT_FOUND_HTML);
   };
   if (!marketReportsEnabled()) {
     await notFound();
@@ -4322,17 +4312,7 @@ async function handleMarketReportRoute(
         .join("") +
       `  <script>window.__SSR_REPORT__=${escapeJsonForScriptTag({ pathname, content, noindex })};</script>\n</head>`
   );
-  await sendBody(
-    req,
-    res,
-    200,
-    {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "private, no-store",
-      Vary: "Accept"
-    },
-    html
-  );
+  await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", Vary: "Accept" }, html);
   return true;
 }
 
