@@ -19,10 +19,13 @@ export interface Trade { role: string; time: string; months: number; head: numbe
 
 /** Lo que un trabajo deja para otro oficio. Cada nombre necesita una línea que lo cuente; un nombre no sube de nivel lo que la línea dice. */
 const CARRIED: [said: RegExp, es: string, en: string][] = [
-  [/\b(?:ensen|capacit)\w+ .*\b(?:a|nuev)|\bcharla\b.*\bnuevos\b|\btrain(?:ed)? .*\b(?:new|agents?|staff)\b|\bdict\w+ .*\b(?:grupos?|octavo|noveno|clases)\b/, "enseñanza a otras personas", "teaching other people"],
+  // Dar una charla de bienvenida no es enseñar, y a quien «le enseñaron» no enseñó.
+  [/(?<!\b(?:me|nos|se) )\b(?:ensen|capacit)(?:e|o|a|aba|amos|abamos|ando) (?:.* )?(?:a|nuev\w+)\b|(?<!\b(?:was|were|been|got|be|is|am) )\btrain(?:ed)? .*\b(?:new|agents?|staff)\b|\bdict\w+ .*\b(?:grupos?|octavo|noveno|clases)\b/, "enseñanza a otras personas", "teaching other people"],
   [/\b(?:atend|atiend|escuch|llam|llev|busc|respond|contest|vend|visit|answer|call|talk|help|work|deal)\w* .*\b(?:clientes?|customers?|clients?)\b/, "trato con clientes", "work with clients"],
-  [/\bpacientes?\b|\bpatients?\b/, "trato con pacientes", "work with patients"],
-  [/\b(?:escrib|redact|elabor|hac|hag|envi|compart|le mand|anot|wrote|write|share|sent)\w* .*\b(?:informes?|reportes?|resumen|reports?)\b/, "redacción de informes", "report writing"],
+  // Digitar historias o archivar papeles de pacientes no es tratar con ellos.
+  [/\b(?:atend|atiend|cuid|acompan|ban|curac|tom|control|administr|aplic|vacun|traslad|recib|llam|assist|car|help|bath|visit)\w* .*\b(?:pacientes?|patients?)\b/, "trato con pacientes", "work with patients"],
+  // Compartir o enviar un informe no dice quién lo escribió.
+  [/\b(?:escrib|redact|elabor|hac|hag|hic|prepar|wrote|write|prepared?)\w* .*\b(?:informes?|reportes?|resumen|reports?)\b/, "redacción de informes", "report writing"],
   [/\b(?:cobr|recib|recaud)\w+ .*\b(?:efectivo|plata|dinero|datafono)\b/, "manejo de dinero", "handling money"],
   [/\bcon otr[oa]s \d+\b|\bcon \d+ (?:companer|obrer)/, "trabajo en equipo", "teamwork"]
 ];

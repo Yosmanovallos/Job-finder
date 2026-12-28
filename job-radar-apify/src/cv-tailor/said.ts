@@ -45,6 +45,8 @@ const PLAIN_PROOF: [asked: RegExp, said: RegExp][] = [
   [/\b(?:seguimiento (?:de|a) (?:los )?(?:defectos|errores|bugs|incidencias|fallas)|(?:defect|bug|issue) (?:tracking|follow))/, /\b(?:seguimiento|segui|sigo|track|follow|clos(?:e|ed|ing|ure)|cierre|cerr|retest|verif\w+ (?:the )?fix)/],
   // «97 clientes activos en mi cartera» es de quien vende; gestionar cartera es cobrarla.
   [/\bcartera\b(?! (?:de clientes|comercial))/, /\b(?:cobr|mora\b|morosidad|vencid|recaud|acuerdos? de pago|contab)|\b(?:practicante|auxiliar|analista|asesor|asesora|gestor|gestora|gestion|jef[ea]|area|departamento) (?:de|en) cartera\b/],
+  // «Trabajo con Looker Studio» dice el programa; no dice que haya hecho un tablero.
+  [/\bdashboards?\b|\btableros? (?:de (?:control|indicadores|datos|gestion)|en (?:power bi|tableau|looker|data studio|excel))\b/, /\bdashboards?\b|\btableros?\b(?! electric)|\bpanel(?:es|s)?\b|\bvisuali[sz]/],
   [/\b(?:registros? contables?|contabilidad|bookkeeping)\b/, /\b(?:contab|contador|bookkeep|accounting|accounts? (?:payable|receivable)|concili|reconcil|causa|factur|invoic|ledger|impuest|nomina|payroll)/]
 ];
 export const unbacked = (term: string, quoted: SourceLine[]): boolean => PLAIN_PROOF.some(([asked, said]) => asked.test(norm(term)) && !quoted.some((l) => said.test(norm(l.text))));

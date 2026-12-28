@@ -1766,3 +1766,37 @@ test("crítica del 27: lo que el CV ya dice con otras palabras se confirma con u
   // «Tomé» por «controlé» no agranda nada; «Lideré» sí.
   assert.deepEqual(clearStops([{ text: "Tomé signos vitales a 12 pacientes", problem: "«Tomé» es otra acción. Usa el verbo de la línea." }, { text: "Lideré el equipo de enfermería", problem: "«Lideré» es otra acción. Usa el verbo de la línea." }]).map((c) => c.text), ["Lideré el equipo de enfermería"]);
 });
+
+test("banco54: el titular no anuncia lo que el informe deja por comparar", async () => {
+  const cv = "Ana Prueba\nCali | 300 000 00 00 | ana@ejemplo.test\n\nEXPERIENCE\nData Analyst\nEmpresa Inventada | Apr 2018 - Present\n• Write SQL queries on tables with up to 43 million rows\n• Work with SQL, Looker Studio, and Python every week\n• Share a weekly report with 3 managers\n\nSKILLS\nSQL, Looker Studio, Python";
+  const at = (re: RegExp) => readCv(cv).lines.find((l) => re.test(l.text))!.id;
+  const [sql, tools] = [at(/43 million/), at(/Work with/)];
+  const { transport } = fakeModel({
+    cv_requirements: { title: "Data Analyst", company: "", requirements: ["SQL", "dashboards"].map((term) => ({ term, ask: term === "SQL" ? "SQL" : "Build dashboards", quote: term, kind: term === "SQL" ? "herramienta" : "tarea", must: true })) },
+    cv_structure: { title: { text: "Data Analyst", src: [at(/^Data Analyst/)] }, about: [], jobs: [{ kind: "job", role: "Data Analyst", company: "Empresa Inventada", city: "", start: "2018-04", end: "actual", head: [at(/^Data Analyst/), at(/Inventada/)], body: [sql, tools, at(/weekly report/)] }], education: [], credentials: [], skills: [at(/^SQL, Looker/)], tools: [], languages: [] },
+    cv_clean: { lines: [] }, cv_summary: { sentences: [] }, cv_bullets: { bullets: [] },
+    cv_match: { trade: "mismo", why: "", matches: [{ id: "r0", status: "si", src: [sql], quote: "Write SQL queries" }, { id: "r1", status: "si", src: [tools], quote: "Work with SQL, Looker Studio, and Python every week" }] },
+    cv_term_check: { results: [{ id: "r0", ok: "si" }, { id: "r1", ok: "si" }] }, cv_term_doubt: { results: [{ id: "r0", ok: "si" }, { id: "r1", ok: "si" }] }, cv_arbiter: { results: [] },
+    cv_compose: { headline: [{ text: "SQL", src: [sql] }, { text: "Dashboards", src: [tools] }], profile: [], bullets: [] }
+  });
+  const r = await tailorCv({ cv, job: { title: "Data Analyst", text: "We need a Data Analyst.\nWhat you will do and need:\n- SQL\n- Build dashboards" } }, new ModelClient(transport, 5), { writer: "w", judge: "j", composer: "w", compose: "whole" });
+  assert.ok(r.near.some((n) => /dashboards/i.test(n.term)), JSON.stringify([r.covered, r.near, r.missing]));
+  assert.equal(r.cv.headline, "Data Analyst | SQL");
+});
+
+test("banco54: una charla no es enseñar, mandar un informe no es escribirlo y la etapa bajo la empresa no se pierde", () => {
+  const of = (...texts: string[]) => carried(texts.map((text, i) => ({ id: i + 1, text })), "Mesera", "es")?.text;
+  const writes = "Escribía el informe cuando pasaba algo raro";
+  assert.equal(of(writes, "Di la charla de bienvenida a los nuevos en 4 ocasiones"), undefined);
+  assert.equal(of(writes, "Me enseñaron a manejar la máquina"), undefined);
+  assert.equal(of(writes, "Digitaba las historias de los pacientes"), undefined);
+  assert.equal(of("Tomaba signos vitales a 14 pacientes", "Share a weekly report with 3 managers"), undefined);
+  assert.equal(of(writes, "Enseñé a pegar bloque a 3 ayudantes"), "Experiencia en enseñanza a otras personas y redacción de informes");
+  const texts = ["Auxiliar contable", "Compañía La Ceiba Azul | enero 2018 - agosto 2026", "• practicante de cartera de enero a junio de 2021", "• conciliacion de 6 cuentas bancarias"];
+  const read = { title: { text: "", src: [] }, about: [], jobs: [{ kind: "job", role: "Auxiliar contable", company: "Compañía La Ceiba Azul", city: "", start: "2018-01", end: "2026-08", head: [2, 3], body: [4] }], education: [], credentials: [], skills: [], tools: [], languages: [] };
+  assert.deepEqual(settleStructure(read as never, { lines: texts.map((text, i) => ({ id: i + 1, text })), removed: [], city: "" } as never).jobs[0].body, [3, 4]);
+  assert.equal(inTrade("Reviso las solicitudes de extracción (pull requests) de un desarrollador", "Review pull requests from one developer"), "Reviso las pull requests de un desarrollador");
+  assert.equal(usedToDo("Propuse acuerdos de pago e hice llamadas"), "Proponía acuerdos de pago y hacía llamadas");
+  assert.match(asTold("Proponía acuerdos dentro de la tabla que da la empresa e hice llamadas", ["Propongo acuerdos dentro de la tabla que da la empresa", "Hago llamadas"], true, "es"), /que daba la empresa/);
+  assert.equal(asTold("Tecleé recibos en Google Sheets", ["Type receipts into Google Sheets"], true, "es"), "Digité recibos en Google Sheets");
+});

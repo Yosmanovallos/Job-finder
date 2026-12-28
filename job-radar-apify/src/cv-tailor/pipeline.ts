@@ -183,6 +183,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   // «Usaba arnés, tengo el curso de alturas vencido»: el curso ya sale en su sección; en la tarea queda la tarea.
   const onlyTask = (tidied: Map<number, string>) => {
     const out = new Map(tidied);
+    // «Learning Next.js in my free time» traducido como «Aprendí Next.js»: todavía lo está aprendiendo, y de aquí salen todas las formas de esa línea.
+    if (lang === "es") for (const l of source.lines) if (/^[^\p{L}]*(?:learning|aprendiendo) /iu.test(l.text)) out.set(l.id, (out.get(l.id) ?? l.text).replace(/^([^\p{L}]*)(?:aprend[íi](?: a usar)?|aprendo) /iu, "$1Aprendiendo "));
     for (const c of structure.credentials) for (const id of c.src) {
       const task = /^(.{8,}?), (?:y )?(?:tengo|i have) (?:el |un |the |an? )?(?:curso|certific|course).*$/iu.exec(out.get(id) ?? line.get(id) ?? "")?.[1];
       if (task && structure.jobs.some((j) => j.body.includes(id))) out.set(id, task);
@@ -1180,7 +1182,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       return `${lang === "es" ? "En" : "At"} ${calm(job.company, true)}, ${/^(?:\p{Lu}{2}|I )/u.test(s.text) ? s.text : s.text.charAt(0).toLowerCase() + s.text.slice(1)}`;
     };
     // Lo que el informe deja en duda o como faltante no se anuncia en el titular, salvo que el CV lo diga con esas palabras.
-    const unsure_ = (t: { text: string; src: number[] }) => [...report.near, ...report.missing].some((n) => mentions(n.term, t.text) && inDoubt(n.term, t.text)) && !t.src.some((id) => mentions(line.get(id) ?? "", t.text));
+    const unsure_ = (t: { text: string; src: number[] }) => [...shownReport().near, ...report.missing].some((n) => mentions(n.term, t.text) && inDoubt(n.term, t.text)) && !t.src.some((id) => mentions(line.get(id) ?? "", t.text));
     const topics = composed.topics.filter((t) => clean_(t.text) && claimable(t.text) && !unsure_(t) && !heads.jobs.some((x) => x.role && norm(x.role) === norm(t.text)) && !mentions(headline.role, t.text) && !mentions(t.text, headline.role) && !sameTradeAs(t.text, headline.role));
     if (composed.sentences.some((s) => clean_(s.text))) {
       const kept = profile.filter((p) => p.id === "s0" || p === last);
@@ -1296,7 +1298,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   if (cvLang === lang) structure.jobs.forEach((j, i) => {
     bullets[i] = bullets[i].map((b) => {
       const own = b.from.filter((f) => j.body.includes(f.line)).map((f) => line.get(f.line) ?? "");
-      return b.from.length && own.length === b.from.length ? { ...b, text: sameBeat(sameYear(sameMoment(lang === "es" ? sameHabit(b.text, b.from.map((f) => clean.get(f.line) ?? line.get(f.line) ?? "")) : b.text, own, j.end === "actual", lang, now.getFullYear()), own), own) } : b;
+      return b.from.length && own.length === b.from.length ? { ...b, text: sameBeat(sameYear(sameMoment(lang === "es" ? sameHabit(b.text, b.from.map((f) => clean.get(f.line) ?? line.get(f.line) ?? "")).replace(/ e (?=hacía)/gu, " y ") : b.text, own, j.end === "actual", lang, now.getFullYear()), own), own) } : b;
     }).flatMap((b) => {
       const ids = b.from.map((f) => f.line).filter((id) => j.body.includes(id) && !foreignLine(line.get(id) ?? "", lang));
       if (b.how === "original" || !ids.length || ids.length !== b.from.length) return [b];
@@ -2003,7 +2005,12 @@ export function settleStructure(s: Structure, source: CvSource): Structure {
   const whole = text([...valid]);
   const studies = new Set([...s.education, ...s.credentials].flatMap((e) => e.src));
   const jobs = reheaded(s, source).map((j) => {
-    const head = only(j.head.length ? j.head : j.body.slice(0, 1));
+    let head = only(j.head.length ? j.head : j.body.slice(0, 1));
+    // «• Practicante de cartera de enero a junio de 2021» debajo de la empresa: con viñeta y sin nombrarla, es algo que hizo ahí y no se puede perder.
+    const dotted = (id: number) => /^\s*[•·*▪●-]\s*\p{L}/u.test(text([id]));
+    const named = j.company ? head.filter((id) => !dotted(id) && inside(j.company, text([id]))) : [];
+    const strays = named.length ? head.filter((id) => id > Math.min(...named) && dotted(id) && !inside(j.role, text([id]))) : [];
+    head = head.filter((id) => !strays.includes(id));
     // «Community manager» en un renglón y la empresa en el siguiente: si el cargo quedó sin su línea, se busca al lado.
     if (j.role && head.length && !inside(j.role, text([...head, ...j.body]))) {
       const [top, end] = [Math.min(...head), Math.max(...head)];
@@ -2016,7 +2023,7 @@ export function settleStructure(s: Structure, source: CvSource): Structure {
     const written = datesIn(source.lines.filter((l) => head.includes(l.id)).map((l) => l.text).join("\n"));
     const since = supportedDate(j.start, about) || (written.length ? written[0] : "");
     const end = CURRENT.test(norm(about)) && j.end === "actual" ? "actual" : (j.end !== "actual" && supportedDate(j.end, about)) || (written.length === 2 && written[1] > since ? written[1] : "");
-    return { ...j, head, body: only(j.body).filter((id) => !studies.has(id) || head.includes(id)), company: inside(j.company, whole) ? spelled(properName(j.company, whole)) : "", city: inside(j.city, about) ? j.city : "", start: since, end };
+    return { ...j, head, body: [...new Set([...strays, ...only(j.body)])].sort((a, b) => a - b).filter((id) => !studies.has(id) || head.includes(id)), company: inside(j.company, whole) ? spelled(properName(j.company, whole)) : "", city: inside(j.city, about) ? j.city : "", start: since, end };
   }).filter((j) => j.head.length + j.body.length > 0);
   // «Practicante de cartera de enero a junio de 2021» debajo de otro cargo y sin empresa: es una etapa de ese trabajo, no otro.
   for (const j of [...jobs]) {
@@ -3094,7 +3101,7 @@ const JARGON: [said: RegExp, wrong: RegExp, right: string][] = [
   [/\bgoogle sheets?\b/i, /(?:una |las |la )?hojas? de c[áa]lculo de google(?: sheets?)?/giu, "Google Sheets"],
   [/\bgoogle docs?\b/i, /(?:un |los |el )?documentos? de google(?: docs?)?/giu, "Google Docs"]
 ];
-export const inTrade = (text: string, line: string): string => JARGON.reduce((t, [said, wrong, right]) => (said.test(line) ? t.replace(wrong, right) : t), text);
+export const inTrade = (text: string, line: string): string => JARGON.reduce((t, [said, wrong, right]) => (said.test(line) ? t.replace(wrong, right).replace(`${right} (${right})`, right) : t), text);
 export const whenNeeded = (text: string): string => (timeOf(text, "es") === "then" ? text.replace(/(?<= (?:cuando|si) (?:se )?)(\p{L}+)(?!\p{L})/gu, (w) => WENT[w] ?? w).replace(/(?<= )(cuando|si) (hace falta|se necesita|se requiere|es necesario)(?!\p{L})/giu, (_, w: string, v: string) => `${w} ${({ "hace falta": "hacía falta", "se necesita": "se necesitaba", "se requiere": "se requería", "es necesario": "era necesario" } as Record<string, string>)[v.toLowerCase()]}`) : text);
 /** «Wrote 8 help articles that my manager edited» → «Escribí 8 artículos de ayuda»: sin la parte del jefe, el trabajo parece todo suyo. Devuelve el pedazo que falta. */
 export function lostOther(text: string, line: string): string {

@@ -355,7 +355,8 @@ export function usedToDo(text: string): string {
     if (!then) known = false;
     return `${who}${/^\p{Lu}/u.test(w) ? upper(then ?? w) : then ?? w}`;
   });
-  return known ? `${label}${out}` : text;
+  // «e hice» pasó a «hacía», y la «e» se quedó sin razón.
+  return known ? `${label}${out.replace(/ e (?=hacía)/gu, " y ")}` : text;
 }
 /** «Avisaba cuando se acababan» contado como «Reporté…»: lo que hacía siempre no pasó una sola vez. Cambian todos los verbos o ninguno. */
 function habitual(text: string, line: string): string {
@@ -545,7 +546,7 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
     // «Curaciones y cambio de posición en pacientes»: quien cambia de posición es el paciente, no la persona.
     out = out.replace(/(?<=^|, )(Hice|Hago|hice|hago) ([^,;.]+?) y cambi[éo] de posición (?:en|a|de) /u, "$1 $2 y cambios de posición a ").replace(/(?<!\p{L})([Cc])ambi([éo]) de posición (?:en|a|de) (?=(?:los |las )?(?:pacientes|residentes|adultos))/gu, (_, c: string, end: string) => `${c === "C" ? (end === "é" ? "Hice" : "Hago") : end === "é" ? "hice" : "hago"} cambios de posición a `);
     // «Hice informes que le mando al dueño», en un trabajo que terminó.
-    if (ended) out = out.replace(/ que da (?=(?:la|el|mi) \p{L}+$)/u, " que daba ").replace(/ que ((?:l[ea]s? |los |las |lo )?)(\p{Ll}{2,}o)(?= (?:al?|en|con|para|por|cada) )/gu, (all, who: string, w: string) => { const then = imperfect(toPast(`${upper(w)} la x`).split(" ")[0].toLowerCase()); return isVerb(w) && then ? ` que ${who}${then}` : all; });
+    if (ended) out = out.replace(/ que da (?=(?:la|el|mi) \p{L}+(?:$|[,;.]| [ye] ))/u, " que daba ").replace(/ que ((?:l[ea]s? |los |las |lo )?)(\p{Ll}{2,}o)(?= (?:al?|en|con|para|por|cada) )/gu, (all, who: string, w: string) => { const then = imperfect(toPast(`${upper(w)} la x`).split(" ")[0].toLowerCase()); return isVerb(w) && then ? ` que ${who}${then}` : all; });
     // «Controlé la glucometría y aplicación de insulina»: a la segunda tarea le falta su verbo.
     out = out.replace(/^(Control(?:é|o)|Llev(?:é|o)|Tom(?:é|o)) ([^,;.]+?) y (aplicación|administración) de (?=\p{Ll})/u, (_, a: string, rest: string, noun: string) => `${a} ${rest} y ${(noun === "aplicación" ? ["apliqué", "aplico"] : ["administré", "administro"])[/é$/.test(a) ? 0 : 1]} `);
   }
@@ -554,6 +555,8 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   // «Learning Next.js in my free time»: lo está aprendiendo; «Learned» dice que ya lo sabe.
   if (lang === "en" && lines.length === 1 && /^[^\p{L}]*learning /iu.test(lines[0]) && /^learn(?:ed|t)? /i.test(out)) out = out.replace(/^learn(?:ed|t)? /i, "Learning ");
   if (lang === "es" && lines.length === 1 && /^[^\p{L}]*(?:learning|aprendiendo) /iu.test(lines[0])) out = out.replace(/^(?:Aprendí(?: a usar)?|Aprendiendo|Aprendo) /u, ended ? "Estaba aprendiendo " : "Estoy aprendiendo ");
+  // En Colombia los datos se digitan, no se teclean.
+  if (lang === "es") out = out.replace(/^Tecle([éo]) /u, "Digit$1 ");
   // «Entregué turno» y «Di baño» no los dice nadie en el oficio.
   if (lang === "es") out = out.replace(/^Entreg(ué|o) turnos?(?=$|[.,])/u, (_, end: string) => `${end === "o" ? "Hago" : "Hice"} entrega de turno`)
     .replace(/^(Di|Doy|Brind[éo]|Hice|Hago) baño, alimentación y acompañamiento (?:a|de) (?=\p{L})/u, (_, w: string) => `Me encarg${/^(?:Doy|Brindo|Hago)$/.test(w) ? "o" : "ué"} del baño, la alimentación y el acompañamiento de `);
