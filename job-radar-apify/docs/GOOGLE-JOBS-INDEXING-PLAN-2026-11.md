@@ -311,8 +311,10 @@ migración ni escritura en producción sin aprobación explícita del usuario.
   desplegar.
   - **`<title>`:** `{título} en {ciudad} – {empresa} | BuscoTrabajo`, hasta
     60 caracteres.
-    - Se quita primero la marca, después la empresa y por último la ciudad. El
-      título de la vacante nunca se recorta.
+    - Se quita primero la marca y después la empresa. Se conserva la ciudad.
+      Si todavía no cabe, se abrevia el cargo por palabras solo en los metadatos.
+      Si no hay un corte útil, se conserva el original. H1 y JobPosting siempre
+      mantienen el cargo completo de la fuente.
     - La ciudad es la localidad física de la fuente. No aparece si la vacante
       es 100 % remota ni si el título ya la nombra.
   - **Meta description:** título, empresa y ubicación visible, más el tipo de

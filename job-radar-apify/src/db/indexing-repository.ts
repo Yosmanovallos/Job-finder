@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { pool } from "./client.js";
-import type { NotificationType } from "../lib/google-indexing.js";
+import { DAILY_QUOTA_ERROR, type NotificationType } from "../lib/google-indexing.js";
 import { buildJobUrl } from "../lib/job-seo.js";
 import { isExcludedFromGoogleIndex } from "../lib/third-party-excerpt.js";
 import { canonicalSql, seoReadySql } from "../lib/google-job-readiness.js";
@@ -8,7 +8,7 @@ import { DEFAULT_SCHEDULER, newestFirstLanes, type LaneQueues, type QueueLane, t
 
 // Google's default Indexing API quota (Search Console-verified project,
 // no quota increase requested). Budget is derived from what's actually
-// `sent` in the last 24h in the DB, not an in-memory counter — the drain
+// attempted in both the last 24 h and the Pacific day. The drain
 // script (scripts/run-indexing-tick.ts) runs on a GitHub Actions cron, so an
 // in-memory/per-invocation cap would reset every time and blow through the
 // real daily limit.
@@ -171,25 +171,34 @@ export async function enqueueIndexingNotifications(entries: IndexingQueueEntry[]
 // remaining and the next run tries all 200 again. 'superseded' rows were
 // never sent, so they never count.
 export async function getIndexingBudgetRemaining(): Promise<number> {
-  const result = await pool.query(
-    `SELECT COUNT(*) AS attempted_today FROM indexing_queue
-     WHERE status IN ('sent', 'failed') AND sent_at > NOW() - INTERVAL '24 hours'`
-  );
-  const attemptedToday = Number(result.rows[0]?.attempted_today ?? 0);
-  return Math.max(0, DAILY_INDEXING_QUOTA - attemptedToday);
+  return (await getIndexingSendWindowWith(pool)).remaining;
 }
 
-/**
- * The rolling 24 h budget plus what pacing needs (GOOGLE-JOBS F2): hours since
- * the last attempt inside the window, 24 when there was none. Same predicate as
- * getIndexingBudgetRemaining(); pacedSendAllowance() turns it into this run's
- * allowance.
- */
-export async function getIndexingSendWindowWith(db: Queryable): Promise<{ remaining: number; hoursSinceLastAttempt: number }> {
+// Google resets at midnight Pacific time, including DST. Keep the stricter
+// of that quota and our rolling cap. A confirmed daily refusal may also
+// reflect requests made outside this database. Pacing stays on the rolling window.
+export async function getIndexingSendWindowWith(
+  db: Queryable,
+  at?: Date
+): Promise<{ remaining: number; hoursSinceLastAttempt: number }> {
   const result = await db.query<{ attempted: string | number; hours_since_last: string | number | null }>(
-    `SELECT COUNT(*) AS attempted, EXTRACT(EPOCH FROM (NOW() - MAX(sent_at))) / 3600 AS hours_since_last
-     FROM indexing_queue
-     WHERE status IN ('sent', 'failed') AND sent_at > NOW() - INTERVAL '24 hours'`
+    `WITH clock AS (SELECT COALESCE($1::timestamptz, NOW()) AS instant),
+     bounds AS (
+       SELECT instant, instant - INTERVAL '24 hours' AS rolling,
+              date_trunc('day', instant AT TIME ZONE 'America/Los_Angeles')
+                AT TIME ZONE 'America/Los_Angeles' AS midnight
+       FROM clock
+     )
+     SELECT GREATEST(
+       COUNT(*) FILTER (WHERE sent_at > rolling),
+       COUNT(*) FILTER (WHERE sent_at >= midnight),
+       CASE WHEN BOOL_OR(status = 'failed' AND error = $2 AND sent_at >= midnight)
+            THEN $3::int ELSE 0 END
+     ) AS attempted,
+     EXTRACT(EPOCH FROM MIN(instant - sent_at) FILTER (WHERE sent_at > rolling)) / 3600 AS hours_since_last
+     FROM indexing_queue CROSS JOIN bounds
+     WHERE status IN ('sent', 'failed') AND sent_at >= LEAST(rolling, midnight) AND sent_at <= instant`,
+    [at ?? null, DAILY_QUOTA_ERROR, DAILY_INDEXING_QUOTA]
   );
   const row = result.rows[0];
   const attempted = Number(row?.attempted ?? 0);

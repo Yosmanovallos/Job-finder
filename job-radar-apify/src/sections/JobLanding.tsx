@@ -7,7 +7,7 @@ import { PaywallCard } from "../components/PaywallCard.js";
 import { ApplyGateModal } from "../components/ApplyGateModal.js";
 import { useAuth } from "../auth/auth-provider.js";
 import { usePageMeta } from "../lib/use-page-meta.js";
-import { buildCategoryPath, buildJobMeta } from "../lib/job-seo.js";
+import { buildCategoryPath, buildJobMeta, jobApplicationAnswers } from "../lib/job-seo.js";
 import { cityHubHeading, readJobLinks, resolveJobCityHub } from "../lib/job-internal-links.js";
 import { companyJobsHeading, companyJobsLinkLabel, readCompanyJobs } from "../lib/job-company-links.js";
 import { Button } from "../components/ui/button.js";
@@ -201,6 +201,13 @@ export default function JobLanding() {
               variant="ink"
             />
           ))}
+
+        {(state === "found" || state === "error") && job && jobApplicationAnswers(job).map(({ question, answer }) => (
+          <section data-job-answer key={question} className="mt-6 break-words">
+            <h2 className="font-heading font-bold text-lg">{question}</h2>
+            <p className="mt-1 text-foreground">{answer}</p>
+          </section>
+        ))}
 
         {(state === "found" || state === "error") && job && !job.isLocked && companyJobs && (
           <section data-company-jobs aria-label={companyJobsHeading(companyJobs)} className="ink-card mt-8 rounded-3xl bg-white p-6 md:p-8">

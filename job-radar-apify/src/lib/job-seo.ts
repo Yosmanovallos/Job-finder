@@ -229,6 +229,31 @@ export function buildJobLocationLabel(job: SeoJob): string {
   return job.location.slice(0, at) + replacement + job.location.slice(at + locality.length);
 }
 
+export function jobApplicationAnswers(job: SeoJob): Array<{ question: string; answer: string }> {
+  const url = safeHttpUrl(job.url);
+  if (!url || job.isLocked) return [];
+  const host = new URL(url).hostname.replace(/^www\./, "");
+  const answers = [{
+    question: "¿Cómo verifico dónde postularme?",
+    answer: `El botón de postulación enlaza a ${host}. Comprueba que el cargo y la empresa coincidan antes de compartir datos personales. BuscoTrabajo no envía tu candidatura ni cobra por postularte.`
+  }];
+  if (job.validThrough) {
+    const end = new Date(job.validThrough);
+    // Date-only values are persisted as midnight UTC. After normalization
+    // we cannot distinguish them from explicit midnight deadlines. Avoid
+    // claiming an invented hour on the preceding local calendar day.
+    if (Number.isFinite(end.getTime()) && end.getTime() % 86_400_000 !== 0) {
+      const zone = job.country === "VE" ? "America/Caracas" : "America/Bogota";
+      const date = end.toLocaleString("es-CO", { timeZone: zone, dateStyle: "long", timeStyle: "short" });
+      answers.push({
+        question: "¿Hasta cuándo puedo postularme?",
+        answer: `La fuente indica como cierre el ${date} (hora de ${job.country === "VE" ? "Caracas" : "Bogotá"}). Confirma que la convocatoria siga abierta antes de enviar tus datos.`
+      });
+    }
+  }
+  return answers;
+}
+
 export function buildJobPageBody(job: SeoJob): string {
   const facts: string[] = [];
   if (job.company) facts.push(`<li>Empresa: ${escapeHtml(job.company)}</li>`);
@@ -419,7 +444,7 @@ function realCompany(job: SeoJob): string | null {
   return company && !isPlaceholderEmployer(company) ? company : null;
 }
 
-/** `{title} en {city} – {company} | BuscoTrabajo`, dropping parts to fit; the job title is never cut. */
+/** Compact only the search snippet. The H1 and JobPosting keep the entire source title. */
 export function buildJobTitleTag(job: SeoJob): string {
   const title = collapseSpaces(job.title);
   const city = titleCity(job);
@@ -435,7 +460,21 @@ export function buildJobTitleTag(job: SeoJob): string {
     company ? `${where} – ${company}` : null,
     `${where}${BRAND_SUFFIX}`
   ].filter((candidate): candidate is string => Boolean(candidate));
-  return candidates.find((candidate) => codePoints(candidate) <= JOB_TITLE_TAG_MAX) ?? where;
+  const fitted = candidates.find((candidate) => codePoints(candidate) <= JOB_TITLE_TAG_MAX);
+  if (fitted || codePoints(where) <= JOB_TITLE_TAG_MAX) return fitted ?? where;
+
+  // Preserve a locality even when it was at the end of the source title.
+  const resolved = resolveGoogleLocation(job).location;
+  const locality = resolved?.kind === "physical" ? collapseSpaces(resolved.locality) : "";
+  const suffix = locality ? ` en ${locality}` : "";
+  const room = JOB_TITLE_TAG_MAX - codePoints(suffix);
+  if (room < 15) return where;
+  const shortened = clipAtWord(title, room).replace(/ (?:de|para|con|y|en|del)…$/iu, "…");
+  if (!shortened) return where;
+  if (locality && !city && titleCity({ ...job, title: shortened }) === null) {
+    return shortened;
+  }
+  return shortened + suffix;
 }
 
 /** Title, company and location, then employment type and the first real source sentence when they exist. */

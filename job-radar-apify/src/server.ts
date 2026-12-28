@@ -2377,15 +2377,19 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         relatedCityLinks.length > 0
           ? `\n<section data-related-cities aria-label="${escapeHtml(sectionHeadings.relatedCities)}"><h2>${escapeHtml(sectionHeadings.relatedCities)}</h2><ul>${relatedCityLinks.map((link) => `<li><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></li>`).join("")}</ul></section>`
           : "";
-      // SEO Fase B «Nuevas hoy»: Google-ready jobs of this hub published
-      // today (hub country's calendar day), from the shared recent snapshot.
+      // Cities may also surface unseen jobs from the last 72 hours,
+      // with an explicit heading (ADR 0011). Other hubs use the local day.
       // peek() never waits on Postgres: a cold snapshot just omits the block
       // and loads in the background, so the hub's TTFB is unchanged.
       // Intent pages read «Nuevas hoy» from their own rows, already filtered
       // by their SQL (sorted newest first), so no other snapshot is needed.
+      const recent = isIntent ? page.map(toRecentReadyJob) : peekRecentSeoReadyJobs();
+      const excerptEnabled = thirdPartyExcerptEnabled();
       const newToday = buildNewTodayBlock(
         category,
-        isIntent ? page.map(toRecentReadyJob) : peekRecentSeoReadyJobs()
+        excerptEnabled ? recent?.filter((job) => !isExcludedFromGoogleIndex(job, true)) : recent,
+        new Date(),
+        category.kind === "ciudad" ? new Set(page.map((job) => job.jobId)) : undefined
       );
       const newTodayHtml = newToday
         ? `<section data-category-new-today aria-label="${escapeHtml(newToday.heading)}"><h2>${escapeHtml(newToday.heading)}</h2><ul>${newToday.links.map((link) => `<li><a href="${escapeHtml(link.path)}">${escapeHtml(link.title)}</a> — ${escapeHtml(link.company)} · ${escapeHtml(link.location)}</li>`).join("")}</ul></section>\n`
