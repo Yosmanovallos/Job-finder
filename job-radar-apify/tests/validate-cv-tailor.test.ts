@@ -8,7 +8,7 @@ import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.j
 import { confirmPoint, settlePoint, type EditedTrace, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
 import { carried, journey } from "../src/cv-tailor/portrait.js";
-import { asNoun, kindred, postOf, ungerund, lostPurpose, inTrade, lostAim, lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { asNoun, kindred, postOf, ungerund, lostPurpose, inTrade, lostAim, lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, faithfulNote, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, clearStops, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, newFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
@@ -1830,4 +1830,37 @@ test("banco55: «when they need it» no es el área de sistemas, y un verbo en p
   assert.equal(calm("JEFE DE IT EN LA SEDE PRINCIPAL"), "Jefe de IT en la sede principal");
   assert.equal(presentAgain("Escucho los reclamos y los pasé al área encargada", ["Escucho los reclamos y los paso al área encargada"]), "Escucho los reclamos y los paso al área encargada");
   assert.equal(presentAgain("Vendo pólizas y gané un premio", ["Vendo pólizas y gané un premio"]), "Vendo pólizas y gané un premio");
+});
+
+test("banco56: lo que no quedó en el CV se avisa, y la prueba de un punto no se pierde por un matiz bien traducido", () => {
+  const line = { id: 7, text: "subo las guias a google classroom" };
+  const cv = "Refuerzo de inglés\nGoogle Classroom, Planeación de clases";
+  assert.equal(untold([line], new Map([[7, "Subo las guías a Google Classroom"]]), cv, /^$/, false, true).length, 1);
+  assert.equal(untold([line], new Map([[7, "Subo las guías a Google Classroom"]]), `${cv}\nSubo las guías de clase a Google Classroom`, /^$/, false, true).length, 0);
+  assert.deepEqual(facts("Escribí algunos scripts de Python para limpiar archivos CSV", "some python: scripts to clean csv files"), []);
+  assert.ok(facts("Escribí scripts de Python para limpiar archivos CSV", "some python: scripts to clean csv files").includes("level"));
+});
+
+test("banco56: la nota de un punto no le atribuye a la vacante lo que no pide", () => {
+  const cv = readCv("Ana\nCobro con datáfono\nExcel básico");
+  const posting = "Mesero\nManejo de caja y buen trato";
+  assert.equal(faithfulNote("Tienes datáfono; falta registro y cuadre de caja.", posting, cv), "");
+  assert.equal(faithfulNote("Tienes datáfono; piden manejo de caja completo", posting, cv), "Tienes datáfono; piden manejo de caja");
+  assert.equal(faithfulNote("Tienes Excel básico; piden avanzado.", "Excel avanzado", cv), "Tienes Excel básico; piden avanzado.");
+});
+
+test("banco56: la brilladora, los calendarios y el relevo suenan como los diría la persona", () => {
+  const told56 = (text: string) => asTold(text, [text], false, "es");
+  assert.equal(told56("Manejo brilladora"), "Manejo la brilladora");
+  assert.equal(told56("Manejé máquina plana y fileteadora"), "Manejé la máquina plana y la fileteadora");
+  assert.equal(told56("Mantuve los calendarios de 2 fundadores"), "Llevé los calendarios de 2 fundadores");
+  assert.equal(whenNeeded("Cubrí la parrilla cuando falta el compañero"), "Cubrí la parrilla cuando faltaba el compañero");
+});
+
+test("banco56: con tantas funciones ausentes como cumplidas, la respuesta es «en parte»", () => {
+  const item = (term: string) => ({ term, must: true, src: [1], quote: term });
+  const even = { covered: [item("Conciliaciones bancarias"), item("Facturación")], near: [], missing: [item("Nómina"), item("SAP")], confirm: [] } as never;
+  assert.equal(fitOf("mismo", even), "partial");
+  const more = { covered: [item("Conciliaciones bancarias"), item("Facturación"), item("Impuestos")], near: [], missing: [item("Nómina"), item("SAP")], confirm: [] } as never;
+  assert.equal(fitOf("mismo", more), "yes");
 });

@@ -170,7 +170,7 @@ export function claimIssues(id: string, text: string, evidence: string, whole: s
   if (!purpose && aim && detectLanguage(whole, 1) !== "en" && !contentWords(evidence).some((x) => x.slice(0, 4) === aim[1].slice(0, 4))) add("fact", "purpose", `La línea no dice «${aim[0]}». Quita ese verbo.`);
   // «algo de JavaScript» no es «JavaScript»: el matiz de la persona se respeta.
   for (const m of e.matchAll(/\b(?:algo de|un poco de|nociones (?:basicas )?de|some|a little|basic knowledge of) ([a-z0-9+#.]*[a-z0-9+#])/g)) {
-    if (t.includes(m[1]) && !/\b(algo|poco|nociones|basic\w*|some|little)\b/.test(t)) add("fact", "level", `El CV dice «${m[0]}». Conserva ese matiz.`);
+    if (t.includes(m[1]) && !/\b(algo|algun[oa]?s?|unos|unas|poco|nociones|basic\w*|some|little)\b/.test(t)) add("fact", "level", `El CV dice «${m[0]}». Conserva ese matiz.`);
   }
   // «Se redujeron las paradas» no dice quién lo logró: no pasa a «Reduje».
   for (const m of e.matchAll(/(?<!\b(?:no|me) )\bse (reduj|logr|aument|disminuy|increment|mejor|ahorr|super|alcanz|baj|elev|recuper)[a-z]{1,5}\b/g)) {
