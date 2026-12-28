@@ -273,6 +273,34 @@ test("ADS-056 small hubs stay noindex, out of the sitemap and without ads", asyn
   assert.match(server, /knownTotal: knownHubTotalFromEditions/, "the sitemap uses the editions");
 });
 
+test("GSC-2026-12 a hub with no snapshot leaves the sitemap once its own page served < 10", () => {
+  // /ve/empleos/cuidadora-de-adultos-mayores: VE has no market snapshot, so
+  // the hub stayed listed while its page said noindex,follow.
+  const label = DEFAULT_ROLES_200.find((role) =>
+    buildCategoryPath({ kind: "rol", label: role, country: "VE" }).endsWith("/cuidadora-de-adultos-mayores")
+  );
+  assert.ok(label, "the reported hub is a default role");
+  const veSmall: ResolvedCategory = { kind: "rol", label: label!, country: "VE" };
+  const loc = (category: ResolvedCategory) => `<loc>https://buscotrabajo.co${buildCategoryPath(category)}</loc>`;
+  const xml = buildCategoriesSitemapXml({
+    knownTotal: (category) => (category.country === "VE" && category.label === veSmall.label ? MIN_LISTING_JOBS_FOR_ADS - 1 : undefined)
+  });
+  assert.ok(!xml.includes(loc(veSmall)), "a known small VE hub is out");
+  assert.ok(xml.includes(loc({ ...veSmall, country: "CO" })), "the unknown CO sibling stays listed");
+  const server = read("src/server.ts");
+  // The live total (what decides the page's robots) wins over the snapshot,
+  // and the route and the lookup share one definition of the cache key.
+  assert.match(server, /return knownCategoryHubTotal\(staticHubPageOptions\(category\)\) \?\? fromSnapshot;/);
+  assert.match(server, /getCategoryHubPage\(\{ \.\.\.staticHubPageOptions\(category\), offset: 0 \}\)/);
+  const repo = read("src/db/job-repository.ts");
+  assert.match(repo, /if \(offset === 0\) categoryHubTotals\.set\(key/, "filled by the hub route, never by the sitemap");
+  // Totals survive deploys: a keeper counts hubs of countries with no fresh
+  // snapshot, outside the hub cache, one at a time.
+  assert.match(server, /startHubTotalsKeeper\(\);/);
+  assert.match(server, /await refreshCategoryHubTotal\(staticHubPageOptions\(hub\)\);/);
+  assert.match(repo, /queryJobsPage\(\{ \.\.\.options, limit: 1, offset: 0 \}\)/, "never through categoryHubCache");
+});
+
 test("ADS-057 the home's city and role blocks carry a figure and context", async () => {
   const context = buildHomeCityContext({ "Bogotá": 400, "Medellín": 150, "Cali": null }, 1000, "Colombia");
   assert.ok(context);

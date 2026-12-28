@@ -8,11 +8,12 @@
 
 ## 1. Qué se va a configurar
 
-Dos trabajos en cron-job.org, cada uno con un `POST` a la API de GitHub:
+Tres trabajos en cron-job.org, cada uno con un `POST` a la API de GitHub:
 
 | Trabajo | URL | Horario inicial recomendado |
 |---|---|---|
 | Tick CO | `https://api.github.com/repos/Yosmanovallos/Job-finder/actions/workflows/scrape-jobs.yml/dispatches` | cada hora en el minuto 05 |
+| Tick Empresas Oficiales | `https://api.github.com/repos/Yosmanovallos/Job-finder/actions/workflows/direct-employers-tick.yml/dispatches` | cada hora en el minuto 17 |
 | Tick VE | `https://api.github.com/repos/Yosmanovallos/Job-finder/actions/workflows/scrape-jobs-ve.yml/dispatches` | cada hora en el minuto 35 |
 
 Empezamos **cada hora**, no cada 15 minutos:
@@ -63,9 +64,11 @@ En **Create cronjob**:
    - `404`: la URL o el nombre del workflow están mal, o el token no tiene acceso al repositorio.
    - `422`: el `ref` no existe.
 
-## 5. Crear el trabajo «Tick VE»
+## 5. Crear el trabajo «Tick VE» y «Tick Empresas Oficiales»
 
-Repite el paso 4 con la URL de `scrape-jobs-ve.yml`, minuto `35`.
+1. Repite el paso 4 con la URL de `scrape-jobs-ve.yml`, minuto `35`.
+2. Para eliminar los retrasos de hasta 4,5 horas del `schedule` nativo de GitHub Actions en empleadores oficiales (medidos en diciembre de 2026), repite el paso 4 con título `BuscoTrabajo direct employers tick`, la URL de `direct-employers-tick.yml/dispatches`, minuto `17` y cuerpo `{"ref":"main"}`.
+   - `direct-employers-tick.yml` ya tiene `concurrency: { group: direct-employers-tick, cancel-in-progress: false }` y afinidad de shards por pod de Workday (`wdN`) y host de Magneto (Fase 4), por lo que un disparo externo nunca interrumpe un tick en curso ni duplica ráfagas contra el mismo proveedor.
 
 ## 6. Verificar y saber cómo apagarlo
 

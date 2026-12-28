@@ -79,7 +79,7 @@ test("the panel reads only, except the owner's reply to a report, and stays out 
   // the reply to a report and publishing/rejecting an opinion.
   assert.equal((route.match(/method === "POST"/g) || []).length, 1, "a single POST check");
   assert.match(route, /const isWrite = method === "POST" && WRITE_PATHS\.has\(pathname\);/);
-  assert.match(route, /const WRITE_PATHS = new Set\(\[REPLY_PATH, OPINION_PATH\]\);/);
+  assert.match(route, /const WRITE_PATHS = new Set\(\[REPLY_PATH, OPINION_PATH, PARTNER_PATH\]\);/);
   assert.match(route, /const REPLY_PATH = "\/api\/panel\/feedback-reply";/);
   assert.match(route, /const OPINION_PATH = "\/api\/panel\/opinion-decision";/);
   assert.doesNotMatch(route, /method === "PUT"|method === "DELETE"|method === "PATCH"/);

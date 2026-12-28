@@ -10,6 +10,7 @@ Implementado en la fase de recuperación SEO de septiembre de 2026. Ningún even
 | `view_job`            | La API entrega una vacante pública     | `job_id`, `job_source`, `job_company`, `job_city`, `surface` |
 | `apply_gate_open`     | Visitante anónimo intenta aplicar      | `job_id`, `job_source`, `job_company`, `job_city`, `surface` |
 | `outbound_apply`      | Salida voluntaria a la fuente original | `job_id`, `job_source`, `job_company`, `job_city`, `surface` |
+| `share`               | Clic en «Compartir por WhatsApp»       | `method` (`whatsapp`), `job_id`, `job_source`, `job_company`, `job_city`, `surface` |
 | `sign_up`             | Supabase acepta un registro            | `method` (`email` o `google`)              |
 | `login`               | Supabase acepta un acceso              | `method` (`email` o `google`)              |
 | `onboarding_complete` | Se guardan u omiten los roles          | `role_count`, `skipped`                    |
@@ -44,3 +45,8 @@ calculará en el servidor (fase M2) con `src/lib/job-search-families.ts`.
 
 `outbound_apply` es un clic de salida hacia la fuente, no una postulación
 completada.
+
+`share` es un clic que abre WhatsApp con el mensaje escrito, no un mensaje
+enviado. El enlace compartido lleva `utm_source=whatsapp`, `utm_medium=share` y
+`utm_campaign=vacante`; quien se registre desde él queda con ese primer
+contacto (`src/lib/first-touch.ts`), salvo que su navegador ya tuviera otro.

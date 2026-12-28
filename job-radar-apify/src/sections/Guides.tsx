@@ -13,7 +13,7 @@ import {
   type GuideSummary
 } from "../lib/guides.js";
 import { ContentCta, ContentSection, PageHero } from "../components/ContentPage.js";
-import { toolLinksForGuide } from "../lib/tools-content.js";
+import { TOOL_PAGES, toolLinksForGuide } from "../lib/tools-content.js";
 
 declare global {
   interface Window {
@@ -106,6 +106,19 @@ export function GuidesIndex() {
             </li>
           ))}
         </ul>
+        <nav aria-label="Calculadoras" data-guides-tools className="ink-card-sm mt-10 rounded-2xl bg-[#fdf1d3] p-5 md:p-7">
+          <h2 className="font-heading font-bold text-[22px] md:text-[26px] leading-tight text-foreground">Calculadoras y datos para trabajadores</h2>
+          <ul className="mt-3 space-y-3">
+            {TOOL_PAGES.map((tool) => (
+              <li key={tool.path} className="text-[15px] md:text-[16px] leading-relaxed text-[#2b2f2c]">
+                <Link to={tool.path} className="font-semibold text-foreground underline decoration-foreground/30 underline-offset-4">
+                  {tool.name}
+                </Link>
+                : {tool.summary}
+              </li>
+            ))}
+          </ul>
+        </nav>
       </ContentSection>
       <ContentCta />
     </div>

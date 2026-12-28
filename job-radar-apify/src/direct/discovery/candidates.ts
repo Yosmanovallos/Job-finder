@@ -1,13 +1,19 @@
 import { z } from "zod";
 import { COMPANY_LOGO_DOMAINS } from "../../data/company-logo-domains.js";
 import { companyKey, isPlaceholderKey } from "./company-key.js";
+import {
+  mergeCuratedDomainSources,
+  verifiedPortalDomains,
+  type CuratedDomainRecord,
+  type VerifiedPortalWebsiteRow
+} from "./employer-identity.js";
 import type { DiscoveryCandidate } from "./probe.js";
 
 /**
  * Builds discovery candidates from the directory (docs/adr/0006-direct-employers.md
- * §7.1). The only domain source with evidence today is the hand-verified
- * logo map; a candidate without one is probed by name only — no domain is
- * ever guessed here.
+ * §7.1). Verified corporate domains come from the hand-verified logo map and
+ * unambiguous corporate websites in `verified-official-portals-co.json` — no
+ * domain is ever guessed here.
  */
 
 export const CURATED_DOMAIN_ORIGIN = "curated_logo_map";
@@ -33,14 +39,32 @@ export function curatedDomains(map: Record<string, string> = COMPANY_LOGO_DOMAIN
   return domains;
 }
 
+/**
+ * Combines `COMPANY_LOGO_DOMAINS` (`curated_logo_map`) with unambiguous own
+ * corporate websites from `verified-official-portals-co.json` (`curated_verified_portal`).
+ */
+export function curatedDomainsWithPortals(
+  portals: readonly VerifiedPortalWebsiteRow[],
+  agencyKeys: ReadonlySet<string> = new Set(),
+  logoMap: Record<string, string> = COMPANY_LOGO_DOMAINS
+): Map<string, CuratedDomainRecord> {
+  return mergeCuratedDomainSources(curatedDomains(logoMap), verifiedPortalDomains(portals, agencyKeys), CURATED_DOMAIN_ORIGIN);
+}
+
 export interface DirectoryEntry {
   companyKey: string;
   companyName: string;
   directoryCount: number;
 }
 
+export type CandidateDomainMap = ReadonlyMap<string, string | CuratedDomainRecord>;
+
 /** Directory entries as candidates: placeholders dropped, one per key, agencies flagged, curated domain attached. */
-export function toCandidates(entries: DirectoryEntry[], agencyKeys: Set<string>, domains: Map<string, string>): (DiscoveryCandidate & { domainOrigin: string | null })[] {
+export function toCandidates(
+  entries: DirectoryEntry[],
+  agencyKeys: Set<string>,
+  domains: CandidateDomainMap
+): (DiscoveryCandidate & { domainOrigin: string | null })[] {
   const byKey = new Map<string, DirectoryEntry>();
   for (const entry of entries) {
     if (!entry.companyKey || isPlaceholderKey(entry.companyKey)) continue;
@@ -49,11 +73,13 @@ export function toCandidates(entries: DirectoryEntry[], agencyKeys: Set<string>,
     else existing.directoryCount += entry.directoryCount;
   }
   return [...byKey.values()].map((entry) => {
-    const domain = domains.get(entry.companyKey) ?? null;
+    const match = domains.get(entry.companyKey) ?? null;
+    const websiteDomain = typeof match === "string" ? match : (match?.domain ?? null);
+    const domainOrigin = typeof match === "string" ? CURATED_DOMAIN_ORIGIN : (match?.origin ?? null);
     return {
       ...entry,
-      websiteDomain: domain,
-      domainOrigin: domain ? CURATED_DOMAIN_ORIGIN : null,
+      websiteDomain,
+      domainOrigin,
       isAgency: agencyKeys.has(entry.companyKey)
     };
   });

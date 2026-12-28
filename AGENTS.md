@@ -4,6 +4,11 @@ Canonical, concise rules for any agent (human or AI) working in this repo.
 `PLAN_RADAR_EMPLEO_LOCAL.md` is the full source of truth; this file is the
 quick-reference summary kept under ~200 lines. When in doubt, the plan wins.
 
+One-page guides (BuscoTrabajo): `PRODUCT.md`, `DESIGN.md`,
+`SECURITY.md`, `REVIEW.md` (what every review checks) and the skill
+`.claude/skills/verify/SKILL.md` (how to check a change without
+production).
+
 ## Ground rules
 
 1. Build by phase (see plan section 25). Never implement more than the phase
@@ -114,8 +119,9 @@ pnpm apply:prepare --job <uuid> && pnpm apply:approve --application <uuid>
   loopback port). It runs pagination, SEO and company-search checks.
   `test:seo`, `test:companies-search` and `test:job-pagination` use the same
   isolation; their direct test entry points reject the normal environment.
-- Do not treat the old SEO suite as read-only: it writes `indexing_queue`.
-  Other historical `test:*` commands are not automatically safe or isolated.
+- `test:seo` is not read-only: it writes `jobs`, `archived_jobs` and
+  `indexing_queue`, but only in that disposable database. Other historical
+  `test:*` commands are not automatically safe or isolated.
 - `npm run test:baseline` builds with synthetic settings and `envDir: false`,
   then captures local SSR/SEO metadata and desktop/mobile screenshots.
   Chromium must be installed with `npx playwright install chromium`.
@@ -128,6 +134,17 @@ pnpm apply:prepare --job <uuid> && pnpm apply:approve --application <uuid>
 - P0 gates are not waived: the base `74f066b` has existing typecheck and
   historical-test lint failures. Report these separately from new errors;
   do not alter frozen code or suppress checks to claim phase completion.
+
+## Merging to main — required check
+
+- Render deploys `main` automatically. Every PR runs
+  `.github/workflows/pr-gate.yml` (types, build, unit, integration); its
+  `PR gate` job is the required check. Wait for it; never merge around it.
+- Keep that workflow free of path filters and keep the job name `PR gate`:
+  branch protection matches the name. The other `verify-*` workflows are
+  path-filtered, so they must not be made required.
+- A push made with the Actions `GITHUB_TOKEN` (e.g. a re-run of the monthly
+  market report over an open PR) starts no checks: close and reopen the PR.
 
 ## Dashboard performance and Render budget — protected production invariant
 
@@ -159,6 +176,20 @@ pnpm apply:prepare --job <uuid> && pnpm apply:approve --application <uuid>
 - Preserve HTML/Markdown negotiation, real 404s and `Vary: Accept` plus
   `Accept-Encoding`. Experimental discovery standards must remain isolated,
   tested and removable without affecting the dashboard.
+
+## Partner API — paid, authenticated surface
+
+- Runbook: `job-radar-apify/docs/PARTNER-API.md`; ADR 0017. Separate from the
+  public agent surfaces above, which must not mention it.
+- Everything under `/partner` is `private, no-store` and runs before the
+  site's middleware. It reads only `partner_*` tables and `jobs.last_seen_at`,
+  through its own two-connection pool.
+- Routes, filters and limits are declared once in `src/partner-api/`
+  (`endpoints.ts`, `job-filters.ts`, `plans.ts`); OpenAPI and docs follow.
+- This repository is public: no prices, client names or keys in code, docs or
+  workflow logs. Keys are issued only from `/admin/api`, a local terminal
+  or, for the signed-in user's own trial, `/cuenta#api`. That section shows no
+  prices and no public page links to it.
 
 ## Package layout
 

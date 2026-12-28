@@ -1,0 +1,50 @@
+name: Direct Employers Census
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: direct-employers-census
+  cancel-in-progress: false
+
+jobs:
+  census:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    defaults:
+      run:
+        working-directory: job-radar-apify
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24.18.0"
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - name: Read aggregate coverage only
+        timeout-minutes: 2
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Keep incidental library output and connection diagnostics out of public logs.
+          if ! result=$(npm run --silent direct:census -- --database --allow-remote-db --dry-run 2>/dev/null); then
+            echo "No se pudo completar la lectura del censo."
+            exit 1
+          fi
+          printf '%s' "$result" | node -e '
+            const {source, ...summary} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            function safe(value) {
+              return value === null || Number.isSafeInteger(value) ||
+                (typeof value === "object" && Object.values(value).every(safe));
+            }
+            if (source !== "database_co" || !safe(summary)) process.exit(1);
+            console.log(JSON.stringify(summary));
+          '

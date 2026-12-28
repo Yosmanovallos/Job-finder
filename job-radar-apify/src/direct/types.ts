@@ -4,7 +4,31 @@
  * here is ever written to that table.
  */
 
-export const DIRECT_ATS_TYPES = ["greenhouse", "lever", "ashby", "smartrecruiters", "successfactors", "teamtailor", "workday", "phenom", "eightfold", "magneto", "google", "tp", "workeando", "frisby", "altipal", "workable"] as const;
+export const DIRECT_ATS_TYPES = [
+  "greenhouse",
+  "lever",
+  "ashby",
+  "smartrecruiters",
+  "successfactors",
+  "teamtailor",
+  "workday",
+  "phenom",
+  "eightfold",
+  "magneto",
+  "google",
+  "tp",
+  "workeando",
+  "frisby",
+  "altipal",
+  "workable",
+  "avature",
+  "recruitee",
+  "pinpoint",
+  "breezy",
+  "bamboohr",
+  "rippling",
+  "jsonld_site"
+] as const;
 export type DirectAtsType = (typeof DIRECT_ATS_TYPES)[number];
 
 export type Workplace = "onsite" | "hybrid" | "remote";
@@ -87,8 +111,11 @@ export type BoardListing =
 export interface ListOptions {
   knownIds?: ReadonlySet<string>;
   detailBudget?: number;
+  now?: Date;
   ifNoneMatch?: string | null;
   ifModifiedSince?: string | null;
+  /** Optional override for transient gateway retry pause (ms) in connectors that support one retry. */
+  retryPauseMs?: number;
 }
 
 export interface EmployerSourceRef {

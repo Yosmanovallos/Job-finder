@@ -391,6 +391,12 @@ async function run(): Promise<void> {
     `Orden inesperado: official=${officialPlanIdx}, board=${boardPlanIdx}, planned=${JSON.stringify(planned.map((p) => p.job_id))}`
   );
 
+  check(
+    planned[officialPlanIdx]?.is_official === true && planned[boardPlanIdx]?.is_official === false,
+    "La cola marca qué fila es oficial y cuál es de bolsa (recuento por tipo del tick).",
+    `is_official inesperado: official=${planned[officialPlanIdx]?.is_official}, board=${planned[boardPlanIdx]?.is_official}`
+  );
+
   // Rollback flag: DIRECT_INDEXING_ENABLED=false stops official enqueue cleanly.
   process.env.DIRECT_INDEXING_ENABLED = "false";
   let officialDisabledId = "";

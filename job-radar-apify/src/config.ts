@@ -28,3 +28,6 @@ export function formatCOP(amount: number): string {
 // never points at a 404. Even when true, only guides the owner approved are
 // served; with none approved /guias stays a real 404. Rollback: set false.
 export const GUIDES_ENABLED = true;
+
+/** Rendered by the server, not by this app: link it with a plain <a>. */
+export const PARTNER_DOCS_PATH = "/partner/docs";

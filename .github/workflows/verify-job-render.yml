@@ -35,11 +35,10 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # Unit and integration tests run on every PR in pr-gate.yml.
       - run: npm run test:job-render
-      - run: npm run test:unit
       - run: npm run test:job-seo
       - run: npm run test:baseline
-      - run: npm run test:integration
       - uses: actions/upload-artifact@v4
         if: always()
         with:

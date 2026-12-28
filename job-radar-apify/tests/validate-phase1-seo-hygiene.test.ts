@@ -132,6 +132,8 @@ test("Phase 1: Home SSR renders CO intent links, fixes VE remote card, scopes Fo
   assert.match(coFooter, /href="\/empleos"/);
   assert.match(coFooter, /href="\/empresas"/);
   assert.match(coFooter, /Todas las ofertas de empleo de Colombia en un solo lugar\. Gratis\./);
+  // The API banner: a plain link, between the cities and the roles.
+  assert.match(coHtml, /Ofertas de empleo por ciudad[\s\S]*<a href="\/partner\/docs"[\s\S]*Vacantes por cargo/);
   assert.doesNotMatch(coHtml, /Remotive/);
 
   const veHtml = stripComments(

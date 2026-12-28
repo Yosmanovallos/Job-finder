@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Search } from "lucide-react";
+import { ArrowUpRight, Search, Share2 } from "lucide-react";
 import { Job } from "../sources/types.js";
 import { getSourceColor } from "../lib/source-colors.js";
 import { getJobModalityLabel } from "../lib/job-filters.js";
@@ -14,6 +14,7 @@ import { jobAnalyticsParams, trackEvent } from "../lib/analytics.js";
 import { Button } from "./ui/button.js";
 import { Badge } from "./ui/badge.js";
 import { ReputationBadges, ReputationEntryProps } from "./ReputationBadges.js";
+import { buildJobWhatsAppHref } from "../lib/job-share.js";
 import { jobDateLabel } from "../lib/job-date-label.js";
 import { isAvailabilityUnverified } from "../lib/job-availability.js";
 import { JobMarkButtons } from "./JobMarkButtons.js";
@@ -165,9 +166,12 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
     </div>
   );
 
+  const surface = headingLevel === "h1" ? "job_page" : "dashboard_detail";
   const trackOutboundApply = () => {
-    const surface = headingLevel === "h1" ? "job_page" : "dashboard_detail";
     trackEvent("outbound_apply", jobAnalyticsParams(job, surface));
+  };
+  const trackShare = () => {
+    trackEvent("share", { ...jobAnalyticsParams(job, surface), method: "whatsapp" });
   };
 
   return (
@@ -239,6 +243,12 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
             La fecha no confirma que siga abierta. Podrás comprobar su disponibilidad en Computrabajo al aplicar.
           </p>
         )}
+
+        <Button asChild variant="outline" size="lg" className="w-full mb-5 border-2 border-foreground">
+          <a href={buildJobWhatsAppHref(job)} target="_blank" rel="nofollow noopener noreferrer" onClick={trackShare}>
+            <Share2 className="h-4 w-4" aria-hidden="true" /> Compartir por WhatsApp
+          </a>
+        </Button>
 
         <div className="ticket-seam mb-5" />
 

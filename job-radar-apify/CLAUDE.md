@@ -32,11 +32,13 @@ realmente lee.
 
 - **Nunca inventar datos**: ni salarios, ni descripciones, ni volumen de
   búsqueda de keywords. Sin fuente real y verificable, se omite.
-- **No hay base de datos de test separada** — el mismo `DATABASE_URL` de
-  `.env` es el de producción (`docs/SEO-PLAN.md` §0). `test:seo` es de
-  solo lectura a propósito; `test:paywall`/`test:payment-flow` sí
-  escriben y están detrás de `ALLOW_TEST_DB_WIPE=true` — nunca correrlos
-  como parte de una verificación de SEO.
+- **El `DATABASE_URL` de `.env` es el de producción**
+  (`docs/SEO-PLAN.md` §0): nunca se usa para probar. `test:seo` sí escribe,
+  pero crea su propia base PostgreSQL desechable en Docker y rechaza
+  cualquier otra. `test:paywall`/`test:payment-flow` y las demás pruebas
+  antiguas sin aislar usan el entorno normal: no correrlas. La guía
+  `verify` (`.claude/skills/verify/SKILL.md`, en la raíz
+  del repo) dice qué correr y qué no.
 - **Migraciones de esquema siempre aditivas** (`ADD COLUMN IF NOT
   EXISTS`, patrón de `scripts/migrate-*.ts`), corridas explícitamente,
   nunca automáticas ni parte de un script que ya corre en producción.

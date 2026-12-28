@@ -7,6 +7,9 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import {
   DEFAULT_SCHEDULER,
+  countSend,
+  emptySendMix,
+  formatSendMix,
   newestFirstLanes,
   pacedSendAllowance,
   planIndexingSends,
@@ -26,6 +29,19 @@ function lanes(counts: Partial<Record<QueueLane, number>>): LaneQueues<Row> {
 }
 
 const count = (plan: Row[], lane: QueueLane) => plan.filter((row) => row.lane === lane).length;
+
+test("the tick's send mix splits the new lane into official and boards, counts only", () => {
+  const mix = emptySendMix();
+  countSend(mix, { lane: "new", is_official: true });
+  countSend(mix, { lane: "new", is_official: false });
+  countSend(mix, { lane: "new", is_official: false });
+  countSend(mix, { lane: "delete", is_official: false });
+  // An official job's content update is not a new-lane send.
+  countSend(mix, { lane: "content", is_official: true });
+  countSend(mix, { lane: "reconcile", is_official: false });
+  assert.deepEqual(mix, { official: 1, board: 2, delete: 1, content: 1, reconcile: 1 });
+  assert.equal(formatSendMix(mix), "new official 1, new boards 2, deletes 1, content 1, reconcile 1");
+});
 
 test("a delete backlog cannot starve new ready jobs, day after day", () => {
   const queues = lanes({ delete: 50_000 });

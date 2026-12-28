@@ -1,12 +1,13 @@
 import "./require-isolated-database.js";
-import { queryJobsPageForParity } from "../src/db/job-repository.js";
+import { queryJobsPageForParity, warmEntryLevelSnapshot } from "../src/db/job-repository.js";
 import { pool } from "../src/db/client.js";
 import { vacancyGroupKeySql } from "../src/lib/company-identity.js";
 
 // A search reads only the identity groups that hold a matching row
 // (job-repository.ts queryJobsPage). Proof that it changes nothing: every
 // query below returns the same ids, in the same order, with the same total,
-// with and without that narrowing. The fixture holds the rows that could
+// with and without that narrowing, which reads the word index here (the
+// runner applies schema.sql's search-words block). The fixture holds the rows that could
 // break it: a canonical row that fails the filter while an older sibling
 // passes it, country-only rows next to a city sibling, official postings,
 // confidential employers, NULL company/location and one title in CO and VE.
@@ -81,7 +82,8 @@ const ROWS: Row[] = [
 const QUERIES: Array<{ name: string; filters: Record<string, unknown> }> = [];
 const searches = [
   "AI Engineer", "community manager", "marketing", "markerting", "contador", "analista", "vendedor", "auxiliar",
-  "zznarrow", "antioquia", "empresa confidencial", "analista contable", "ventas bogota", "zzzzqx"
+  "zznarrow", "antioquia", "empresa confidencial", "analista contable", "ventas bogota", "zzzzqx",
+  "TI", "salud", "analista bogota", "empleo marketing", "marketing remoto", "zznarrow oficial"
 ];
 for (const search of searches) {
   for (const country of ["CO", "VE", undefined]) QUERIES.push({ name: `${search} ${country ?? "*"}`, filters: { search, country } });
@@ -94,12 +96,20 @@ QUERIES.push(
   { name: "marketing + Medellín", filters: { search: "marketing", country: "CO", cities: ["Medellín"] } },
   { name: "marketing + 24h", filters: { search: "marketing", country: "CO", freshness: "24h" } },
   { name: "analista + rol", filters: { search: "analista", country: "CO", roles: ["Contador"] } },
+  { name: "rol buscado", filters: { search: "zznarrow", country: "CO", roleTitles: ["Especialista en Marketing Digital", "Contador Público"] } },
+  { name: "solo rol buscado", filters: { country: "CO", roleTitles: ["Contador Público"] } },
+  { name: "medio tiempo", filters: { search: "vacantes marketing medio tiempo", country: "CO" } },
+  { name: "página de intención", filters: { country: "CO", schedule: "medio-tiempo", googleReady: true } },
+  { name: "sin experiencia", filters: { search: "empleo sin experiencia zznarrow", country: "CO" } },
+  { name: "para empezar", filters: { country: "CO", experienceLevel: "para-empezar" } },
+  { name: "para empezar + Cali", filters: { country: "CO", experienceLevel: "para-empezar", cities: ["Cali"] } },
+  { name: "auxiliar para empezar", filters: { search: "auxiliar", experienceLevel: "para-empezar" } },
   { name: "zznarrow + empresa", filters: { search: "zznarrow", company: "ZzNarrow Retail" } },
-  // More hits than SEARCH_NARROW_MAX_HITS: the query reads every live row.
+  // More hits than INDEXED_NARROW_MAX_HITS: the query reads every live row.
   { name: "zzbroad (amplia)", filters: { search: "zzbroad", country: "CO" } },
   { name: "zzbroad remoto (amplia)", filters: { search: "zzbroad", country: "CO", modality: "remoto" } }
 );
-const BROAD_ROWS = 10_050;
+const BROAD_ROWS = 20_050;
 
 async function seed(): Promise<void> {
   await pool.query("DELETE FROM jobs WHERE url LIKE $1", [`${PREFIX}%`]);
@@ -157,7 +167,7 @@ async function run(): Promise<void> {
   const captured: string[] = [];
   const query = pool.query.bind(pool) as (...args: unknown[]) => Promise<unknown>;
   (pool as unknown as { query: (...args: unknown[]) => Promise<unknown> }).query = (...args: unknown[]) => {
-    if (typeof args[0] === "string") captured.push(args[0]);
+    if (typeof args[0] === "string" && args[0].includes("canonical")) captured.push(args[0]);
     return query(...args);
   };
   await queryJobsPageForParity({ filters: { search: "marketing", country: "CO" }, limit: 5 }, true);
@@ -168,6 +178,19 @@ async function run(): Promise<void> {
     "Solo la consulta con búsqueda lee search_hits; sin búsqueda el SQL no cambia.",
     "El acotamiento no se aplicó como se esperaba."
   );
+
+  // "Sin experiencia" from the snapshot: a job whose description says so
+  // before it, one after it, and one re-described after it. The narrowed
+  // query must find all three, like the full one that reads descriptions.
+  const describe = (key: string, text: string, stamp: string) =>
+    pool.query(`UPDATE jobs SET description = $2, ${stamp} WHERE url = $1`, [`${PREFIX}${key}`, text]);
+  await pool.query("UPDATE jobs SET created_at = NOW() - INTERVAL '2 days' WHERE url LIKE $1", [`${PREFIX}%`]);
+  await describe("dir-e", "Bodega. No requiere experiencia.", "content_updated_at = NOW() - INTERVAL '1 day'");
+  await warmEntryLevelSnapshot();
+  await describe("vend-co", "Sin experiencia", "created_at = NOW()");
+  await describe("conf-1", "Primer empleo", "content_updated_at = NOW()");
+  const starters = await pageIds({ search: "zznarrow", country: "CO", experienceLevel: "para-empezar" }, true);
+  check(starters.total === 4, "«Sin experiencia» incluye las vacantes nuevas y las redescritas.", `Se esperaban 4 vacantes sin experiencia, hay ${starters.total}.`);
 
   let nonEmpty = 0;
   for (const { name, filters } of QUERIES) {

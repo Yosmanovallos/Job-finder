@@ -150,14 +150,36 @@ export async function pickDueSources(options: PickDueSourcesOptions): Promise<Em
        AND (
          CASE WHEN $5::boolean THEN (
            s.last_run_at IS NULL
-           OR (s.consecutive_failures > 0 AND s.last_run_at < NOW() - make_interval(hours => LEAST(168, 6 * POWER(2, GREATEST(0, s.consecutive_failures - 1)))::int))
+           OR (
+             s.consecutive_failures > 0
+             AND s.last_run_at < NOW() - make_interval(
+               hours => LEAST(
+                 CASE WHEN COALESCE(s.last_colombia_total, 0) > 0 THEN 48 ELSE 72 END,
+                 6 * POWER(2, GREATEST(0, s.consecutive_failures - 1))
+               )::int
+             )
+           )
            OR (s.consecutive_failures = 0 AND COALESCE(s.last_colombia_total, 1) > 0 AND s.last_run_at < NOW() - make_interval(hours => $2::int))
            OR (s.consecutive_failures = 0 AND s.last_colombia_total = 0 AND s.last_run_at < NOW() - INTERVAL '24 hours')
          )
          ELSE (s.last_run_at IS NULL OR s.last_run_at < NOW() - make_interval(hours => $2::int))
          END
        )
-       AND ($6::int <= 1 OR MOD(ABS(hashtext(s.id::text)::bigint), $6::int) = $7::int)
+       AND (
+         $6::int <= 1
+         OR MOD(
+           ABS(
+             hashtext(
+               CASE
+                 WHEN s.ats_type = 'workday' THEN 'workday:' || lower(COALESCE(NULLIF(split_part(s.ats_ref, '/', 2), ''), s.id::text))
+                 WHEN s.ats_type = 'magneto' THEN 'magneto:host'
+                 ELSE s.id::text
+               END
+             )::bigint
+           ),
+           $6::int
+         ) = $7::int
+       )
      ORDER BY s.last_run_at NULLS FIRST, s.id
      LIMIT $1`,
     [options.limit, options.minIntervalHours, options.employerSlug ?? null, atsTypes, adaptive, shardTotal, shardIndex]

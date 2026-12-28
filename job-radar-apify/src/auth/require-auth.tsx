@@ -14,7 +14,7 @@ export default function RequireAuth({ children }: { children: JSX.Element }) {
   if (loading) return <AuthSpinner />;
 
   if (!isAuthenticated) {
-    const returnTo = encodeURIComponent(location.pathname + location.search);
+    const returnTo = encodeURIComponent(location.pathname + location.search + location.hash);
     return <Navigate to={`/login?return_to=${returnTo}`} replace />;
   }
 

@@ -1,0 +1,63 @@
+name: Partner API Refresh
+
+# Updates the prepared copy that partner API clients read
+# (job-radar-apify/docs/adr/0017-partner-api.md). The web server never runs
+# this. Scheduled runs do nothing until the repository variable
+# PARTNER_API_REFRESH_ENABLED is "true". Logs are public: totals only, never
+# client names or keys (those are managed in /admin/api).
+on:
+  schedule:
+    # 06:20, 11:20, 15:20 and 20:20 in Bogotá. The first run of the day also
+    # rebuilds market data and the daily file.
+    - cron: "20 1,11,16,20 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Qué ejecutar"
+        required: true
+        default: "refresh-dry-run"
+        type: choice
+        options:
+          - migrate-dry-run
+          - migrate
+          - refresh-dry-run
+          - refresh
+          - refresh-force-daily
+          - refresh-allow-drop
+
+permissions:
+  contents: read
+
+concurrency:
+  group: partner-api-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.event_name == 'workflow_dispatch' || vars.PARTNER_API_REFRESH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: job-radar-apify
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'refresh' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24.18.0"
+          package-manager-cache: false
+      - run: npm ci
+      - name: Run
+        run: |
+          case "$MODE" in
+            migrate-dry-run) npx tsx scripts/migrate-partner-api.ts --dry-run --allow-remote-db ;;
+            migrate) npx tsx scripts/migrate-partner-api.ts --allow-remote-db ;;
+            refresh-dry-run) npx tsx scripts/partner-api-refresh.ts --dry-run --allow-remote-db ;;
+            refresh) npx tsx scripts/partner-api-refresh.ts --allow-remote-db ;;
+            refresh-force-daily) npx tsx scripts/partner-api-refresh.ts --force-daily --allow-remote-db ;;
+            refresh-allow-drop) npx tsx scripts/partner-api-refresh.ts --allow-drop --allow-remote-db ;;
+            *) echo "Modo desconocido"; exit 1 ;;
+          esac

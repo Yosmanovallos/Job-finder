@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { usePageMeta } from "../lib/use-page-meta.js";
 import { ContentCta, ContentSection, PageHero } from "../components/ContentPage.js";
@@ -10,10 +10,11 @@ import {
   computePrimaServicios,
   nextColombiaHoliday,
   type ContractType,
+  parseIsoDate,
   type SalaryType,
   type Termination
 } from "../lib/labor-calculators.js";
-import { COLOMBIA_HOLIDAYS_2027, LABOR_SOURCES, LABOR_VALUES, LABOR_VALUES_YEAR, formatPesos } from "../lib/labor-values.js";
+import { COLOMBIA_HOLIDAYS_2027, LABOR_SOURCES, LABOR_VALUES, LABOR_VALUES_BY_YEAR, LABOR_VALUES_YEAR, formatPesos, isLaborYear, type LaborYear } from "../lib/labor-values.js";
 import {
   HOLIDAYS_2027_TOOL,
   LIQUIDATION_TOOL,
@@ -30,22 +31,22 @@ import {
 // (tools-content.ts). The numbers live only in this component's state:
 // nothing is sent, stored, logged or put in the URL.
 
-const inputClass =
+export const inputClass =
   "mt-1.5 block w-full rounded-xl border-2 border-foreground bg-white px-3.5 py-3 text-[16px] text-foreground focus:outline-none focus:ring-4 focus:ring-primary/30";
 const labelClass = "block text-[14px] md:text-[15px] font-semibold text-foreground";
 const hintClass = "mt-1 text-[13px] leading-snug text-[#5b605c]";
 
-function parsePesos(value: string): number {
+export function parsePesos(value: string): number {
   const digits = value.replace(/\D/g, "");
   return digits ? Number(digits) : Number.NaN;
 }
 
-function formatTyped(value: string): string {
+export function formatTyped(value: string): string {
   const digits = value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 12);
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string) => ReactNode }) {
+export function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string) => ReactNode }) {
   const id = useId();
   return (
     <div>
@@ -58,7 +59,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-function MoneyInput({ value, onChange, id }: { value: string; onChange: (value: string) => void; id: string }) {
+export function MoneyInput({ value, onChange, id }: { value: string; onChange: (value: string) => void; id: string }) {
   return (
     <div className="relative">
       <span aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 mt-[3px] -translate-y-1/2 font-semibold text-[#5b605c]">
@@ -77,7 +78,7 @@ function MoneyInput({ value, onChange, id }: { value: string; onChange: (value: 
   );
 }
 
-function Choice<T extends string>({ legend, value, options, onChange }: { legend: string; value: T; options: Array<{ value: T; label: string }>; onChange: (value: T) => void }) {
+export function Choice<T extends string>({ legend, value, options, onChange }: { legend: string; value: T; options: Array<{ value: T; label: string }>; onChange: (value: T) => void }) {
   const name = useId();
   return (
     <fieldset>
@@ -97,7 +98,29 @@ function Choice<T extends string>({ legend, value, options, onChange }: { legend
   );
 }
 
-function Checkbox({ checked, onChange, label, hint }: { checked: boolean; onChange: (value: boolean) => void; label: string; hint?: string }) {
+export function YearChoice({ value, onChange }: { value: LaborYear; onChange: (value: LaborYear) => void }) {
+  return (
+    <Choice
+      legend="Año"
+      value={value === 2027 ? "2027" : "2026"}
+      onChange={(next) => onChange(next === "2027" ? 2027 : 2026)}
+      options={[{ value: "2027", label: "2027" }, { value: "2026", label: "2026" }]}
+    />
+  );
+}
+
+/** Year and salary together: a salary left at one year's minimum follows the year. */
+function useYearAndSalary() {
+  const [year, setYearState] = useState<LaborYear>(2027);
+  const [salary, setSalary] = useState(formatTyped(String(LABOR_VALUES_BY_YEAR[2027].minimumWage)));
+  const setYear = (next: LaborYear) => {
+    if (parsePesos(salary) === LABOR_VALUES_BY_YEAR[year].minimumWage) setSalary(formatTyped(String(LABOR_VALUES_BY_YEAR[next].minimumWage)));
+    setYearState(next);
+  };
+  return { year, setYear, salary, setSalary };
+}
+
+export function Checkbox({ checked, onChange, label, hint }: { checked: boolean; onChange: (value: boolean) => void; label: string; hint?: string }) {
   const id = useId();
   return (
     <div className="flex items-start gap-3">
@@ -112,7 +135,7 @@ function Checkbox({ checked, onChange, label, hint }: { checked: boolean; onChan
   );
 }
 
-function ResultRow({ label, amount, formula, emphasis = false, negative = false }: { label: string; amount: number; formula?: string; emphasis?: boolean; negative?: boolean }) {
+export function ResultRow({ label, amount, formula, emphasis = false, negative = false }: { label: string; amount: number; formula?: string; emphasis?: boolean; negative?: boolean }) {
   return (
     <div className={`py-3 ${emphasis ? "" : "border-b border-foreground/15"}`}>
       <div className="flex items-baseline justify-between gap-3">
@@ -127,17 +150,17 @@ function ResultRow({ label, amount, formula, emphasis = false, negative = false 
   );
 }
 
-function ResultPanel({ children, error }: { children?: ReactNode; error?: string }) {
+export function ResultPanel({ children, error, year = LABOR_VALUES_YEAR }: { children?: ReactNode; error?: string; year?: LaborYear }) {
   return (
     <div aria-live="polite" className="ink-card-sm rounded-2xl bg-[#eef7f2] p-5 md:p-7">
-      <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#16704f]">Resultado estimado · valores {LABOR_VALUES_YEAR}</p>
+      <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#16704f]">Resultado estimado · valores {year}</p>
       {error ? <p className="mt-3 text-[15px] leading-relaxed text-[#7a2e12]">{error}</p> : children}
       <p className="mt-4 text-[13px] leading-snug text-[#5b605c]">{TOOLS_PRIVACY_NOTE}</p>
     </div>
   );
 }
 
-function SourceNote({ keys }: { keys: Array<keyof typeof LABOR_SOURCES> }) {
+export function SourceNote({ keys, year = LABOR_VALUES_YEAR }: { keys: Array<keyof typeof LABOR_SOURCES>; year?: LaborYear }) {
   return (
     <p className="mt-3 text-[13px] leading-snug text-[#3d413e]">
       Norma aplicada:{" "}
@@ -149,10 +172,15 @@ function SourceNote({ keys }: { keys: Array<keyof typeof LABOR_SOURCES> }) {
           </a>
         </span>
       ))}
-      . Salario mínimo {formatPesos(LABOR_VALUES.minimumWage)} y auxilio de transporte {formatPesos(LABOR_VALUES.transportAllowance)}, vigentes en {LABOR_VALUES_YEAR}.
+      . Salario mínimo {formatPesos(LABOR_VALUES_BY_YEAR[year].minimumWage)} y auxilio de transporte {formatPesos(LABOR_VALUES_BY_YEAR[year].transportAllowance)}, vigentes en {year}.
     </p>
   );
 }
+
+const YEAR_SOURCES: Record<LaborYear, Array<keyof typeof LABOR_SOURCES>> = {
+  2026: ["minimumWage", "transportAllowance"],
+  2027: ["minimumWage2027", "transportAllowance2027"]
+};
 
 function LiquidationCalculator() {
   const [salary, setSalary] = useState(formatTyped(String(LABOR_VALUES.minimumWage)));
@@ -165,6 +193,14 @@ function LiquidationCalculator() {
   const [remainingObra, setRemainingObra] = useState("0");
   const [termination, setTermination] = useState<Termination>("renuncia");
   const [taken, setTaken] = useState("0");
+  const endYear = parseIsoDate(endDate)?.y ?? LABOR_VALUES_YEAR;
+  const year: LaborYear = isLaborYear(endYear) ? endYear : LABOR_VALUES_YEAR;
+  // A salary left at one year's minimum follows the year of the end date.
+  const changeEndDate = (value: string) => {
+    const next = parseIsoDate(value)?.y ?? 0;
+    if (isLaborYear(next) && parsePesos(salary) === LABOR_VALUES_BY_YEAR[year].minimumWage) setSalary(formatTyped(String(LABOR_VALUES_BY_YEAR[next].minimumWage)));
+    setEndDate(value);
+  };
 
   const result = useMemo(
     () =>
@@ -202,7 +238,7 @@ function LiquidationCalculator() {
             checked={transport}
             onChange={setTransport}
             label="Recibo auxilio de transporte"
-            hint={`Solo aplica si ganas hasta ${formatPesos(2 * LABOR_VALUES.minimumWage)}. Desmárcalo si haces teletrabajo o el empleador te da el transporte.`}
+            hint={`Solo aplica si ganas hasta ${formatPesos(2 * LABOR_VALUES_BY_YEAR[year].minimumWage)}. Desmárcalo si haces teletrabajo o el empleador te da el transporte.`}
           />
         ) : null}
         <Choice
@@ -220,8 +256,8 @@ function LiquidationCalculator() {
         />
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="Fecha de inicio">{(id) => <input id={id} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className={inputClass} />}</Field>
-          <Field label="Fecha de terminación" hint={`Debe estar en ${LABOR_VALUES_YEAR}.`}>
-            {(id) => <input id={id} type="date" value={endDate} min={`${LABOR_VALUES_YEAR}-01-01`} max={`${LABOR_VALUES_YEAR}-12-31`} onChange={(event) => setEndDate(event.target.value)} className={inputClass} />}
+          <Field label="Fecha de terminación" hint="En 2026 o 2027. Usamos los valores de ese año.">
+            {(id) => <input id={id} type="date" value={endDate} min={`${LABOR_VALUES_YEAR}-01-01`} max="2027-12-31" onChange={(event) => changeEndDate(event.target.value)} className={inputClass} />}
           </Field>
         </div>
         <Choice legend="¿Cómo terminó el contrato?" value={termination} onChange={setTermination} options={terminationOptions} />
@@ -240,7 +276,7 @@ function LiquidationCalculator() {
         </Field>
       </form>
 
-      <ResultPanel error={"error" in result ? result.error : undefined}>
+      <ResultPanel year={year} error={"error" in result ? result.error : undefined}>
         {"error" in result ? null : (
           <>
             <p className="mt-2 text-[14px] text-[#3d413e]">
@@ -264,7 +300,7 @@ function LiquidationCalculator() {
               </ul>
             ) : null}
             <p className="mt-3 text-[13px] leading-snug text-[#3d413e]">Suma también el salario de los días trabajados que aún no te hayan pagado.</p>
-            <SourceNote keys={["laborCode", "severanceInterest", "proportionalVacation", "minimumWage", "transportAllowance"]} />
+            <SourceNote year={year} keys={["laborCode", "severanceInterest", "proportionalVacation", ...YEAR_SOURCES[year]]} />
           </>
         )}
       </ResultPanel>
@@ -273,14 +309,15 @@ function LiquidationCalculator() {
 }
 
 function NetSalaryCalculator() {
-  const [salary, setSalary] = useState(formatTyped(String(LABOR_VALUES.minimumWage)));
+  const { year, setYear, salary, setSalary } = useYearAndSalary();
   const [salaryType, setSalaryType] = useState<SalaryType>("ordinario");
   const [transport, setTransport] = useState(true);
-  const result = useMemo(() => computeNetSalary({ salary: parsePesos(salary), salaryType, transportAllowance: transport }), [salary, salaryType, transport]);
+  const result = useMemo(() => computeNetSalary({ salary: parsePesos(salary), salaryType, transportAllowance: transport, year }), [salary, salaryType, transport, year]);
 
   return (
     <div className="grid grid-cols-1 gap-6 md:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <form className="ink-card-sm md:ink-card rounded-2xl md:rounded-3xl bg-white p-5 md:p-8 space-y-5" onSubmit={(event) => event.preventDefault()} aria-label="Datos del salario">
+        <YearChoice value={year} onChange={setYear} />
         <Field label="Salario mensual" hint="Lo que dice tu contrato, sin auxilio de transporte.">
           {(id) => <MoneyInput id={id} value={salary} onChange={setSalary} />}
         </Field>
@@ -290,11 +327,11 @@ function NetSalaryCalculator() {
             checked={transport}
             onChange={setTransport}
             label="Recibo auxilio de transporte"
-            hint={`Solo aplica si ganas hasta ${formatPesos(2 * LABOR_VALUES.minimumWage)}. Desmárcalo si haces teletrabajo o el empleador te da el transporte.`}
+            hint={`Solo aplica si ganas hasta ${formatPesos(2 * LABOR_VALUES_BY_YEAR[year].minimumWage)}. Desmárcalo si haces teletrabajo o el empleador te da el transporte.`}
           />
         ) : null}
       </form>
-      <ResultPanel error={"error" in result ? result.error : undefined}>
+      <ResultPanel year={year} error={"error" in result ? result.error : undefined}>
         {"error" in result ? null : (
           <>
             <p className="mt-2 text-[14px] text-[#3d413e]">
@@ -313,7 +350,7 @@ function NetSalaryCalculator() {
               <ResultRow label="Neto antes de retención en la fuente" amount={result.net} emphasis />
             </dl>
             <p className="mt-2 text-[13px] leading-snug text-[#3d413e]">No incluye la retención en la fuente ni descuentos como libranzas o aportes voluntarios.</p>
-            <SourceNote keys={["health", "pensionRate", "pension", "minimumWage", "transportAllowance"]} />
+            <SourceNote year={year} keys={["health", "pensionRate", "pension", ...YEAR_SOURCES[year]]} />
           </>
         )}
       </ResultPanel>
@@ -335,7 +372,7 @@ const MONTH_LABELS: ReadonlyArray<{ value: number; label: string }> = [
 ];
 
 function PrimaServiciosCalculator() {
-  const [salary, setSalary] = useState(formatTyped(String(LABOR_VALUES.minimumWage)));
+  const { year, setYear, salary, setSalary } = useYearAndSalary();
   const [salaryType, setSalaryType] = useState<SalaryType>("ordinario");
   const [transport, setTransport] = useState(true);
   const [daysWorked, setDaysWorked] = useState("180");
@@ -346,14 +383,16 @@ function PrimaServiciosCalculator() {
         salary: parsePesos(salary),
         salaryType,
         transportAllowance: transport,
-        daysWorked: daysWorked.trim() === "" ? 0 : Number(daysWorked)
+        daysWorked: daysWorked.trim() === "" ? 0 : Number(daysWorked),
+        year
       }),
-    [salary, salaryType, transport, daysWorked]
+    [salary, salaryType, transport, daysWorked, year]
   );
 
   return (
     <div className="grid grid-cols-1 gap-6 md:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <form className="ink-card-sm md:ink-card rounded-2xl md:rounded-3xl bg-white p-5 md:p-8 space-y-5" onSubmit={(event) => event.preventDefault()} aria-label="Datos de la prima de servicios">
+        <YearChoice value={year} onChange={setYear} />
         <Field label="Salario mensual" hint="El salario base mensual, sin auxilio de transporte.">
           {(id) => <MoneyInput id={id} value={salary} onChange={setSalary} />}
         </Field>
@@ -363,7 +402,7 @@ function PrimaServiciosCalculator() {
             checked={transport}
             onChange={setTransport}
             label="Recibo auxilio de transporte"
-            hint={`Solo aplica si ganas hasta ${formatPesos(2 * LABOR_VALUES.minimumWage)}. Desmárcalo si haces teletrabajo o el empleador te da el transporte.`}
+            hint={`Solo aplica si ganas hasta ${formatPesos(2 * LABOR_VALUES_BY_YEAR[year].minimumWage)}. Desmárcalo si haces teletrabajo o el empleador te da el transporte.`}
           />
         ) : null}
         <Field label="Días trabajados en el semestre" hint="Semestre completo = 180 días (6 meses de 30 días, CST art. 306).">
@@ -381,7 +420,7 @@ function PrimaServiciosCalculator() {
           )}
         </Field>
       </form>
-      <ResultPanel error={"error" in result ? result.error : undefined}>
+      <ResultPanel year={year} error={"error" in result ? result.error : undefined}>
         {"error" in result ? null : (
           <>
             <p className="mt-2 text-[14px] text-[#3d413e]">
@@ -393,7 +432,7 @@ function PrimaServiciosCalculator() {
               <ResultRow label="Prima de servicios estimada" amount={result.amount} formula={result.formula} emphasis />
             </dl>
             <p className="mt-2 text-[13px] leading-snug text-[#3d413e]">Se paga sin descuentos de salud ni pensión, a más tardar el 30 de junio y el 20 de diciembre.</p>
-            <SourceNote keys={["laborCode", "laborReform", "minimumWage", "transportAllowance"]} />
+            <SourceNote year={year} keys={["laborCode", "laborReform", ...YEAR_SOURCES[year]]} />
           </>
         )}
       </ResultPanel>
@@ -502,38 +541,76 @@ function FestivosColombia2027View() {
   );
 }
 
+type ToolSection = ToolPage["sections"][number];
+
+function SectionBody({ section }: { section: ToolSection }) {
+  return (
+    <>
+      <div className="mt-3 space-y-3.5 text-[16px] md:text-[18px] leading-relaxed text-[#2b2f2c]">
+        {section.paragraphs.map((paragraph) => (
+          <p key={paragraph}>{paragraph}</p>
+        ))}
+      </div>
+      {section.table ? (
+        <div className="ink-card-sm mt-5 overflow-x-auto rounded-2xl bg-white" role="region" aria-label={section.heading} tabIndex={0}>
+          <table className={`w-full border-collapse text-left md:text-[16px] tabular-nums ${section.table.headers.length > 3 ? "text-[12px] tracking-tight" : "text-[13px]"}`}>
+            <thead>
+              <tr className="border-b-2 border-foreground bg-[#eef7f2]">
+                {section.table.headers.map((header) => (
+                  <th key={header} scope="col" className="px-1.5 first:pl-3 py-3 md:px-5 md:first:pl-5 font-heading font-bold align-bottom">{header}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {section.table.rows.map((row) => (
+                <tr key={row[0]} className="border-b border-foreground/15 last:border-b-0">
+                  {row.map((cell, index) =>
+                    index === 0 ? (
+                      <th key={index} scope="row" className="pl-3 pr-1.5 py-3 md:px-5 font-semibold">{cell}</th>
+                    ) : (
+                      <td key={index} className={`px-1.5 py-3 md:px-5 ${/^([−+]?\$[\d.]+|Sin cambio)$/.test(cell) ? "whitespace-nowrap" : ""}`}>{cell}</td>
+                    )
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {section.links?.length ? (
+        <ul className="mt-4 space-y-2 text-[15px] leading-snug">
+          {section.links.map((link) => (
+            <li key={link.href}>
+              {link.href.startsWith("/") ? (
+                <Link to={link.href} className="font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 break-words">
+                  {link.label}
+                </Link>
+              ) : (
+                <a href={link.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 break-words">
+                  {link.label}
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
 function ToolExplanation({ tool }: { tool: ToolPage }) {
+  const folded = tool.collapsedSections ?? [];
+  const h2 = "font-heading font-bold text-[24px] md:text-[32px] leading-tight tracking-[-0.02em] text-foreground";
   return (
     <div className="max-w-[820px] space-y-10 md:space-y-12">
-      {tool.sections.map((section) => (
+      {tool.sections.filter((section) => !folded.includes(section.heading)).map((section) => (
         <section key={section.heading}>
-          <h2 className="font-heading font-bold text-[24px] md:text-[32px] leading-tight tracking-[-0.02em] text-foreground">{section.heading}</h2>
-          <div className="mt-3 space-y-3.5 text-[16px] md:text-[18px] leading-relaxed text-[#2b2f2c]">
-            {section.paragraphs.map((paragraph) => (
-              <p key={paragraph}>{paragraph}</p>
-            ))}
-          </div>
-          {section.links?.length ? (
-            <ul className="mt-4 space-y-2 text-[15px] leading-snug">
-              {section.links.map((link) => (
-                <li key={link.href}>
-                  {link.href.startsWith("/") ? (
-                    <Link to={link.href} className="font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 break-words">
-                      {link.label}
-                    </Link>
-                  ) : (
-                    <a href={link.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 break-words">
-                      {link.label}
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <h2 className={h2}>{section.heading}</h2>
+          <SectionBody section={section} />
         </section>
       ))}
       <section>
-        <h2 className="font-heading font-bold text-[24px] md:text-[32px] leading-tight tracking-[-0.02em] text-foreground">Preguntas frecuentes</h2>
+        <h2 className={h2}>Preguntas frecuentes</h2>
         <dl className="mt-4 space-y-5">
           {tool.faqs.map((item) => (
             <div key={item.question} className="border-b border-foreground/15 pb-4">
@@ -543,21 +620,34 @@ function ToolExplanation({ tool }: { tool: ToolPage }) {
           ))}
         </dl>
       </section>
+      {folded.length ? (
+        <div className="space-y-4">
+          {tool.sections.filter((section) => folded.includes(section.heading)).map((section) => (
+            <details key={section.heading} className="ink-card-sm rounded-2xl bg-white p-4 md:p-6">
+              <summary className="cursor-pointer">
+                <h2 className="inline font-heading font-bold text-[18px] md:text-[22px] text-foreground">{section.heading}</h2>
+              </summary>
+              <SectionBody section={section} />
+            </details>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function ToolPageFrame({ tool, children }: { tool: ToolPage; children: ReactNode }) {
+/** `status` replaces the disclaimer under the H1; the disclaimer then goes below the calculator. */
+export function ToolPageFrame({ tool, status, children }: { tool: ToolPage; status?: ReactNode; children: ReactNode }) {
   usePageMeta({ title: tool.title, description: tool.description });
   const [lead, , disclaimer] = tool.introduction;
-  const other = TOOL_PAGES.find((item) => item.slug !== tool.slug);
+  const others = TOOL_PAGES.filter((item) => item.slug !== tool.slug);
   return (
     <div className="bg-white">
       <PageHero eyebrow="Herramienta" heading={tool.heading}>
         <p>{lead}</p>
-        <p className="text-[14px] md:text-[15px]">{disclaimer}</p>
+        {status ?? <p className="text-[14px] md:text-[15px]">{disclaimer}</p>}
       </PageHero>
-      <section className="max-w-[1240px] w-full mx-auto px-4 md:px-6 pb-4 md:pb-8">
+      <section className={`max-w-[1240px] w-full mx-auto px-4 md:px-6 pb-4 md:pb-8 ${status ? "relative -mt-6 md:-mt-14" : ""}`}>
         <nav aria-label="Ruta" className="mb-5 text-sm">
           <Link to="/herramientas" className="font-semibold underline underline-offset-4">
             ← Todas las herramientas
@@ -567,19 +657,22 @@ function ToolPageFrame({ tool, children }: { tool: ToolPage; children: ReactNode
           <DirectAnswerBlock answer={tool.directAnswer} />
         </div>
         {children}
+        {status ? <p className="mt-6 max-w-[820px] text-[14px] leading-snug text-[#5b605c]">{disclaimer}</p> : null}
       </section>
       <ContentSection>
         <ToolExplanation tool={tool} />
         <RelatedGuides className="ink-card-sm mt-12 max-w-[820px] rounded-2xl bg-white p-5 md:p-7" />
-        {other ? (
-          <p className="mt-10 max-w-[820px] text-[16px] leading-relaxed">
-            También puedes usar la{" "}
-            <Link to={other.path} className="font-semibold underline underline-offset-4">
-              {other.name.toLowerCase()}
-            </Link>
-            .
-          </p>
-        ) : null}
+        <p className="mt-10 max-w-[820px] text-[16px] leading-relaxed">
+          Otras herramientas:{" "}
+          {others.map((item, index) => (
+            <Fragment key={item.slug}>
+              {index > 0 ? " · " : ""}
+              <Link to={item.path} className="font-semibold underline underline-offset-4">
+                {item.name}
+              </Link>
+            </Fragment>
+          ))}
+        </p>
       </ContentSection>
       <ContentCta />
     </div>

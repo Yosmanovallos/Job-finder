@@ -1,4 +1,4 @@
-import { likeAny, searchTitleText, sqlSearchTitle } from "./job-search-intent.js";
+import { anyOf, likeAny, searchTitleText, sqlSearchTitle } from "./job-search-intent.js";
 
 // Schedule intents (seo-intent-wave2 design D1/D2, ADR 0012 amendment):
 // "fines de semana", "medio tiempo" and "temporada".
@@ -69,6 +69,11 @@ export function sqlSchedule(intent: ScheduleIntent, titleColumn: string): string
   const t = sqlSearchTitle(titleColumn);
   const negation = negate.length > 0 ? ` AND NOT (${t} LIKE ANY (${sqlArray(negate)}))` : "";
   return `(${t} LIKE ANY (${sqlArray(match)})${negation})`;
+}
+
+/** Every title matchesSchedule() accepts satisfies this (job-search-intent.ts IndexQuery). */
+export function scheduleIndexQuery(intent: ScheduleIntent): string {
+  return anyOf(MATCH_LIKES[intent].match);
 }
 
 /** Filter value accepted by the intent pages (never user-provided free text). */

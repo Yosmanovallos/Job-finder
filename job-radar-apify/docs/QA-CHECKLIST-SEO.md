@@ -7,9 +7,9 @@ Google. Repetir esta lista completa después de cualquier cambio en
 `src/App.tsx`, `src/sections/JobLanding.tsx`, `src/sections/Dashboard.tsx`,
 o `src/index.html`.
 
-**Antes que nada: correr `npm run test:seo`.** Es de solo lectura (nunca
-escribe en la tabla `jobs` — no hay entorno de test separado en este
-proyecto, ver la nota de seguridad al final) y cubre la lógica pura y la
+**Antes que nada: correr `npm run test:seo`.** Corre en una
+base PostgreSQL desechable, sin tocar producción (ver la nota de seguridad
+al final), y cubre la lógica pura y la
 integración HTTP básica. Este checklist es el paso siguiente, no un
 sustituto.
 
@@ -263,14 +263,12 @@ rama `/ve/empleos/` en `src/server.ts`, o `countries/index.ts`'s
 
 ## Nota de seguridad sobre este checklist y los tests automatizados
 
-Este proyecto **no tiene una base de datos de test separada** — el mismo
-`DATABASE_URL` de `.env` es el mismo que usa producción (ver
-`docs/BACKLOG.md` / el comentario de `clearRepository()` en
-`job-repository.ts`). Por eso:
+El `DATABASE_URL` de `.env` es el mismo que usa producción (ver el
+comentario de `clearRepository()` en `job-repository.ts`). Por eso:
 
-- `npm run test:seo` es **de solo lectura**: nunca llama a `saveJobs()` ni
-  `clearRepository()`, solo lee vacantes que ya existen para probar contra
-  ellas. Es seguro correrlo en cualquier momento.
+- `npm run test:seo` **no usa esa base**: crea una PostgreSQL desechable en
+  Docker, escribe solo en ella y la borra al terminar
+  (`scripts/run-isolated-tests.ts`). Es seguro correrlo en cualquier momento.
 - Otros tests de este proyecto (`test:paywall`, `test:payment-flow`) **sí**
   usan `clearRepository()` y **borran vacantes reales** — requieren
   `ALLOW_TEST_DB_WIPE=true` a propósito para que nadie los corra sin

@@ -12,22 +12,11 @@
  */
 import dotenv from "dotenv";
 import { readFile } from "node:fs/promises";
-import { z } from "zod";
 import { assertDirectDatabaseAllowed } from "../src/direct/db-guard.js";
-import { companyKey, isPlaceholderKey } from "../src/direct/discovery/company-key.js";
-import { DIRECT_ATS_TYPES } from "../src/direct/types.js";
+import { parseAgencyKeys } from "../src/direct/discovery/candidates.js";
+import { parseCuratedEmployerAliases } from "../src/direct/discovery/employer-identity.js";
 
 dotenv.config();
-
-const CuratedAliasEntry = z.object({
-  atsType: z.enum(DIRECT_ATS_TYPES),
-  atsRef: z.string().min(1).max(200),
-  aliases: z.array(z.string().min(1).max(200)).min(1)
-});
-
-const CuratedAliasesFile = z.object({
-  employers: z.array(CuratedAliasEntry).min(1)
-});
 
 async function main() {
   const execute = process.argv.includes("--execute") && !process.argv.includes("--dry-run");
@@ -35,33 +24,17 @@ async function main() {
     assertDirectDatabaseAllowed(process.env.DATABASE_URL, process.argv);
   }
 
-  const raw = JSON.parse(
-    await readFile(new URL("../data/curated-employer-aliases.json", import.meta.url), "utf8")
-  );
-  const parsed = CuratedAliasesFile.parse(raw);
-
-  const keyOwner = new Map<string, string>();
-  const resolvedEntries = parsed.employers.map((entry) => {
-    const keys: { alias: string; key: string }[] = [];
-    const seen = new Set<string>();
-    for (const alias of entry.aliases) {
-      const key = companyKey(alias);
-      if (!key || isPlaceholderKey(key) || seen.has(key)) continue;
-      seen.add(key);
-      const boardLabel = `${entry.atsType}:${entry.atsRef}`;
-      const prevOwner = keyOwner.get(key);
-      if (prevOwner && prevOwner !== boardLabel) {
-        throw new Error(`Clave duplicada en JSON curado (${key}): ${prevOwner} vs ${boardLabel}`);
-      }
-      keyOwner.set(key, boardLabel);
-      keys.push({ alias, key });
-    }
-    return { atsType: entry.atsType, atsRef: entry.atsRef, keys };
-  });
+  const [rawAliases, rawAgencies] = await Promise.all([
+    readFile(new URL("../data/curated-employer-aliases.json", import.meta.url), "utf8"),
+    readFile(new URL("../data/direct-discovery-agencies.json", import.meta.url), "utf8")
+  ]);
+  const agencyKeys = parseAgencyKeys(JSON.parse(rawAgencies));
+  const resolvedEntries = parseCuratedEmployerAliases(JSON.parse(rawAliases), agencyKeys);
+  const totalKeys = resolvedEntries.reduce((sum, entry) => sum + entry.keys.length, 0);
 
   if (!process.env.DATABASE_URL) {
     console.log(
-      `[sync-aliases] --dry-run (sin DB): ${resolvedEntries.length} tableros curados, ${keyOwner.size} claves válidas.`
+      `[sync-aliases] --dry-run (sin DB): ${resolvedEntries.length} tableros curados, ${totalKeys} claves válidas.`
     );
     return;
   }

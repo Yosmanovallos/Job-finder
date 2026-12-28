@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { CONTACT_EMAIL } from "../lib/agent-readiness.js";
-import { GUIDES_ENABLED } from "../config.js";
+import { GUIDES_ENABLED, PARTNER_DOCS_PATH } from "../config.js";
 import { getEffectiveCountry } from "../lib/country-context.js";
 
 // Site-wide footer in the homepage's ink style (design canvas R3,
@@ -12,6 +12,8 @@ interface FooterLink {
   label: string;
   href: string;
   icon: ReactNode;
+  /** Served outside this app: a full page load, not a client-side route. */
+  outsideApp?: boolean;
 }
 
 const iconProps = {
@@ -41,7 +43,9 @@ function getExploreLinks(isVenezuela: boolean): FooterLink[] {
     // Colombian labor calculators (adsense-readiness F5): Colombia only, like the guides.
     ...(!isVenezuela
       ? [{ label: "Herramientas", href: "/herramientas", icon: <svg {...iconProps} stroke="#9c7518"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M16 11v4" /></svg> }]
-      : [])
+      : []),
+    // Rendered by the server while PARTNER_API_ENABLED is on (docs/PARTNER-API.md).
+    { label: "API de empleos", href: PARTNER_DOCS_PATH, outsideApp: true, icon: <svg {...iconProps} stroke="#9c7518"><path d="M4 7c0-2 3.6-3 8-3s8 1 8 3-3.6 3-8 3-8-1-8-3z" /><path d="M4 7v10c0 2 3.6 3 8 3s8-1 8-3V7M4 12c0 2 3.6 3 8 3s8-1 8-3" /></svg> }
   ];
 }
 
@@ -116,12 +120,20 @@ function LinkColumn({ title, links }: { title: string; links: FooterLink[] }) {
   return (
     <nav aria-label={title} className="flex flex-col gap-0.5 md:gap-2.5">
       <strong className="font-mono text-[11px] md:text-xs font-bold tracking-[0.1em] py-1.5 md:py-0">{title.toUpperCase()}</strong>
-      {links.map((link) => (
-        <Link key={link.href} to={link.href} className="flex items-center gap-2 py-2 md:py-0 text-sm text-[#3d413e] hover:text-foreground">
-          <span className="hidden md:inline-flex">{link.icon}</span>
-          {link.label}
-        </Link>
-      ))}
+      {links.map((link) => {
+        const className = "flex items-center gap-2 py-2 md:py-0 text-sm text-[#3d413e] hover:text-foreground";
+        const content = (
+          <>
+            <span className="hidden md:inline-flex">{link.icon}</span>
+            {link.label}
+          </>
+        );
+        return link.outsideApp ? (
+          <a key={link.href} href={link.href} className={className}>{content}</a>
+        ) : (
+          <Link key={link.href} to={link.href} className={className}>{content}</Link>
+        );
+      })}
     </nav>
   );
 }

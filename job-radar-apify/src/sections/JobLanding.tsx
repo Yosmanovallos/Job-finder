@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import RelatedGuides from "../components/RelatedGuides.js";
+import ToolLinks from "../components/ToolLinks.js";
 import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { JobDetailPanel } from "../components/JobDetailPanel.js";
 import { PaywallCard } from "../components/PaywallCard.js";
@@ -251,7 +252,10 @@ export default function JobLanding() {
         )}
 
         {(state === "found" || state === "error") && job && !job.isLocked && (
-          <RelatedGuides className="ink-card mt-8 rounded-3xl bg-white p-6 md:p-8" />
+          <>
+            <RelatedGuides className="ink-card mt-8 rounded-3xl bg-white p-6 md:p-8" />
+            <ToolLinks country={job.country} className="ink-card mt-8 rounded-3xl bg-white p-6 md:p-8" />
+          </>
         )}
       </div>
 

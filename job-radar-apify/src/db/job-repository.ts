@@ -7,24 +7,30 @@ import { getCountryConfig } from "../countries/index.js";
 import { saveRunToCache } from "../cache-manager.js";
 import { validateJobs } from "./job-validator.js";
 import { PAYWALL_ENABLED } from "../config.js";
-import { getRoleMatchWords, literalSearchForms, tokenizeJobSearch } from "../lib/job-filters.js";
+import { getRoleMatchWords } from "../lib/job-filters.js";
 import {
   buildSearchPlan,
+  planIndexQuery,
+  SEARCH_WORDS_SQL,
+  roleTitleFilter,
+  roleTitlesIndexQuery,
   sqlLowerText,
   sqlPrefilterText,
   sqlSearchTitle,
-  shortResidualPatterns,
+  type IndexQuery,
+  type ResidualWord,
   type SearchPlan,
   type TitlePattern
 } from "../lib/job-search-intent.js";
 import type { JobFilterParams } from "../lib/job-filters.js";
+import { interpretSearch } from "../lib/job-search-query.js";
 import { FREELANCE_SOURCES, modalityForFilter, sqlJobModality } from "../lib/job-modality.js";
 import { initialDetailStatus, refreshGoogleReadinessInTransaction } from "./job-readiness-repository.js";
 import { sourceSupportsDetail } from "../sources/detail-capability.js";
 import { seoReadySql } from "../lib/google-job-readiness.js";
 import { experienceForFilter, sqlSinExperiencia } from "../lib/job-experience.js";
-import { sqlTitleIsEntryLevel } from "../lib/job-entry-level.js";
-import { scheduleForFilter, sqlSchedule } from "../lib/job-schedule.js";
+import { sqlParaEmpezar, sqlTitleIsEntryLevel } from "../lib/job-entry-level.js";
+import { scheduleForFilter, scheduleIndexQuery, sqlSchedule } from "../lib/job-schedule.js";
 import { INTENT_PAGE_CACHE_ENTRIES } from "../lib/intent-pages.js";
 import { liveJobSql } from "../lib/job-freshness.js";
 import { findExpiredUrlHashes } from "./expired-job-repository.js";
@@ -729,9 +735,15 @@ const jobsPageCache = new StaleWhileRevalidateCache<string, JobsPage>({
   }
 });
 
+// "TI", " ti " and "empleo TI" are one search: one cached page.
+function cacheFilters(filters: JobFilterParams): JobFilterParams {
+  const meant = interpretSearch(filters);
+  return meant.search ? { ...meant, search: meant.search.toLowerCase() } : meant;
+}
+
 function jobsPageCacheKey(options: JobsPageOptions): string {
   return JSON.stringify({
-    filters: options.filters || {},
+    filters: cacheFilters(options.filters || {}),
     preferredRoles: options.preferredRoles || [],
     limit: options.limit ?? 24,
     offset: options.offset ?? 0,
@@ -797,16 +809,10 @@ function rolePredicate(sql: SqlParts, role: string, column = "title"): string {
   return `(${match.words.map((word) => titleWordPredicate(sql, word, column)).join(joiner)})`;
 }
 
-// Literal search text across title/company/location — unchanged substring
-// semantics (the short words that used to misfire, "ia"/"ux"/"bi", are job
-// families now and never reach this path).
+// Only for a query without a single searchable word ("de la", "???").
 function literalTextPredicate(sql: SqlParts, text: string): string {
   const like = sql.param(`%${text.toLowerCase()}%`);
   return `(LOWER(title) LIKE ${like} OR LOWER(COALESCE(company, '')) LIKE ${like} OR LOWER(COALESCE(location, '')) LIKE ${like})`;
-}
-
-function literalWordPredicate(sql: SqlParts, word: string): string {
-  return `(${literalSearchForms(word).map((form) => literalTextPredicate(sql, form)).join(" OR ")})`;
 }
 
 function titleLikeAny(sql: SqlParts, pattern: TitlePattern, column = "title"): string {
@@ -817,24 +823,67 @@ function titleLikeAny(sql: SqlParts, pattern: TitlePattern, column = "title"): s
 // before the (costlier) normalized text is ever built.
 function familyColumnPredicate(sql: SqlParts, family: SearchPlan["families"][number], column: string): string {
   const matched = family.exclude
-    ? `CASE WHEN ${titleLikeAny(sql, family.match, column)} THEN NOT (${titleLikeAny(sql, family.exclude, column)}) ELSE FALSE END`
-    : titleLikeAny(sql, family.match, column);
-  const prefilter = [`${sqlPrefilterText(column)} LIKE ANY (${sql.param(family.match.stems)}::text[])`];
-  if (family.match.shortWords) prefilter.push(`${sqlLowerText(column)} ~ ${sql.param(family.match.shortWords)}`);
-  return `CASE WHEN ${prefilter.join(" OR ")} THEN ${matched} ELSE FALSE END`;
+    ? `CASE WHEN ${familyLikeAny(sql, family.match, column)} THEN NOT (${titleLikeAny(sql, family.exclude, column)}) ELSE FALSE END`
+    : familyLikeAny(sql, family.match, column);
+  return `CASE WHEN ${prefilterPredicate(sql, family.match, column)} THEN ${matched} ELSE FALSE END`;
 }
 
-function residualWordPredicate(sql: SqlParts, word: string): string {
-  const forms = literalSearchForms(word).map((form) => {
-    const short = shortResidualPatterns(form);
-    if (!short) return literalTextPredicate(sql, form);
-    const stem = sql.param(short.stem);
-    const like = sql.param(short.like);
-    return `(${["title", "company", "location"]
-      .map((column) => `CASE WHEN ${sqlLowerText(column)} LIKE ${stem} THEN ${sqlSearchTitle(column)} LIKE ${like} ELSE FALSE END`)
-      .join(" OR ")})`;
-  });
-  return `(${forms.join(" OR ")})`;
+// Postgres hashes a constant list of 9 or more words.
+function titleHasWord(sql: SqlParts, words: string[], column: string): string {
+  return `EXISTS (SELECT 1 FROM unnest(string_to_array(${sqlSearchTitle(column)}, ' ')) title_word WHERE title_word = ANY (${sql.param(words)}::text[]))`;
+}
+
+// titleLikeAny() for a family's whole vocabulary: in a large one, most titles
+// are settled by a single word ("% software %"), tested by hash.
+function familyLikeAny(sql: SqlParts, pattern: TitlePattern, column: string): string {
+  if (pattern.stems.length <= PREFILTER_MAX_STEMS) return titleLikeAny(sql, pattern, column);
+  const words: string[] = [];
+  const phrases: string[] = [];
+  for (const like of pattern.like) {
+    const word = /^% ([^ %]+) %$/.exec(like);
+    if (word) words.push(word[1]);
+    else phrases.push(like);
+  }
+  return `(${titleHasWord(sql, words, column)} OR ${sqlSearchTitle(column)} LIKE ANY (${sql.param(phrases)}::text[]))`;
+}
+
+// Above this many stems, hashing the title's words is cheaper than testing
+// each stem (measured on 50k titles; small families stay on stems).
+const PREFILTER_MAX_STEMS = 60;
+
+function prefilterPredicate(sql: SqlParts, pattern: TitlePattern, column: string): string {
+  if (pattern.stems.length > PREFILTER_MAX_STEMS) {
+    const title = sqlSearchTitle(column);
+    const words = titleHasWord(sql, pattern.keyWords, column);
+    return pattern.keyPrefixes.length ? `${words} OR ${title} LIKE ANY (${sql.param(pattern.keyPrefixes)}::text[])` : words;
+  }
+  const prefilter = [`${sqlPrefilterText(column)} LIKE ANY (${sql.param(pattern.stems)}::text[])`];
+  if (pattern.shortWords) prefilter.push(`${sqlLowerText(column)} ~ ${sql.param(pattern.shortWords)}`);
+  return prefilter.join(" OR ");
+}
+
+// "Rol buscado" and the onboarding preference, same as job-filters.ts
+// jobMatchesRoleTitle().
+function roleTitlePredicate(sql: SqlParts, role: string): string {
+  const filter = roleTitleFilter(role);
+  if (!filter) return rolePredicate(sql, role);
+  const checks = [
+    ...filter.match.map((pattern) => titleLikeAny(sql, pattern)),
+    ...filter.exclude.map((pattern) => `NOT (${titleLikeAny(sql, pattern)})`)
+  ];
+  // The last pattern is a family's own vocabulary, the one with a prefilter.
+  const family = filter.match[filter.match.length - 1];
+  return `CASE WHEN ${prefilterPredicate(sql, family, "title")} THEN ${checks.join(" AND ")} ELSE FALSE END`;
+}
+
+// Same as job-search-intent.ts textContainsResidual() on any of the three
+// columns; CASE keeps the cheap stem test before the normalized text.
+function residualWordPredicate(sql: SqlParts, word: ResidualWord): string {
+  const stems = sql.param(word.stems);
+  const like = sql.param(word.like);
+  return `(${["title", "company", "location"]
+    .map((column) => `CASE WHEN ${sqlPrefilterText(column)} LIKE ANY (${stems}::text[]) THEN ${sqlSearchTitle(column)} LIKE ANY (${like}::text[]) ELSE FALSE END`)
+    .join(" OR ")})`;
 }
 
 // Industry families (matchCompany) also accept the employer's name.
@@ -844,7 +893,8 @@ function familyPlanPredicate(sql: SqlParts, plan: SearchPlan): string {
       ? `${familyColumnPredicate(sql, family, "title")} OR ${familyColumnPredicate(sql, family, "company")}`
       : familyColumnPredicate(sql, family, "title")
   );
-  for (const word of plan.residual) parts.push(residualWordPredicate(sql, word));
+  // The other words first: "ti medellín" tests the area on Medellín rows only.
+  parts.unshift(...plan.residual.map((word) => residualWordPredicate(sql, word)));
   return parts.map((part) => `(${part})`).join(" AND ");
 }
 
@@ -858,9 +908,11 @@ function searchRankSql(filters: JobFilterParams, sql: SqlParts): string | null {
   if (!plan) return null;
   const all = (patterns: TitlePattern[]) => patterns.map((pattern) => titleLikeAny(sql, pattern)).join(" AND ");
   const employer = plan.companyPhrase
-    ? `WHEN LOWER(COALESCE(company, '')) LIKE ${sql.param(`%${plan.companyPhrase}%`)} THEN -1 `
+    ? `WHEN ${sqlSearchTitle("company")} LIKE ${sql.param(plan.companyPhrase)} THEN -1 `
     : "";
-  return `CASE ${employer}WHEN ${all(plan.exact)} THEN 0 WHEN ${all(plan.core)} THEN 1 ELSE 2 END`;
+  const demoted = plan.demote ? `WHEN ${titleLikeAny(sql, plan.demote)} THEN 2 ` : "";
+  // No pattern to rank by (a city alone): every row is equal, as in JS.
+  return `CASE ${employer}${demoted}WHEN ${all(plan.exact) || "TRUE"} THEN 0 WHEN ${all(plan.core) || "TRUE"} THEN 1 ELSE 2 END`;
 }
 
 // Within a rank, a job-title search lists employment before freelance
@@ -883,28 +935,70 @@ function companyMatchSql(nameParam: string): string {
   );
 }
 
-function buildJobWhere(filters: JobFilterParams, sql: SqlParts): string[] {
+// "Para empezar" / "sin experiencia" reads the description of every job whose
+// title doesn't settle it: 5 s in production for "trabajo sin experiencia".
+// The ids that pass are few (~3k uuids), so one snapshot serves every
+// combination of filters. Rows created or re-described after it was taken are
+// tested in the query itself; one that stops saying so leaves at the next
+// refresh (two hours).
+export interface EntryLevelSnapshot {
+  ids: string[];
+  takenAt: string;
+}
+
+const ENTRY_LEVEL_KEY = "entry-level";
+const entryLevelCache = new StaleWhileRevalidateCache<string, EntryLevelSnapshot>({
+  freshForMs: 2 * 60 * 60_000,
+  staleForMs: 10 * 60 * 60_000,
+  maxEntries: 1,
+  // Read-only and large: shared, never copied.
+  clone: (value) => value,
+  onBackgroundRefreshError: () => {
+    console.warn("[entry-level-cache] Background refresh failed; the filter reads descriptions until the next one.");
+  }
+});
+
+export async function loadEntryLevelSnapshot(): Promise<EntryLevelSnapshot> {
+  // Ten minutes back: a scraper transaction still open now commits rows whose
+  // created_at is its start time.
+  const result = await pool.query<{ ids: string[] | null; taken_at: string }>(
+    `SELECT array_agg(id::text) FILTER (WHERE ${sqlParaEmpezar("title", "description")}) AS ids,
+            (NOW() - INTERVAL '10 minutes')::text AS taken_at
+     FROM jobs WHERE is_active = TRUE`
+  );
+  return { ids: result.rows[0].ids ?? [], takenAt: result.rows[0].taken_at };
+}
+
+/** Server startup, in the background: the first visitor finds it ready. */
+export async function warmEntryLevelSnapshot(): Promise<number> {
+  return (await entryLevelCache.get(ENTRY_LEVEL_KEY, loadEntryLevelSnapshot)).ids.length;
+}
+
+function entryLevelSnapshotSql(snapshot: EntryLevelSnapshot, sql: SqlParts): string {
+  const since = sql.param(snapshot.takenAt);
+  return (
+    `(id = ANY (${sql.param(snapshot.ids)}::uuid[]) OR id IN (SELECT entry_row.id FROM jobs entry_row ` +
+    `WHERE (entry_row.created_at > ${since}::timestamptz OR entry_row.content_updated_at > ${since}::timestamptz) ` +
+    `AND ${sqlParaEmpezar("entry_row.title", "entry_row.description")}))`
+  );
+}
+
+function buildJobWhere(filters: JobFilterParams, sql: SqlParts, entryLevel?: EntryLevelSnapshot): string[] {
   const where: string[] = [];
   const rawSearch = filters.search?.trim();
 
   const searchPlan = rawSearch ? buildSearchPlan(rawSearch) : null;
   if (searchPlan) {
-    // Job-family search (job-search-intent.ts): title only, ranked by
-    // searchRankSql() in queryJobsPage.
+    // Job-family search (job-search-intent.ts): the job is matched in the
+    // title, other words also in company/location; ranked by searchRankSql().
     const familyMatch = `(${familyPlanPredicate(sql, searchPlan)})`;
     where.push(
-      searchPlan.companyPhrase
-        ? `(${familyMatch} OR LOWER(COALESCE(company, '')) LIKE ${sql.param(`%${searchPlan.companyPhrase}%`)})`
-        : familyMatch
+      INDEXED + (searchPlan.companyPhrase
+        ? `(${familyMatch} OR ${sqlSearchTitle("company")} LIKE ${sql.param(searchPlan.companyPhrase)})`
+        : familyMatch)
     );
   } else if (rawSearch) {
-    const search = rawSearch.toLowerCase();
-    const searchWords = tokenizeJobSearch(search);
-    if (searchWords.length <= 1) {
-      where.push(`(${literalTextPredicate(sql, search)} OR ${rolePredicate(sql, rawSearch)})`);
-    } else {
-      for (const word of searchWords) where.push(literalWordPredicate(sql, word));
-    }
+    where.push(literalTextPredicate(sql, rawSearch));
   }
 
   if (filters.sources?.length) {
@@ -937,6 +1031,10 @@ function buildJobWhere(filters: JobFilterParams, sql: SqlParts): string[] {
     where.push(`(${filters.roles.map((role) => rolePredicate(sql, role)).join(" OR ")})`);
   }
 
+  if (filters.roleTitles?.length) {
+    where.push(`${INDEXED}(${filters.roleTitles.map((role) => roleTitlePredicate(sql, role)).join(" OR ")})`);
+  }
+
   if (filters.company) where.push(companyMatchSql(sql.param(filters.company)));
   if (filters.country) {
     where.push(`(country IS NULL OR country = ${sql.param(filters.country.toUpperCase())})`);
@@ -945,7 +1043,7 @@ function buildJobWhere(filters: JobFilterParams, sql: SqlParts): string[] {
   // Schedule intent pages (seo-intent-wave2): title only, so it runs on the
   // canonical row like the modality classifier, never on descriptions.
   const schedule = scheduleForFilter(filters.schedule);
-  if (schedule) where.push(sqlSchedule(schedule, "title"));
+  if (schedule) where.push(INDEXED + sqlSchedule(schedule, "title"));
 
   // Intent pages (ADR 0012). The canonical CTE carries neither seo_ready nor
   // the description, so both are read with ONE primary-key probe per row
@@ -958,7 +1056,7 @@ function buildJobWhere(filters: JobFilterParams, sql: SqlParts): string[] {
       ...(filters.googleReady ? ["intent_row.seo_ready = TRUE"] : []),
       ...(experience ? [sqlSinExperiencia("intent_row.title", "intent_row.description")] : [])
     ];
-    where.push(`EXISTS (SELECT 1 FROM jobs intent_row WHERE intent_row.id = canonical.id AND ${checks.join(" AND ")})`);
+    where.push(`${CANONICAL_ONLY}EXISTS (SELECT 1 FROM jobs intent_row WHERE intent_row.id = canonical.id AND ${checks.join(" AND ")})`);
   }
 
   // Dashboard "Para empezar" (job-entry-level.ts): the title test runs on
@@ -966,13 +1064,18 @@ function buildJobWhere(filters: JobFilterParams, sql: SqlParts): string[] {
   // primary-key probe for the description, like the intent filter above.
   // It names canonical.id, so the search_hits prefilter of queryJobsPage
   // (plain jobs rows) leaves it out: CANONICAL_ONLY marks it.
-  if (filters.experienceLevel === "para-empezar") {
+  if (filters.experienceLevel === "para-empezar" && entryLevel) {
+    where.push(entryLevelSnapshotSql(entryLevel, sql));
+  } else if (filters.experienceLevel === "para-empezar") {
     where.push(
       `${CANONICAL_ONLY}(${sqlTitleIsEntryLevel("title")} OR EXISTS (SELECT 1 FROM jobs entry_row WHERE entry_row.id = canonical.id AND ${sqlSinExperiencia("entry_row.title", "entry_row.description")}))`
     );
   }
   return where;
 }
+
+/** Marks the predicates whose words searchIndexQuery() looks up. */
+const INDEXED = "/* indexed */ ";
 
 /** Marks a predicate that only makes sense on the canonical CTE. */
 const CANONICAL_ONLY = "/* canonical-only */ ";
@@ -1057,11 +1160,43 @@ const categoryHubCache = new StaleWhileRevalidateCache<string, JobsPage>({
   }
 });
 
+// The last total each plain city/role hub served (first page only), so
+// sitemap-categories.xml can leave out a hub that its own page marks
+// noindex,follow without ever querying or peeking the hub cache (which would
+// load up to ~400 hubs into a 120-entry cache on one sitemap fetch). Same
+// pattern and expiry as intentTotals. A hub nobody has opened since the
+// process started stays unknown, and an unknown hub stays listed, as before.
+const categoryHubTotals = new Map<string, { total: number; at: number }>();
+
 export async function getCategoryHubPage(options: JobsPageOptions = {}): Promise<JobsPage> {
   const limit = Math.min(Math.max(options.limit ?? 24, 1), 100);
   const offset = Math.max(options.offset ?? 0, 0);
   const normalized: JobsPageOptions = { ...options, limit, offset };
-  return categoryHubCache.get(jobsPageCacheKey(normalized), () => queryJobsPage(normalized));
+  const key = jobsPageCacheKey(normalized);
+  const page = await categoryHubCache.get(key, () => queryJobsPage(normalized));
+  if (offset === 0) categoryHubTotals.set(key, { total: page.total, at: Date.now() });
+  return page;
+}
+
+/**
+ * Background keeper only (server.ts): refreshes a plain hub's known total
+ * without touching the 120-entry hub cache. The total is COUNT(*) OVER() of
+ * the same WHERE, independent of LIMIT, so one row is enough; it is stored
+ * under the hub page's own key so knownCategoryHubTotal() finds it.
+ */
+export async function refreshCategoryHubTotal(options: Omit<JobsPageOptions, "offset">): Promise<number> {
+  const limit = Math.min(Math.max(options.limit ?? 24, 1), 100);
+  const { total } = await queryJobsPage({ ...options, limit: 1, offset: 0 });
+  categoryHubTotals.set(jobsPageCacheKey({ ...options, limit, offset: 0 }), { total, at: Date.now() });
+  return total;
+}
+
+/** A plain hub's last known total (first page), or undefined; never queries. */
+export function knownCategoryHubTotal(options: Omit<JobsPageOptions, "offset">): number | undefined {
+  const limit = Math.min(Math.max(options.limit ?? 24, 1), 100);
+  const known = categoryHubTotals.get(jobsPageCacheKey({ ...options, limit, offset: 0 }));
+  if (!known || Date.now() - known.at > JOBS_PAGE_CACHE_FRESH_MS + JOBS_PAGE_CACHE_STALE_MS) return undefined;
+  return known.total;
 }
 
 export function peekCategoryHubPage(options: Omit<JobsPageOptions, "offset">): JobsPage | undefined {
@@ -1087,10 +1222,39 @@ function jobsBlockFor(offset: number, limit: number): number | null {
   return offset - block + limit <= JOBS_BLOCK_SIZE ? block : null;
 }
 
+// The words a matching row must contain (idx_jobs_search_words).
+function searchIndexQuery(filters: JobFilterParams): IndexQuery {
+  const plan = buildSearchPlan(filters.search);
+  // One without vocabulary would lose its predicate in search_hits, which is
+  // still a superset: the other one narrows.
+  const schedule = scheduleForFilter(filters.schedule);
+  return [
+    ...(plan ? planIndexQuery(plan) : []),
+    ...(filters.roleTitles?.length ? roleTitlesIndexQuery(filters.roleTitles) : []),
+    ...(schedule ? [[scheduleIndexQuery(schedule)]] : [])
+  ];
+}
+
+// Searches work with or without the index (scripts/migrate-search-words.ts),
+// so code and migration can ship in any order. Looked up at most every five
+// minutes until it exists; a dropped index only makes the query slower.
+const INDEX_RECHECK_MS = 5 * 60_000;
+let searchWordsIndex = { exists: false, checkedAt: 0 };
+async function hasSearchWordsIndex(): Promise<boolean> {
+  if (searchWordsIndex.exists || Date.now() - searchWordsIndex.checkedAt < INDEX_RECHECK_MS) return searchWordsIndex.exists;
+  const result = await pool.query(
+    "SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('idx_jobs_search_words') AND indisvalid AND indisready"
+  );
+  searchWordsIndex = { exists: result.rows.length > 0, checkedAt: Date.now() };
+  return searchWordsIndex.exists;
+}
+
 // Matching rows above which a search skips the narrowing in queryJobsPage().
 // Measured on 50k synthetic rows: 5.7k hits still ran ~40 % faster narrowed,
 // ~33k hits (nearly every row) ran ~45 % slower.
 const SEARCH_NARROW_MAX_HITS = 10_000;
+// Finding them costs next to nothing with the word index.
+const INDEXED_NARROW_MAX_HITS = 20_000;
 
 /**
  * Test-only: queryJobsPage() without the cache and, with `narrowSearch:
@@ -1102,14 +1266,20 @@ export function queryJobsPageForParity(options: JobsPageOptions, narrowSearch: b
 }
 
 async function queryJobsPage(options: JobsPageOptions, narrowSearch = true): Promise<JobsPage> {
-  const filters = options.filters || {};
+  const filters = interpretSearch(options.filters || {});
   const limit = Math.min(Math.max(options.limit ?? 24, 1), 100);
   const offset = Math.max(options.offset ?? 0, 0);
+  const indexQuery = narrowSearch ? searchIndexQuery(filters) : [];
+  const indexed = indexQuery.length > 0 && (await hasSearchWordsIndex());
   const sql = createSqlParts();
-  const where = buildJobWhere(filters, sql);
-  const preferredRoles = filters.roles?.length ? [] : options.preferredRoles || [];
+  // Never waits: while the snapshot is cold, the query reads descriptions.
+  const entryLevel = narrowSearch && filters.experienceLevel === "para-empezar"
+    ? entryLevelCache.peek(ENTRY_LEVEL_KEY, loadEntryLevelSnapshot)
+    : undefined;
+  const where = buildJobWhere(filters, sql, entryLevel);
+  const preferredRoles = filters.roles?.length || filters.roleTitles?.length ? [] : options.preferredRoles || [];
   const preferencePredicate = preferredRoles.length
-    ? `(${preferredRoles.map((role) => rolePredicate(sql, role)).join(" OR ")})`
+    ? `(${preferredRoles.map((role) => roleTitlePredicate(sql, role)).join(" OR ")})`
     : "FALSE";
   const searchRank = searchRankSql(filters, sql);
   const limitParam = sql.param(limit);
@@ -1129,39 +1299,56 @@ async function queryJobsPage(options: JobsPageOptions, narrowSearch = true): Pro
   // once SEARCH_NARROW_MAX_HITS rows match, the scan for hits stops and the
   // projection reads every live row as before. Below that, search_hits holds
   // every matching row (the LIMIT was never reached).
-  // Searches only: the dashboard, warmup, category and company pages keep
+  // With the word index, its candidates come first and the scan is gone.
+  // Searches (and, indexed, "Rol buscado") only: the dashboard, warmup, category and company pages keep
   // their exact previous SQL.
   const live = `is_active = TRUE AND ${liveJobSql()}`;
   // search_hits reads plain jobs rows: canonical-only predicates stay out of
   // it (it only narrows; the full WHERE still runs on the canonical rows).
-  const rowWhere = where.filter((predicate) => !predicate.startsWith(CANONICAL_ONLY));
-  const narrowToMatches = narrowSearch && Boolean(filters.search?.trim()) && rowWhere.length > 0;
+  // With the index, its candidates replace the search's own predicates here:
+  // they hold every matching row, and running the rules twice cost more.
+  const rowWhere = where.filter(
+    (predicate) => !predicate.startsWith(CANONICAL_ONLY) && !(indexed && predicate.startsWith(INDEXED))
+  );
+  // Each lookup is its own MATERIALIZED step. In one WHERE with other
+  // conditions, Postgres sometimes read the index for "medellín" only and
+  // built the words of all those rows for the rest (3 s instead of 0.4 s).
+  const wordHits = indexed
+    ? indexQuery.map((group) => group.map((query) => `${SEARCH_WORDS_SQL} @@ ${sql.param(query)}::tsquery`).join(" OR "))
+    : [];
+  rowWhere.push(...wordHits.map((_, i) => `id IN (SELECT id FROM word_hits_${i})`));
+  const narrowToMatches = narrowSearch && (indexed || entryLevel !== undefined || Boolean(filters.search?.trim())) && rowWhere.length > 0;
+  const maxHits = indexed ? INDEXED_NARROW_MAX_HITS : SEARCH_NARROW_MAX_HITS;
   const groupKey = vacancyGroupKeySql();
   const sourceWhere = narrowToMatches
-    ? `${live} AND ((SELECT COUNT(*) FROM search_hits) > ${SEARCH_NARROW_MAX_HITS} ` +
+    ? `${live} AND ((SELECT COUNT(*) FROM search_hits) > ${maxHits} ` +
       `OR (${groupKey}) IN (SELECT * FROM search_hits))`
     : live;
 
+  // The normalized title is built once per canonical row, not once per rule.
+  const titleText = sqlSearchTitle("title");
+  const onCanonical = (predicate: string) => (searchRank ? predicate.replaceAll(titleText, "search_title") : predicate);
+
   const result = await pool.query(
-    `WITH ${narrowToMatches ? `search_hits (identity_title, identity_company, identity_instance) AS MATERIALIZED (
+    `WITH ${wordHits.map((words, i) => `word_hits_${i} AS MATERIALIZED (SELECT id FROM jobs WHERE ${words}), `).join("")}${narrowToMatches ? `search_hits (identity_title, identity_company, identity_instance) AS MATERIALIZED (
        SELECT ${groupKey} FROM jobs WHERE ${live} AND ${rowWhere.join(" AND ")}
-       LIMIT ${SEARCH_NARROW_MAX_HITS + 1}
+       LIMIT ${maxHits + 1}
      ), ` : ""}canonical AS MATERIALIZED (
        SELECT DISTINCT ON (${VACANCY_IDENTITY_KEYS})
               id, title, company, company_key, location, url, source, sources, date_text, published_at,
               role_origin, country, employment_type, salary_min, salary_max,
               salary_currency, salary_raw, applicant_count, remote_type,
-              (published_at > NOW() - INTERVAL '48 hours') AS is_locked
+              (published_at > NOW() - INTERVAL '48 hours') AS is_locked${searchRank ? `, ${titleText} AS search_title` : ""}
        FROM ${vacancyIdentitySourceSql(sourceWhere)} jobs
        ORDER BY ${VACANCY_IDENTITY_KEYS}, published_at DESC, id DESC
      ), filtered AS (
        SELECT canonical.*,
-              CASE WHEN ${preferencePredicate} THEN 0 ELSE 1 END AS preference_rank,${searchRank ? `
-              ${searchRank} AS search_rank,
+              CASE WHEN ${onCanonical(preferencePredicate)} THEN 0 ELSE 1 END AS preference_rank,${searchRank ? `
+              ${onCanonical(searchRank)} AS search_rank,
               ${freelanceRankSql()} AS freelance_rank,` : ""}
               COUNT(*) OVER() AS total_count
        FROM canonical
-       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+       ${where.length ? `WHERE ${where.map(onCanonical).join(" AND ")}` : ""}
      ), page AS (
        SELECT * FROM filtered
        ORDER BY ${searchRank ? "search_rank, freelance_rank, " : ""}preference_rank, published_at DESC, id DESC
@@ -1362,6 +1549,51 @@ async function querySearchActiveCompanies(
     total: Number(rows[0]?.total_count || 0)
   };
 }
+
+/**
+ * Employers with at least `minJobs` live vacancies, for sitemap-companies.xml:
+ * same grouping, count and display name as the directory, so each URL is the
+ * page's own canonical. The 503-or-fresh rule is the route's.
+ */
+export async function getSitemapCompanies(
+  country: string,
+  minJobs: number,
+  prioritizedCompanies: string[]
+): Promise<Array<{ company: string; count: number }>> {
+  const code = country.toUpperCase();
+  return sitemapCompaniesCache.get(`${code}|${minJobs}`, async () => {
+    const sql = createSqlParts();
+    const rowWhere = ["company IS NOT NULL", "trim(company) <> ''", `(country IS NULL OR country = ${sql.param(code)})`];
+    const prioritizedParam = sql.param(prioritizedCompanies);
+    const result = await pool.query(
+      `WITH ${companyVariantsCte(rowWhere, prioritizedParam)}
+       SELECT (array_agg(company ORDER BY ${DISPLAY_NAME_ORDER}))[1] AS company, SUM(count) AS count
+       FROM variants
+       GROUP BY company_key
+       HAVING NOT ${isPlaceholderCompanyKeySql("company_key")} AND SUM(count) >= ${sql.param(minJobs)}
+       ORDER BY 2 DESC, 1
+       LIMIT 5000`,
+      sql.values
+    );
+    return (result.rows as Array<{ company: string; count: string | number }>).map((row) => ({
+      company: row.company,
+      count: Number(row.count)
+    }));
+  });
+}
+
+// The grouping reads every live row, and a sitemap doesn't need minute-level
+// freshness: one query per country every 6 h at most, in its own two entries
+// (never companySearchCache nor the dashboard LRU).
+const sitemapCompaniesCache = new StaleWhileRevalidateCache<string, Array<{ company: string; count: number }>>({
+  freshForMs: 6 * 60 * 60_000,
+  staleForMs: 24 * 60 * 60_000,
+  maxEntries: 2,
+  clone: (rows) => rows.map((row) => ({ ...row })),
+  onBackgroundRefreshError: () => {
+    console.warn("[sitemap-companies-cache] Background refresh failed; serving the last valid list.");
+  }
+});
 
 export interface HomeJobCounts {
   totalJobs: number;

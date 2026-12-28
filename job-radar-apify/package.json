@@ -14,6 +14,7 @@
     "server:cron": "ENABLE_CRON=true tsx src/server.ts",
     "dev": "vite",
     "cli": "tsx src/index.ts",
+    "direct:census": "tsx scripts/employer-census.ts",
     "test:unit": "tsx scripts/run-isolated-tests.ts unit",
     "audit:job-trust": "tsx scripts/audit-job-trust.ts",
     "test:job-render": "tsx scripts/run-isolated-tests.ts job-render",
@@ -76,11 +77,18 @@
     "direct:report": "tsx scripts/direct-report.ts",
     "direct:local": "tsx scripts/direct-local.ts",
     "direct:discover": "tsx scripts/discover-direct-employers.ts",
+    "direct:independent-discovery": "tsx scripts/direct-independent-discovery.ts",
+    "direct:health": "tsx scripts/direct-health-monitor.ts",
     "direct:coverage": "tsx scripts/direct-coverage.ts",
     "direct:computrabajo-coverage": "tsx scripts/direct-computrabajo-coverage.ts",
     "direct:review": "tsx scripts/direct-discovery-review.ts",
     "direct:domain-census": "tsx scripts/direct-domain-census.ts",
-    "test:direct": "tsx scripts/run-isolated-tests.ts direct"
+    "test:direct": "tsx scripts/run-isolated-tests.ts direct",
+    "db:migrate-partner-api": "tsx scripts/migrate-partner-api.ts",
+    "partner-api:refresh": "tsx scripts/partner-api-refresh.ts",
+    "partner-api:admin": "tsx scripts/partner-api-admin.ts",
+    "test:partner-api": "tsx scripts/run-isolated-tests.ts partner-api",
+    "bench:partner-api": "tsx scripts/run-isolated-tests.ts partner-api-bench"
   },
   "dependencies": {
     "@notionhq/client": "^5.1.0",

@@ -32,7 +32,7 @@ import { DIRECT_ATS_TYPES, type DirectAtsType } from "../direct/types.js";
 
 // ATS hosts the parsers recognise (ats-links.ts). Only URLs on these hosts
 // leave the database — never description text, e-mails or other links.
-export const ATS_URL_PATTERN = String.raw`https?://(?:[a-z0-9_-]+\.)*(?:greenhouse\.io|lever\.co|ashbyhq\.com|smartrecruiters\.com|myworkdayjobs\.com|successfactors\.(?:com|eu)|gupy\.io|buk\.co|teamtailor\.com|icims\.com|eightfold\.ai)[^][:space:]"'<>()]*`;
+export const ATS_URL_PATTERN = String.raw`https?://(?:[a-z0-9_-]+\.)*(?:greenhouse\.io|lever\.co|ashbyhq\.com|smartrecruiters\.com|myworkdayjobs\.com|successfactors\.(?:com|eu)|gupy\.io|buk\.co|teamtailor\.com|icims\.com|eightfold\.ai|workable\.com|recruitee\.com|pinpointhq\.com|breezy\.hr|bamboohr\.com|rippling\.com|avature\.net)[^][:space:]"'<>()]*`;
 
 /** inventoryKey()s of every board an employer already owns. */
 export async function ownedBoardKeys(): Promise<Set<string>> {
@@ -147,7 +147,11 @@ export async function pickDueInventory(limit: number, forceAtsTypes: readonly Di
         WHERE ats_type = ANY($2::text[])
           AND (
             (status = ANY($1::text[]) AND (status = 'pending' OR next_probe_at IS NULL OR next_probe_at <= NOW()))
-            OR (array_length($5::text[], 1) IS NOT NULL AND status = 'error' AND ats_type = ANY($5::text[]))
+            OR (
+              array_length($5::text[], 1) IS NOT NULL
+              AND (status = 'error' OR (status = 'blocked' AND COALESCE(status_reason, '') LIKE '%HTTP 429%'))
+              AND ats_type = ANY($5::text[])
+            )
           )
         ORDER BY (status = 'pending') DESC,
                  (sources && ARRAY['job_link', 'site_probe', 'curated_research']) DESC,

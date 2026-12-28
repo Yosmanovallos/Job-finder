@@ -26,7 +26,8 @@
       "aliases": [
         "Veolia",
         "Veolia Colombia",
-        "Veolia Environnement"
+        "Veolia Environnement",
+        "Veolia Servicios Industriales"
       ]
     },
     {
@@ -72,7 +73,8 @@
         "Telefónica",
         "Movistar",
         "Movistar Colombia",
-        "Telefónica Movistar"
+        "Telefónica Movistar",
+        "Colombia Telecomunicaciones"
       ]
     },
     {
@@ -81,6 +83,338 @@
       "aliases": [
         "Colsubsidio",
         "Caja Colombiana de Subsidio Familiar Colsubsidio"
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "mastercard/wd1/CorporateCareers",
+      "aliases": [
+        "Mastercard",
+        "Mastercard Colombia"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "davivienda",
+      "aliases": [
+        "Davivienda",
+        "Banco Davivienda",
+        "Banco Davivienda (Grupo Bolívar)"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "bancamia",
+      "aliases": [
+        "Bancamía",
+        "Banco Bancamía",
+        "Banco de las Microfinanzas Bancamía"
+      ]
+    },
+    {
+      "atsType": "ashby",
+      "atsRef": "nubank",
+      "aliases": [
+        "Nubank",
+        "Nubank Colombia",
+        "Nu Financiera",
+        "Nubank (Ashby)"
+      ]
+    },
+    {
+      "atsType": "smartrecruiters",
+      "atsRef": "ApplaudoStudios",
+      "aliases": [
+        "Applaudo",
+        "Applaudo Studios"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "homecenter",
+      "aliases": [
+        "Sodimac",
+        "Sodimac Colombia",
+        "Homecenter",
+        "Homecenter Sodimac",
+        "Sodimac Corona"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "crystal",
+      "aliases": [
+        "Crystal",
+        "Crystal S.A.S.",
+        "GEF",
+        "Punto Blanco",
+        "Baby Fresh",
+        "Crystal GEF Punto Blanco"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "alkosto-ktronix",
+      "aliases": [
+        "Alkosto",
+        "Ktronix",
+        "Alkosto - Ktronix"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "corbeta",
+      "aliases": [
+        "Corbeta",
+        "Colombiana de Comercio",
+        "Colombiana de Comercio Corbeta"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "postobon",
+      "aliases": [
+        "Postobón",
+        "Gaseosas Posada Tobón",
+        "Postobón S.A."
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "grupo-exito",
+      "aliases": [
+        "Grupo Éxito",
+        "Almacenes Éxito",
+        "Éxito"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "corona",
+      "aliases": [
+        "Organización Corona",
+        "Corona",
+        "Locería Colombiana"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "hospital-pablo-tobon-uribe",
+      "aliases": [
+        "Hospital Pablo Tobón Uribe",
+        "Fundación Hospital Pablo Tobón Uribe"
+      ]
+    },
+    {
+      "atsType": "successfactors",
+      "atsRef": "jobs.gft.com",
+      "aliases": [
+        "GFT Technologies",
+        "GFT Colombia",
+        "Sophos Solutions"
+      ]
+    },
+    {
+      "atsType": "phenom",
+      "atsRef": "careers.bcg.com/global/en",
+      "aliases": [
+        "Boston Consulting Group",
+        "Boston Consulting Group (BCG)"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "isa",
+      "aliases": [
+        "Interconexión Eléctrica",
+        "ISA Interconexión Eléctrica"
+      ]
+    },
+    {
+      "atsType": "successfactors",
+      "atsRef": "trabajaconnosotros.fundaciongruposocial.co",
+      "aliases": [
+        "Banco Caja Social",
+        "Fundación Grupo Social"
+      ]
+    },
+    {
+      "atsType": "successfactors",
+      "atsRef": "trabajaconnosotros.sempertex.com",
+      "aliases": [
+        "Sempertex",
+        "Sempertex de Colombia"
+      ]
+    },
+    {
+      "atsType": "successfactors",
+      "atsRef": "careers.jeronimomartins.com/Ara",
+      "aliases": [
+        "Jerónimo Martins",
+        "Jerónimo Martins Colombia",
+        "Tiendas Ara"
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "tigo/wd103/tigocareers",
+      "aliases": [
+        "Tigo",
+        "Tigo Colombia",
+        "Colombia Móvil",
+        "Millicom"
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "pg/wd5/1000",
+      "aliases": [
+        "Procter & Gamble",
+        "Procter and Gamble"
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "hcmportal/wd5/Search",
+      "aliases": [
+        "United Parcel Service",
+        "UPS SCS Colombia"
+      ]
+    },
+    {
+      "atsType": "eightfold",
+      "atsRef": "apply.slb.com@slb.com",
+      "aliases": [
+        "Schlumberger",
+        "SLB Colombia"
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "msd/wd5/SearchJobs",
+      "aliases": [
+        "Merck Sharp & Dohme",
+        "MSD Colombia"
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "bdx/wd1/external_career_site_colombia",
+      "aliases": [
+        "Becton Dickinson",
+        "Becton Dickinson de Colombia"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "airplan",
+      "aliases": [
+        "Airplan",
+        "Operadora de Aeropuertos Centro Norte"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "talento-puerto-cartagena",
+      "aliases": [
+        "Grupo Puerto de Cartagena",
+        "Sociedad Portuaria Regional de Cartagena",
+        "Contecar"
+      ]
+    },
+    {
+      "atsType": "ashby",
+      "atsRef": "payward",
+      "aliases": [
+        "Kraken",
+        "Payward"
+      ]
+    },
+    {
+      "atsType": "greenhouse",
+      "atsRef": "globalizationpartners",
+      "aliases": [
+        "Globalization Partners",
+        "G-P Globalization Partners"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "seguros-bolivar-y-servicios-bolivar",
+      "aliases": [
+        "Seguros Bolívar",
+        "Compañía de Seguros Bolívar",
+        "Grupo Bolívar"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "tostao",
+      "aliases": [
+        "Tostao",
+        "Tostao' Café & Pan",
+        "BBI Colombia"
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "accenture/wd103/AccentureCareers",
+      "aliases": [
+        "Accenture",
+        "Accenture Colombia",
+        "Accenture Ltda"
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "bbva/wd3/BBVA",
+      "aliases": [
+        "BBVA",
+        "BBVA Colombia",
+        "Banco Bilbao Vizcaya Argentaria"
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "rappi/wd12/Rappi_jobs",
+      "aliases": [
+        "Rappi",
+        "Rappi Colombia",
+        "Rappi S.A.S."
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "cnx/wd1/external_global",
+      "aliases": [
+        "Concentrix",
+        "Concentrix Colombia"
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "davita/wd1/Colombia_International",
+      "aliases": [
+        "DaVita",
+        "Davita SAS",
+        "DaVita Colombia"
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "jj/wd5/JJ",
+      "aliases": [
+        "Johnson & Johnson",
+        "Johnson and Johnson",
+        "Janssen"
+      ]
+    },
+    {
+      "atsType": "teamtailor",
+      "atsRef": "cencosud.na",
+      "aliases": [
+        "Cencosud",
+        "Cencosud Colombia"
       ]
     }
   ]

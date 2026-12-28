@@ -1,6 +1,6 @@
-import { useState, useEffect, type ComponentType } from "react";
+import { lazy, Suspense, useCallback, useState, useEffect, type ComponentType } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
-import { Bookmark, Check, CircleCheck, CreditCard, LogOut, MessageSquare, Search, Trash2, UserRound } from "lucide-react";
+import { Bookmark, Check, CircleCheck, Code2, CreditCard, LogOut, MessageSquare, Search, Trash2, UserRound } from "lucide-react";
 import { useAuth } from "../auth/auth-provider.js";
 import { useSavedJobs, type SavedJobEntry } from "../lib/saved-jobs.js";
 import { buildJobPath } from "../lib/job-seo.js";
@@ -8,6 +8,9 @@ import { getSourceColor } from "../lib/source-colors.js";
 import { getEffectiveCountry } from "../lib/country-context.js";
 import { CompanyAvatar } from "../components/CompanyAvatar.js";
 import { PRO_MONTHLY_PRICE_COP, formatCOP, PAYWALL_ENABLED } from "../config.js";
+import type { ApiOverview } from "./AccountApi.js";
+
+const AccountApi = lazy(() => import("./AccountApi.js"));
 
 interface TransactionRecord {
   id: string;
@@ -36,8 +39,8 @@ const dateLabel = (iso: string) =>
 
 // Each section of the back office is a hash, so the existing links
 // (/cuenta#guardadas from the bottom nav and the dashboard) keep working.
-type SectionId = "guardadas" | "postuladas" | "mensajes" | "perfil" | "pagos";
-const SECTIONS: SectionId[] = PAYWALL_ENABLED
+type SectionId = "guardadas" | "postuladas" | "mensajes" | "perfil" | "pagos" | "api";
+const BASE_SECTIONS: SectionId[] = PAYWALL_ENABLED
   ? ["guardadas", "postuladas", "mensajes", "perfil", "pagos"]
   : ["guardadas", "postuladas", "mensajes", "perfil"];
 const SECTION_META: Record<SectionId, { label: string; Icon: ComponentType<{ className?: string }> }> = {
@@ -45,14 +48,15 @@ const SECTION_META: Record<SectionId, { label: string; Icon: ComponentType<{ cla
   postuladas: { label: "Postuladas", Icon: CircleCheck },
   mensajes: { label: "Mensajes", Icon: MessageSquare },
   perfil: { label: "Perfil", Icon: UserRound },
-  pagos: { label: "Pagos", Icon: CreditCard }
+  pagos: { label: "Pagos", Icon: CreditCard },
+  api: { label: "API", Icon: Code2 }
 };
 
 // A long list renders in pages so 200 saved jobs don't become one endless scroll.
 const PAGE_SIZE = 20;
 
 // "Mi cuenta": a back office with the sections on the left (Guardadas,
-// Postuladas, Perfil) and "Cerrar sesión" at the bottom of that menu.
+// Postuladas, Mensajes, Perfil and, when it is on, API) and "Cerrar sesión" at the bottom of that menu.
 // Plan and payment history only render while the paywall is on
 // (PAYWALL_ENABLED); the product is free today, so they're hidden, not
 // deleted (owner decision 2026-10-25).
@@ -72,6 +76,25 @@ export default function Account() {
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [loadingTransactions, setLoadingTransactions] = useState(PAYWALL_ENABLED);
   const dashboardPath = getEffectiveCountry("/cuenta") === "VE" ? "/ve/dashboard" : "/dashboard";
+
+  // The API section exists only while the partner API is on; null = not known
+  // yet, so a direct link to #api waits instead of jumping to Guardadas.
+  const [api, setApi] = useState<ApiOverview | false | null>(null);
+  const loadApi = useCallback(async () => {
+    if (!accessToken) return;
+    try {
+      const res = await fetch("/api/me/api", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+      const data = res.ok ? ((await res.json()) as ApiOverview | { enabled: false }) : null;
+      // A failed refresh keeps what is on screen.
+      setApi((current) => (data ? (data.enabled ? data : false) : current || false));
+    } catch {
+      setApi((current) => current || false);
+    }
+  }, [accessToken]);
+  useEffect(() => {
+    void loadApi();
+  }, [loadApi]);
+  const SECTIONS: SectionId[] = api || (api === null && hash === "#api") ? [...BASE_SECTIONS, "api"] : BASE_SECTIONS;
 
   const hashSection = hash.replace("#", "") as SectionId;
   const section: SectionId = SECTIONS.includes(hashSection) ? hashSection : "guardadas";
@@ -170,15 +193,13 @@ export default function Account() {
               <p className="mt-1 font-heading font-bold text-base leading-tight truncate">{user?.name}</p>
               <p className="text-xs text-[#3d413e] truncate">{user?.email}</p>
             </div>
-            <ul
-              className="grid md:flex md:flex-col gap-1 md:flex-1"
-              style={{ gridTemplateColumns: `repeat(${SECTIONS.length}, minmax(0, 1fr))` }}
-            >
+            {/* Five or more names do not fit in one row of a phone. */}
+            <ul className={`grid ${SECTIONS.length > 4 ? "grid-cols-3" : "grid-cols-4"} gap-1 sm:flex md:flex-col md:flex-1`}>
               {SECTIONS.map((id) => {
                 const { label, Icon } = SECTION_META[id];
                 const count = counts[id];
                 return (
-                  <li key={id}>
+                  <li key={id} className="sm:flex-1 md:flex-none">
                     <Link
                       to={{ hash: `#${id}` }}
                       replace
@@ -296,6 +317,16 @@ export default function Account() {
                 </>
               )}
             </section>
+          )}
+
+          {section === "api" && (
+            <Suspense fallback={<p className="p-4 text-sm text-[#3d413e]">Cargando…</p>}>
+              {api ? (
+                <AccountApi data={api} accessToken={accessToken} reload={loadApi} panelHeader={panelHeader} panelTitle={panelTitle} />
+              ) : (
+                <p className="p-4 text-sm text-[#3d413e]">Cargando…</p>
+              )}
+            </Suspense>
           )}
 
           {section === "mensajes" && <MyMessages accessToken={accessToken} panelHeader={panelHeader} panelTitle={panelTitle} />}
@@ -525,7 +556,7 @@ function MyMessages({ accessToken, panelHeader, panelTitle }: { accessToken: str
     <section aria-labelledby="mensajes-title" className="ink-card-sm rounded-2xl bg-white">
       <header className={panelHeader}>
         <h1 id="mensajes-title" className={panelTitle}>Mensajes</h1>
-        <p className="text-sm text-[#3d413e]">Lo que nos escribiste desde «Opiniones y ayuda» y nuestras respuestas.</p>
+        <p className="text-sm text-[#3d413e]">Lo que nos escribiste y nuestras respuestas.</p>
       </header>
       <div className="p-4 md:p-5">
         {failed ? (

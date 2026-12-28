@@ -10,6 +10,7 @@
 // the page offers the public contact email.
 
 export const EMPLOYERS_PATH = "/para-empresas";
+export const EMPLOYERS_API_HEADING = "Una API con estas vacantes";
 
 export const EMPLOYERS_SECTIONS: ReadonlyArray<{ heading: string; paragraphs: readonly string[] }> = [
   {
@@ -36,6 +37,12 @@ export const EMPLOYERS_SECTIONS: ReadonlyArray<{ heading: string; paragraphs: re
     heading: "Corrige o completa tu información",
     paragraphs: [
       "Si una vacante ya se cerró, aparece con el nombre de otra empresa o quieres que enlacemos tu portal oficial de empleo, escríbenos. También puedes usar «Reportar esta vacante» en la página de cada oferta."
+    ]
+  },
+  {
+    heading: EMPLOYERS_API_HEADING,
+    paragraphs: [
+      "Si tu plataforma, universidad o equipo de análisis necesita estos datos, nuestra API entrega las vacantes activas, las empresas y los salarios publicados de Colombia y Venezuela en JSON. La documentación es pública y trae una clave de prueba con datos ficticios."
     ]
   }
 ];

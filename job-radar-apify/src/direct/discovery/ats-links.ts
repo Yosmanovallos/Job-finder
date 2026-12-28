@@ -9,7 +9,8 @@ import { SMARTRECRUITERS_NOT_A_COMPANY, workdayRefFromUrl } from "./cc-refs.js";
 /** ATS types discovery can recognise; only some have a connector (src/direct/types.ts). */
 export const DETECTABLE_ATS_TYPES = [
   "greenhouse", "lever", "ashby", "smartrecruiters",
-  "workday", "successfactors", "gupy", "buk", "teamtailor", "eightfold", "icims", "magneto", "phenom", "google", "tp", "workable"
+  "workday", "successfactors", "gupy", "buk", "teamtailor", "eightfold", "icims", "magneto", "phenom", "google", "tp", "workable",
+  "avature", "recruitee", "pinpoint", "breezy", "bamboohr", "rippling", "jsonld_site"
 ] as const;
 export type DetectableAtsType = (typeof DETECTABLE_ATS_TYPES)[number];
 
@@ -83,15 +84,49 @@ export function atsLinkFromUrl(raw: string): AtsLink | null {
   if (host === "www.tp.com" && /^\/es-co\/ubicaciones\/colombia\/carreras\/?$/.test(url.pathname)) {
     return found("tp", "colombia");
   }
+  if (host === "ats.rippling.com") {
+    const segs = url.pathname.split("/").filter(Boolean).map((s) => decodeURIComponent(s));
+    const slug = segs[0] && /^[a-z]{2}-[A-Z]{2}$/i.test(segs[0]) ? segs[1] : segs[0];
+    return found(
+      "rippling",
+      slug && /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(slug) && !NOT_A_COMPANY.has(slug.toLowerCase()) ? slug : null
+    );
+  }
+  if (host === "api.rippling.com") {
+    const m = /^\/platform\/api\/ats\/v1\/board\/([A-Za-z0-9][A-Za-z0-9_-]{0,99})(?:\/|$)/.exec(url.pathname);
+    return found("rippling", m && !NOT_A_COMPANY.has(m[1].toLowerCase()) ? m[1] : null);
+  }
+  const bambooLabel = subdomain(host, ".bamboohr.com");
+  if (bambooLabel) {
+    return /^\/($|careers|jobs)(?:\/|$)/i.test(url.pathname) ? found("bamboohr", bambooLabel) : null;
+  }
   const bySubdomain: [string, DetectableAtsType][] = [
     [".gupy.io", "gupy"],
     [".buk.co", "buk"],
     [".teamtailor.com", "teamtailor"],
-    [".eightfold.ai", "eightfold"]
+    [".eightfold.ai", "eightfold"],
+    [".recruitee.com", "recruitee"],
+    [".pinpointhq.com", "pinpoint"],
+    [".breezy.hr", "breezy"]
   ];
   for (const [suffix, atsType] of bySubdomain) {
     const label = subdomain(host, suffix);
     if (label) return found(atsType, label);
+  }
+  if (subdomain(host, ".avature.net")) {
+    const avNet = /^\/([a-z]{2}(?:_[A-Z]{2})?)\/([A-Za-z0-9_-]{1,60})(?:\/([A-Za-z0-9_-]{1,60}))?(?:\/|$)/.exec(url.pathname);
+    if (avNet && !/^(SearchJobs|JobDetail|Login|Register)$/i.test(avNet[2])) {
+      const sub = avNet[3] && !/^(SearchJobs|JobDetail|ApplicationMethods|Login|Register|feed)$/i.test(avNet[3]) ? `/${avNet[3]}` : "";
+      return found("avature", `${host}/${avNet[1]}/${avNet[2]}${sub}`);
+    }
+  }
+  const avCustom =
+    /^\/([a-z]{2}_[A-Z]{2})\/([A-Za-z0-9_-]{1,60})(?:\/([A-Za-z0-9_-]{1,60}))?\/(?:SearchJobs|JobDetail)(?:\/|$)/.exec(
+      url.pathname
+    );
+  if (avCustom && !/^\d+\.\d+\.\d+\.\d+$/.test(host) && host.includes(".")) {
+    const sub = avCustom[3] && !/^(SearchJobs|JobDetail|feed)$/i.test(avCustom[3]) ? `/${avCustom[3]}` : "";
+    return found("avature", `${host}/${avCustom[1]}/${avCustom[2]}${sub}`);
   }
   const icims = /^careers-([a-z0-9-]+)\.icims\.com$/.exec(host) ?? /^([a-z0-9-]+)\.icims\.com$/.exec(host);
   if (icims && !NOT_A_COMPANY.has(icims[1])) return found("icims", icims[1]);

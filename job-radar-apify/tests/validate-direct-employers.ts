@@ -359,6 +359,28 @@ async function run(): Promise<void> {
   );
 
   await pool.query(`UPDATE employer_sources SET last_run_at = NULL`);
+  await upsertEmployer({
+    slug: "wd5-a-test",
+    displayName: "Wd5 Alpha Test",
+    websiteDomain: null,
+    origin: "seed",
+    aliases: [],
+    sources: [
+      { atsType: "workday", atsRef: "alpha/wd5/Jobs", portalUrl: "https://alpha.wd5.myworkdayjobs.com/Jobs", enabled: true },
+      { atsType: "magneto", atsRef: "alpha-mag", portalUrl: "https://www.magneto365.com/co/empresas/alpha-mag/empleos", enabled: true }
+    ]
+  });
+  await upsertEmployer({
+    slug: "wd5-b-test",
+    displayName: "Wd5 Beta Test",
+    websiteDomain: null,
+    origin: "seed",
+    aliases: [],
+    sources: [
+      { atsType: "workday", atsRef: "beta/wd5/Jobs", portalUrl: "https://beta.wd5.myworkdayjobs.com/Jobs", enabled: true },
+      { atsType: "magneto", atsRef: "beta-mag", portalUrl: "https://www.magneto365.com/co/empresas/beta-mag/empleos", enabled: true }
+    ]
+  });
   const s0 = await pickDueSources({ limit: 50, minIntervalHours: 0, shard: { index: 0, total: 2 } });
   const s1 = await pickDueSources({ limit: 50, minIntervalHours: 0, shard: { index: 1, total: 2 } });
   const unionIds = new Set([...s0.map((s) => s.id), ...s1.map((s) => s.id)]);
@@ -367,10 +389,36 @@ async function run(): Promise<void> {
     "Sharding 0/2 y 1/2 particiona los tableros sin solapamiento.",
     `Shard overlap o falta: s0=${s0.length}, s1=${s1.length}, union=${unionIds.size}`
   );
+  const wd5InS0 = s0.filter((s) => s.atsType === "workday" && s.atsRef.includes("/wd5/")).length;
+  const wd5InS1 = s1.filter((s) => s.atsType === "workday" && s.atsRef.includes("/wd5/")).length;
+  const magInS0 = s0.filter((s) => s.atsType === "magneto").length;
+  const magInS1 = s1.filter((s) => s.atsType === "magneto").length;
+  check(
+    (wd5InS0 === 0 || wd5InS1 === 0) && (magInS0 === 0 || magInS1 === 0),
+    "Afinidad de shard: todo el pod wd5 y todo Magneto caen en un único shard sin colisión entre runners.",
+    `Colisión entre shards: wd5=(${wd5InS0},${wd5InS1}) magneto=(${magInS0},${magInS1})`
+  );
+
+  // Adaptive backoff cap: active Colombia board with 6 consecutive failures is due after 49h (48h cap, not 168h).
+  await pool.query(
+    `UPDATE employer_sources SET consecutive_failures = 6, last_colombia_total = 3, last_run_at = NOW() - INTERVAL '49 hours' WHERE id = $1`,
+    [pinSource.id]
+  );
+  const dueAfter49h = await pickDueSources({
+    limit: 10,
+    minIntervalHours: MIN_INTERVAL_HOURS,
+    employerSlug: "acme-test",
+    adaptiveCadence: true
+  });
+  check(
+    dueAfter49h.length === 1,
+    "Backoff adaptativo: tablero con vacantes previas en CO se recupera tras 48 h máximo (no espera 168 h).",
+    `Backoff excesivo: dueAfter49h=${dueAfter49h.length}`
+  );
 
   check((await jobsFingerprint()) === jobsBefore, "La tabla jobs quedó intacta.", "Se modificó la tabla jobs.");
 
-  await pool.query(`DELETE FROM employers WHERE slug IN ('acme-test', 'acme-other')`);
+  await pool.query(`DELETE FROM employers WHERE slug IN ('acme-test', 'acme-other', 'wd5-a-test', 'wd5-b-test')`);
   await pool.query(`DELETE FROM jobs WHERE company = 'Acme Test LA'`);
 }
 

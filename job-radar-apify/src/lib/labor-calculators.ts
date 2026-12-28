@@ -11,7 +11,18 @@
 //   the rounded cesantías shown on screen, so every line can be redone by
 //   hand from what the page displays.
 
-import { COLOMBIA_HOLIDAYS_2027, LABOR_VALUES, LABOR_VALUES_YEAR, formatPesos, type ColombiaHoliday, type LaborSourceKey } from "./labor-values.js";
+import {
+  COLOMBIA_HOLIDAYS_2027,
+  LABOR_VALUES_BY_YEAR,
+  LABOR_VALUES_YEAR,
+  NET_SALARY_2027_MAX_WAGES,
+  formatPesos,
+  isLaborYear,
+  type ColombiaHoliday,
+  type LaborSourceKey,
+  type LaborValues,
+  type LaborYear
+} from "./labor-values.js";
 
 export interface PlainDate {
   y: number;
@@ -112,33 +123,34 @@ function money(value: number): string {
 }
 
 /** Whether the auxilio de transporte applies: ordinary salary of at most 2 SMMLV and the worker says it is paid. */
-function transportApplies(salary: number, salaryType: SalaryType, paid: boolean): boolean {
-  return paid && salaryType === "ordinario" && salary <= LABOR_VALUES.transportAllowanceMaxWages * LABOR_VALUES.minimumWage;
+function transportApplies(salary: number, salaryType: SalaryType, paid: boolean, values: LaborValues): boolean {
+  return paid && salaryType === "ordinario" && salary <= values.transportAllowanceMaxWages * values.minimumWage;
 }
 
-function validateSalary(salary: number, salaryType: SalaryType): string | null {
-  const { minimumWage, integralMinWages } = LABOR_VALUES;
+function validateSalary(salary: number, salaryType: SalaryType, year: LaborYear): string | null {
+  const { minimumWage, integralMinWages } = LABOR_VALUES_BY_YEAR[year];
   if (!isFiniteMoney(salary)) return "Escribe tu salario mensual en pesos, sin puntos ni comas.";
   if (salaryType === "integral" && salary < integralMinWages * minimumWage) {
-    return `El salario integral no puede ser menor a 13 salarios mínimos (${formatPesos(integralMinWages * minimumWage)} en ${LABOR_VALUES_YEAR}): 10 salarios más un factor prestacional de al menos 30 % (CST art. 132).`;
+    return `El salario integral no puede ser menor a 13 salarios mínimos (${formatPesos(integralMinWages * minimumWage)} en ${year}): 10 salarios más un factor prestacional de al menos 30 % (CST art. 132).`;
   }
   if (salaryType === "ordinario" && salary < minimumWage) {
-    return `La calculadora supone jornada completa, y en ${LABOR_VALUES_YEAR} el salario mínimo es ${formatPesos(minimumWage)}. Si trabajas por horas o por días, el cálculo es distinto.`;
+    return `La calculadora supone jornada completa, y en ${year} el salario mínimo es ${formatPesos(minimumWage)}. Si trabajas por horas o por días, el cálculo es distinto.`;
   }
   return null;
 }
 
 export function computeLiquidation(input: LiquidationInput): LiquidationResult | CalcError {
-  const { minimumWage, daysPerYear, severanceInterestRate, vacationDaysPerYear, severanceHighWageThreshold } = LABOR_VALUES;
-  const salaryError = validateSalary(input.salary, input.salaryType);
-  if (salaryError) return { error: salaryError };
   const start = parseIsoDate(input.startDate);
   const end = parseIsoDate(input.endDate);
   if (!start || !end) return { error: "Escribe la fecha de inicio y la de terminación del contrato." };
   if (compareDates(start, end) > 0) return { error: "La fecha de terminación no puede ser anterior a la de inicio." };
-  if (end.y !== LABOR_VALUES_YEAR) {
-    return { error: `Esta calculadora usa los valores de ${LABOR_VALUES_YEAR}, así que la fecha de terminación debe estar en ${LABOR_VALUES_YEAR}.` };
+  if (!isLaborYear(end.y)) {
+    return { error: "Esta calculadora usa los valores de 2026 y 2027, así que la fecha de terminación debe estar en uno de esos dos años." };
   }
+  const values = LABOR_VALUES_BY_YEAR[end.y];
+  const { minimumWage, daysPerYear, severanceInterestRate, vacationDaysPerYear, severanceHighWageThreshold } = values;
+  const salaryError = validateSalary(input.salary, input.salaryType, end.y);
+  if (salaryError) return { error: salaryError };
   const taken = input.vacationDaysTaken;
   if (typeof taken !== "number" || !Number.isFinite(taken) || taken < 0) {
     return { error: "Escribe los días de vacaciones que ya disfrutaste (0 si ninguno)." };
@@ -146,8 +158,8 @@ export function computeLiquidation(input: LiquidationInput): LiquidationResult |
 
   const salary = Math.round(input.salary);
   const integral = input.salaryType === "integral";
-  const transportApplied = transportApplies(salary, input.salaryType, input.transportAllowance);
-  const prestacionesBase = salary + (transportApplied ? LABOR_VALUES.transportAllowance : 0);
+  const transportApplied = transportApplies(salary, input.salaryType, input.transportAllowance, values);
+  const prestacionesBase = salary + (transportApplied ? values.transportAllowance : 0);
   const totalDays = days360(start, end);
   const semesterStart: PlainDate = { y: end.y, m: end.m <= 6 ? 1 : 7, d: 1 };
   const yearStart: PlainDate = { y: end.y, m: 1, d: 1 };
@@ -238,6 +250,7 @@ export interface NetSalaryInput {
   salary: number;
   salaryType: SalaryType;
   transportAllowance: boolean;
+  year?: LaborYear;
 }
 
 export interface NetSalaryResult {
@@ -268,11 +281,18 @@ export function solidarityRate(ibc: number, minimumWage: number): number {
 }
 
 export function computeNetSalary(input: NetSalaryInput): NetSalaryResult | CalcError {
-  const { minimumWage, healthEmployeeRate, pensionEmployeeRate, integralContributionShare, netSalaryMaxBaseWages } = LABOR_VALUES;
-  const salaryError = validateSalary(input.salary, input.salaryType);
+  const year = input.year ?? LABOR_VALUES_YEAR;
+  const values = LABOR_VALUES_BY_YEAR[year];
+  const { minimumWage, healthEmployeeRate, pensionEmployeeRate, integralContributionShare, netSalaryMaxBaseWages } = values;
+  const salaryError = validateSalary(input.salary, input.salaryType, year);
   if (salaryError) return { error: salaryError };
   const salary = Math.round(input.salary);
   const ibc = Math.max(minimumWage, Math.round(input.salaryType === "integral" ? salary * integralContributionShare : salary));
+  if (year === 2027 && ibc > NET_SALARY_2027_MAX_WAGES * minimumWage) {
+    return {
+      error: `Para 2027 esta calculadora llega hasta 3 salarios mínimos (${formatPesos(NET_SALARY_2027_MAX_WAGES * minimumWage)}). Por encima, el descuento de salud depende de la reforma tributaria, que aún no tiene sanción. Usa la calculadora de la reforma tributaria 2027 o cambia el año a 2026.`
+    };
+  }
   if (ibc > netSalaryMaxBaseWages * minimumWage) {
     return {
       error: `Tu base de cotización supera 20 salarios mínimos (${formatPesos(netSalaryMaxBaseWages * minimumWage)}). Desde ahí la ley permite topes distintos para salud y pensión, y la calculadora no adivina cuál aplica tu empleador.`
@@ -282,7 +302,7 @@ export function computeNetSalary(input: NetSalaryInput): NetSalaryResult | CalcE
   const health = Math.round(ibc * healthEmployeeRate);
   const pension = Math.round(ibc * pensionEmployeeRate);
   const solidarity = Math.round(ibc * rate);
-  const transport = transportApplies(salary, input.salaryType, input.transportAllowance) ? LABOR_VALUES.transportAllowance : 0;
+  const transport = transportApplies(salary, input.salaryType, input.transportAllowance, values) ? values.transportAllowance : 0;
   return {
     ibc,
     ibcInWages: ibc / minimumWage,
@@ -301,6 +321,7 @@ export interface PrimaInput {
   transportAllowance: boolean;
   /** Days worked in the semester (1 to 180, 30-day months per CST art. 306). */
   daysWorked: number;
+  year?: LaborYear;
 }
 
 export interface PrimaResult {
@@ -322,23 +343,53 @@ export function computePrimaServicios(input: PrimaInput): PrimaResult | CalcErro
       error: `Con salario integral no se paga prima de servicios aparte: el factor prestacional de al menos 30 % ya la incluye mes a mes (CST art. 132).`
     };
   }
-  const salaryError = validateSalary(input.salary, input.salaryType);
+  const year = input.year ?? LABOR_VALUES_YEAR;
+  const values = LABOR_VALUES_BY_YEAR[year];
+  const salaryError = validateSalary(input.salary, input.salaryType, year);
   if (salaryError) return { error: salaryError };
   const days = Math.round(input.daysWorked);
   if (!Number.isFinite(input.daysWorked) || days < 1 || days > 180) {
     return { error: "Escribe los días trabajados en el semestre, entre 1 y 180." };
   }
   const salary = Math.round(input.salary);
-  const transport = transportApplies(salary, input.salaryType, input.transportAllowance) ? LABOR_VALUES.transportAllowance : 0;
+  const transport = transportApplies(salary, input.salaryType, input.transportAllowance, values) ? values.transportAllowance : 0;
   const base = salary + transport;
-  const amount = Math.round((base * days) / LABOR_VALUES.daysPerYear);
+  const amount = Math.round((base * days) / values.daysPerYear);
   return {
     base,
     transport,
     daysWorked: days,
     amount,
-    formula: `${money(base)} × ${days} ÷ ${LABOR_VALUES.daysPerYear}`
+    formula: `${money(base)} × ${days} ÷ ${values.daysPerYear}`
   };
+}
+
+export interface MinimumWagePayInput {
+  /** Days of the month covered by the contract, 1 to 30 (30 = full month). */
+  days: number;
+  transportAllowance: boolean;
+  year: LaborYear;
+}
+
+export interface MinimumWagePayResult {
+  days: number;
+  salary: number;
+  transport: number;
+  health: number;
+  pension: number;
+  net: number;
+}
+
+/** What a full-time worker on the minimum wage receives for a month or part of it. */
+export function computeMinimumWagePay(input: MinimumWagePayInput): MinimumWagePayResult | CalcError {
+  const days = input.days;
+  if (!Number.isInteger(days) || days < 1 || days > 30) return { error: "Escribe los días del mes que trabajaste, entre 1 y 30. Un mes completo son 30." };
+  const values = LABOR_VALUES_BY_YEAR[input.year];
+  const salary = Math.round((values.minimumWage * days) / 30);
+  const transport = input.transportAllowance ? Math.round((values.transportAllowance * days) / 30) : 0;
+  const health = Math.round(salary * values.healthEmployeeRate);
+  const pension = Math.round(salary * values.pensionEmployeeRate);
+  return { days, salary, transport, health, pension, net: salary + transport - health - pension };
 }
 
 /** Next upcoming statutory holiday in 2027 relative to an ISO date ("YYYY-MM-DD"). */

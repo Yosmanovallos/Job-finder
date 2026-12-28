@@ -1,5 +1,6 @@
 import { listBoard } from "../connectors.js";
 import { selectColombianPostings } from "../ingest.js";
+import { workdayPodOf } from "../tick.js";
 import type { DirectAtsType, HttpGet } from "../types.js";
 import { companyKey, foldName, isPlaceholderKey, isWeakKey } from "./company-key.js";
 import { greenhouseBoardName, looksLikeAgency } from "./probe.js";
@@ -28,7 +29,17 @@ export const DUE_STATUSES = ["pending", "error", "blocked", "no_colombia"] as co
  * them. Read first: the first two scheduled runs (2026-10-28) spent their
  * whole budget on Ashby boards, which can never be enabled automatically.
  */
-export const NAME_DECLARING_ATS = ["greenhouse", "smartrecruiters", "teamtailor", "workday", "workable"] as const;
+export const NAME_DECLARING_ATS = [
+  "greenhouse",
+  "smartrecruiters",
+  "teamtailor",
+  "workday",
+  "workable",
+  "recruitee",
+  "breezy",
+  "avature",
+  "jsonld_site"
+] as const;
 
 export type ProbeStatus ="enabled" | "no_colombia" | "agency" | "ambiguous" | "blocked" | "error" | "owned";
 
@@ -36,7 +47,16 @@ export type ProbeStatus ="enabled" | "no_colombia" | "agency" | "ambiguous" | "b
 // a bounded detail read per board in probe confirms live Colombia presence.
 export const WORKDAY_DETAIL_BUDGET = 5;
 export const PROBE_DETAIL_BUDGET = 5;
-const DETAIL_NEEDED_IN_PROBE = new Set<DirectAtsType>(["workday", "successfactors", "phenom", "magneto"]);
+const DETAIL_NEEDED_IN_PROBE = new Set<DirectAtsType>([
+  "workday",
+  "successfactors",
+  "phenom",
+  "magneto",
+  "avature",
+  "bamboohr",
+  "rippling",
+  "jsonld_site"
+]);
 
 export interface InventoryBoard {
   id: string;
@@ -69,7 +89,11 @@ function clip(value: string): string {
 /** Lists one board and counts its live Colombian postings. Never throws. */
 export async function readBoard(board: InventoryBoard, http: HttpGet, now: Date): Promise<BoardRead> {
   const ref = { atsType: board.atsType, atsRef: board.atsRef };
-  const listing = await listBoard(ref, http, DETAIL_NEEDED_IN_PROBE.has(board.atsType) ? { detailBudget: PROBE_DETAIL_BUDGET } : {});
+  const listing = await listBoard(
+    ref,
+    http,
+    DETAIL_NEEDED_IN_PROBE.has(board.atsType) ? { detailBudget: PROBE_DETAIL_BUDGET, now } : { now }
+  );
   if (listing.kind === "not_found") return { kind: "failed", status: "error", reason: `tablero inexistente: ${clip(listing.detail)}`, notFound: true };
   if (listing.kind === "not_modified") return { kind: "listed", totalCount: 0, colombiaCount: 0, deferred: 0, declaredNames: [] };
   if (listing.kind === "error") return { kind: "failed", status: failureStatus(listing.detail), reason: clip(listing.detail), notFound: false };
@@ -222,6 +246,9 @@ export interface ProbeRunDeps {
   /** No new board starts after this instant (ms). */
   deadlineAt: number;
   concurrency: number;
+  /** Optional pause (ms) between consecutive reads of the same Workday pod. */
+  workdayPodPauseMs?: number;
+  sleep?(ms: number): Promise<void>;
   isOwned(board: InventoryBoard): boolean;
   context(board: InventoryBoard, verdict: Eligible): Promise<EnablementContext>;
   promote(board: InventoryBoard, verdict: Eligible): Promise<PromotionOutcome>;
@@ -249,7 +276,32 @@ function line(board: InventoryBoard, status: string, counts: Counts, reason: str
  * Reads run in parallel; the conflict check and the promotion run one at a
  * time, so two boards declaring the same company can't both be enabled.
  */
+function interleaveProbeBoards<T extends Pick<InventoryBoard, "atsType" | "atsRef">>(boards: readonly T[]): T[] {
+  const buckets = new Map<string, T[]>();
+  for (const board of boards) {
+    const pod = workdayPodOf(board);
+    const key = board.atsType === "workday" ? `workday:${pod ?? "unknown"}` : board.atsType;
+    const list = buckets.get(key);
+    if (list) list.push(board);
+    else buckets.set(key, [board]);
+  }
+  const ordered: T[] = [];
+  const queues = [...buckets.values()];
+  let index = 0;
+  while (ordered.length < boards.length) {
+    for (const queue of queues) {
+      if (index < queue.length) ordered.push(queue[index]);
+    }
+    index++;
+  }
+  return ordered;
+}
+
 export async function runInventoryProbe(boards: InventoryBoard[], deps: ProbeRunDeps): Promise<ProbeRunSummary> {
+  const orderedBoards = interleaveProbeBoards(boards);
+  const podPauseMs = Math.max(0, deps.workdayPodPauseMs ?? 0);
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const podChains = new Map<string, { chain: Promise<void>; lastFinishedAt: number }>();
   const summary: ProbeRunSummary = { probed: 0, enabled: 0, deferred: 0, byStatus: {}, stoppedBy: null, remaining: 0 };
   const claimed = new Set<string>();
   let queue: Promise<unknown> = Promise.resolve();
@@ -272,7 +324,30 @@ export async function runInventoryProbe(boards: InventoryBoard[], deps: ProbeRun
       await finish(board, { status: "owned", reason: "el tablero ya pertenece a una empresa (employer_sources)", declaredName: null, colombiaCount: null, totalCount: null, nextProbeDays: null });
       return;
     }
-    const verdict = judgeBoard(board.atsType, await readBoard(board, deps.http, deps.now()), deps.agencyKeys, board.atsRef);
+    const pod = workdayPodOf(board);
+    let boardRead: BoardRead;
+    if (pod) {
+      let state = podChains.get(pod);
+      if (!state) {
+        state = { chain: Promise.resolve(), lastFinishedAt: 0 };
+        podChains.set(pod, state);
+      }
+      const currentState = state;
+      const readPromise = currentState.chain.then(async () => {
+        if (currentState.lastFinishedAt > 0 && podPauseMs > 0) {
+          const remainingMs = podPauseMs - (Date.now() - currentState.lastFinishedAt);
+          if (remainingMs > 0) await sleep(remainingMs);
+        }
+        const res = await readBoard(board, deps.http, deps.now());
+        currentState.lastFinishedAt = Date.now();
+        return res;
+      });
+      currentState.chain = readPromise.then(() => undefined, () => undefined);
+      boardRead = await readPromise;
+    } else {
+      boardRead = await readBoard(board, deps.http, deps.now());
+    }
+    const verdict = judgeBoard(board.atsType, boardRead, deps.agencyKeys, board.atsRef);
     if (verdict.status !== "eligible") {
       const { notFound = false, ...rest } = verdict;
       await finish(board, { ...rest, nextProbeDays: nextProbeDays(verdict.status, board.probeAttempts, notFound) });
@@ -303,13 +378,13 @@ export async function runInventoryProbe(boards: InventoryBoard[], deps: ProbeRun
 
   let next = 0;
   await Promise.all(
-    Array.from({ length: Math.max(1, Math.min(deps.concurrency, boards.length)) }, async () => {
-      while (next < boards.length) {
+    Array.from({ length: Math.max(1, Math.min(deps.concurrency, orderedBoards.length)) }, async () => {
+      while (next < orderedBoards.length) {
         if (deps.now().getTime() >= deps.deadlineAt) {
           summary.stoppedBy = "deadline";
           return;
         }
-        const board = boards[next++];
+        const board = orderedBoards[next++];
         summary.probed++;
         try {
           await probeOne(board);
@@ -322,6 +397,6 @@ export async function runInventoryProbe(boards: InventoryBoard[], deps: ProbeRun
       }
     })
   );
-  summary.remaining = boards.length - next;
+  summary.remaining = orderedBoards.length - next;
   return summary;
 }

@@ -224,7 +224,8 @@ export async function getPendingIndexingBatch(limit: number): Promise<PendingInd
   return result.rows;
 }
 
-export type PendingLaneRow = PendingIndexingRow & Schedulable & { created_at: Date };
+/** `is_official`: a URL_UPDATED of a live official-portal vacancy (ADR 0006 §15). */
+export type PendingLaneRow = PendingIndexingRow & Schedulable & { created_at: Date; is_official: boolean };
 
 /** Lane of a pending row (ADR 0004): deletes, then URL_UPDATED by priority. */
 export function laneOf(row: Pick<PendingIndexingRow, "notification_type" | "priority">): QueueLane {
@@ -253,9 +254,9 @@ export async function getPendingIndexingLanesWith(
 ): Promise<LaneQueues<PendingLaneRow>> {
   const lanes: LaneQueues<PendingLaneRow> = { new: [], delete: [], content: [], reconcile: [] };
   if (perLane <= 0) return lanes;
-  const result = await db.query<PendingIndexingRow & { lane: QueueLane; created_at: Date }>(
-    `SELECT id, url, notification_type, job_id, priority, created_at, lane FROM (
-       SELECT id, url, notification_type, job_id, priority, created_at, lane,
+  const result = await db.query<PendingIndexingRow & { lane: QueueLane; created_at: Date; is_official: boolean }>(
+    `SELECT id, url, notification_type, job_id, priority, created_at, lane, is_official FROM (
+       SELECT id, url, notification_type, job_id, priority, created_at, lane, is_official,
               ROW_NUMBER() OVER (
                 PARTITION BY lane
                 ORDER BY

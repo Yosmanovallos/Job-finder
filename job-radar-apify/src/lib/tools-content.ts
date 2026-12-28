@@ -14,12 +14,28 @@ import {
   type NetSalaryResult,
   type PrimaResult
 } from "./labor-calculators.js";
-import { COLOMBIA_HOLIDAYS_2027, LABOR_SOURCES, LABOR_VALUES, LABOR_VALUES_YEAR, formatPesos, type LaborSourceKey } from "./labor-values.js";
+import {
+  COLOMBIA_HOLIDAYS_2027,
+  LABOR_SOURCES,
+  LABOR_VALUES,
+  LABOR_VALUES_2027,
+  LABOR_VALUES_YEAR,
+  NET_SALARY_2027_MAX_WAGES,
+  formatPesos,
+  type LaborSourceKey,
+  type LaborYear
+} from "./labor-values.js";
+import { MINIMUM_WAGE_TOOL } from "./minimum-wage-content.js";
+import { TAX_REFORM_TOOL } from "./tax-reform-content.js";
+
+export { MINIMUM_WAGE_TOOL, TAX_REFORM_TOOL };
 
 export const TOOLS_BASE_PATH = "/herramientas";
 export const SEO_TITLE_MAX = 60;
 
 export type ToolSlug =
+  | "salario-minimo-2027"
+  | "reforma-tributaria-2027"
   | "calculadora-de-liquidacion"
   | "calculadora-salario-neto"
   | "calculadora-prima-de-servicios"
@@ -44,6 +60,8 @@ export interface ToolPage {
   applicationCategory?: string;
   introduction: string[];
   sections: PublicContent["sections"];
+  /** Headings the React page folds; the raw HTML always carries them open. */
+  collapsedSections?: string[];
   faqs: ReadonlyArray<ToolFaq>;
   /** Question H2 and 40–60 word answer shown above the calculator. */
   directAnswer: DirectAnswer;
@@ -54,6 +72,8 @@ export interface ToolPage {
 
 const SMMLV = LABOR_VALUES.minimumWage;
 const AUX = LABOR_VALUES.transportAllowance;
+const SMMLV_2027 = LABOR_VALUES_2027.minimumWage;
+const AUX_2027 = LABOR_VALUES_2027.transportAllowance;
 const P = formatPesos;
 
 export const TOOLS_PRIVACY_NOTE =
@@ -63,12 +83,26 @@ export const TOOLS_DISCLAIMER =
   "Es una estimación con las reglas generales de la ley, no una asesoría legal. Si tu caso tiene pagos variables, acuerdos especiales o una convención colectiva, el valor puede ser distinto. Ante una diferencia, pide a tu empleador el cálculo por escrito o consulta al Ministerio del Trabajo.";
 
 const VALUES_SECTION: PublicContent["sections"][number] = {
-  heading: `Valores de ${LABOR_VALUES_YEAR} que usa la calculadora`,
+  heading: "Valores de 2026 y 2027 que usa la calculadora",
   paragraphs: [
-    `Salario mínimo mensual: ${P(SMMLV)}. Lo fijó el Decreto 1469 de 2025. El Consejo de Estado suspendió provisionalmente ese decreto en febrero de 2026 y el Gobierno expidió el Decreto 159 de 2026 con la misma cifra de forma transitoria; según la nota de vigencia del normograma oficial, la suspensión ya se levantó. En los dos casos el valor es ${P(SMMLV)}.`,
-    `Auxilio de transporte: ${P(AUX)} al mes, para quienes ganan hasta dos salarios mínimos (${P(2 * SMMLV)}), según el Decreto 1470 de 2025. Quien hace teletrabajo recibe un auxilio de conectividad en lugar del de transporte (Ley 2466 de 2025), y quien recibe el transporte del empleador tampoco lo cobra: en esos casos desmarca la casilla del auxilio.`,
-    `Los valores solo sirven para ${LABOR_VALUES_YEAR}. Si tu fecha está en otro año, la calculadora no la acepta, en lugar de aplicarte cifras que no corresponden. Revisamos cada valor en la fuente oficial al cambiar el año.`
-  ]
+    `Salario mínimo de 2027: ${P(SMMLV_2027)}, según el Decreto 1985 del 23 de diciembre de 2026. Auxilio de transporte de 2027: ${P(AUX_2027)}, según el Decreto 1986 del mismo día, para quienes ganan hasta ${P(2 * SMMLV_2027)}. Rigen desde el 1 de enero de 2027.`,
+    `Salario mínimo de 2026: ${P(SMMLV)}. Lo fijó el Decreto 1469 de 2025. El Consejo de Estado suspendió provisionalmente ese decreto en febrero de 2026 y el Gobierno expidió el Decreto 159 de 2026 con la misma cifra de forma transitoria; según la nota de vigencia del normograma oficial, la suspensión ya se levantó. En los dos casos el valor es ${P(SMMLV)}.`,
+    `Auxilio de transporte de 2026: ${P(AUX)} al mes, para quienes ganan hasta dos salarios mínimos (${P(2 * SMMLV)}), según el Decreto 1470 de 2025. Quien hace teletrabajo recibe un auxilio de conectividad en lugar del de transporte (Ley 2466 de 2025), y quien recibe el transporte del empleador tampoco lo cobra: en esos casos desmarca la casilla del auxilio.`,
+    "La calculadora solo acepta 2026 y 2027, para no aplicarte cifras de un año que no corresponde. Revisamos cada valor en la fuente oficial al cambiar el año."
+  ],
+  table: {
+    headers: ["Valor mensual", "2026", "2027"],
+    rows: [
+      ["Salario mínimo", P(SMMLV), P(SMMLV_2027)],
+      ["Auxilio de transporte", P(AUX), P(AUX_2027)],
+      ["Tope para recibir el auxilio", P(2 * SMMLV), P(2 * SMMLV_2027)],
+      [
+        "Salario integral mínimo",
+        P(LABOR_VALUES.integralMinWages * SMMLV),
+        P(LABOR_VALUES.integralMinWages * SMMLV_2027)
+      ]
+    ]
+  }
 };
 
 function sourcesSection(keys: LaborSourceKey[]): PublicContent["sections"][number] {
@@ -78,7 +112,10 @@ function sourcesSection(keys: LaborSourceKey[]): PublicContent["sections"][numbe
       "Cada valor y cada regla se leyó en la norma publicada por una entidad del Estado. La fecha de consulta va junto a cada enlace.",
       "Estas normas cambian con los años: si ves un valor que ya no está vigente, escríbenos desde Contacto y lo revisamos."
     ],
-    links: keys.map((key) => ({ label: `${LABOR_SOURCES[key].label} (consultado el ${LABOR_SOURCES[key].consulted})`, href: LABOR_SOURCES[key].url }))
+    links: keys.map((key) => ({
+      label: `${LABOR_SOURCES[key].label} (consultado el ${LABOR_SOURCES[key].consulted})`,
+      href: LABOR_SOURCES[key].url
+    }))
   };
 }
 
@@ -101,14 +138,29 @@ function liquidationExample(): LiquidationResult {
   return result;
 }
 
-function netExample(salary: number, transportAllowance: boolean): NetSalaryResult {
-  const result = computeNetSalary({ salary, salaryType: "ordinario", transportAllowance });
+function netExample(
+  salary: number,
+  transportAllowance: boolean,
+  year: LaborYear = LABOR_VALUES_YEAR
+): NetSalaryResult {
+  const result = computeNetSalary({ salary, salaryType: "ordinario", transportAllowance, year });
   if ("error" in result) throw new Error(`net salary example failed: ${result.error}`);
   return result;
 }
 
-function primaExample(salary: number, transportAllowance: boolean, daysWorked: number): PrimaResult {
-  const result = computePrimaServicios({ salary, salaryType: "ordinario", transportAllowance, daysWorked });
+function primaExample(
+  salary: number,
+  transportAllowance: boolean,
+  daysWorked: number,
+  year: LaborYear = LABOR_VALUES_YEAR
+): PrimaResult {
+  const result = computePrimaServicios({
+    salary,
+    salaryType: "ordinario",
+    transportAllowance,
+    daysWorked,
+    year
+  });
   if ("error" in result) throw new Error(`prima example failed: ${result.error}`);
   return result;
 }
@@ -118,7 +170,7 @@ function primaExampleParagraphs(): string[] {
   const partial = primaExample(2_500_000, true, 90);
   const high = primaExample(4_000_000, false, 180);
   return [
-    `Semestre completo con salario mínimo (${P(SMMLV)}) y auxilio de transporte (${P(AUX)}): la base es ${P(full.base)}. Con ${full.daysWorked} días trabajados en el semestre, la cuenta es ${full.formula} = ${P(full.amount)}.`,
+    `Estos ejemplos usan los valores de 2026. Semestre completo con salario mínimo (${P(SMMLV)}) y auxilio de transporte (${P(AUX)}): la base es ${P(full.base)}. Con ${full.daysWorked} días trabajados en el semestre, la cuenta es ${full.formula} = ${P(full.amount)}.`,
     `Semestre parcial con salario de ${P(2_500_000)} y auxilio de transporte (hasta dos salarios mínimos, ${P(2 * SMMLV)}): la base es ${P(partial.base)}. Por ${partial.daysWorked} días trabajados, la prima proporcional es ${partial.formula} = ${P(partial.amount)}.`,
     `Salario de ${P(4_000_000)} sin auxilio de transporte (supera dos salarios mínimos) durante todo el semestre (${high.daysWorked} días): la base es ${P(high.base)} y la prima equivale a medio salario: ${high.formula} = ${P(high.amount)}.`
   ];
@@ -129,7 +181,8 @@ function holidaysListParagraphs(): string[] {
   return [
     `En 2027 Colombia tiene ${COLOMBIA_HOLIDAYS_2027.length} días festivos oficiales: 18 previstos en la Ley 51 de 1983 (Ley Emiliani) más el 9 de julio declarado por el artículo 6 de la Ley 2578 de 2026 en homenaje a Nuestra Señora del Rosario de Chiquinquirá. De esos ${COLOMBIA_HOLIDAYS_2027.length} días, ${bridges} caen o se trasladan a lunes para formar puente festivo.`,
     ...COLOMBIA_HOLIDAYS_2027.map(
-      (item, index) => `${index + 1}. ${item.displayDate} de 2027 (${item.weekday}): ${item.name} — ${item.rule}.`
+      (item, index) =>
+        `${index + 1}. ${item.displayDate} de 2027 (${item.weekday}): ${item.name} — ${item.rule}.`
     )
   ];
 }
@@ -148,9 +201,121 @@ function netExampleParagraphs(): string[] {
   const min = netExample(SMMLV, true);
   const mid = netExample(8_000_000, false);
   return [
-    `Con el salario mínimo y auxilio de transporte: salud ${P(min.health)} (4 % de ${P(min.ibc)}), pensión ${P(min.pension)}, sin fondo de solidaridad. Neto: ${P(SMMLV)} − ${P(min.health + min.pension)} + ${P(min.transport)} de auxilio = ${P(min.net)}.`,
+    `Con el salario mínimo y el auxilio de transporte de 2026: salud ${P(min.health)} (4 % de ${P(min.ibc)}), pensión ${P(min.pension)}, sin fondo de solidaridad. Neto: ${P(SMMLV)} − ${P(min.health + min.pension)} + ${P(min.transport)} de auxilio = ${P(min.net)}.`,
     `Con un salario de ${P(8_000_000)} (unos ${mid.ibcInWages.toLocaleString("es-CO", { maximumFractionDigits: 2 })} salarios mínimos): salud ${P(mid.health)}, pensión ${P(mid.pension)} y fondo de solidaridad ${P(mid.solidarity)} (1 %, porque la base supera 4 salarios mínimos). No hay auxilio de transporte. Neto antes de retención en la fuente: ${P(mid.net)}.`
   ];
+}
+
+const NET_2027_LIMIT = NET_SALARY_2027_MAX_WAGES * SMMLV_2027;
+
+/** Up to 3 minimum wages: the range where 2027 does not depend on the unsigned reform. */
+function netTable2027(): PublicContent["sections"][number] {
+  const pays = [
+    SMMLV_2027,
+    2_000_000,
+    2_500_000,
+    3_000_000,
+    3_500_000,
+    4_000_000,
+    4_500_000,
+    5_000_000,
+    5_500_000
+  ];
+  return {
+    heading: "Salario neto en 2027 según tu sueldo",
+    paragraphs: [
+      `Lo que te llega cada mes con contrato de trabajo y jornada completa. El auxilio de transporte de 2027 (${P(AUX_2027)}) ya está sumado para quienes ganan hasta ${P(2 * SMMLV_2027)}.`,
+      `La tabla llega hasta 3 salarios mínimos (${P(NET_2027_LIMIT)}). Por encima, el descuento de salud de 2027 depende de la reforma tributaria, que el Congreso aprobó pero todavía no tiene sanción.`
+    ],
+    table: {
+      headers: ["Sueldo", "Salud y pensión", "Auxilio", "Te llega"],
+      rows: pays.map((pay) => {
+        const r = netExample(pay, true, 2027);
+        return [P(pay), `−${P(r.health + r.pension)}`, P(r.transport), P(r.net)];
+      })
+    },
+    links: [
+      {
+        label: "¿Ganas más? Compara 2026 y 2027 con la reforma tributaria",
+        href: TAX_REFORM_TOOL.path
+      },
+      { label: "Salario mínimo 2027: día, hora y horas extra", href: MINIMUM_WAGE_TOOL.path }
+    ]
+  };
+}
+
+function netTable2026(): PublicContent["sections"][number] {
+  const pays = [6_000_000, 7_000_000, 8_000_000, 10_000_000, 12_000_000, 15_000_000, 20_000_000];
+  return {
+    heading: "Salario neto en 2026 para sueldos de 6 a 20 millones",
+    paragraphs: [
+      "Salario ordinario, sin auxilio de transporte y antes de retención en la fuente. Desde 4 salarios mínimos se suma el fondo de solidaridad pensional."
+    ],
+    table: {
+      headers: ["Sueldo", "Salud y pensión", "Solidaridad", "Te llega"],
+      rows: pays.map((pay) => {
+        const r = netExample(pay, false);
+        return [
+          P(pay),
+          `−${P(r.health + r.pension)}`,
+          r.solidarity ? `−${P(r.solidarity)}` : "$0",
+          P(r.net)
+        ];
+      })
+    }
+  };
+}
+
+function primaTable2027(): PublicContent["sections"][number] {
+  const pays = [SMMLV_2027, 2_500_000, 3_000_000, 4_000_000, 5_000_000, 8_000_000];
+  return {
+    heading: "Prima de servicios en 2027 según tu sueldo",
+    paragraphs: [
+      `Cuánto recibes de prima según los días que trabajaste en el semestre. Para sueldos de hasta ${P(2 * SMMLV_2027)}, la cuenta ya incluye el auxilio de transporte.`
+    ],
+    table: {
+      headers: ["Sueldo", "1 mes", "3 meses", "Semestre completo"],
+      rows: pays.map((pay) => [
+        P(pay),
+        ...[30, 90, 180].map((days) => P(primaExample(pay, true, days, 2027).amount))
+      ])
+    }
+  };
+}
+
+function liquidationTable2027(): PublicContent["sections"][number] {
+  const ends: Array<[string, string]> = [
+    ["1 mes", "2027-01-30"],
+    ["3 meses", "2027-03-30"],
+    ["6 meses", "2027-06-30"],
+    ["1 año", "2027-12-30"]
+  ];
+  const total = (salary: number, endDate: string) => {
+    const result = computeLiquidation({
+      ...LIQUIDATION_EXAMPLE_INPUT,
+      salary,
+      startDate: "2027-01-01",
+      endDate
+    });
+    if ("error" in result) throw new Error(`liquidation table failed: ${result.error}`);
+    return P(result.total);
+  };
+  return {
+    heading: "Cuánto es la liquidación en 2027 según el tiempo trabajado",
+    paragraphs: [
+      "Suma la prima, las cesantías, sus intereses y las vacaciones de quien empieza el 1 de enero de 2027, recibe auxilio de transporte y no toma vacaciones. No incluye indemnización ni salarios pendientes.",
+      "La fila de un año solo suma la prima del segundo semestre, porque la de junio ya te la habrán pagado."
+    ],
+    table: {
+      headers: ["Tiempo", "Salario mínimo", P(2_500_000), P(3_500_000)],
+      rows: ends.map(([label, end]) => [
+        label,
+        total(SMMLV_2027, end),
+        total(2_500_000, end),
+        total(3_500_000, end)
+      ])
+    }
+  };
 }
 
 // --- Pages ----------------------------------------------------------------
@@ -158,18 +323,21 @@ function netExampleParagraphs(): string[] {
 export const LIQUIDATION_TOOL: ToolPage = {
   slug: "calculadora-de-liquidacion",
   path: `${TOOLS_BASE_PATH}/calculadora-de-liquidacion`,
-  title: `Calculadora de liquidación laboral ${LABOR_VALUES_YEAR} | BuscoTrabajo`,
-  description: `Calcula gratis tu liquidación en Colombia: prima, cesantías, intereses, vacaciones e indemnización por despido sin justa causa, con valores de ${LABOR_VALUES_YEAR}.`,
-  heading: `Calculadora de liquidación de contrato ${LABOR_VALUES_YEAR}`,
+  title: "Calculadora de liquidación laboral 2026 y 2027",
+  description: `Calcula gratis tu liquidación en Colombia: prima, cesantías, intereses, vacaciones e indemnización por despido sin justa causa, con valores de 2026 y 2027.`,
+  heading: "Calculadora de liquidación de contrato 2026 y 2027",
   name: "Calculadora de liquidación",
-  summary: "Prima, cesantías, intereses, vacaciones no disfrutadas e indemnización por despido sin justa causa, según el tipo de contrato.",
+  summary:
+    "Prima, cesantías, intereses, vacaciones no disfrutadas e indemnización por despido sin justa causa, según el tipo de contrato.",
   ctaLabel: "Abrir la calculadora →",
   introduction: [
     "Escribe tu salario, las fechas del contrato y cómo terminó, y la calculadora estima cada concepto de tu liquidación con la fórmula que fija la ley colombiana. Debajo de cada valor ves la operación con tus números, para que puedas compararla con la liquidación que te entregue tu empleador.",
+    "Es una herramienta independiente de BuscoTrabajo: no es la calculadora del Ministerio del Trabajo ni tiene relación con esa entidad. Las normas y los valores que usa están enlazados a su fuente oficial al final de la página.",
     TOOLS_PRIVACY_NOTE,
     TOOLS_DISCLAIMER
   ],
   sections: [
+    liquidationTable2027(),
     VALUES_SECTION,
     {
       heading: "Cómo se calcula cada concepto",
@@ -197,7 +365,7 @@ export const LIQUIDATION_TOOL: ToolPage = {
     {
       heading: "Si tienes salario integral",
       paragraphs: [
-        `El salario integral no puede ser menor a 10 salarios mínimos más un factor prestacional de al menos 30 %, es decir ${P(LABOR_VALUES.integralMinWages * SMMLV)} en ${LABOR_VALUES_YEAR} (CST art. 132). Ese factor ya compensa la prima, las cesantías y sus intereses, así que la liquidación solo trae las vacaciones no disfrutadas y, si hubo despido sin justa causa, la indemnización.`
+        `El salario integral no puede ser menor a 10 salarios mínimos más un factor prestacional de al menos 30 %, es decir ${P(LABOR_VALUES.integralMinWages * SMMLV)} en 2026 y ${P(LABOR_VALUES.integralMinWages * SMMLV_2027)} en 2027 (CST art. 132). Ese factor ya compensa la prima, las cesantías y sus intereses, así que la liquidación solo trae las vacaciones no disfrutadas y, si hubo despido sin justa causa, la indemnización.`
       ]
     },
     {
@@ -213,30 +381,65 @@ export const LIQUIDATION_TOOL: ToolPage = {
         "La reforma laboral (Ley 2466 de 2025) no modificó ni derogó de forma expresa los artículos del Código que usa esta calculadora (64, 132, 186, 189, 249 y 306). Sí confirmó que en los contratos a término fijo y por obra o labor se pagan vacaciones y prestaciones en proporción al tiempo trabajado, cualquiera que sea (art. 6)."
       ]
     },
-    sourcesSection(["minimumWage", "minimumWageTransitory", "transportAllowance", "laborCode", "severanceInterest", "proportionalVacation", "laborReform", "transportInPrestaciones", "days360"])
+    sourcesSection([
+      "minimumWage",
+      "minimumWageTransitory",
+      "transportAllowance",
+      "minimumWage2027",
+      "transportAllowance2027",
+      "laborCode",
+      "severanceInterest",
+      "proportionalVacation",
+      "laborReform",
+      "transportInPrestaciones",
+      "days360"
+    ])
   ],
-  sources: ["minimumWage", "minimumWageTransitory", "transportAllowance", "laborCode", "severanceInterest", "proportionalVacation", "laborReform", "transportInPrestaciones", "days360"],
+  sources: [
+    "minimumWage",
+    "minimumWageTransitory",
+    "transportAllowance",
+    "minimumWage2027",
+    "transportAllowance2027",
+    "laborCode",
+    "severanceInterest",
+    "proportionalVacation",
+    "laborReform",
+    "transportInPrestaciones",
+    "days360"
+  ],
   directAnswer: {
     question: "¿Cómo calcular la liquidación en Colombia?",
-    answer: "La liquidación en Colombia reúne el salario pendiente, la prima proporcional, las cesantías del año, los intereses de esas cesantías y las vacaciones no disfrutadas. Si te despidieron sin justa causa, también entra la indemnización del artículo 64 del Código Sustantivo del Trabajo. Esta página muestra la fórmula y un ejemplo calculado con los valores oficiales del año.",
+    answer:
+      "La liquidación en Colombia reúne el salario pendiente, la prima proporcional, las cesantías del año, los intereses de esas cesantías y las vacaciones no disfrutadas. Si te despidieron sin justa causa, también entra la indemnización del artículo 64 del Código Sustantivo del Trabajo. Esta página muestra la fórmula y un ejemplo calculado con los valores oficiales del año.",
     facts: [
       { label: `Salario mínimo ${LABOR_VALUES_YEAR}`, value: P(SMMLV) },
+      { label: "Salario mínimo 2027", value: P(SMMLV_2027) },
       { label: `Auxilio de transporte ${LABOR_VALUES_YEAR}`, value: P(AUX) },
+      { label: "Auxilio de transporte 2027", value: P(AUX_2027) },
       { label: "Intereses sobre cesantías", value: "12 % anual" }
     ]
   },
   faqs: [
     {
+      question: "¿Esta es la calculadora de liquidación del Ministerio del Trabajo?",
+      answer:
+        "No. Es una calculadora independiente de BuscoTrabajo. Aplica las normas laborales colombianas citadas en esta página, con enlace a cada fuente oficial, para que puedas comprobar el resultado. Es una estimación, no un cálculo oficial."
+    },
+    {
       question: "¿Qué incluye la liquidación de un contrato de trabajo en Colombia?",
-      answer: "Incluye el salario pendiente, la prima de servicios proporcional, las cesantías del año no consignadas, los intereses sobre cesantías al 12 % anual y las vacaciones no disfrutadas. Si hubo despido sin justa causa, suma la indemnización del artículo 64 del CST."
+      answer:
+        "Incluye el salario pendiente, la prima de servicios proporcional, las cesantías del año no consignadas, los intereses sobre cesantías al 12 % anual y las vacaciones no disfrutadas. Si hubo despido sin justa causa, suma la indemnización del artículo 64 del CST."
     },
     {
       question: "¿El auxilio de transporte se incluye en las vacaciones y en la indemnización?",
-      answer: "No. El auxilio de transporte solo se suma a la base de prima de servicios, cesantías e intereses sobre cesantías para quienes ganan hasta dos salarios mínimos (Ley 1 de 1963, art. 7)."
+      answer:
+        "No. El auxilio de transporte solo se suma a la base de prima de servicios, cesantías e intereses sobre cesantías para quienes ganan hasta dos salarios mínimos (Ley 1 de 1963, art. 7)."
     },
     {
       question: "¿Los contratos a término fijo y por obra tienen derecho a liquidación completa?",
-      answer: "Sí. Todos los trabajadores con contrato laboral tienen derecho a prestaciones y vacaciones proporcionales al tiempo trabajado, cualquiera que sea la duración (Ley 2466 de 2025, art. 6)."
+      answer:
+        "Sí. Todos los trabajadores con contrato laboral tienen derecho a prestaciones y vacaciones proporcionales al tiempo trabajado, cualquiera que sea la duración (Ley 2466 de 2025, art. 6)."
     }
   ],
   guideTags: ["prestaciones", "contratos"]
@@ -245,11 +448,13 @@ export const LIQUIDATION_TOOL: ToolPage = {
 export const NET_SALARY_TOOL: ToolPage = {
   slug: "calculadora-salario-neto",
   path: `${TOOLS_BASE_PATH}/calculadora-salario-neto`,
-  title: `Calculadora de salario neto ${LABOR_VALUES_YEAR} en Colombia | BuscoTrabajo`,
-  description: `Calcula cuánto recibes al mes después de salud, pensión y fondo de solidaridad pensional, con el salario mínimo y el auxilio de transporte de ${LABOR_VALUES_YEAR}.`,
-  heading: `Calculadora de salario neto ${LABOR_VALUES_YEAR}`,
+  title: "Calculadora de salario neto 2027 en Colombia | BuscoTrabajo",
+  description:
+    "Calcula cuánto te llega al mes después de salud y pensión, con el salario mínimo y el auxilio de transporte de 2027 o de 2026. Tabla por sueldo y fórmula.",
+  heading: "Calculadora de salario neto 2027 y 2026",
   name: "Calculadora de salario neto",
-  summary: "Cuánto te queda al mes después de los aportes a salud, pensión y fondo de solidaridad pensional, con el auxilio de transporte si te corresponde.",
+  summary:
+    "Cuánto te queda al mes después de los aportes a salud, pensión y fondo de solidaridad pensional, con el auxilio de transporte si te corresponde.",
   ctaLabel: "Abrir la calculadora →",
   introduction: [
     "Escribe tu salario mensual y la calculadora resta los aportes que la ley pone a cargo del trabajador: salud, pensión y, si ganas 4 salarios mínimos o más, el fondo de solidaridad pensional. Si ganas hasta dos salarios mínimos, suma el auxilio de transporte.",
@@ -257,6 +462,8 @@ export const NET_SALARY_TOOL: ToolPage = {
     TOOLS_DISCLAIMER
   ],
   sections: [
+    netTable2027(),
+    netTable2026(),
     VALUES_SECTION,
     {
       heading: "Cómo se calcula",
@@ -278,13 +485,13 @@ export const NET_SALARY_TOOL: ToolPage = {
     {
       heading: "Hasta qué salario sirve",
       paragraphs: [
-        `La calculadora llega hasta una base de cotización de 20 salarios mínimos (${P(LABOR_VALUES.netSalaryMaxBaseWages * SMMLV)}). La pensión tiene un tope de 25 salarios mínimos (Ley 797 de 2003, art. 5), pero la Ley 100 permite limitar la base de salud a 20 (art. 204, parágrafo 3). Como no pudimos confirmar qué tope aplica hoy a la salud por encima de 20, la calculadora no da una cifra en ese rango en lugar de adivinarla.`
+        `Para 2027 la calculadora llega hasta 3 salarios mínimos (${P(NET_2027_LIMIT)}), porque lo que pagarás de salud por encima de ese punto depende de la reforma tributaria. Para 2026 llega hasta una base de cotización de 20 salarios mínimos (${P(LABOR_VALUES.netSalaryMaxBaseWages * SMMLV)}). La pensión tiene un tope de 25 salarios mínimos (Ley 797 de 2003, art. 5), pero la Ley 100 permite limitar la base de salud a 20 (art. 204, parágrafo 3). Como no pudimos confirmar qué tope aplica hoy a la salud por encima de 20, la calculadora no da una cifra en ese rango en lugar de adivinarla.`
       ]
     },
     {
       heading: "Por qué no calculamos la retención en la fuente",
       paragraphs: [
-        "La retención en la fuente sobre salarios depende de la depuración de cada persona: dependientes, intereses de vivienda, medicina prepagada, aportes voluntarios y rentas exentas con topes en UVT (Estatuto Tributario, art. 383). Con solo el salario no se puede calcular bien, y no hemos verificado el procedimiento completo ni el valor de la UVT de este año en la fuente oficial.",
+        "La retención en la fuente sobre salarios depende de la depuración de cada persona: dependientes, intereses de vivienda, medicina prepagada, aportes voluntarios y rentas exentas con topes en UVT (Estatuto Tributario, art. 383). Con solo el salario no se puede calcular bien, y no hemos verificado el procedimiento completo en la fuente oficial.",
         "Por eso el neto que ves es antes de retención. Si tu salario es alto, tu empleador puede descontarte además una retención; pídele el cálculo o revisa el certificado de ingresos y retenciones."
       ]
     },
@@ -298,18 +505,49 @@ export const NET_SALARY_TOOL: ToolPage = {
         "Supone un contrato de trabajo con salario fijo y jornada completa. Si recibes horas extra, recargos o comisiones, esos pagos también cotizan y el descuento crece.",
         "No incluye otros descuentos que puede traer tu desprendible, como préstamos de libranza, aportes voluntarios a pensión, cuotas sindicales o embargos, porque dependen de lo que tú hayas autorizado o de una orden judicial.",
         "No sirve para trabajadores independientes ni contratos de prestación de servicios, que cotizan con otras reglas.",
-        `Usa las reglas vigentes de la Ley 100 de 1993 y la Ley 797 de 2003 para ${LABOR_VALUES_YEAR}. Si una reforma cambia los porcentajes, actualizaremos la calculadora después de leer la norma oficial.`
+        `Usa las reglas vigentes de la Ley 100 de 1993 y la Ley 797 de 2003. Si una reforma cambia los porcentajes, actualizaremos la calculadora después de leer la norma oficial.`
+      ],
+      links: [
+        {
+          label: "Compara tu salario neto de 2026 y 2027 con la reforma tributaria",
+          href: TAX_REFORM_TOOL.path
+        }
       ]
     },
-    sourcesSection(["minimumWage", "minimumWageTransitory", "transportAllowance", "health", "healthBase", "pensionRate", "pension", "transportInPrestaciones"])
+    sourcesSection([
+      "minimumWage",
+      "minimumWageTransitory",
+      "transportAllowance",
+      "minimumWage2027",
+      "transportAllowance2027",
+      "health",
+      "healthBase",
+      "pensionRate",
+      "pension",
+      "transportInPrestaciones"
+    ])
   ],
-  sources: ["minimumWage", "minimumWageTransitory", "transportAllowance", "health", "healthBase", "pensionRate", "pension", "transportInPrestaciones"],
+  sources: [
+    "minimumWage",
+    "minimumWageTransitory",
+    "transportAllowance",
+    "minimumWage2027",
+    "transportAllowance2027",
+    "health",
+    "healthBase",
+    "pensionRate",
+    "pension",
+    "transportInPrestaciones"
+  ],
   directAnswer: {
     question: "¿Cómo calcular el salario neto en Colombia?",
-    answer: "El salario neto en Colombia es lo que queda después de restar los aportes del trabajador a salud y a pensión. Quien cotiza desde cuatro salarios mínimos también aporta al fondo de solidaridad pensional. Si el salario no supera dos mínimos y no hay teletrabajo, se suma el auxilio de transporte. Esta calculadora no resta la retención en la fuente.",
+    answer:
+      "El salario neto en Colombia es lo que queda después de restar los aportes del trabajador a salud y a pensión. Quien cotiza desde cuatro salarios mínimos también aporta al fondo de solidaridad pensional. Si el salario no supera dos mínimos y no hay teletrabajo, se suma el auxilio de transporte. Esta calculadora no resta la retención en la fuente.",
     facts: [
       { label: `Salario mínimo ${LABOR_VALUES_YEAR}`, value: P(SMMLV) },
+      { label: "Salario mínimo 2027", value: P(SMMLV_2027) },
       { label: `Auxilio de transporte ${LABOR_VALUES_YEAR}`, value: P(AUX) },
+      { label: "Auxilio de transporte 2027", value: P(AUX_2027) },
       { label: "Aporte del trabajador a salud", value: "4 %" },
       { label: "Aporte del trabajador a pensión", value: "4 %" }
     ]
@@ -317,15 +555,18 @@ export const NET_SALARY_TOOL: ToolPage = {
   faqs: [
     {
       question: "¿Cuánto le descuentan al trabajador de salud y pensión en Colombia?",
-      answer: "Al trabajador con contrato laboral le descuentan 4 % para salud y 4 % para pensión sobre su ingreso base de cotización. Quienes cotizan sobre 4 salarios mínimos o más aportan además entre 1 % y 2 % al fondo de solidaridad pensional."
+      answer:
+        "Al trabajador con contrato laboral le descuentan 4 % para salud y 4 % para pensión sobre su ingreso base de cotización. Quienes cotizan sobre 4 salarios mínimos o más aportan además entre 1 % y 2 % al fondo de solidaridad pensional."
     },
     {
       question: "¿El auxilio de transporte tiene descuentos de salud y pensión?",
-      answer: "No. El auxilio de transporte no constituye salario para cotizar a seguridad social, por lo que no se incluye en el ingreso base de cotización de salud ni pensión."
+      answer:
+        "No. El auxilio de transporte no constituye salario para cotizar a seguridad social, por lo que no se incluye en el ingreso base de cotización de salud ni pensión."
     },
     {
       question: "¿Cómo se calculan los aportes con salario integral?",
-      answer: "Quienes devengan salario integral (al menos 13 salarios mínimos) cotizan a salud, pensión y fondo de solidaridad pensional sobre el 70 % de su salario mensual (Ley 797 de 2003, art. 5)."
+      answer:
+        "Quienes devengan salario integral (al menos 13 salarios mínimos) cotizan a salud, pensión y fondo de solidaridad pensional sobre el 70 % de su salario mensual (Ley 797 de 2003, art. 5)."
     }
   ],
   guideTags: ["prestaciones", "contratos"]
@@ -334,11 +575,13 @@ export const NET_SALARY_TOOL: ToolPage = {
 export const PRIMA_TOOL: ToolPage = {
   slug: "calculadora-prima-de-servicios",
   path: `${TOOLS_BASE_PATH}/calculadora-prima-de-servicios`,
-  title: `Calculadora de prima de servicios ${LABOR_VALUES_YEAR} | BuscoTrabajo`,
-  description: `Calcula gratis tu prima de servicios en Colombia con los valores de ${LABOR_VALUES_YEAR}, auxilio de transporte y días trabajados en el semestre según el art. 306 del CST.`,
-  heading: `Calculadora de prima de servicios ${LABOR_VALUES_YEAR}`,
+  title: "Calculadora de prima de servicios 2027 | BuscoTrabajo",
+  description:
+    "Calcula gratis tu prima de servicios en Colombia con los valores de 2027 o 2026: tabla por sueldo, auxilio de transporte y días trabajados en el semestre.",
+  heading: "Calculadora de prima de servicios 2027 y 2026",
   name: "Calculadora de prima de servicios",
-  summary: "Calcula cuánto te corresponde de prima legal en junio o diciembre según tu salario, el auxilio de transporte y los días del semestre.",
+  summary:
+    "Calcula cuánto te corresponde de prima legal en junio o diciembre según tu salario, el auxilio de transporte y los días del semestre.",
   ctaLabel: "Calcular mi prima →",
   introduction: [
     "Escribe tu salario mensual, indica si recibes auxilio de transporte y anota cuántos días trabajaste en el semestre (hasta 180 días). La calculadora estima tu prima de servicios con la fórmula exacta del artículo 306 del Código Sustantivo del Trabajo y muestra la operación paso a paso.",
@@ -346,6 +589,7 @@ export const PRIMA_TOOL: ToolPage = {
     TOOLS_DISCLAIMER
   ],
   sections: [
+    primaTable2027(),
     VALUES_SECTION,
     {
       heading: "Fórmula oficial de la prima de servicios en Colombia",
@@ -359,9 +603,9 @@ export const PRIMA_TOOL: ToolPage = {
       heading: "Quién tiene derecho, fechas límite y auxilio de transporte",
       paragraphs: [
         "Tienen derecho a la prima de servicios todos los trabajadores dependientes vinculados mediante contrato de trabajo a término indefinido, término fijo, obra o labor, medio tiempo o trabajo doméstico, sin importar si trabajaron todo el semestre o solo unos días (CST art. 306 y Ley 2466 de 2025, art. 6).",
-        `El auxilio de transporte (${P(AUX)} en ${LABOR_VALUES_YEAR}) se suma a la base de liquidación de la prima únicamente cuando el salario mensual ordinario no supera dos salarios mínimos (${P(2 * SMMLV)}), conforme al Decreto 1470 de 2025 y la Sentencia 2994 de 1989 de la Corte Suprema de Justicia.`,
+        `El auxilio de transporte (${P(AUX_2027)} en 2027 y ${P(AUX)} en 2026) se suma a la base de liquidación de la prima únicamente cuando el salario mensual ordinario no supera dos salarios mínimos (${P(2 * SMMLV_2027)} en 2027 y ${P(2 * SMMLV)} en 2026), conforme a los decretos de cada año y la Sentencia 2994 de 1989 de la Corte Suprema de Justicia.`,
         "Quienes reciben pagos variables frecuentes, como comisiones, recargos nocturnos, dominicales, festivos o horas extra habituales, deben promediar lo devengado en el respectivo semestre para fijar la base real de la prima. Los contratistas por prestación de servicios independientes y quienes ganan salario integral no reciben prima adicional.",
-        `Si tienes salario integral (mínimo ${P(LABOR_VALUES.integralMinWages * SMMLV)} en ${LABOR_VALUES_YEAR}), el factor prestacional de al menos el 30 % ya remunera mensualmente prestaciones como la prima y las cesantías según el artículo 132 del CST.`
+        `Si tienes salario integral (mínimo ${P(LABOR_VALUES.integralMinWages * SMMLV_2027)} en 2027), el factor prestacional de al menos el 30 % ya remunera mensualmente prestaciones como la prima y las cesantías según el artículo 132 del CST.`
       ]
     },
     {
@@ -376,32 +620,58 @@ export const PRIMA_TOOL: ToolPage = {
         "La reforma laboral (Ley 2466 de 2025) mantuvo sin cambios la fórmula del artículo 306 del CST y ratificó la proporcionalidad total de las prestaciones desde el primer día trabajado en contratos a término fijo y por obra o labor (art. 6)."
       ]
     },
-    sourcesSection(["minimumWage", "minimumWageTransitory", "transportAllowance", "laborCode", "laborReform", "transportInPrestaciones", "days360"])
+    sourcesSection([
+      "minimumWage",
+      "minimumWageTransitory",
+      "transportAllowance",
+      "minimumWage2027",
+      "transportAllowance2027",
+      "laborCode",
+      "laborReform",
+      "transportInPrestaciones",
+      "days360"
+    ])
   ],
   directAnswer: {
     question: "¿Cómo calcular la prima de servicios en Colombia?",
-    answer: "La prima de servicios en Colombia equivale a treinta días de salario por año, pagados en dos mitades: una a más tardar el último día de junio y la otra en los primeros veinte días de diciembre. Si trabajaste una parte del semestre, se paga en proporción a los días. La fórmula está en el artículo 306.",
+    answer:
+      "La prima de servicios en Colombia equivale a treinta días de salario por año, pagados en dos mitades: una a más tardar el último día de junio y la otra en los primeros veinte días de diciembre. Si trabajaste una parte del semestre, se paga en proporción a los días. La fórmula está en el artículo 306.",
     facts: [
       { label: `Salario mínimo ${LABOR_VALUES_YEAR}`, value: P(SMMLV) },
+      { label: "Salario mínimo 2027", value: P(SMMLV_2027) },
       { label: `Auxilio de transporte ${LABOR_VALUES_YEAR}`, value: P(AUX) },
+      { label: "Auxilio de transporte 2027", value: P(AUX_2027) },
       { label: "Tope para sumar el auxilio", value: P(2 * SMMLV) }
     ]
   },
   faqs: [
     {
       question: "¿Cuál es la fecha límite para pagar la prima de junio y de diciembre en Colombia?",
-      answer: "Por ley, la primera mitad de la prima se paga a más tardar el 30 de junio y la segunda mitad dentro de los primeros veinte días del mes de diciembre (CST art. 306)."
+      answer:
+        "Por ley, la primera mitad de la prima se paga a más tardar el 30 de junio y la segunda mitad dentro de los primeros veinte días del mes de diciembre (CST art. 306)."
     },
     {
       question: "¿Cómo se calcula la prima si trabajé menos de seis meses?",
-      answer: "Se multiplica tu base salarial (salario más auxilio de transporte si aplica) por los días trabajados en el semestre y se divide entre 360. Tienes derecho desde el primer día laborado."
+      answer:
+        "Se multiplica tu base salarial (salario más auxilio de transporte si aplica) por los días trabajados en el semestre y se divide entre 360. Tienes derecho desde el primer día laborado."
     },
     {
       question: "¿A la prima de servicios se le descuenta salud o pensión?",
-      answer: "No. La prima de servicios es una prestación social, no constituye salario para cotizar a seguridad social y se paga sin descuentos de salud ni pensión."
+      answer:
+        "No. La prima de servicios es una prestación social, no constituye salario para cotizar a seguridad social y se paga sin descuentos de salud ni pensión."
     }
   ],
-  sources: ["minimumWage", "minimumWageTransitory", "transportAllowance", "laborCode", "laborReform", "transportInPrestaciones", "days360"],
+  sources: [
+    "minimumWage",
+    "minimumWageTransitory",
+    "transportAllowance",
+    "minimumWage2027",
+    "transportAllowance2027",
+    "laborCode",
+    "laborReform",
+    "transportInPrestaciones",
+    "days360"
+  ],
   guideTags: ["prestaciones", "contratos"]
 };
 
@@ -409,10 +679,12 @@ export const HOLIDAYS_2027_TOOL: ToolPage = {
   slug: "festivos-colombia-2027",
   path: `${TOOLS_BASE_PATH}/festivos-colombia-2027`,
   title: "Festivos Colombia 2027: calendario oficial | BuscoTrabajo",
-  description: "Calendario oficial de los 19 festivos en Colombia 2027: puentes festivos, Ley Emiliani, nuevo festivo del 9 de julio (Ley 2578 de 2026) y recargos.",
+  description:
+    "Calendario oficial de los 19 festivos en Colombia 2027: puentes festivos, Ley Emiliani, nuevo festivo del 9 de julio (Ley 2578 de 2026) y recargos.",
   heading: "Festivos en Colombia 2027: calendario oficial y puentes",
   name: "Festivos Colombia 2027",
-  summary: "Lista oficial de los 19 días festivos de 2027 en Colombia, sus puentes de lunes, la nueva Ley 2578 de 2026 y cómo se pagan si trabajas.",
+  summary:
+    "Lista oficial de los 19 días festivos de 2027 en Colombia, sus puentes de lunes, la nueva Ley 2578 de 2026 y cómo se pagan si trabajas.",
   ctaLabel: "Ver calendario 2027 →",
   applicationCategory: "UtilityApplication",
   introduction: [
@@ -438,14 +710,23 @@ export const HOLIDAYS_2027_TOOL: ToolPage = {
       paragraphs: [
         "Todo trabajador dependiente tiene derecho a descanso remunerado en los 19 festivos oficiales de 2027 (Ley 51 de 1983, art. 1 y 2). Si por la naturaleza de tu cargo trabajas en un día festivo —frecuente en comercio, logística, salud, gastronomía o empleos de fines de semana—, la ley exige un recargo adicional sobre la hora ordinaria.",
         "El artículo 179 del Código Sustantivo del Trabajo regula la remuneración del trabajo en domingo o festivo, modificado de manera progresiva por la reforma laboral (Ley 2466 de 2025) para elevar gradualmente el recargo dominical y festivo desde el 75 % tradicional hacia el 100 % entre 2025 y 2027, además del descanso compensatorio cuando el trabajo sea habitual.",
-        "Si estás buscando empleo con horarios flexibles o trabajo adicional en temporadas de alta demanda, explora nuestras vacantes activas por modalidad, jornada y ciudad:",
+        "Si estás buscando empleo con horarios flexibles o trabajo adicional en temporadas de alta demanda, explora nuestras vacantes activas por modalidad, jornada y ciudad:"
       ],
       links: [
-        { label: "Ofertas de trabajo los fines de semana en Colombia", href: "/empleos/fines-de-semana" },
+        {
+          label: "Ofertas de trabajo los fines de semana en Colombia",
+          href: "/empleos/fines-de-semana"
+        },
         { label: "Ofertas de trabajo por temporada en Colombia", href: "/empleos/temporada" },
         { label: "Todas las ofertas de empleo activas en Colombia", href: "/empleos" },
-        { label: "Calculadora de prima de servicios", href: "/herramientas/calculadora-prima-de-servicios" },
-        { label: "Calculadora de liquidación laboral", href: "/herramientas/calculadora-de-liquidacion" }
+        {
+          label: "Calculadora de prima de servicios",
+          href: "/herramientas/calculadora-prima-de-servicios"
+        },
+        {
+          label: "Calculadora de liquidación laboral",
+          href: "/herramientas/calculadora-de-liquidacion"
+        }
       ]
     },
     sourcesSection(["holidaysEmiliani", "holidaysChiquinquira", "laborCode", "laborReform"])
@@ -455,36 +736,50 @@ export const HOLIDAYS_2027_TOOL: ToolPage = {
     answer: `Colombia tiene ${COLOMBIA_HOLIDAYS_2027.length} días festivos oficiales en 2027, contando el 9 de julio que creó la Ley 2578 de 2026 además de los de la Ley 51 de 1983. Si la fecha cae entre semana, la Ley Emiliani traslada varios al lunes. Quien trabaja un festivo tiene un recargo legal sobre la hora ordinaria.`,
     facts: [
       { label: "Festivos oficiales en 2027", value: String(COLOMBIA_HOLIDAYS_2027.length) },
-      { label: "De ellos, trasladados a lunes", value: String(COLOMBIA_HOLIDAYS_2027.filter((item) => item.isMondayBridge).length) }
+      {
+        label: "De ellos, trasladados a lunes",
+        value: String(COLOMBIA_HOLIDAYS_2027.filter((item) => item.isMondayBridge).length)
+      }
     ]
   },
   faqs: [
     {
       question: "¿Cuántos días festivos tiene Colombia en 2027?",
-      answer: "Colombia tiene 19 días festivos oficiales en 2027: 18 regulados por la Ley 51 de 1983 más el festivo del 9 de julio creado por la Ley 2578 de 2026, que en 2027 se traslada al lunes 12 de julio."
+      answer:
+        "Colombia tiene 19 días festivos oficiales en 2027: 18 regulados por la Ley 51 de 1983 más el festivo del 9 de julio creado por la Ley 2578 de 2026, que en 2027 se traslada al lunes 12 de julio."
     },
     {
       question: "¿Cuántos puentes festivos habrá en Colombia en 2027?",
-      answer: "Habrá 11 lunes festivos (puentes) en 2027: 11 de enero, 22 de marzo, 10 de mayo, 31 de mayo, 7 de junio, 5 de julio, 12 de julio, 16 de agosto, 18 de octubre, 1 de noviembre y 15 de noviembre, además de Semana Santa (25 y 26 de marzo)."
+      answer:
+        "Habrá 11 lunes festivos (puentes) en 2027: 11 de enero, 22 de marzo, 10 de mayo, 31 de mayo, 7 de junio, 5 de julio, 12 de julio, 16 de agosto, 18 de octubre, 1 de noviembre y 15 de noviembre, además de Semana Santa (25 y 26 de marzo)."
     },
     {
       question: "¿Se pagan más los festivos trabajados en Colombia?",
-      answer: "Sí. El trabajo en día festivo otorga un recargo legal sobre el valor de la hora ordinaria conforme al artículo 179 del CST y los incrementos graduales introducidos por la Ley 2466 de 2025."
+      answer:
+        "Sí. El trabajo en día festivo otorga un recargo legal sobre el valor de la hora ordinaria conforme al artículo 179 del CST y los incrementos graduales introducidos por la Ley 2466 de 2025."
     }
   ],
   sources: ["holidaysEmiliani", "holidaysChiquinquira", "laborCode", "laborReform"],
   guideTags: ["prestaciones", "contratos", "buscar-empleo"]
 };
 
-export const TOOL_PAGES: ToolPage[] = [LIQUIDATION_TOOL, NET_SALARY_TOOL, PRIMA_TOOL, HOLIDAYS_2027_TOOL];
+export const TOOL_PAGES: ToolPage[] = [
+  MINIMUM_WAGE_TOOL,
+  TAX_REFORM_TOOL,
+  LIQUIDATION_TOOL,
+  NET_SALARY_TOOL,
+  PRIMA_TOOL,
+  HOLIDAYS_2027_TOOL
+];
 
 export const TOOLS_INDEX = {
   path: TOOLS_BASE_PATH,
   title: "Herramientas laborales gratis para Colombia | BuscoTrabajo",
-  description: `Calculadoras gratuitas de liquidación, salario neto, prima de servicios y calendario oficial de festivos Colombia 2027, con norma oficial citada.`,
+  description:
+    "Salario mínimo 2027, calculadoras de salario neto, liquidación, prima y reforma tributaria, y festivos de Colombia 2027. Gratis y con la norma citada.",
   heading: "Herramientas para tu vida laboral",
   introduction: [
-    `Calculadoras laborales y calendario oficial de festivos para revisar tu liquidación, salario neto, prima de servicios (${LABOR_VALUES_YEAR}) y festivos 2027. Cada herramienta explica la fórmula, cita la norma oficial y funciona sin registro.`,
+    `El salario mínimo de 2027, calculadoras de salario neto, liquidación, prima y reforma tributaria, y los festivos de 2027. Cada herramienta explica la fórmula, cita la norma oficial y funciona sin registro.`,
     TOOLS_PRIVACY_NOTE
   ]
 };
@@ -501,7 +796,14 @@ export function toolPublicContent(tool: ToolPage): PublicContent {
   const sections = [...tool.sections];
   const insertAt = Math.max(0, sections.length - 1);
   sections.splice(insertAt, 0, faqSection);
-  return { pathname: tool.path, title: tool.title, description: tool.description, heading: tool.heading, introduction: tool.introduction, sections };
+  return {
+    pathname: tool.path,
+    title: tool.title,
+    description: tool.description,
+    heading: tool.heading,
+    introduction: tool.introduction,
+    sections
+  };
 }
 
 export function toolsIndexPublicContent(): PublicContent {
@@ -511,7 +813,11 @@ export function toolsIndexPublicContent(): PublicContent {
     description: TOOLS_INDEX.description,
     heading: TOOLS_INDEX.heading,
     introduction: TOOLS_INDEX.introduction,
-    sections: TOOL_PAGES.map((tool) => ({ heading: tool.name, paragraphs: [tool.summary], links: [{ label: `Abrir la ${tool.name.toLowerCase()}`, href: tool.path }] }))
+    sections: TOOL_PAGES.map((tool) => ({
+      heading: tool.name,
+      paragraphs: [tool.summary],
+      links: [{ label: `Abrir: ${tool.name}`, href: tool.path }]
+    }))
   };
 }
 
@@ -561,12 +867,21 @@ export function toolFaqJsonLd(tool: ToolPage): Record<string, unknown> {
   };
 }
 
-export function toolsBreadcrumbJsonLd(tool: ToolPage | null, origin: string): Record<string, unknown> {
+export function toolsBreadcrumbJsonLd(
+  tool: ToolPage | null,
+  origin: string
+): Record<string, unknown> {
   const items = [
     { "@type": "ListItem", position: 1, name: "Inicio", item: `${origin}/` },
     { "@type": "ListItem", position: 2, name: "Herramientas", item: `${origin}${TOOLS_BASE_PATH}` }
   ];
-  if (tool) items.push({ "@type": "ListItem", position: 3, name: tool.name, item: `${origin}${tool.path}` });
+  if (tool)
+    items.push({
+      "@type": "ListItem",
+      position: 3,
+      name: tool.name,
+      item: `${origin}${tool.path}`
+    });
   return { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items };
 }
 
@@ -575,18 +890,47 @@ export function toolsItemListJsonLd(origin: string): Record<string, unknown> {
     "@context": "https://schema.org",
     "@type": "ItemList",
     name: TOOLS_INDEX.heading,
-    itemListElement: TOOL_PAGES.map((tool, index) => ({ "@type": "ListItem", position: index + 1, name: tool.name, url: `${origin}${tool.path}` }))
+    itemListElement: TOOL_PAGES.map((tool, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: tool.name,
+      url: `${origin}${tool.path}`
+    }))
   };
 }
 
 /** Link to a calculator shown at the end of a guide (render code, not the signed prose). */
 export const GUIDE_TOOL_LINKS: Record<string, ToolSlug[]> = {
+  "descuentos-de-nomina": [
+    "calculadora-salario-neto",
+    "salario-minimo-2027",
+    "reforma-tributaria-2027"
+  ],
+  "horas-extra-y-recargos": ["salario-minimo-2027", "festivos-colombia-2027"],
+  cesantias: ["calculadora-de-liquidacion", "salario-minimo-2027"],
+  "despido-sin-justa-causa": ["calculadora-de-liquidacion"],
+  "como-renunciar-a-un-trabajo": ["calculadora-de-liquidacion"],
+  "periodo-de-prueba": ["calculadora-de-liquidacion"],
+  "contrato-de-aprendizaje-sena": ["salario-minimo-2027"],
+  "trabajo-sin-experiencia": ["salario-minimo-2027", "calculadora-salario-neto"],
+  "trabajar-en-colombia-siendo-venezolano": ["salario-minimo-2027", "calculadora-salario-neto"],
+  "auxiliar-administrativo": ["calculadora-salario-neto", "salario-minimo-2027"],
+  "auxiliar-de-enfermeria": ["calculadora-salario-neto", "salario-minimo-2027"],
+  "tipos-de-contrato-de-trabajo": ["reforma-tributaria-2027", "calculadora-salario-neto"],
   "liquidacion-del-contrato": ["calculadora-de-liquidacion", "calculadora-salario-neto"],
-  "prestaciones-sociales": ["calculadora-de-liquidacion", "calculadora-salario-neto", "calculadora-prima-de-servicios"],
+  "prestaciones-sociales": [
+    "calculadora-de-liquidacion",
+    "calculadora-salario-neto",
+    "calculadora-prima-de-servicios"
+  ],
   "trabajo-de-temporada": ["festivos-colombia-2027", "calculadora-prima-de-servicios"],
   "medio-tiempo-fines-de-semana-por-dias": ["festivos-colombia-2027", "calculadora-salario-neto"]
 };
 
-export function toolLinksForGuide(slug: string): Array<{ name: string; path: string; summary: string }> {
-  return (GUIDE_TOOL_LINKS[slug] ?? []).map((toolSlug) => toolBySlug(toolSlug)!).map((tool) => ({ name: tool.name, path: tool.path, summary: tool.summary }));
+export function toolLinksForGuide(
+  slug: string
+): Array<{ name: string; path: string; summary: string }> {
+  return (GUIDE_TOOL_LINKS[slug] ?? [])
+    .map((toolSlug) => toolBySlug(toolSlug)!)
+    .map((tool) => ({ name: tool.name, path: tool.path, summary: tool.summary }));
 }

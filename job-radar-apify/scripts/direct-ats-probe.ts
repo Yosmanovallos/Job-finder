@@ -25,6 +25,7 @@ import { boundedGet } from "../src/direct/http.js";
 import { parseAgencyKeys } from "../src/direct/discovery/candidates.js";
 import { inventoryKey } from "../src/direct/discovery/inventory.js";
 import { runInventoryProbe } from "../src/direct/discovery/inventory-probe.js";
+import { WORKDAY_POD_PAUSE_MS } from "../src/direct/tick.js";
 import { DIRECT_ATS_TYPES, type DirectAtsType } from "../src/direct/types.js";
 
 dotenv.config();
@@ -94,6 +95,7 @@ async function main() {
       maxEnable,
       deadlineAt,
       concurrency: CONCURRENCY,
+      workdayPodPauseMs: WORKDAY_POD_PAUSE_MS,
       isOwned: (board) => owned.has(inventoryKey(board.atsType, board.atsRef)),
       context: (board, verdict) => repo.readOnly((query) => repo.enablementContext(query, board, verdict)),
       promote: (board, verdict) => repo.promoteInventoryBoard(board, verdict),

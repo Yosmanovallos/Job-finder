@@ -25,11 +25,28 @@ import dotenv from "dotenv";
 import { readFile } from "node:fs/promises";
 import { assertDirectDatabaseAllowed } from "../src/direct/db-guard.js";
 import { boundedGet } from "../src/direct/http.js";
-import { curatedDomains, parseAgencyKeys, parseDirectorySnapshot, toCandidates, type DirectoryEntry } from "../src/direct/discovery/candidates.js";
+import {
+  curatedDomainsWithPortals,
+  parseAgencyKeys,
+  parseDirectorySnapshot,
+  toCandidates,
+  type DirectoryEntry
+} from "../src/direct/discovery/candidates.js";
+import type { VerifiedPortalWebsiteRow } from "../src/direct/discovery/employer-identity.js";
+import {
+  augmentCuratedDomainsWithSeeds,
+  mergeOffBoardDiscoveryCandidates,
+  parseIndependentSeeds
+} from "../src/direct/discovery/independent-discovery.js";
 import { boundedSiteGet } from "../src/direct/discovery/html-http.js";
 import { probeCandidate, verifiedBoards, type DiscoveryCandidate, type ProbeOutcome } from "../src/direct/discovery/probe.js";
 import { probeSite } from "../src/direct/discovery/site-probe.js";
-import { focusFromArgs, isDueInQueue } from "../src/direct/discovery/source-focus.js";
+import {
+  allocateDiscoveryQueue,
+  DEFAULT_TAIL_SHARE,
+  focusFromArgs,
+  isDueInQueue
+} from "../src/direct/discovery/source-focus.js";
 
 dotenv.config();
 
@@ -66,10 +83,22 @@ async function main() {
   const maxEnables = intArg("--max-enables", 20, 200);
   const deadlineAt = Date.now() + intArg("--deadline-min", 15, 60) * 60_000;
   const candidatesFile = argValue("--candidates-file");
-  const focusSources = focusFromArgs(process.argv);
+  const tailShareRaw = argValue("--tail-share");
+  const tailShare = tailShareRaw !== undefined ? Math.min(Math.max(Number(tailShareRaw), 0), 0.5) : DEFAULT_TAIL_SHARE;
+  const focusSources = focusFromArgs(process.argv, {
+    scheduleOverride: process.env.DISCOVERY_SCHEDULE_FOCUS ?? null
+  });
 
-  const agencyKeys = parseAgencyKeys(JSON.parse(await readFile(new URL("../data/direct-discovery-agencies.json", import.meta.url), "utf8")));
-  const domains = curatedDomains();
+  const includeIndependent = process.argv.includes("--include-independent") || (!focusSources && minCount === 0);
+  const [agenciesRaw, portalsRaw, independentRaw] = await Promise.all([
+    readFile(new URL("../data/direct-discovery-agencies.json", import.meta.url), "utf8"),
+    readFile(new URL("../data/verified-official-portals-co.json", import.meta.url), "utf8"),
+    readFile(new URL("../data/independent-multinational-seeds.json", import.meta.url), "utf8")
+  ]);
+  const agencyKeys = parseAgencyKeys(JSON.parse(agenciesRaw));
+  const verifiedPortals = (JSON.parse(portalsRaw) as { portals?: VerifiedPortalWebsiteRow[] }).portals ?? [];
+  const independentSeeds = parseIndependentSeeds(JSON.parse(independentRaw), agencyKeys);
+  const domains = augmentCuratedDomainsWithSeeds(curatedDomainsWithPortals(verifiedPortals, agencyKeys), independentSeeds);
   const fileEntries: DirectoryEntry[] | null = candidatesFile ? parseDirectorySnapshot(JSON.parse(await readFile(candidatesFile, "utf8"))) : null;
 
   const needsDb = !dryRun || !fileEntries;
@@ -85,7 +114,11 @@ async function main() {
 
   try {
     const entries = fileEntries ?? (await repo!.loadDirectoryCandidates(DIRECTORY_LIMIT));
-    const all = toCandidates(entries, agencyKeys, domains);
+    const inBoard = toCandidates(entries, agencyKeys, domains);
+    const all = includeIndependent
+      ? mergeOffBoardDiscoveryCandidates(inBoard, independentSeeds, domains)
+      : inBoard;
+    const effectiveMinCount = includeIndependent ? 0 : minCount;
     const focusRows = focusSources ? await repo!.loadSourceCoverage(focusSources) : [];
     // Dry-run with a focus mirrors the execute queue: companies in backoff or
     // with a sticky decision are left out, so no request is spent on them.
@@ -95,15 +128,16 @@ async function main() {
         `${all.filter((candidate) => candidate.isAgency).length} agencias).`
     );
 
+    const poolFetchLimit = Math.min(DIRECTORY_LIMIT, Math.max(limit * 5, 2_000));
     let queue: (DiscoveryCandidate & { attempts: number })[];
     if (dryRun) {
-      queue = all
-        .filter((candidate) => candidate.directoryCount >= minCount && (!focusSources || focusCounts.has(candidate.companyKey)))
+      const sorted = all
+        .filter((candidate) => candidate.directoryCount >= effectiveMinCount && (!focusSources || focusCounts.has(candidate.companyKey)))
         .sort((a, b) => focusSources
           ? (focusCounts.get(b.companyKey)! - focusCounts.get(a.companyKey)!) || a.companyKey.localeCompare(b.companyKey)
           : b.directoryCount - a.directoryCount)
-        .slice(0, limit)
         .map((candidate) => ({ ...candidate, attempts: 0 }));
+      queue = allocateDiscoveryQueue(sorted, limit, tailShare);
     } else {
       const sync = await repo!.syncCandidates(all);
       console.log(`[discover] Sincronizados: ${sync.inserted} nuevos, ${sync.refreshed} actualizados, ${sync.known} ya cubiertos por una empresa.`);
@@ -114,9 +148,10 @@ async function main() {
         console.log("[discover] No se retiran candidatos: snapshot vacío, parcial o al límite.");
       }
       const due = focusSources
-        ? await repo!.pickDueFocusedCandidates(focusRows, limit, minCount)
-        : await repo!.pickDueCandidates(limit, minCount);
-      queue = due.map((row) => ({ ...row, isAgency: agencyKeys.has(row.companyKey) }));
+        ? await repo!.pickDueFocusedCandidates(focusRows, poolFetchLimit, effectiveMinCount)
+        : await repo!.pickDueCandidates(poolFetchLimit, effectiveMinCount);
+      const mappedDue = due.map((row) => ({ ...row, isAgency: agencyKeys.has(row.companyKey) }));
+      queue = allocateDiscoveryQueue(mappedDue, limit, tailShare);
     }
     console.log(`[discover] A revisar en esta corrida: ${queue.length} (mínimo ${minCount} vacantes en bolsas; foco: ${focusSources ? `${focusSources.join(" + ")} Colombia (${focusRows.length} empresas)` : "todas las fuentes"}).${dryRun ? " --dry-run: no se escribe nada." : ""}\n`);
 

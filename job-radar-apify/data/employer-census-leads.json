@@ -1,0 +1,29 @@
+[
+  {
+    "names": [
+      "Electronic Arts (EA)",
+      "Electronic Arts"
+    ],
+    "url": "https://jobs.ea.com/en_US/careers/SearchJobs/Bogota",
+    "status": "listing_observed",
+    "observedAt": "2026-12-26"
+  },
+  {
+    "names": [
+      "McKinsey & Company"
+    ],
+    "url": "https://www.mckinsey.com/careers/search-jobs",
+    "status": "unverified",
+    "observedAt": "2026-12-26"
+  },
+  {
+    "names": [
+      "Stefanini Latam",
+      "Stefanini Group",
+      "Stefanini"
+    ],
+    "url": "https://stefaninilatam.gupy.io/",
+    "status": "check_identity_and_terms",
+    "observedAt": "2026-12-26"
+  }
+]

@@ -1,0 +1,12 @@
+# Tasks
+- [x] Tables and migration
+- [x] Refresh: copy, changes, companies, market, daily file, completeness check
+- [x] Keys, plans, quotas and isolation
+- [x] Endpoints, sandbox, OpenAPI and docs
+- [x] /admin section and local script
+- [x] Workflow, off until the repository variable is set
+- [x] Unit, integration and load checks
+- [x] Optional depth bound of the site list (`PUBLIC_JOBS_MAX_DEPTH`, off by default)
+- [x] `/cuenta#api`: trial, tokens, usage, test console, plans without prices and contact
+- [x] The four plans checked end to end (`tests/validate-partner-api-plans.ts`)
+- [ ] Owner: migration, first refresh, flag (docs/PARTNER-API.md)
