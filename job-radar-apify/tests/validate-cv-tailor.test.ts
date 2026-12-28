@@ -12,7 +12,7 @@ import { asNoun, kindred, postOf, ungerund, lostPurpose, inTrade, lostAim, lostO
 import { bare, clearStops, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, newFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
-import { habitNow, englishToday, usedToDo, sameHabit, sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
+import { habitNow, englishToday, usedToDo, sameHabit, presentAgain, sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { byOther, onlyHelped, onlyTitle, rule, trueLack, type Doubt, type Ruling, otherPost } from "../src/cv-tailor/arbiter.js";
 import { limitIssues } from "../src/cv-tailor/limits.js";
@@ -1799,4 +1799,35 @@ test("banco54: una charla no es enseñar, mandar un informe no es escribirlo y l
   assert.equal(usedToDo("Propuse acuerdos de pago e hice llamadas"), "Proponía acuerdos de pago y hacía llamadas");
   assert.match(asTold("Proponía acuerdos dentro de la tabla que da la empresa e hice llamadas", ["Propongo acuerdos dentro de la tabla que da la empresa", "Hago llamadas"], true, "es"), /que daba la empresa/);
   assert.equal(asTold("Tecleé recibos en Google Sheets", ["Type receipts into Google Sheets"], true, "es"), "Digité recibos en Google Sheets");
+});
+
+test("banco55: ningún trabajo queda sin cargo aunque el cargo se haya leído ya traducido, y la etapa bajo una empresa sigue en ella", () => {
+  const rest = { title: { text: "", src: [] }, about: [], education: [], credentials: [], skills: [], tools: [], languages: [] };
+  const source = (texts: string[]) => ({ lines: texts.map((text, i) => ({ id: i + 1, text })), removed: [], city: "" });
+  const lower = ["experience", "customer support agent", "almacenes rio verde | nov 2019 - present", "answer 47 customer emails a day", "data analyst", "industrias valle sereno | jan 2015 - jan 2019", "share a weekly report with 3 managers"];
+  const read = { ...rest, jobs: [
+    { kind: "job", role: "Agente de soporte al cliente", company: "Almacenes Rio Verde", city: "", start: "2019-11", end: "actual", head: [3], body: [4] },
+    { kind: "job", role: "Analista de datos", company: "Industrias Valle Sereno", city: "", start: "2015-01", end: "2019-01", head: [6], body: [7] }
+  ] };
+  assert.deepEqual(settleStructure(read as never, source(lower) as never).jobs.map((j) => [j.head, j.body]), [[[2, 3], [4]], [[5, 6], [7]]]);
+  // El renglón de la empresa entre las tareas, y el cargo como última tarea del trabajo anterior: cada uno vuelve a su encabezado.
+  const moved = { ...rest, jobs: [{ ...read.jobs[0], head: [2], body: [3, 4, 5] }, { ...read.jobs[1], head: [], body: [6, 7] }] };
+  assert.deepEqual(settleStructure(moved as never, source(lower) as never).jobs.map((j) => [j.head, j.body]), [[[2, 3], [4]], [[5, 6], [7]]]);
+  // Con el cargo en su sitio, la última tarea que nadie reclamó sigue siendo del trabajo anterior.
+  const kept = { ...rest, jobs: [{ ...read.jobs[0], head: [2, 3], body: [] }, { ...read.jobs[1], head: [5, 6] }] };
+  assert.deepEqual(settleStructure(kept as never, source(lower) as never).jobs[1].head, [5, 6]);
+  const caps = ["AUXILIAR CONTABLE", "CORPORACIÓN BUEN RUMBO | ABRIL 2018 - MAYO 2026", "• PRACTICANTE DE CARTERA DE ENERO A JUNIO DE 2021", "• CONCILIACIÓN DE 6 CUENTAS BANCARIAS CADA MES"];
+  const stage = { ...rest, jobs: [
+    { kind: "job", role: "Auxiliar contable", company: "Corporación Buen Rumbo", city: "", start: "2018-04", end: "2026-05", head: [2], body: [4] },
+    { kind: "project", role: "Practicante de cartera", company: "", city: "", start: "2021-01", end: "2021-06", head: [3], body: [] }
+  ] };
+  assert.deepEqual(settleStructure(stage as never, source(caps) as never).jobs.map((j) => j.body), [[3, 4]]);
+});
+
+test("banco55: «when they need it» no es el área de sistemas, y un verbo en presente no cambia a mitad de frase", () => {
+  assert.equal(calm("WORK AT THE OTHER TWO OFFICES WHEN THEY NEED IT"), "Work at the other two offices when they need it");
+  assert.equal(calm("WORKED WITH THE IT TEAM OF THE COMPANY"), "Worked with the IT team of the company");
+  assert.equal(calm("JEFE DE IT EN LA SEDE PRINCIPAL"), "Jefe de IT en la sede principal");
+  assert.equal(presentAgain("Escucho los reclamos y los pasé al área encargada", ["Escucho los reclamos y los paso al área encargada"]), "Escucho los reclamos y los paso al área encargada");
+  assert.equal(presentAgain("Vendo pólizas y gané un premio", ["Vendo pólizas y gané un premio"]), "Vendo pólizas y gané un premio");
 });

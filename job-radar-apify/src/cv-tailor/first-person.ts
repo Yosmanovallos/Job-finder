@@ -598,6 +598,15 @@ export function sameTense(own: string, fixed: string): string {
   return a && b && ENGLISH_NOW.test(`${a} `) && past(a.toLowerCase()) === b.toLowerCase() ? fixed.replace(b, upper(a.toLowerCase())) : fixed;
 }
 
+/** Un verbo que la persona escribió solo en presente no pasa a pasado a mitad de la frase. */
+export function presentAgain(text: string, lines: string[]): string {
+  const said = new Set(lines.flatMap((l) => l.toLowerCase().normalize("NFC").match(/\p{L}+/gu) ?? []));
+  return text.replace(/(?<=(?:^|, | y | e )(?:l[oae]s? |les? )?)\p{L}+[éí](?!\p{L})/giu, (w) => {
+    const now = toNow(`${upper(w.toLowerCase())} la`).split(" ")[0];
+    return !said.has(w.toLowerCase()) && said.has(now.toLowerCase()) ? (/^\p{Lu}/u.test(w) ? now : now.toLowerCase()) : w;
+  });
+}
+
 /** «Conducted calls» en un trabajo que sigue y cuya línea está en presente: vuelve al presente. */
 /** «Tagged each case and escalated complex issues», de quien escribió «Tag each case» en su trabajo de hoy: todos los verbos van en presente. */
 export function englishToday(text: string, line: string): string {
