@@ -1,0 +1,98 @@
+import { standing } from "./checks.js";
+import { sameWord } from "./evidence.js";
+import { levelNote } from "./said.js";
+import type { SourceLine } from "./source.js";
+import { contentWords, detectLanguage, norm } from "./text.js";
+import { sound } from "./tidy.js";
+
+// Lo que se le dice a la persona sobre su propio CV también tiene que ser cierto. En la prueba final del 2026-12-28,
+// 9 de 30 informes decían «no lo vi» o «no lo dice así» de algo que su CV decía, a veces con otra ortografía,
+// y 9 vacantes pedían cosas que no salían en ninguna lista.
+
+const NEUTRAL_NOTE = "Tu CV habla de esto. Mira si es justo lo que piden.";
+const FILLER = /^(?:experiencia|experience|manej\w*|conocimient\w*|knowledge|dominio|uso|cont\w{2,5}|ten\w{2,5}|disponibilidad|minim\w*|deseable|preferible\w*|valora|atender|atencion|realizar|cumplir|contar|demostrable|certificad[oa]|strong|solid|foundation|least|years?|anos?|role|cargo|rol|similar\w*|proficien\w*|familiar\w*|vigente)$/;
+const same = (a: string, b: string) => sameWord(a, b) || (a.length > 3 && sound(a) === sound(b));
+const wordsOf = (t: string) => norm(t).match(/[a-z0-9+#%]+/g) ?? [];
+
+/** «Excel avanzado» con «excel avansado», «PPT vigente» con «Permiso (PPT) vigente»: la cita ya dice todo lo que piden. */
+export function proves(near: { term: string; quote: string }, lines: SourceLine[]): boolean {
+  if (!near.quote || levelNote(near, lines) || standing(near.quote, near.term) !== "has") return false;
+  if (/^[^a-z0-9]*(?:le )?(?:apoy|ayud|colabor|asist[io]|helped|assisted|supported)/.test(norm(near.quote))) return false;
+  const asked = contentWords(near.term.replace(/\((?:deseable|obligatori[oa])\)/giu, "")).filter((w) => !FILLER.test(w));
+  const said = contentWords(near.quote);
+  // «Manejar caja» con «cuadré la caja»: una sola palabra en común no lo prueba, salvo que sea un nombre propio o una sigla.
+const named = /(?<=.)\p{Lu}/u.test(near.term) || /^(?:excel|word|canva|figma|photoshop|autocad)$/.test(asked[0] ?? "");
+  if (!asked.length || (asked.length === 1 && !named)) return false;
+  if (!asked.every((w) => said.some((x) => same(w, x)))) return false;
+  const figures = norm(near.term).match(/\d+/g) ?? [];
+  const mine: string[] = norm(near.quote).match(/\d+/g) ?? [];
+  if (!figures.every((n) => mine.includes(n))) return false;
+  // Que esté vigente o el nivel también lo tiene que decir la cita.
+  const terms = wordsOf(near.term);
+  return ["vigente", "avanzado", "intermedio", "advanced", "intermediate"].filter((w) => terms.some((t) => sound(t) === sound(w))).every((w) => wordsOf(near.quote).some((t) => sound(t) === sound(w)));
+}
+
+/** La nota, si es cierta; si no, una que no afirma nada de más. */
+export function trueNote(note: string, near: { term: string; quote: string }, lines: SourceLine[], translated: boolean, year: number): string {
+  if (!note) return note;
+  const all = lines.map((l) => l.text).join("\n");
+  if (/sigue vigente/.test(note)) {
+    const cited = lines.filter((l) => near.quote && norm(l.text).includes(norm(near.quote).slice(0, 25))).map((l) => l.text).join("\n") || near.quote;
+    const until = [...norm(cited).matchAll(/\b20\d\d\b/g)].map((m) => Number(m[0]));
+    return wordsOf(cited).some((w) => sound(w) === sound("vigente")) || until.some((y) => y > year) ? "Tu CV dice que está vigente. Ten a la mano el documento." : note;
+  }
+  const missed = [...note.matchAll(/«([^»]+)»/g)].map((m) => m[1]);
+  if (/^No vi /.test(note) && missed.length) {
+    const own = contentWords(all);
+    const names = (t: string) => /^\p{Lu}[\p{Lu}\d]|\p{Ll}\p{Lu}/u.test(t);
+    // En otro idioma, no ver la palabra no dice nada, salvo que sea una sigla o un programa.
+    const gone = missed.filter((t) => (translated ? names(t) : true) && !/^(?:seg[uú]n|garantizando|cuando|mediante|para|strong.*)$/iu.test(t)
+      && !contentWords(t).every((w) => own.some((x) => same(w, x) || (w.length > 2 && w.length < 6 && x.endsWith(w)))));
+    return gone.length === missed.length ? note : gone.length ? `No vi ${gone.map((t) => `«${t}»`).join(" ni ")} en tu CV.` : NEUTRAL_NOTE;
+  }
+  if (/no cuenta un ejemplo claro/.test(note)) return /\d/.test(near.quote) || contentWords(near.quote).length > 5 ? NEUTRAL_NOTE : note;
+  if (/no lo dice así/.test(note)) {
+    const asked = contentWords(near.term).filter((w) => !FILLER.test(w));
+    const said = contentWords(near.quote);
+    return asked.length && asked.filter((w) => said.some((x) => same(w, x))).length >= asked.length / 2 ? NEUTRAL_NOTE : note;
+  }
+  return note;
+}
+
+const STARTS = /^(?:what we.{0,3}re looking for|requisit|requerimient|requirement|qualification|perfil|buscamos|que buscamos|lo que buscamos|funciones|responsabilidad|responsibilit|what you|who you|about you|you (?:have|will|bring)|must|nice to have|bonus|deseable|preferred|formacion|experiencia|competencias|habilidades|skills|conocimientos)/;
+const STOPS = /^(?:ofrecemos|se ofrece|what you.{0,3}(?:ll )?get|our process|the process|hiring process|presentarse|proceso de seleccion|que ofrecemos|beneficios|condiciones|salario|benefits|what we offer|we offer|perks|horario|lugar|ubicacion|contrato|sobre (?:la empresa|nosotros)|about us|about the company|como aplicar|how to apply|interesad|envi[ae]|postul|compensation|salary)/;
+/**
+ * Los renglones de la vacante que piden algo y que ninguna lista del informe recoge. Se muestran con las palabras de la vacante.
+ * `own` es lo que la persona ya cumple sin que haya nada que comparar, como la ciudad donde vive.
+ */
+export function unheard(posting: string, listed: string[], own: string[] = []): string[] {
+  // Con la lista en otro idioma no se puede saber qué renglón ya está.
+  if (listed.length && !sameTongue(posting, listed.join("\n"))) return [];
+  const known = contentWords(listed.join("\n"));
+  const out: string[] = [];
+  let asking = false;
+  for (const raw of posting.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const plain = norm(line).replace(/^[^a-z0-9¿]+/, "");
+    const heading = line.length <= 60 && (/:$/.test(line) || !/[.;,]/.test(line)) && !/^[-•*·–]/.test(line);
+    if (heading && (STARTS.test(plain) || STOPS.test(plain))) { asking = STARTS.test(plain); continue; }
+    if (STOPS.test(plain)) { asking = false; continue; }
+    if (!asking) continue;
+    for (const part of line.replace(/^[-•*·–\d.)\s]+/, "").split(/(?<=\p{L}{3}[.;]) (?=\p{L})/u)) {
+      const words = contentWords(part.replace(/^[^:]{3,30}: /, "")).filter((w) => !FILLER.test(w));
+      if (words.length < 2 || part.length > 170 || STOPS.test(norm(part)) || own.some((o) => o && norm(part).includes(norm(o)))) continue;
+      const told = words.filter((w) => known.some((x) => same(w, x))).length;
+      if (told / words.length < 0.4) out.push(part.replace(/[.;]$/, "").replace(/^\p{Ll}/u, (c) => c.toUpperCase()));
+    }
+  }
+  return out;
+}
+
+/** Un certificado o un idioma que piden sí o sí y no está: por mucho que coincida lo demás, encaja en parte. */
+export function hardLacks(missing: { term: string; must: boolean }[], kindOf: (term: string) => string | undefined): boolean {
+  return missing.some((x) => x.must && ["licencia", "idioma"].includes(kindOf(x.term) ?? "") && !/\b(?:deseable|plus|nice to have|preferib|valora)/.test(norm(x.term)));
+}
+
+/** ¿La vacante y el CV están en el mismo idioma? */
+export const sameTongue = (a: string, b: string) => (detectLanguage(a) ?? "es") === (detectLanguage(b) ?? "es");

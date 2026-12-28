@@ -76,6 +76,8 @@ const DONE_YEAR = /\b(?:en|durante|del?)\s+(?:el\s+)?(?:ano\s+)?((?:19|20)\d{2})
 
 /** Un logro con año cerrado va en pasado aunque siga en ese trabajo: «Mantengo … durante 2024» → «Mantuve». */
 export function pastYear(text: string, year: number): string {
+  // «Hago apertura y cuadre de caja; en 2025 cerré 11 de 12 meses»: el año es de la segunda parte, que ya va en pasado.
+  if (/[,;] (?:en|in) (?:19|20)\d\d,? (?:l[oa]s? )?\p{L}+(?:é|í|ed)(?!\p{L})/iu.test(text)) return text;
   const said = DONE_YEAR.exec(bare(text));
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   // «Reduzco el tiempo de 900 ms a 210 ms»: el cambio ya pasó.
@@ -84,7 +86,7 @@ export function pastYear(text: string, year: number): string {
   if (!said || Number(said[1]) >= year || /\b(desde|hasta|a partir)\b/.test(bare(text))) return text;
   const verb = Object.keys(NOW).find((v) => NOW[v] === first.toLowerCase()) ?? ["lograr", "alcanzar", "superar", "cumplir", "liderar", "realizar", "aumentar", "bajar", "implementar", "manejar"].find((v) => conjugate(v, true) === first.toLowerCase());
   const past = verb && conjugate(verb, false);
-  return past ? upper(past) + text.slice(first.length) : toPast(text);
+  return past ? upper(past) + text.slice(first.length) : /\b(?:in|the|of|with|and)\b/.test(text) && englishPast(text) !== text ? englishPast(text) : toPast(text);
 }
 
 /** «subo» → «subir», «incluyo» → «incluir». Vacío si no es un verbo en «-er» o «-ir» conocido. */
@@ -190,6 +192,8 @@ export const joinedVerbs = (text: string) => {
 
 /** «Ejecuto entrevistas» en un trabajo que ya terminó → «Ejecuté entrevistas». */
 export function toPast(text: string): string {
+  // «Tengo el curso de alturas vencido»: un papel se tiene hoy, aunque ese trabajo haya terminado.
+  if (/^tengo (?:el |la |mi |un |una )?(?:curso|licencia|certificad|libreta|carn[eé]|tarjeta|t[ií]tulo|diplomado)/iu.test(text)) return text;
   const first = /^\p{L}+/u.exec(text)?.[0] ?? "";
   const verb = bare(first);
   const short = ({ soy: "Fui", doy: "Di", voy: "Fui", estoy: "Estuve" } as Record<string, string>)[verb];
@@ -308,7 +312,7 @@ export function plainVerbs(text: string): string {
 }
 
 const ENGLISH_PAST: Record<string, string> = { run: "ran", keep: "kept", build: "built", write: "wrote", lead: "led", teach: "taught", make: "made", take: "took", sell: "sold", hold: "held", send: "sent", give: "gave", drive: "drove", grow: "grew", meet: "met", pay: "paid", set: "set", cut: "cut", do: "did", find: "found", speak: "spoke", bring: "brought", win: "won", oversee: "oversaw", buy: "bought", get: "got", plan: "planned", ship: "shipped", tag: "tagged", refer: "referred", handle: "handled" };
-const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hold|send|give|drive|grow|meet|pay|set|cut|do|find|speak|bring|win|oversee|buy|get|plan|ship|tag|refer|handle|answer|book|check|clean|close|coordinate|cover|create|deliver|design|develop|draft|edit|file|fix|help|maintain|move|organize|own|post|prepare|process|publish|reconcile|record|reply|report|reschedule|resolve|respond|review|schedule|serve|support|test|track|train|translate|type|update|use|work|share|pass|call|talk|tag|assist|monitor|collect|pack|pick|sort|load|install|repair|cook|escalate|enter|follow|apply|integrate|automate|configure|implement|migrate)(?= )/i;
+const ENGLISH_NOW = /^(manage|run|keep|build|write|lead|teach|make|take|sell|hold|send|give|drive|grow|meet|pay|set|cut|do|find|speak|bring|win|oversee|buy|get|plan|ship|tag|refer|handle|answer|book|check|clean|close|coordinate|cover|create|deliver|design|develop|draft|edit|file|fix|help|maintain|move|organize|own|post|prepare|process|publish|reconcile|record|reply|report|reschedule|resolve|respond|review|schedule|serve|support|test|track|train|translate|type|update|use|work|share|pass|call|talk|tag|assist|monitor|collect|pack|pick|sort|load|install|repair|cook|escalate|enter|follow|apply|integrate|automate|configure|implement|migrate|receive|label|dispatch|unload|deploy|inspect|operate|supervise|negotiate|analyze|verify|count|place|store|register|schedule|greet|guide|coach)(?= )/i;
 const VERB_OF = (w: string) => ["ar", "er", "ir"].map((end) => `${w.toLowerCase().slice(0, -1)}${end}`).find((v) => VERBS.has(bare(v))) ?? null;
 /** «Registré» → «registraba». null si no se sabe de qué verbo sale. */
 function imperfect(word: string): string | null {

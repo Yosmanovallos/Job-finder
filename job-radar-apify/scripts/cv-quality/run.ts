@@ -8,7 +8,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ModelClient } from "../../src/cv-tailor/model.js";
-import { normalizeExtractedText } from "../../src/cv-studio/cv-file/cv-file-types.js";
+import { pastedCv } from "../../src/cv-studio/cv-file/columns.js";
 import { tailorCv, type TailorEvent } from "../../src/cv-tailor/pipeline.js";
 import { bankCase } from "./bank.js";
 import { runBaseline } from "./baseline.js";
@@ -36,7 +36,7 @@ await pool(tasks, Number(arg("parallel", "4")), async ({ variant, pair }) => {
         ? await runBaseline(pair.cv, pair.job, transport)
         : await (() => {
             const [, writer, judge, repairs, think, author, second, composer, compose] = variant.split(":");
-            return tailorCv({ cv: normalizeExtractedText(pair.cv).text, job: pair.job }, new ModelClient(transport, 0.4), {
+            return tailorCv({ cv: pastedCv(pair.cv), job: pair.job }, new ModelClient(transport, 0.4), {
               onEvent: (e) => events.push({ at: Date.now() - began, e }),
               writer, judge, maxRepairs: Number(repairs ?? 2), ...(think ? { think: Number(think) } : {}), ...(author ? { author } : {}), ...(second ? { second } : {}), ...(composer ? { composer, compose: (compose || "whole") as "profile" | "whole" | "labels" } : {})
             });

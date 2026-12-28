@@ -5,6 +5,7 @@ import { openingOf } from "../../cv-tailor/opening.js";
 import { ModelClient, ModelFailure } from "../../cv-tailor/model.js";
 import { parseCvFile, readBodyCapped, multipartBoundary, extractFilePart, CV_UPLOAD_BODY_MAX_BYTES } from "../../cv-studio/cv-file/cv-file-import.js";
 import { readingOf } from "../../cv-studio/cv-file/doubt.js";
+import { pastedCv } from "../../cv-studio/cv-file/columns.js";
 import { CV_FILE_MESSAGES, CV_TEXT_MAX_CHARS, CvFileError, normalizeExtractedText } from "../../cv-studio/cv-file/cv-file-types.js";
 import { readAhead } from "../../cv-studio/service/ahead.js";
 import { jobLinkDeps } from "../../cv-studio/job-link/deps.js";
@@ -178,7 +179,7 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
   if (path[0] === "runs" && path.length === 1 && method === "POST") {
     const input = await body(200 * 1024);
     if (!input) return no(400, "No llegó completo. Intenta otra vez.");
-    const cv = normalizeExtractedText(typeof input.cv === "string" ? input.cv : "").text.slice(0, CV_TEXT_MAX_CHARS);
+    const cv = pastedCv(typeof input.cv === "string" ? input.cv : "").slice(0, CV_TEXT_MAX_CHARS);
     const job = (input.job ?? {}) as Record<string, unknown>;
     const { title, text } = jobOf(job.title, job.text);
     if (cv.length < 60) return no(422, "Tu CV tiene muy poco texto. Sube otro archivo o pega el texto.", "cv_short");

@@ -274,10 +274,20 @@ const MONTHS: Record<string, string[]> = {
   "07": ["jul"], "08": ["ago", "aug"], "09": ["sep", "set"], "10": ["oct"], "11": ["nov"], "12": ["dic", "dec"]
 };
 
+const UNITS = "uno dos tres cuatro cinco seis siete ocho nueve dies onse dose trese catorse quinse diesiseis diesisiete diesiocho diesinueve veinte veintiuno veintidos veintitres veinticuatro veintisinco veintiseis veintisiete veintiocho veintinueve treinta".split(" ");
+const TENS: Record<string, number> = { sesenta: 60, setenta: 70, ochenta: 80, noventa: 90 };
+/** «Marzo del dos mil dieciséis» es marzo de 2016. Se compara por como suena: «diesiseis» y «beinte» también son años. */
+export function yearsInFigures(plain: string): string {
+  const sound = (w: string) => w.replace(/^b/, "v").replace(/z/g, "s").replace(/c(?=[ei])/g, "s").replace(/^dies y /, "diesi").replace(/^veinte y /, "veinti");
+  return plain
+    .replace(/\bdos mil ((?:die[zsc] y |[vb]einte y )?[a-z]+)\b/g, (whole, w: string) => { const n = UNITS.indexOf(sound(w)) + 1; return n ? `20${String(n).padStart(2, "0")}` : whole; })
+    .replace(/\bmil nove[cs]ientos (sesenta|setenta|ochenta|noventa)(?: y ([a-z]+))?\b/g, (whole, ten: string, unit?: string) => { const n = unit ? UNITS.indexOf(sound(unit)) + 1 : 0; return n > 9 || (unit && !n) ? whole : `19${TENS[ten] + n}`; });
+}
+
 /** La fecha solo conserva lo que está en las líneas citadas: sin mes respaldado, queda el año; sin año, nada. */
 /** Las fechas que trae el renglón del trabajo, en orden: «febrero 2018 - agosto 2026». Sirve cuando el modelo escribió «actualidad» y el renglón dice otra cosa. */
 export function datesIn(text: string): string[] {
-  return [...norm(text).matchAll(/(?:([a-z]{3,})\.?(?: de| del)? )?\b((?:19|20)\d\d)(?:-(0[1-9]|1[0-2]))?(?!\d)/g)].map((m) => {
+  return [...yearsInFigures(norm(text)).matchAll(/(?:([a-z]{3,})\.?(?: de| del)? )?\b((?:19|20)\d\d)(?:-(0[1-9]|1[0-2]))?(?!\d)/g)].map((m) => {
     const named = m[1] && Object.keys(MONTHS).find((k) => MONTHS[k].some((p) => m[1].startsWith(p)));
     return named || m[3] ? `${m[2]}-${named || m[3]}` : m[2];
   });
@@ -288,7 +298,7 @@ export function supportedDate(value: string, evidence: string): string {
   if (/^(actual\w*|present\w*|hoy|current|today)$/.test(v)) return "actual";
   const m = /^((?:19|20)\d{2})(?:-(\d{2}))?$/.exec(v);
   if (!m) return "";
-  const e = norm(evidence);
+  const e = yearsInFigures(norm(evidence));
   if (!e.includes(m[1])) return "";
   if (!m[2] || !MONTHS[m[2]]) return m[1];
   const byName = MONTHS[m[2]].some((p) => new RegExp(`\\b${p}`).test(e));

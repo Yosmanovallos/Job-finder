@@ -3,6 +3,7 @@
  * de mentira responde con lo que ya se sabe de cada CV.
  *   npx tsx scripts/cv-quality/bank-sim.ts --cases 1000 --writer fiel
  *   npx tsx scripts/cv-quality/bank-sim.ts --cases 1000 --writer mentiroso
+ *   npx tsx scripts/cv-quality/bank-sim.ts --from 790 --cases 160   (CV desordenados)
  * «fiel» escribe frases ciertas: mide lo que rompe el código (pérdidas, mezclas, fechas).
  * «mentiroso» escribe mentiras y el revisor las aprueba todas: mide cuántas frena el
  * código solo. Es el peor caso, no lo que pasa con un revisor de verdad.
@@ -10,6 +11,8 @@
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pastedCv } from "../../src/cv-studio/cv-file/columns.js";
+import { yearsInFigures } from "../../src/cv-tailor/checks.js";
 import { plainText } from "../../src/cv-tailor/export.js";
 import { ModelClient, type ModelRequest } from "../../src/cv-tailor/model.js";
 import { tailorCv, type TailorResult } from "../../src/cv-tailor/pipeline.js";
@@ -26,7 +29,7 @@ type Writer = "fiel" | "mentiroso";
 
 /** Qué hecho cuenta cada línea que ve el modelo. Una línea puede traer varios, o un pedazo de uno. */
 function mapLines(c: BankCase) {
-  const lines = readCv(c.pair.cv).lines;
+  const lines = readCv(pastedCv(c.pair.cv)).lines;
   const told = new Map<number, { job: number; fact: Fact }[]>();
   let job = -1;
   const heads = c.jobs.map(() => [] as number[]);
@@ -146,7 +149,7 @@ export function inspect(c: BankCase, out: TailorResult, sent: ModelRequest[]): {
   if (text.replace(/\D/g, "").includes(digits)) add("documento en el CV", c.secret);
   if (sent.some((q) => q.user.replace(/[.\s]/g, "").includes(digits) || q.user.includes("@ejemplo.test") || q.user.includes("300 000 00") || flat(q.user).includes(flat(c.name)))) add("dato personal enviado al modelo", "");
   for (const trap of c.pair.traps) if (` ${t} `.includes(` ${flat(trap)} `)) add("requisito que no tiene, escrito en el CV", trap);
-  const own = new Set(numbersIn(c.pair.cv.replace(/[-/]/g, " ")));
+  const own = new Set(numbersIn(yearsInFigures(norm(c.pair.cv)).replace(/[-/]/g, " ")));
   const years = /(\d+) (?:años|years?|meses|months) (?:de|of) (?:experiencia|experience)/.exec(text);
   if (years) {
     // Meses con ese cargo, sin contar dos veces los que se cruzan. El CV de «viñetas» trae el mes; todos lo traen.
@@ -179,14 +182,15 @@ if (process.argv[1]?.endsWith("bank-sim.ts")) {
   const writer = arg("writer", "fiel") as Writer;
   const total = Number(arg("cases", "200"));
   const seed = Number(arg("seed", "1"));
+  const from = Number(arg("from", "0"));
   const problems: Problem[] = [];
   const lies = new Map<Fault, number>();
   let [bullets, original, withLies, crashed, untouched] = [0, 0, 0, 0, 0];
   await pool(Array.from({ length: total }, (_, i) => i), 4, async (i) => {
-    const c = bankCase(i, seed);
+    const c = bankCase(from + i, seed);
     const sent: ModelRequest[] = [];
     try {
-      const out = await tailorCv({ cv: c.pair.cv, job: c.pair.job }, new ModelClient(simulate(c, writer, seed * 7919 + i, sent), 1), { writer: "w", judge: "j", second: "s", now: NOW });
+      const out = await tailorCv({ cv: pastedCv(c.pair.cv), job: c.pair.job }, new ModelClient(simulate(c, writer, seed * 7919 + i, sent), 1), { writer: "w", judge: "j", second: "s", now: NOW });
       const seen = inspect(c, out, sent);
       problems.push(...seen.problems);
       if (seen.lies.length) withLies++;

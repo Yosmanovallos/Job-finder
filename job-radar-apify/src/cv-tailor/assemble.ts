@@ -135,6 +135,8 @@ export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: 
   if (!main) return null;
   // Los años de un cargo son solo los de los trabajos con ese cargo.
   const role = heads.jobs[main.index].role;
+  // «Aseo con 6 años de experiencia»: aseo es una labor, no una persona.
+  if (/^(?:aseo|limpieza|cocina|ventas|vigilancia|construccion|mensajeria|bodega|costura|oficios|labores|servicios?|cuidado|cleaning|sales|cooking|housekeeping)\b/.test(norm(role)) && !/\b(?:associate|assistant|manager|agent|representative|rep|clerk|supervisor|coordinator|lead|executive|specialist|analyst|engineer)\b/.test(norm(role))) return null;
   // Si la persona escribió sus años totales y las fechas los respaldan, valen sus palabras.
   const claimed = own.flatMap((l) => {
     const n = Number(/\b(\d{1,2}) (?:anos|years)\b(?! de edad)/.exec(norm(l.text))?.[1] ?? 0);
@@ -152,7 +154,8 @@ export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: 
     return { id: "s0", text: label, from: [...new Set([claimed.line, ...main.job.head])].map((line) => ({ line, text: "" })), terms: [], how: "computed" };
   }
   // Solo cargos que dicen lo mismo o más: ser «analista contable» no suma años de «coordinadora contable».
-  const chosen = jobs.filter((j) => j === main || contentWords(role).every((w) => contentWords(heads.jobs[j.index].role).some((x) => sameWord(w, x)))).map((x) => x.job);
+  // «Cajera y promovida a supervisora» no fue cajera todo ese tiempo: esos años no se suman.
+  const chosen = jobs.filter((j) => j === main || !/\b(?:promovid[oa]|ascendid[oa]|promoted|luego|despues|then)\b/.test(norm(heads.jobs[j.index].role)) && contentWords(role).every((w) => contentWords(heads.jobs[j.index].role).some((x) => sameWord(w, x)))).map((x) => x.job);
   const dated = chosen.filter((j) => j.start && j.end);
   const { months, time } = spanOf(dated, now, lang);
   const names = dated.map((j) => calm(j.company, true)).filter(Boolean);
@@ -176,13 +179,16 @@ const TRAIT = /\b(responsab\w+|honest\w+|puntual\w*|proactiv\w+|(?<!tablas? )din
 const LANGUAGE_WORD = /^(espanol|spanish|ingles|english|frances|french|portugues|portuguese|italiano|italian|aleman|german)\b/;
 
 export const SKILL_PHRASE = /^(\w{3,}o (?:el|la|los|las|un|una|lo|mis?)\b|conozco|se|tengo|cuento con|soy|i know|i have)\b/;
+/** «También manejo…»: así entra una lista contada de corrido. */
+export const ALSO = /^(?:tambi[eé]n|adem[aá]s) (?:s[eé] )?(?:manej(?:o|ar)|us(?:o|ar)|utilizo|conozco)\s+|^(?:i )?also (?:i )?(?:use|know|handle)\s+/iu;
 const VERB_LED = /^(manejo(?! de)|domino|uso(?! de))\s+/i;
 
 /** Las habilidades que la persona escribió, una por una y sin cualidades. */
 export function splitSkills(lines: string[]): string[] {
   const out: string[] = [];
   for (const line of lines) {
-    const body = line.replace(/^[^:,;]{0,45}:\s*/, "");
+    // «También manejo datáfono, bandeja»: así se cuenta de corrido; la habilidad es «datáfono».
+    const body = line.replace(/^[^:,;]{0,45}:\s*/, "").replace(ALSO, "");
     for (const part of body.split(/[,;|·•]\s*(?![^(]*\))|\.\s+/)) {
       const cut = part.replace(/^[\s*–—-]+|[\s.]+$/g, "").trim();
       const whole = cut.includes("(") && !cut.includes(")") ? `${cut})` : cut;
@@ -266,7 +272,7 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
   const shouted = (x: string) => x.length > 3 && x === x.toUpperCase() && /[AEIOU]/.test(x) && source.lines.some((l) => l.text === l.text.toUpperCase() && l.text.includes(x)) && !source.lines.some((l) => l.text !== l.text.toUpperCase() && l.text.includes(x));
   all.forEach((x, i) => { if (shouted(x)) all[i] = capital(x.toLowerCase()); });
   const listed = all.join(" ");
-  const more = extra.filter((x) => !contentWords(x.replace(/^[^:]{0,30}:/, "")).every((w) => contentWords(listed).some((y) => sameWord(w, y))));
+  const more = extra.filter((x) => !contentWords(x.replace(/^[^:]{0,30}:/, "").replace(ALSO, "")).every((w) => contentWords(listed).some((y) => sameWord(w, y))));
   return {
     lang,
     name: source.name,
@@ -281,7 +287,11 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
     languages: structure.languages.map((l) => {
       const i = NAMES.findIndex((x) => x[0] === l.name);
       const words = LEVELS.filter(([re]) => l.level.split("+").includes(re.source)).map((x) => x[lang === "es" ? 1 : 2]);
-      const level = /^[abc][12](?:\/[abc][12])?$/.test(l.level) ? l.level.toUpperCase() : words.join(", ");
+      const code = /^[abc][12](?:\/[abc][12])?$/.test(l.level) ? l.level.toUpperCase() : "";
+      // «B2+ (certificado 2025)»: el más y el certificado también son suyos.
+      const near = code ? input.source.lines.map((x) => new RegExp(`${NAMES[i].map((n) => n.slice(0, 4)).join("|")}`).test(norm(x.text)) ? new RegExp(`${code}\\+?(?:\\W{1,3}(?:certificad[oa]|certified)(?:\\W{1,3}(?:19|20)\\d\\d)?)?`, "iu").exec(x.text)?.[0] ?? "" : "").sort((a, b) => b.length - a.length)[0] ?? "" : "";
+      const paper = /certif/i.test(near) ? `, ${lang === "es" ? "certificado" : "certified"}${/(?:19|20)\d\d/.exec(near) ? ` ${/(?:19|20)\d\d/.exec(near)![0]}` : ""}` : "";
+      const level = code ? `${code}${near.includes("+") ? "+" : ""}${paper}` : words.join(", ");
       return level ? `${LABELS[lang][i]} (${level})` : LABELS[lang][i];
     }),
     ...(more.length ? { extra: more } : {})

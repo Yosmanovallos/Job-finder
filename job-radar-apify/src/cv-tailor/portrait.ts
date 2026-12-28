@@ -50,5 +50,5 @@ export function journey(opening: string, others: Trade[], lang: Lang): string {
   const base = opening.replace(/\.$/, "");
   const before = others.find((t) => t.months >= 24);
   if (!before || !/(?:de experiencia|of experience)$/.test(base)) return opening;
-  return `${base}; ${lang === "es" ? "antes," : "before that,"} ${before.time} ${lang === "es" ? `como ${inside(before.role, lang)}` : `as ${article(before.role)}`}`;
+  return `${base}; ${lang === "es" ? "antes," : "before that,"} ${before.time} ${lang === "es" ? `como ${inside(before.role, lang).replace(/,? y (?:promovid|ascendid)[oa] a /u, " y luego ")}` : `as ${article(before.role)}`}`;
 }

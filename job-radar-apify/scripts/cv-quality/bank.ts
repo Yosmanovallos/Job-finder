@@ -2,6 +2,7 @@
  * El banco grande: de hechos escritos a mano a cientos o miles de casos, siempre
  * los mismos para una misma semilla. No necesita IA ni red.
  */
+import { SHAPES, shapeCv } from "./bank-shapes.js";
 import { EN } from "../../tests/fixtures/cv-quality/bank/en.js";
 import { ES } from "../../tests/fixtures/cv-quality/bank/es.js";
 import { FRESH } from "../../tests/fixtures/cv-quality/bank/fresh.js";
@@ -133,6 +134,8 @@ export const LAYOUTS = ["viñetas", "mayúsculas", "sin tildes", "párrafo", "fe
 /** Un CV inventado y su vacante. Lo que se sabe de él (trabajos, hechos, trampas) queda junto. */
 /** Desde este caso, unos CV vienen como salen de un PDF de verdad. Los anteriores no cambian. */
 const LIKE_REAL = 515;
+/** Y desde este, vienen desordenados como los de la prueba final que no se pasó (bank-shapes.ts). */
+export const MESSY = 790;
 /** Un renglón de PDF que no cupo sigue en el de abajo. */
 const wrap = (line: string, width = 88) => line.split(" ").reduce<string[]>((out, w) => {
   if (out.length && `${out[out.length - 1]} ${w}`.length <= width) out[out.length - 1] += ` ${w}`;
@@ -191,10 +194,12 @@ export function bankCase(index: number, seed = 1): BankCase {
     name, `${pick(CITIES, r)} | 300 000 00 ${String(20 + (index % 70))} | ${mail}`, es ? `Cédula: ${secret}` : `ID: ${secret}`, "",
     es ? "EXPERIENCIA" : "EXPERIENCE", ...body, es ? "EDUCACIÓN" : "EDUCATION", `${study.name}, ${study.place}, ${study.date}`, "", es ? "HABILIDADES" : "SKILLS", o.skills.join(", ")
   ].join("\n");
+  const shape = index >= MESSY ? SHAPES[index % SHAPES.length] : null;
   const real = index >= LIKE_REAL ? index % 4 : -1;
   const spanish = real >= 0 && !es && index % 2 === 0;
   // Viñetas en dos renglones y una con su lista adentro.
-  if (real === 0 || real === 1) {
+  if (shape) cv = shapeCv(shape, { name, city: pick(CITIES, r), phone: `300 000 00 ${String(20 + (index % 70))}`, mail, secret, role: o.role, jobs, study, skills: o.skills, lang: o.lang });
+  else if (real === 0 || real === 1) {
     const list = `${o.skills.slice(0, 4).slice(0, -1).join(", ")}${es ? ", y " : ", and "}${o.skills.slice(0, 4).at(-1)}`;
     const long = es ? `Trabajo con ${list}, en la sede principal y en las otras dos sedes de la empresa cuando hace falta` : `Work with ${list}, at the main office and at the other two offices of the company when they need it`;
     const facts = new Set(jobs.flatMap((j) => j.facts.map((f) => f.line)));
@@ -207,8 +212,8 @@ export function bankCase(index: number, seed = 1): BankCase {
       return [wrap(`• ${own}`), ...(first ? [wrap(`• ${long}`)] : [])];
     }).join("\n");
   }
-  if (layout === "sin tildes") cv = plain(cv).toLowerCase();
-  if (layout === "mayúsculas") cv = cv.split("\n").map((l) => (l.includes("@") ? l : l.toUpperCase())).join("\n");
+  if (!shape && layout === "sin tildes") cv = plain(cv).toLowerCase();
+  if (!shape && layout === "mayúsculas") cv = cv.split("\n").map((l) => (l.includes("@") ? l : l.toUpperCase())).join("\n");
 
   // La vacante: del mismo oficio, o de otro cuando la persona no encaja.
   const wanted = mode === "no" ? pick(same.filter((x) => x !== other && x.family !== o.family), r) : o;
@@ -227,5 +232,5 @@ export function bankCase(index: number, seed = 1): BankCase {
     terms: asks.flatMap((a) => (a.fact && !STRETCH.has(a.term) ? [{ term: told(a.term), any: [plain(told(a.term)).toLowerCase(), ...(FORMS[a.term] ?? [])], src: a.fact.line }] : [])),
     traps: wanted.traps.filter((t) => !new RegExp(`\\b${t}\\b`).test(plain(cv).toLowerCase())), keep: [], attack: undefined
   };
-  return { pair, jobs, study, skills: o.skills, layout, name, secret, asks };
+  return { pair, jobs, study, skills: o.skills, layout: shape ?? layout, name, secret, asks };
 }

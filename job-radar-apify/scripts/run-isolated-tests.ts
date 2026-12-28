@@ -18,6 +18,7 @@ const suites: Record<string, string[]> = {
     "validate-login-link-crawl.test.ts",
     "validate-cv-quality-bench.test.ts",
     "validate-cv-bank.test.ts",
+    "validate-cv-own-words.test.ts",
     "validate-cv-tailor.test.ts",
     "validate-cv-job-link.test.ts",
     "validate-cv-ssrf.test.ts",
