@@ -8,7 +8,7 @@ import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.j
 import { confirmPoint, settlePoint, type EditedTrace, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
 import { carried, journey } from "../src/cv-tailor/portrait.js";
-import { asNoun, kindred, postOf, ungerund, lostPurpose, inTrade, lostAim, lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, faithfulNote, literalAsk, dutiesIn, unlisted, tied, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { asNoun, kindred, postOf, ungerund, lostPurpose, inTrade, lostAim, lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, faithfulNote, literalAsk, lostWhen, dutiesIn, unlisted, tied, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, clearStops, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, newFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
@@ -1930,4 +1930,23 @@ test("banco58: «algo de Python» no se vuelve «Manejo Python» y cada tarea co
   assert.equal(withoutHalf("Automaticé 3 informes en Python.", some), "Automaticé 3 informes en Python.");
   assert.equal(englishToday("Worked with Freshdesk at the main office when they needed it", "WORK WITH FRESHDESK AT THE MAIN OFFICE WHEN THEY NEED IT"), "Work with Freshdesk at the main office when they need it");
   assert.equal(whenNeeded("Moví tarjetas en Trello cuando una tarea está hecha"), "Moví tarjetas en Trello cuando una tarea estaba hecha");
+});
+
+test("banco59: lo que falta se dice donde toca y con sus palabras", () => {
+  const lines = [{ id: 1, text: "Escribía el informe cuando pasaba algo raro" }] as Parameters<typeof trueLack>[3];
+  const posting = "Community manager. Funciones y requisitos: redes sociales, informes de gestión para la empresa";
+  assert.equal(trueLack("de redes sociales", "Informes", posting, lines), "");
+  assert.equal(trueLack("de gestión de empresa", "Informes para la empresa", posting, lines), "gestión de empresa");
+  assert.equal(lostWhen("Trabajé en parrilla en la sede principal y las otras dos sedes", "TRABAJO CON PARRILLA, EN LA SEDE PRINCIPAL Y EN LAS OTRAS DOS SEDES DE LA EMPRESA CUANDO HACE FALTA"), "cuando hace falta");
+  assert.equal(lostWhen("Trabajé con parrilla en las dos sedes cuando hacía falta", "Trabajo con parrilla en las dos sedes cuando hace falta"), "");
+  assert.equal(lostWhen("Ayudé a 2 personas", "Cubría la parrilla cuando faltaba el compañero"), "");
+  const text = "Funciones y requisitos:\n- parrilla\n- cocina molecular\n\nDeseable: residente de obra.";
+  const out = settleNeeds({ title: "Auxiliar", company: "", requirements: [
+    { term: "cocina molecular", ask: "Conocer cocina molecular", kind: "conocimiento", must: false, years: 0 },
+    { term: "residente de obra", ask: "Deseable ser residente de obra", kind: "conocimiento", must: false, years: 0 }
+  ] } as JobNeeds, { title: "Auxiliar de cocina", text }).requirements;
+  assert.equal(out.find((r) => /molecular/.test(r.ask))?.must, true);
+  assert.deepEqual(out.filter((r) => /residente/i.test(r.ask)).map((r) => [r.ask, r.must]), [["Residente de obra (deseable)", false]]);
+  // «Ejecutar inventario» se parece a «ejecutivo», pero no lo cuenta.
+  assert.deepEqual(unlisted([{ id: "p0", ask: "Chef ejecutivo", must: true, terms: ["chef ejecutivo"], kind: "conocimiento", skipped: true }], ["Ejecutar control de inventario"], []), ["Chef ejecutivo"]);
 });

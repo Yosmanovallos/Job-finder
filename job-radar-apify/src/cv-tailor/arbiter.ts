@@ -80,7 +80,7 @@ const GRADES = /^\W*(?:buen[oa]?|excelente|solid[oa]s?|amplios?|good|strong|soli
 
 /** Lo que el modelo dice que falta solo se repite si de verdad la vacante lo dice y el CV no. */
 export function trueLack(lacks: string, term: string, posting: string, lines: SourceLine[]): string {
-  const said = lacks.trim().replace(/^[«"'“]+|[»"'”.]+$/g, "");
+  const said = lacks.trim().replace(/^[«"'“]+|[»"'”.]+$/g, "").replace(/^(?:de|del|en|con|para|of|in|with) /iu, "");
   const words = contentWords(said);
   if (!words.length || words.length > 5 || said.length > 50) return "";
   const from = contentWords(`${term}\n${posting}`);
@@ -90,6 +90,8 @@ export function trueLack(lacks: string, term: string, posting: string, lines: So
   if (GRADES.test(norm(said)) || /^(?:gestion(?:ar)?|manej(?:o|ar)|realizar|hacer|elaborar|brindar|prestar|apoyar|participar|garantizar|experiencia|conocimientos?|uso|usar|trabajos?|labores|actividades|tareas|funciones|procesos?)$/.test(norm(said))) return "";
   const absent = (w: string) => !own.some((x) => sameWord(w, x));
   if (!words.every((w) => from.some((x) => sameWord(w, x)))) return "";
+  // «Informes»: que no diga «redes sociales» es otro renglón de la vacante, no lo que falta aquí.
+  if (sameTongue && !words.some((w) => contentWords(term).some((x) => sameWord(w, x)))) return "";
   // En otro idioma, que la palabra no esté no dice nada, salvo que sea el nombre de un programa.
   return words.every(absent) && (sameTongue || /^\p{Lu}/u.test(said)) ? said : "";
 }

@@ -26,7 +26,7 @@ const CARRIED: [said: RegExp, es: string, en: string][] = [
   [/\b(?:atend|atiend|cuid|acompan|ban|curac|tom|control|administr|aplic|vacun|traslad|recib|llam|assist|car|help|bath|visit)\w* .*\b(?:pacientes?|patients?)\b/, "trato con pacientes", "work with patients"],
   // Compartir o enviar un informe no dice quién lo escribió.
   [/\b(?:escrib|redact|elabor|hac|hag|hic|prepar|wrote|write|prepared?)\w* .*\b(?:informes?|reportes?|resumen|reports?)\b/, "redacción de informes", "report writing"],
-  [/\b(?:cobr|recib|recaud)\w+ .*\b(?:efectivo|plata|dinero|datafono)\b/, "manejo de dinero", "handling money"],
+  [/\b(?:cobr|recib|recaud)\w+ .*\b(?:efectivo|plata|dinero|datafono)\b/, "cobros", "taking payments"],
   [/\bcon otr[oa]s \d+\b|\bcon \d+ (?:companer|obrer)/, "trabajo en equipo", "teamwork"]
 ];
 const HELPED = /^\W*(?:le )?(?:apoy|ayud|colabor|asist[io]|observ|helped|assisted|supported|shadowed)/;

@@ -418,8 +418,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   const [match, focus, heads] = await Promise.all([
     // Con muchos requisitos, en partes y a la vez: es la respuesta más larga y todo lo demás la espera.
     Promise.all((all.length > 7 ? groupsOf(all, 7) : [all]).map((only) => client.complete(matchPrompt(needs, source.lines, jobsText, only), options.writer, (d) => (d.matches.length || !only.length ? [] : ["matches"])))).then((parts): Match => ({
-      // El oficio lo dice la mayoría; si no se ponen de acuerdo, «cercano».
-      trade: parts.every((p) => p.trade === parts[0].trade) ? parts[0].trade : "cercano",
+      // El oficio lo dice la mayoría; si no se ponen de acuerdo, «cercano», salvo que el CV traiga ese mismo cargo.
+      trade: parts.every((p) => p.trade === parts[0].trade) ? parts[0].trade : parts.some((p) => p.trade === "mismo") && structure.jobs.some((j) => contentWords(j.role).length > 0 && sameTradeAs(job.title, j.role) && sameTradeAs(j.role, job.title)) ? "mismo" : "cercano",
       matches: parts.flatMap((p) => p.matches)
     })),
     // Solo elige el orden: si falla, queda el de siempre.
@@ -1352,9 +1352,11 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       // «Refunds up to 57 dollars», sin verbo, en el trabajo de hoy: «Procesaba» diría que ya no lo hace.
       : b.from.length && b.from.every((f) => timeOf(f.text, "en") !== "then" && !/\b(?:19|20)\d\d\b/.test(f.text)) ? { ...b, text: habitNow(b.text) } : b));
   });
+  // «…en las otras dos sedes cuando hace falta» que se perdió al reescribir: sin eso parece que fuera siempre.
+  if (cvLang === lang) bullets.forEach((list, i) => { bullets[i] = list.map((b) => { const when = b.from.length === 1 && b.how === "adapted" ? lostWhen(b.text, clean.get(b.from[0].line) ?? b.from[0].text) : ""; return when ? { ...b, text: `${b.text.replace(/\.$/, "")} ${when}` } : b; }); });
   // En un trabajo que ya terminó, «cuando hace falta» es «cuando hacía falta».
   if (lang === "es") structure.jobs.forEach((j, i) => {
-    if (j.end && j.end !== "actual") bullets[i] = bullets[i].map((b) => ({ ...b, text: whenNeeded(b.text).replace(/^Trabajé (?=con .+ cuando hacía falta)/u, "Trabajaba ") }));
+    if (j.end && j.end !== "actual") bullets[i] = bullets[i].map((b) => ({ ...b, text: whenNeeded(b.text).replace(/^Trabajé (?=(?:con|en) .+ cuando hacía falta)/u, "Trabajaba ") }));
   });
   if (lang === "es") profile = profile.map((p) => (p.how === "adapted" ? { ...p, text: whenNeeded(p.text) } : p));
   // «Validación de datos» en el trabajo de hoy, traducido, es «Validate data»: «Validated» diría que ya no lo hace.
@@ -1994,6 +1996,16 @@ function plainAsk(r: JobNeeds["requirements"][number]): JobNeeds["requirements"]
 }
 
 /** Lo deseable se dice como deseable, y en español. */
+/** El término es, él solo, un renglón de «Funciones» o «Requisitos». */
+function ownBullet(said: string, term: string): boolean {
+  let asks = false;
+  for (const raw of said.split("\n")) {
+    const bullet = /^\s*[-•·*–]\s+(.+?)[.;]?\s*$/.exec(raw)?.[1];
+    if (bullet) { if (asks && norm(bullet) === norm(term)) return true; }
+    else if (raw.trim()) asks = /\b(?:requisitos|funciones|responsabilidades|requirements|responsibilities|need)\b/.test(norm(raw)) && !/\b(?:deseables?|ofrec\w*|benefic\w*|nice|plus|preferred|offer|benefits)\b/.test(norm(raw));
+  }
+  return false;
+}
 function labelNice(requirements: JobNeeds["requirements"], said: string): void {
   for (const [i, x] of requirements.entries()) {
     if (!x.must && x.kind !== "anos" && !/deseable|preferi|ideal|nice to have|preferred/i.test(x.ask) && said.split("\n").some((l) => { const m = /(?:^|[.] )(?:deseables?|nice to have|preferred)\s*:\s*([^.\n]+)/iu.exec(l); return (Boolean(m) && mentions(m![1], x.term)) || (mentions(l, x.term) && new RegExp(`${norm(x.term).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^,;.]{0,12}\\((?:deseable|nice to have|preferred|opcional|optional)\\)`).test(norm(l))); })) requirements[i] = { ...x, ask: `${x.ask} (deseable)` };
@@ -2055,9 +2067,11 @@ export function settleNeeds(needs: JobNeeds, job: { title: string; text: string 
     const at = said.split("\n").flatMap((l) => l.split(/(?<=[.;])\s+/)).filter((l) => mentions(l, x.term));
     if (at.length && at.every((l) => /^\W*(?:deseables?|nice to have|preferred)\s*:/iu.test(l))) requirements[i] = { ...x, must: false };
   }
+  // Y un renglón propio de la lista que nadie marcó como deseable sí se pide, aunque la lectura lo haya puesto como opcional.
+  for (const [i, x] of requirements.entries()) if (!x.must && x.kind !== "anos" && x.kind !== "condicion" && x.kind !== "personal" && ownBullet(said, x.term)) requirements[i] = { ...x, must: true };
   // «Orden y aseo» es una tarea, no una forma de ser: un renglón propio de la vacante que no nombra una cualidad se compara como los demás.
   for (const [i, x] of requirements.entries()) if (x.kind === "personal" && /\b(?:aseo|limpieza|cleaning)\b/.test(norm(x.term)) && asked(said, x.term)) requirements[i] = { ...x, kind: "tarea" };
-  for (const [i, x] of requirements.entries()) requirements[i] = { ...x, ask: x.ask.replace(/\((?:nice to have|preferred|a plus)\)/iu, "(deseable)") };
+  for (const [i, x] of requirements.entries()) requirements[i] = { ...x, ask: x.ask.replace(/\((?:nice to have|preferred|a plus)\)/iu, "(deseable)").replace(/^deseables?:? (?:(?:ser|tener|contar con|haber sido) )?(\p{L}.*)$/iu, (_, t: string) => `${capital(t)} (deseable)`).replace(/^unit tests?$/iu, spoken === "es" ? "$&" : "Pruebas unitarias") };
   labelNice(requirements, said);
   joinOptions(requirements, said);
   // «5 años de experiencia» que la lectura pasó por alto: es lo primero que mira quien contrata.
@@ -2749,7 +2763,7 @@ export function unlisted(points: Point[], listed: string[], confirm: string[]): 
     // La ciudad donde ya vive, o un horario: no hay nada que comparar.
     if (p.kind === "condicion" || p.kind === "personal" || p.kind === "idioma" || p.kind === "anos" || isTrait(p.ask) || /^(?:capacidad|comunicaci[oó]n|orientaci[oó]n|actitud|habilidad(?:es)?) /iu.test(p.ask)) return false;
     const own = contentWords(p.ask).filter((w) => !COMMON.test(w));
-    return !all.some((t) => norm(t).startsWith(norm(p.ask)) || p.terms.some((x) => mentions(t, x)) || (own.length > 0 && own.filter((w) => contentWords(t).some((x) => sameWord(w, x))).length / own.length >= 0.5));
+    return !all.some((t) => norm(t).startsWith(norm(p.ask)) || p.terms.some((x) => mentions(t, x)) || (own.length > 0 && own.filter((w) => contentWords(t).some((x) => sameWord(w, x))).length / own.length >= 0.6));
   }).map((p) => p.ask);
 }
 export function settleReport(points: Point[], said: { id: string; state: string; quote: string; note: string }[], strict: Report, jobText: string, source: CvSource, s: Structure, now: Date): Report {
@@ -2801,6 +2815,8 @@ export function settleReport(points: Point[], said: { id: string; state: string;
       if (base) out.confirm.push(`Trabajar en ${base}`);
       continue;
     }
+    // «Trabajo en alturas» o «licencia C3» que el CV no nombra: es algo que le falta, no algo que confirmar.
+    if (own?.state === "pregunta" && state === "pregunta" && !old.ask && !town && p.kind !== "condicion" && p.kind !== "personal" && !p.terms.some((x) => source.lines.some((l) => mentions(l.text, x)))) state = old.yes ? "cumple" : old.near ? "parte" : "falta";
     // «Disponibilidad de turnos», «trabajo remoto»: haber trabajado de noche no responde por la persona.
     if (AVAILABLE.test(norm(term)) && !source.lines.some((l) => /\b(?:disponib|dispuest|willing|availab)/.test(norm(l.text)))) state = "pregunta";
     // «Manejo de Excel», sin nivel: tener Excel basta.
@@ -2973,7 +2989,7 @@ export function settleReport(points: Point[], said: { id: string; state: string;
     if (state === "cumple" && titleLine) out.covered.push({ term, kind: "anos", must, src: [titleLine.id], quote: bareLine(titleLine.text) });
     else if (state === "cumple") out.covered.push({ term, kind: old.yes?.kind ?? "conocimiento", must, src, quote: tongue?.quote ?? quote, ...(unsure ? { unsure } : {}) });
     else if (state === "parte") out.near.push({ term, must, quote: tongue?.quote ?? quote, ...(note ? { note } : {}) });
-    else if (state === "pregunta") out.confirm.push(term);
+    else if (state === "pregunta") out.confirm.push(jobCity(jobText) && norm(term) === norm(jobCity(jobText)!) ? `Trabajar en ${term}` : term);
     else out.missing.push({ term, must });
   }
   // «Remote» en la vacante y en ninguna lista: también es algo que la persona decide.
@@ -3302,6 +3318,14 @@ export function unrelated(lines: string[]): boolean {
   if (lines.length > 1 && lines.some((l) => /^\W*trabajo con .*,/.test(norm(l)))) return true;
   if (!lines.some((l) => /\b(?:19|20)\d\d\b/.test(l) || /^\W*(?:fui |era |soy )?(?:director|directora|coordinador|coordinadora|lider|jefe|jefa|representante|vocero|vocera) (?:de|del)\b/.test(norm(l)))) return false;
   return lines.every((a, i) => lines.every((b, k) => k <= i || !contentWords(a).some((w) => contentWords(b).some((x) => sameWord(w, x)))));
+}
+/** El «cuando…» con que termina la línea y que el texto ya no trae. Vacío si no falta o si lo que lo antecede tampoco está. */
+export function lostWhen(text: string, line: string): string {
+  const [, before = "", when = ""] = /^(.+?),? ((?:cuando|siempre que|solo si|when|only if) [^.;:]{5,45})\.?$/iu.exec(line.trim()) ?? [];
+  if (!when || /(?<!\p{L})(?:cuando|siempre que|si|when|if|durante|en ausencia)(?!\p{L})/iu.test(text)) return "";
+  const near = contentWords(before).slice(-4);
+  const kept = contentWords(when).filter((w) => contentWords(text).some((x) => sameWord(w, x)));
+  return kept.length === 0 && near.filter((w) => contentWords(text).some((x) => sameWord(w, x))).length >= 2 ? (when === when.toUpperCase() ? when.toLowerCase() : `${when[0].toLowerCase()}${when.slice(1)}`) : "";
 }
 /** «Trabajaba con datáfono … cuando hace falta» → «… cuando hacía falta». */
 const WENT: Record<string, string> = { chocan: "chocaban", cruzan: "cruzaban", falta: "faltaba", completa: "completaba", termina: "terminaba", necesita: "necesitaba", solicita: "solicitaba", acaba: "acababa", daña: "dañaba", agota: "agotaba", presenta: "presentaba", llena: "llenaba", vence: "vencía", rompe: "rompía" };
