@@ -2,7 +2,7 @@
  * The HTML of a job detail page, composed from the SPA shell (adsense-readiness
  * F2). Moved verbatim out of server.ts's /empleos/:id branch so the composition
  * can be tested offline; with THIRD_PARTY_JOB_EXCERPT_ENABLED off its output is
- * byte for byte the pre-F2 page (tests/fixtures/job-page-golden).
+ * checked against the maintained reference HTML (tests/fixtures/job-page-golden).
  *
  * Every block around the description is real data or absent (no invention):
  * breadcrumb, facts, source link, reputation, the employer's careers link,
@@ -19,6 +19,8 @@ import {
 } from "./job-internal-links.js";
 import {
   buildJobMeta,
+  escapeHtml,
+  jobApplicationAnswers,
   buildJobPageBody,
   buildJobPagePayload,
   buildJobPosting,
@@ -55,9 +57,12 @@ export function renderJobPageHtml(
   const jobPosting = googleReady ? buildJobPosting(visible) : null;
   const cityHub = resolveJobCityHub(visible);
   const { related, companyJobs } = input;
+  const answers = publicJob ? jobApplicationAnswers(publicJob).map(({ question, answer }) =>
+    `<section data-job-answer><h2>${escapeHtml(question)}</h2><p>${escapeHtml(answer)}</p></section>`
+  ).join("") : "";
   let html = injectJobPageContent(shell, {
     appHtml:
-      `${renderJobBreadcrumbHtml(visible, cityHub)}${buildJobPageBody(publicJob ?? visible)}` +
+      `${renderJobBreadcrumbHtml(visible, cityHub)}${buildJobPageBody(publicJob ?? visible)}${answers}` +
       `${companyJobs ? renderCompanyJobsHtml(companyJobs) : ""}${renderRelatedJobsHtml(cityHub, related)}${input.guides?.html ?? ""}`,
     links: { jobId: visible.jobId, related, ...(companyJobs ? { company: companyJobs } : {}) },
     breadcrumb: buildJobBreadcrumbList(visible, cityHub),

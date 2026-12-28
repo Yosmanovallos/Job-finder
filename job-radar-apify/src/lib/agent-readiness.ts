@@ -112,7 +112,7 @@ export const PUBLIC_PAGES: Record<string, PublicContent> = {
   },
   "/about": {
     pathname: "/about",
-    title: "Acerca de BuscoTrabajo",
+    title: "Acerca de BuscoTrabajo y sus fuentes de empleo",
     description: "Qué es BuscoTrabajo, qué información ofrece y cuáles son sus límites.",
     heading: "Acerca de BuscoTrabajo",
     introduction: [
@@ -226,7 +226,7 @@ export const PUBLIC_PAGES: Record<string, PublicContent> = {
   },
   "/contact": {
     pathname: "/contact",
-    title: "Contacto | BuscoTrabajo",
+    title: "Contacto y ayuda para buscar empleo | BuscoTrabajo",
     description: "Canal público de contacto de BuscoTrabajo y orientación sobre solicitudes.",
     heading: "Contacto de BuscoTrabajo",
     introduction: [
@@ -264,7 +264,7 @@ export const PUBLIC_PAGES: Record<string, PublicContent> = {
   },
   "/privacy": {
     pathname: "/privacy",
-    title: "Privacidad | BuscoTrabajo",
+    title: "Privacidad y protección de datos | BuscoTrabajo",
     description: "Resumen accesible de la política de privacidad de BuscoTrabajo.",
     heading: "Privacidad en BuscoTrabajo",
     introduction: [

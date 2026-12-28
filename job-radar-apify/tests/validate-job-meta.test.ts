@@ -17,6 +17,7 @@ import {
   JOB_TITLE_TAG_MAX,
   buildCompanyMeta,
   buildJobMeta,
+  jobApplicationAnswers,
   buildJobPageBody,
   buildJobPagePayload,
   buildJobPosting,
@@ -78,7 +79,7 @@ const UNCHANGED: Record<string, string> = {
 // 2026-12-05 (B2B M3): ROUTE_META gained "/para-empresas". Without that key
 // the hash is still 52ead194…3ba49, so every existing page's meta is
 // byte-identical; only the new entry changes it.
-const OTHER_PAGES_UNCHANGED = "95daaf5b6fcd290305ed5932484f376007d6f89dbf673c8a28c091cdd3213a8a";
+const OTHER_PAGES_UNCHANGED = "0f06bae823c0f96916db667163bcf28014f1219bebc84085e8a282dc2a90f960";
 
 test("JMT-001 visible body, JobPosting, payload, canonical, robots verdict, sitemap and other pages' meta are unchanged", () => {
   for (const job of META_FIXTURES) {
@@ -129,13 +130,13 @@ test("JMT-003 a missing city or company is left out, never filled", () => {
   assert.equal(buildJobMeta(bareJob).description, "Oracle DBA en Amaris Consulting, Bogota, D.C., Capital District, Colombia.");
 });
 
-test("JMT-004 the job title is never cut; the rest is dropped to fit about 60 characters", () => {
-  // 2026-11-15 (Ubersuggest duplicate titles): the city is kept even past the
-  // limit. This was the bare title before; the long title without a city
-  // still is.
-  assert.equal(buildJobMeta(longTitleJob).title, `${longTitleJob.title} en Bogota`);
-  assert.equal(buildJobMeta({ ...longTitleJob, location: "" }).title, longTitleJob.title);
-  assert.equal(buildJobMeta({ ...longTitleJob, company: "" }).title, `${longTitleJob.title} en Bogota`);
+test("JMT-004 compact search titles preserve the locality and full source fields", () => {
+  const compact = "Especialista Senior en Gestión de Riesgos… en Bogota";
+  assert.equal(buildJobMeta(longTitleJob).title, compact);
+  assert.ok(buildJobMeta({ ...longTitleJob, location: "" }).title.endsWith("…"));
+  assert.equal(buildJobMeta({ ...longTitleJob, company: "" }).title, compact);
+  assert.ok(buildJobPageBody(longTitleJob).includes(`<h1>${longTitleJob.title}</h1>`));
+  assert.equal(buildJobPosting(longTitleJob)?.title, longTitleJob.title);
   // Brand before city or employer.
   assert.equal(buildJobMeta(boardJob).title, "Analista de Riesgo <Crédito> & Cartera en Bogotá");
   assert.equal(
@@ -148,9 +149,8 @@ test("JMT-004 the job title is never cut; the rest is dropped to fit about 60 ch
   );
   for (const job of META_FIXTURES) {
     const { title, description } = buildJobMeta(job);
-    assert.ok(title.includes(job.title), job.jobId);
-    // Over the limit only as the bare title, or the title plus its city.
-    assert.ok(length(title) <= JOB_TITLE_TAG_MAX || /^ en [^–|]+$/u.test(title.slice(job.title.length)), `${job.jobId}: ${title}`);
+    assert.ok(title.includes(job.title) || (title.includes("…") && job.title.startsWith(title.split("…")[0]!)), job.jobId);
+    assert.ok(length(title) <= JOB_TITLE_TAG_MAX, `${job.jobId}: ${title}`);
     assert.ok(description.startsWith(job.title), job.jobId);
     assert.ok(length(description) <= JOB_META_DESCRIPTION_MAX || !description.includes(". "), `${job.jobId}: ${description}`);
   }
@@ -166,7 +166,7 @@ test("JMT-011 the same vacancy in several cities gets one <title> per city (Uber
     (location, index) =>
       buildJobMeta({ ...fullJob, jobId: `0000000${index}-aaaa-4aaa-8aaa-aaaaaaaaaaaa`, title, company: "JOBANDTALENT CO SAS", location }).title
   );
-  assert.deepEqual(titles, cities.map((city) => `${title} en ${city}`));
+  titles.forEach((tag, i) => assert.ok(tag.startsWith("Gestor(a) comercial") && tag.endsWith(`… en ${cities[i]}`) && length(tag) <= 60));
   assert.equal(new Set(titles).size, cities.length);
   // The brand goes before the company, the company before the city.
   const medium = { ...fullJob, title: "Asesor comercial de ventas", company: "Ejemplo SAS", location: "Bucaramanga" };
@@ -177,7 +177,7 @@ test("JMT-011 the same vacancy in several cities gets one <title> per city (Uber
   );
   assert.equal(
     buildJobMeta({ ...medium, title: "Asesor comercial de ventas de productos de consumo", company: "" }).title,
-    "Asesor comercial de ventas de productos de consumo en Bucaramanga"
+    "Asesor comercial de ventas de productos… en Bucaramanga"
   );
 });
 
@@ -235,4 +235,19 @@ test("JMT-010 injected head escapes source text and never expands $ patterns", (
   }
   assert.ok(html.includes(`<meta property="og:description" content="${escaped}" />`));
   assert.ok(html.includes(`<link rel="canonical" href="${meta.canonicalUrl}" />`));
+});
+
+test("Job answers expose only the public host and a source-stated deadline", () => {
+  const job = { ...fullJob, url: "https://example.invalid/path?test=hidden", validThrough: "2026-12-08T02:30:00Z" };
+  const answers = jobApplicationAnswers(job);
+  assert.match(answers[0]!.answer, /example\.invalid/);
+  assert.doesNotMatch(answers[0]!.answer, /hidden/);
+  assert.match(answers[1]!.answer, /7 de diciembre de 2026/);
+  assert.equal(jobApplicationAnswers({ ...job, validThrough: undefined }).length, 1);
+  for (const validThrough of ["2026-12-08", "2026-12-08T00:00:00.000Z", "invalid"]) {
+    assert.equal(jobApplicationAnswers({ ...job, validThrough }).length, 1);
+  }
+  assert.match(jobApplicationAnswers({ ...job, country: "VE" })[1]!.answer, /hora de Caracas/);
+  assert.deepEqual(jobApplicationAnswers({ ...job, isLocked: true }), []);
+  assert.deepEqual(jobApplicationAnswers({ ...job, url: "javascript:alert(1)" }), []);
 });

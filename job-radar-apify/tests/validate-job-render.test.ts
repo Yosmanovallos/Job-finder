@@ -11,7 +11,8 @@ import {
   escapeJsonForScriptTag
 } from "../src/lib/job-seo.js";
 import { readSsrJob, isMissingJobResponse } from "../src/lib/job-page-state.js";
-import { buildCompanyJobsBlock, renderCompanyJobsHtml } from "../src/lib/job-company-links.js";
+import { renderJobPageHtml } from "../src/lib/job-page-render.js";
+import { buildCompanyJobsBlock } from "../src/lib/job-company-links.js";
 import type { Job } from "../src/sources/types.js";
 import { boardJob, officialJob } from "./fixtures/job-page-blocks.js";
 
@@ -295,13 +296,10 @@ for (const width of [390, 1440]) {
       const block = buildCompanyJobsBlock(parity.job, parity.snapshot)!;
       const browser = await chromium.launch({ headless: true });
       try {
-        const html = (await readFile(path.join(root, "public/index.html"), "utf8"))
-          .replace('<div id="app"></div>', `<div id="app">${buildJobPageBody(parity.job)}${renderCompanyJobsHtml(block)}</div>`)
-          .replace(
-            "</head>",
-            `<script>window.__SSR_JOB_LINKS__=${escapeJsonForScriptTag({ jobId: parity.job.jobId, related: [], company: block })};</script>` +
-              `<script>window.__SSR_JOB__=${escapeJsonForScriptTag(buildJobPagePayload(parity.job))};</script></head>`
-          );
+        const shell = await readFile(path.join(root, "public/index.html"), "utf8");
+        const source = { ...parity.job, validThrough: "2099-01-28T16:30:00Z" };
+        const html = renderJobPageHtml(shell, { job: source, publicJob: source, related: [], companyJobs: block }, {});
+        const answers: string[][] = [];
         const snapshots: Blocks[] = [];
         for (const javaScriptEnabled of [false, true]) {
           const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: "block", javaScriptEnabled });
@@ -324,9 +322,12 @@ for (const width of [390, 1440]) {
             await page.waitForFunction(() => !document.querySelector("#app > article"), null, { timeout: 5000 });
             await page.screenshot({ path: path.join(process.cwd(), `job-blocks-${parity.snapshot ? "warm" : "cold"}-${width}.png`), fullPage: true });
           }
+          answers.push(await page.locator("[data-job-answer] p").allTextContents());
           snapshots.push((await page.evaluate(READ_BLOCKS)) as Blocks);
           await context.close();
         }
+        assert.equal(answers[0].length, 2);
+        assert.deepEqual(answers[1], answers[0], "destination and deadline survive hydration");
         const [server, client] = snapshots;
         assert.deepEqual(client.company, server.company, "B1 links");
         assert.ok(server.company.length > 0, "B1 present");
