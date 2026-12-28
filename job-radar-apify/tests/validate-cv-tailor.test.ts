@@ -8,14 +8,14 @@ import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.j
 import { confirmPoint, settlePoint, type EditedTrace, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
 import { carried, journey } from "../src/cv-tailor/portrait.js";
-import { asNoun, kindred, postOf, ungerund, lostPurpose, inTrade, lostAim, lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, faithfulNote, literalAsk, tied, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { asNoun, kindred, postOf, ungerund, lostPurpose, inTrade, lostAim, lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, faithfulNote, literalAsk, dutiesIn, unlisted, tied, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, clearStops, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, newFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
 import { habitNow, englishToday, usedToDo, sameHabit, presentAgain, sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { byOther, onlyHelped, onlyTitle, rule, trueLack, type Doubt, type Ruling, otherPost } from "../src/cv-tailor/arbiter.js";
-import { keepLimit, limitIssues } from "../src/cv-tailor/limits.js";
+import { keepLimit, limitIssues, withoutHalf } from "../src/cv-tailor/limits.js";
 import { namedIn, overclaims, unbacked, plainlySaid, whyNear, levelNote } from "../src/cv-tailor/said.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
@@ -1890,4 +1890,44 @@ test("banco57: lo que la persona puso en una lista no se une, y su límite va ta
   assert.equal(tied("Armo reportes en Excel", "reportes y cuadros en Excel"), "");
   assert.equal(keepLimit("Experiencia en mampostería y lectura de planos.", ["Leo planos sencillos", "Mampostería, lectura de planos sencillos"]), "Experiencia en mampostería y lectura de planos sencillos.");
   assert.equal(keepLimit("Lectura de planos.", ["Leo planos sencillos", "Interpreto planos estructurales"]), "Lectura de planos.");
+});
+
+test("banco58: una función de la vacante nunca desaparece sin avisar", () => {
+  const text = "Buscamos analista con experiencia en pruebas funcionales.\n\nFunciones:\n- Diseñar y ejecutar casos de prueba funcionales, definiendo escenarios y resultados.\n- Registrar, clasificar y priorizar los defectos hasta su cierre.\n- Garantizar la documentación técnica y la mejora continua de los procesos.\n- Mínimo 2 años de experiencia en cargos de pruebas de software.\n\nOfrecemos:\n- Contrato directo, póliza de salud y dos tardes libres cada mes para estudiar.";
+  const read: JobNeeds["requirements"] = [{ term: "casos de prueba", ask: "Diseñar y ejecutar casos de prueba funcionales", kind: "tarea", must: true, years: 0 }];
+  assert.deepEqual(dutiesIn(text, read).map((r) => r.ask), ["Registrar, clasificar y priorizar los defectos hasta su cierre", "Garantizar la documentación técnica y la mejora continua de los procesos"]);
+  const settled = settleNeeds({ title: "Analista", company: "", requirements: read } as JobNeeds, { title: "Analista de pruebas", text });
+  assert.ok(settled.requirements.some((r) => /defectos/.test(r.ask)) && settled.requirements.some((r) => /documentación técnica/.test(r.ask)));
+  assert.equal(literalAsk("Diseñar y ejecutar casos de prueba funcionales", "pruebas funcionales", text), "Diseñar y ejecutar casos de prueba funcionales");
+  const points = pointsOf(settled);
+  assert.equal(unlisted(points, ["Diseñar y ejecutar casos de prueba funcionales"], []).length, 2);
+  assert.deepEqual(unlisted(points, points.map((p) => p.ask), []), []);
+});
+
+test("banco58: lo obligatorio se dice y lo nombrado cuenta con su mejor línea", () => {
+  const text = "Requisitos:\n- facturación\n- Certificación de auditor interno ISO 9001 (obligatoria)\n- trabajo en alturas";
+  const out = settleNeeds({ title: "Auxiliar", company: "", requirements: [
+    { term: "auditor interno ISO 9001", ask: "Tener certificación vigente de auditor interno ISO 9001", kind: "licencia", must: true, years: 0 },
+    { term: "trabajo en alturas", ask: "Trabajo en alturas", kind: "condicion", must: true, years: 0 }
+  ] } as JobNeeds, { title: "Auxiliar", text }).requirements;
+  assert.equal(out[0].ask, "Certificación de auditor interno ISO 9001 (obligatoria)");
+  assert.equal(out.find((r) => /alturas/.test(r.ask))?.kind, "conocimiento");
+  const scrum = settleNeeds({ title: "QA", company: "", requirements: [{ term: "Scrum", ask: "Conocimiento de metodologías Scrum", kind: "conocimiento", must: true, years: 0 }] } as JobNeeds, { title: "QA", text: "- Conocimiento de metodologías Scrum\n- Certificación Scrum Master (obligatoria)" }).requirements;
+  assert.equal(scrum[0].ask, "Conocimiento de metodologías Scrum");
+  const cv = (...texts: string[]) => texts.map((t, i) => ({ id: i + 1, text: t }));
+  assert.equal(plainlySaid("Cafetería", cv("Servía los tintos y organizaba la sala de juntas"))?.id, 1);
+  assert.equal(plainlySaid("Redes sociales", cv("Hice pauta en Facebook con presupuestos pequeños", "Manejo el Instagram y el TikTok de 2 restaurantes"))?.id, 2);
+  assert.equal(plainlySaid("Servicio a la mesa", cv("Tomaba el pedido y lo mandaba a la cocina", "Atendía 9 mesas por turno"))?.id, 2);
+  assert.equal(plainlySaid("Cafetería", cv("Vivo cerca de una cafetería grande")), null);
+});
+
+test("banco58: «algo de Python» no se vuelve «Manejo Python» y cada tarea conserva su tiempo", () => {
+  const some = ["Some Python: scripts to clean CSV files"];
+  assert.equal(withoutHalf("Analista de datos. Manejo Python y SQL.", some), "Analista de datos. Manejo SQL.");
+  assert.equal(withoutHalf("Manejo SQL, Looker y Python.", some), "Manejo SQL y Looker.");
+  assert.equal(withoutHalf("Manejo Python.", some), "Manejo algo de Python.");
+  assert.equal(withoutHalf("Con conocimientos en panadería básica y corte.", ["Algo de panadería básica"]), "Con conocimientos en panadería básica y corte.");
+  assert.equal(withoutHalf("Automaticé 3 informes en Python.", some), "Automaticé 3 informes en Python.");
+  assert.equal(englishToday("Worked with Freshdesk at the main office when they needed it", "WORK WITH FRESHDESK AT THE MAIN OFFICE WHEN THEY NEED IT"), "Work with Freshdesk at the main office when they need it");
+  assert.equal(whenNeeded("Moví tarjetas en Trello cuando una tarea está hecha"), "Moví tarjetas en Trello cuando una tarea estaba hecha");
 });

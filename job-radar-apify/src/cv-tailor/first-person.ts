@@ -558,6 +558,8 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   // «Manejo brilladora» suena cortado, y los calendarios no se «mantienen»: se llevan.
   if (lang === "es") out = out.replace(/^(Manej(?:é|o|aba)) (brilladora|máquina plana)(?: y (?=fileteadora))?/u, (all, v: string, x: string) => `${v} la ${x}${/ y $/.test(all) ? " y la " : ""}`)
     .replace(/^Mant(uve|enía|engo) (?=(?:el|los) calendarios?(?!\p{L}))/u, (_, end: string) => `${{ uve: "Llevé", "enía": "Llevaba", engo: "Llevo" }[end]} `);
+  // «Share a weekly report» es uno: «weekly reports» suena a varios.
+  if (lang === "en") for (const m of lines.join("\n").matchAll(/\ba ((?:daily|weekly|monthly|quarterly) [a-z]+)\b/gi)) out = out.replace(new RegExp(`\\b${m[1]}s\\b`, "i"), `a ${m[1].toLowerCase()}`);
   // «Aseé 3 pisos» no lo dice nadie.
   if (lang === "es") out = out.replace(/^Ase(é|o|aba) (?=\d|los |las |la )/u, (_, end: string) => `${({ "é": "Hice", "o": "Hago", "aba": "Hacía" } as Record<string, string>)[end]} el aseo de `);
   // En Colombia los datos se digitan, no se teclean.
@@ -620,7 +622,7 @@ export function englishToday(text: string, line: string): string {
     const said = w.toLowerCase();
     const base = Object.keys(ENGLISH_PAST).find((v) => ENGLISH_PAST[v] === said && v !== said) ?? (/ed$/.test(said) ? [said.slice(0, -2), said.slice(0, -1)].find((v) => ENGLISH_NOW.test(`${v} `)) : undefined);
     return base ? `${by}${/^\p{Lu}/u.test(w) ? upper(base) : base}` : all;
-  });
+  }).replace(/ (when|if) (they|i|we) (\p{L}+)/giu, (all, by: string, who: string) => new RegExp(` ${by} ${who} \\p{L}+`, "iu").exec(line)?.[0].toLowerCase().replace(" i ", " I ") ?? all);
 }
 /** «Etiquetaba cada caso y escalaba los difíciles», en el trabajo de hoy: «Etiqueto… y escalo…». */
 export function habitNow(text: string): string {

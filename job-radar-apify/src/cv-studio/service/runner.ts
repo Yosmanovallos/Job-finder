@@ -17,7 +17,7 @@ export interface RunInput {
   job: { title: string; company: string; text: string; url: string | null };
 }
 
-export type Finished = Pick<TailorResult, "cv" | "fit" | "fitReason" | "covered" | "near" | "missing" | "confirm" | "caught" | "leftOut" | "removedFromCv" | "job"> & { trace: EditedTrace[]; suggested: TemplateId; seconds: number };
+export type Finished = Pick<TailorResult, "cv" | "fit" | "fitReason" | "covered" | "near" | "missing" | "confirm" | "caught" | "leftOut" | "removedFromCv" | "job"> & Partial<Pick<TailorResult, "unread">> & { trace: EditedTrace[]; suggested: TemplateId; seconds: number };
 export type Failure = "cv_unreadable" | "too_long" | "busy" | "interrupted";
 export type RunEvent = TailorEvent | { type: "queued"; ahead: number } | { type: "started" } | { type: "done" } | { type: "failed"; why: Failure };
 /** El número de cada paso permite seguir justo donde se cortó la conexión. */
@@ -128,8 +128,8 @@ async function work(id: string, run: Live, token: string, vault: Vaulted, config
     });
     run.stop.signal.throwIfAborted();
     if (saving) await saving;
-    const { cv, fit, fitReason, covered, near, missing, confirm, caught, leftOut, removedFromCv, job, trace } = result;
-    const finished: Finished = { cv, fit, fitReason, covered, near, missing, confirm, caught, leftOut, removedFromCv, job, trace, suggested: suggestTemplate(cv, fit), seconds: Math.round((Date.now() - began) / 1000) };
+    const { cv, fit, fitReason, covered, near, missing, confirm, caught, unread, leftOut, removedFromCv, job, trace } = result;
+    const finished: Finished = { cv, fit, fitReason, covered, near, missing, confirm, caught, unread, leftOut, removedFromCv, job, trace, suggested: suggestTemplate(cv, fit), seconds: Math.round((Date.now() - began) / 1000) };
     const last: Step = { n: run.steps.length + 1, at: Date.now() - began, e: { type: "done" } };
     const kept = await finishRun(id, sealed({ steps: [...run.steps, last], result: finished, template: finished.suggested }), fit !== "no");
     if (kept) say({ type: "done" });

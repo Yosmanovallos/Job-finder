@@ -26,6 +26,28 @@ export function keepLimit(text: string, lines: string[]): string {
   return out;
 }
 
+/** «Manejo Python y SQL» con «Some Python: scripts…» en el CV: del nombre dicho a medias no se presume. Si es lo único de la frase, se dice «algo de». */
+export function withoutHalf(text: string, lines: string[]): string {
+  let out = text;
+  const half = [...lines.join("\n").matchAll(/(?<!\p{L})(?:some|a bit of|algo de|un poco de|nociones de) (\p{L}[\p{L}\d+#.]*)/giu)].map((m) => m[1].replace(/\.$/, "")).filter((x) => x.length > 1);
+  for (const name of new Set(half.map((x) => x.toLowerCase()))) {
+    const x = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const lone = new RegExp(`(?<!\\p{L})(?<!(?:algo de|un poco de|nociones de|some|a bit of) )${x}(?![\\p{L}\\d])`, "iu");
+    // Solo donde se presenta como algo que maneja, no donde cuenta lo que hizo.
+    out = out.split(/(?<=[.;]) /).map((s) => {
+      // «Panadería básica» ya dice que es poco.
+      if (!lone.test(s) || new RegExp(`${x} (?:básic|sencill)|basic ${x}`, "iu").test(s) || !/(?:^|[ ,;])(?:manejo|conocimientos en|experiencia en|work with|proficient in|skilled in|knowledge of|experience (?:in|with)) /iu.test(s)) return s;
+      const less = s.replace(new RegExp(`(?<= )${x}(?:, | (?:y|e|and) )(?=\\p{L})`, "iu"), "");
+      if (less !== s) return less;
+      const last = s.replace(new RegExp(`, ([^,]+?),? (y|e|and) ${x}(?![\\p{L}\\d])`, "iu"), " $2 $1");
+      if (last !== s) return last;
+      const pair = s.replace(new RegExp(` (?:y|e|and) ${x}(?![\\p{L}\\d])`, "iu"), "");
+      return pair !== s ? pair : s.replace(lone, (w) => `${/ (?:work|proficient|skilled|knowledge|experience) /i.test(` ${s}`) ? "some" : "algo de"} ${w}`);
+    }).join(" ");
+  }
+  return out;
+}
+
 const ACTORS = [
   /\b(?:que|l[oa]s?) (?<verb>[a-z]{4,}(?:aba|ia|a|e)) (?:el|la|los|las|mi|un|una) (?<who>[a-z]{4,})\b/g,
   /\b(?:el|la|mi|un|una) (?<who>[a-z]{4,}) l[oa]s? (?<verb>[a-z]{4,}(?:aba|ia|a|e))\b/g,

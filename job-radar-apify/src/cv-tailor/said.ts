@@ -22,6 +22,9 @@ const SAME: [asked: RegExp, said: RegExp][] = [
   [/^(?:gestion de |gestionar |manejo de |manejar |administrar )?(?:las )?redes sociales$/, /\b(?:instagram|tiktok|facebook)\b/],
   [/^(?:gestion de |gestionar |efectuar |realizar )?(?:el )?recaudo$/, /\brecib\w+ (?:la plata|el dinero|los pagos)\b/],
   [/^(?:realizar |hacer |gestionar |efectuar )?(?:la )?(?:prospeccion|busqueda) de clientes$/, /\bprospeccion\b|\bbus(?:c|qu)\w+ clientes\b/],
+  // «Servía los tintos y organizaba la sala de juntas» es el servicio de cafetería.
+  [/^(?:servicio de )?cafeteria$/, /\b(?:serv|sirv|prepar)\w* .*\b(?:tintos?|cafe|aromaticas?)\b/],
+  [/^(?:elaborar |elaboracion de |realizar |hacer |preparar |enviar )?(?:las )?cotizaciones$/, /\bcotizacion(?:es)?\b/],
   [/^(?:prestar |realizar )?(?:el )?servicio a la mesa$/, /\batend\w+ .*\bmesas\b|\btom\w+ (?:el|los) pedidos? .*\b(?:cocina|mesas?|carta)\b/],
   [/^(?:realizar |hacer |ejecutar )?(?:trabajos? de |labores de |obras? de )?mamposteria$/, /\b(?:pegu?\w*|pega de) (?:bloque|ladrillo)/],
   [/^(?:operar|operacion de|manejar|manejo de) maquinas? de (?:produccion|confeccion)$/, /\b(?:maquina plana|fileteadora|collarin|troqueladora|inyectora|empacadora)\b/],
@@ -146,7 +149,7 @@ export function plainlySaid(term: string, lines: SourceLine[]): SourceLine | nul
   const subject = /^(?:ensenar|ensenanza (?:de|del)|docencia (?:de|en)|dictar(?: clases de)?) (?:la |las |los |el )?([a-z]{4,})/.exec(asked)?.[1];
   const same = SAME.find(([re]) => re.test(asked))?.[1];
   // «Gestión de redes» la prueba mejor «Manejo el Instagram» que «Hice pauta en Facebook».
-  const managing = /^(?:gestion|manej|administr)/.test(asked) ? /^[^a-z]*(?:gestion|manej|administr)/ : null;
+  const managing = /^(?:gestion|manej|administr)|^(?:las )?redes sociales$/.test(asked) ? /^[^a-z]*(?:gestion|manej|administr)/ : /servicio a la mesa$/.test(asked) ? /\batend\w+ .*\bmesas\b/ : null;
   return (managing ? [...lines].sort((a, b) => Number(managing.test(norm(b.text))) - Number(managing.test(norm(a.text)))) : lines).find((l) => {
     const own = norm(l.text);
     if (HELPED.test(own)) return false;

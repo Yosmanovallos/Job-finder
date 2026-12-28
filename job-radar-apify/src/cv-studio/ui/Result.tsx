@@ -286,7 +286,7 @@ function Honest({ run, above, onHave }: { run: RunState; above: string[]; onHave
   const chip = (m: { term: string; label?: string; quote?: string }, state: string) => <button type="button" onClick={() => onHave({ term: m.term, quote: m.quote })} data-state={state} className="cvs-need inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1 text-left text-[13px] font-semibold hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-foreground"><Plus size={14} className="shrink-0" aria-hidden="true" /><span className="inline-block first-letter:uppercase">{m.label ?? m.term}</span><span className="sr-only">: lo tengo, agregarlo</span></button>;
   const still = (m: string) => <span data-state="no" className="cvs-need inline-block rounded-md px-2.5 py-1 text-[13px] font-semibold first-letter:uppercase">{m}</span>;
   const lacks = (list: typeof missing) => <ul className="mt-2 flex flex-wrap gap-2">{list.map((m) => <li key={m.term}>{r.cv.experience.length ? chip(m, "no") : still(m.label)}</li>)}</ul>;
-  if (!r.covered.length && !missing.length && !r.near.length && !r.confirm.length && !r.caught.length && !r.leftOut?.length) return null;
+  if (!r.covered.length && !missing.length && !r.near.length && !r.confirm.length && !r.caught.length && !r.unread?.length && !r.leftOut?.length) return null;
   return (
     <section aria-labelledby="cvs-honest">
       <h2 id="cvs-honest" className="scroll-mt-20 text-[24px] font-bold tracking-tight">Tú frente a la vacante</h2>
@@ -317,6 +317,12 @@ function Honest({ run, above, onHave }: { run: RunState; above: string[]; onHave
         </div>
       )}
       {r.confirm.length > 0 && <p className="mt-4 text-[15px] leading-snug"><span className="font-bold">Confirma que puedes: </span>{r.confirm.join(", ")}.</p>}
+      {(r.unread?.length ?? 0) > 0 && (
+        <div className="mt-4 text-[15px] leading-snug">
+          <p>La vacante también pide esto y no pude compararlo bien con tu CV. Míralo tú.</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-[14px]">{r.unread!.map((t) => <li key={t}>{t}</li>)}</ul>
+        </div>
+      )}
       {r.leftOut?.length > 0 && (
         <details className="mt-4 text-[14px]">
           <summary className="min-h-11 cursor-pointer content-center font-semibold">Dejé por fuera {r.leftOut.length === 1 ? "una parte" : `${r.leftOut.length} partes`} de tu CV original</summary>
