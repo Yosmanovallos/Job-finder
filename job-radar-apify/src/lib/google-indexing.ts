@@ -90,6 +90,7 @@ async function getAccessToken(): Promise<string> {
 
   const response = await fetch(TOKEN_URL, {
     method: "POST",
+    signal: AbortSignal.timeout(15_000),
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
@@ -98,8 +99,7 @@ async function getAccessToken(): Promise<string> {
   });
 
   if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`Google OAuth token exchange failed (${response.status}): ${body}`);
+    throw new Error(`Google OAuth token exchange failed (${response.status})`);
   }
 
   const data = (await response.json()) as { access_token: string; expires_in: number };
@@ -107,11 +107,21 @@ async function getAccessToken(): Promise<string> {
   return cachedToken.accessToken;
 }
 
+export const DAILY_QUOTA_ERROR = "google_indexing_daily_quota_exhausted";
+
+export class IndexingPublishError extends Error {
+  constructor(readonly status: number, body: string) {
+    super(status === 429 && body.includes("DefaultPublishRequestsPerDayPerProject")
+      ? DAILY_QUOTA_ERROR : `Indexing API publish failed (${status})`);
+  }
+}
+
 export async function publishUrlNotification(url: string, type: NotificationType): Promise<void> {
   const accessToken = await getAccessToken();
 
   const response = await fetch(PUBLISH_URL, {
     method: "POST",
+    signal: AbortSignal.timeout(15_000),
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json"
@@ -121,6 +131,6 @@ export async function publishUrlNotification(url: string, type: NotificationType
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`Indexing API publish failed (${response.status}): ${body}`);
+    throw new IndexingPublishError(response.status, body);
   }
 }

@@ -2,6 +2,8 @@
  * ADR 0004 — daily Indexing API send planner (pure, no database) and the
  * bounded-backlog property, driven through the same simulator the ADR used.
  */
+import { drainIndexingQueue } from "../src/lib/indexing-drain.js";
+import { IndexingPublishError, DAILY_QUOTA_ERROR } from "../src/lib/google-indexing.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -229,4 +231,66 @@ test("change 3 — pacing spreads each day's sends over the runs at almost no co
   assert.ok(paced.sendsPerDay >= 0.95 * burst.sendsPerDay, `quota kept: ${paced.sendsPerDay} vs ${burst.sendsPerDay}/day`);
   assert.ok(paced.newWithin24hPct >= burst.newWithin24hPct - 3, `≤24 h: ${paced.newWithin24hPct}% vs ${burst.newWithin24hPct}%`);
   assert.ok(paced.newSentP50h <= burst.newSentP50h, `notified sooner after readiness: ${paced.newSentP50h} h vs ${burst.newSentP50h} h`);
+});
+
+function mockDrain() {
+  const sent: string[] = [];
+  const failed: string[] = [];
+  const deps: Parameters<typeof drainIndexingQueue>[1] = {
+    async getPendingIndexingLanes(limit) {
+      return { new: lanes({ new: Math.min(10, limit) }).new.map(row => ({
+        ...row, url: "https://example.invalid/" + row.id, job_id: row.id, priority: 2,
+        notification_type: "URL_UPDATED" as const, created_at: new Date(), is_official: false
+      })), delete: [], content: [], reconcile: [] };
+    },
+    async checkIndexingTarget() { return { send: true }; },
+    async markIndexingSuperseded() {},
+    async publishUrlNotification() {},
+    async markIndexingFailed(_id, reason) { failed.push(reason); },
+    async markIndexingSent(id) { sent.push(id); },
+    onFailure() {}
+  };
+  return { deps, sent, failed };
+}
+
+test("429 stops immediately and only a daily quota denial blocks the rest of the day", async () => {
+  for (const body of ["DefaultPublishRequestsPerDayPerProject", "per minute"]) {
+    const { deps, failed, sent } = mockDrain();
+    deps.publishUrlNotification = async () => { throw new IndexingPublishError(429, body); };
+    const result = await drainIndexingQueue(10, deps);
+    assert.equal(result.scanned, 1);
+    assert.equal(result.failed, 1);
+    assert.equal(sent.length, 0);
+    assert.deepEqual(failed, [body === "per minute" ? "Indexing API publish failed (429)" : DAILY_QUOTA_ERROR]);
+  }
+});
+
+test("acceptance followed by a DB failure aborts without a false Google rejection", async () => {
+  const { deps, failed } = mockDrain();
+  let calls = 0;
+  deps.publishUrlNotification = async () => { calls++; };
+  deps.markIndexingSent = async () => { throw new Error("storage failure"); };
+  await assert.rejects(drainIndexingQueue(10, deps), /storage failure/);
+  assert.equal(calls, 1);
+  assert.deepEqual(failed, []);
+});
+
+test("expired targets cost no sends and repeated failures stop at five", async () => {
+  const { deps, sent, failed } = mockDrain();
+  let checked = 0;
+  deps.checkIndexingTarget = async () => ++checked === 1 ? { send: false, reason: "expired" } : { send: true };
+  deps.publishUrlNotification = async () => { if (sent.length) throw new Error("private response"); };
+  const result = await drainIndexingQueue(10, deps);
+  assert.equal(result.superseded, 1);
+  assert.equal(result.sent, 1);
+  assert.equal(result.scanned, 7);
+  assert.deepEqual(failed, Array(5).fill("indexing_request_failed"));
+});
+
+test("zero allowance and exhausted scan cap never publish", async () => {
+  const { deps, sent } = mockDrain();
+  deps.checkIndexingTarget = async () => ({ send: false, reason: "expired" });
+  assert.equal((await drainIndexingQueue(0, deps)).scanned, 0);
+  assert.equal((await drainIndexingQueue(9, deps)).scanned, 5000);
+  assert.equal(sent.length, 0);
 });

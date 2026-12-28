@@ -330,3 +330,21 @@ npx tsx scripts/simulate-indexing-queue.ts simdata.json --grid=shares
 npx tsx scripts/simulate-indexing-queue.ts --funnel=docs/seo-baseline/2026-11-01-google-jobs-funnel.json \
   --ticks=docs/seo-baseline/2026-11-02-indexing-tick-gaps.json --grid=f2
 ```
+
+## Enmienda de cuota del 28 de diciembre de 2026
+
+El presupuesto aplica simultáneamente el límite móvil de 24 horas y el
+[día de Google](https://developers.google.com/search/apis/indexing-api/v3/quota-pricing)
+que empieza a medianoche en America/Los_Angeles. Ambos cuentan intentos
+enviados y fallidos. Al recibir 429 se detiene la ejecución. Si Google
+identifica el límite diario de publicación por proyecto, el fallo queda
+marcado y no se reanuda el envío antes de la siguiente medianoche del
+Pacífico. No se guarda el cuerpo del error de publicación. No cambia el
+reparto de los carriles ni se reenvían automáticamente los fallos. El modo
+`--dry-run` de run-indexing-tick solo calcula el presupuesto.
+
+Cada solicitud de autenticación o publicación dispone de 15 segundos.
+El proceso finaliza con código distinto de cero si falla cualquier envío.
+Si Google acepta una solicitud pero falla el registro en la base, el lote
+se interrumpe sin marcar la URL como rechazada. La fila puede seguir pendiente
+y volver a enviarse. Revisar el incidente antes de reintentar manualmente.
