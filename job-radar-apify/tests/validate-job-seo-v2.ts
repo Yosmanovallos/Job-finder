@@ -28,7 +28,8 @@ import {
   refreshGoogleReadiness,
   releaseDetailClaims
 } from "../src/db/job-readiness-repository.js";
-import { checkIndexingTarget, enqueueIndexingNotifications, getPendingIndexingBatch, wasJobPurged } from "../src/db/indexing-repository.js";
+import { DAILY_QUOTA_ERROR, IndexingPublishError } from "../src/lib/google-indexing.js";
+import { getIndexingSendWindowWith, checkIndexingTarget, enqueueIndexingNotifications, getPendingIndexingBatch, wasJobPurged } from "../src/db/indexing-repository.js";
 import { purgeOldJobs } from "../src/db/scheduler-repository.js";
 import { jobStaleReason } from "../src/lib/job-freshness.js";
 import { buildJobPath, buildJobUrl, escapeHtml } from "../src/lib/job-seo.js";
@@ -781,6 +782,40 @@ try {
     }
   }
   console.log(`✅ [sweep] ${all.rowCount} active jobs: sitemap membership and pending URL_UPDATED match readiness for every one.`);
+
+  const readQueue = async () => (await pool.query("SELECT * FROM indexing_queue ORDER BY id")).rows;
+  const beforeDryRun = await readQueue();
+  const dryRun = await runScript("run-indexing-tick.ts", ["--dry-run"]);
+  assert.equal(dryRun.code, 0, dryRun.output);
+  assert.match(dryRun.output, /Dry run. No notifications or queue changes/);
+  assert.deepEqual(await readQueue(), beforeDryRun);
+
+  // Fixed instants and a connection-local queue keep these checks independent of wall time.
+  const db = await pool.connect();
+  try {
+    await db.query("BEGIN");
+    await db.query("CREATE TEMP TABLE indexing_queue(status text, sent_at timestamptz, error text) ON COMMIT DROP");
+    const budgetAt = (iso: string) => getIndexingSendWindowWith(db, new Date(iso));
+    assert.deepEqual(await budgetAt("2026-11-02T07:30Z"), { remaining: 200, hoursSinceLastAttempt: 24 });
+    // The 25-hour Pacific day starts at 07:00 UTC. Its first half hour
+    // has fallen out of the rolling window but still consumes daily quota.
+    await db.query(`INSERT INTO indexing_queue VALUES
+      ('sent','2026-11-01 07:00Z',NULL), ('failed','2026-11-02 07:00Z','other'),
+      ('superseded','2026-11-02 07:10Z',NULL), ('pending',NULL,NULL)`);
+    assert.deepEqual(await budgetAt("2026-11-02T07:30Z"), { remaining: 198, hoursSinceLastAttempt: 0.5 });
+    const refusal = new IndexingPublishError(429, "DefaultPublishRequestsPerDayPerProject");
+    assert.equal(refusal.message, DAILY_QUOTA_ERROR);
+    assert.notEqual(new IndexingPublishError(429, "per minute").message, DAILY_QUOTA_ERROR);
+    await db.query("INSERT INTO indexing_queue VALUES ('failed','2026-11-02 07:31Z',$1)", [refusal.message]);
+    assert.equal((await budgetAt("2026-11-02T07:40Z")).remaining, 0);
+    assert.equal((await budgetAt("2026-11-02T08:00Z")).remaining, 198);
+    await db.query("INSERT INTO indexing_queue SELECT 'sent','2026-12-01 22:00Z',NULL FROM generate_series(1,200)");
+    assert.equal((await budgetAt("2026-12-02T08:01Z")).remaining, 0);
+    assert.equal((await budgetAt("2026-12-02T22:00Z")).remaining, 200);
+  } finally {
+    await db.query("ROLLBACK");
+    db.release();
+  }
 
   // --- 22. Recovery: classifier snapshot restores its mutable state ------------
   const classifierRestoreDry = await runScript("restore-job-seo-v2-state.ts", [`--from=${classifierSnapshot}`]);
