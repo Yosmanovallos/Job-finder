@@ -51,7 +51,10 @@ const alike = (a: string, b: string) => {
 };
 /** Una frase frenada se muestra solo si el motivo se entiende al leerla: afirmaba un logro, otra acción o una cifra que no están. */
 const PLAIN = /afirma un resultado|afirma gesti[oó]n|que la persona lo logr[oó]|que lo hizo la persona|es otra acci[oó]n|^La cifra /;
+/** «Tomé signos vitales» por «controlé signos vitales» lo diría igual cualquiera del oficio: solo se enseña la acción que agranda lo que hizo. */
+const BIGGER = /^\W*(?:lider|dirig|gestion|coordin|supervis|administr|disen|implement|desarroll|optimi|cre[eo]|negoci|gerenci|led|manag|design|develop|built|creat|launch)/;
+const small = (c: { text: string; problem: string }) => /es otra acci[oó]n/.test(c.problem) && !/afirma|La cifra |que la persona/.test(c.problem) && !BIGGER.test(flat(c.text));
 /** Las frases frenadas que se muestran. Si el CV terminó diciendo casi lo mismo, enseñarla tachada contradice la hoja. */
 export function clearStops<T extends { text: string; problem: string }>(caught: T[], final: string[] = []): T[] {
-  return caught.filter((c, i) => PLAIN.test(c.problem) && !final.some((t) => alike(c.text, t)) && !caught.slice(0, i).some((x) => alike(x.text, c.text)));
+  return caught.filter((c, i) => PLAIN.test(c.problem) && !small(c) && !final.some((t) => alike(c.text, t)) && !caught.slice(0, i).some((x) => alike(x.text, c.text)));
 }

@@ -174,6 +174,10 @@ async function main() {
   // «¿Cumples esto?»: el sí lo agrega, el no lo pasa a lo que falta, y los dos se deshacen.
   const point: string = [...done.result.near.map((x: Json) => x.term), ...done.result.missing.map((x: Json) => x.term ?? x)][0];
   assert.ok(point, "la vacante de prueba deja algo por confirmar");
+  const others = await ana.call("GET", `/runs/${id}/similar`);
+  assert.equal(others.status, 200);
+  assert.ok(Array.isArray(others.body.jobs) && others.body.jobs.length <= 3, "otras vacantes de su oficio, si las hay");
+  assert.equal((await new Person().call("GET", `/runs/${id}/similar`)).status, 404, "solo quien hizo el CV");
   const yes = await ana.call("PATCH", `/runs/${id}`, { confirm: point, yes: true });
   assert.equal(yes.status, 200);
   assert.ok(yes.body.result.cv.extra.some((x: string) => x.toLowerCase() === point.toLowerCase()));
@@ -282,7 +286,7 @@ async function main() {
   ok("con la referencia del pago se recupera el pase si se pierde el celular");
 
   // ---------- La vacante de otro portal, buscada en nuestra base ----------
-  const { findAlike, findJobIdByPosting } = await import("../src/cv-studio/job-link/repository.js");
+  const { findAlike, findJobIdByPosting, findSimilar } = await import("../src/cv-studio/job-link/repository.js");
   const sql = `INSERT INTO jobs (url_hash, title, company, location, country, url, source, sources, published_at, description, is_active)
     VALUES ($1, $2, $3, 'Medellín, Colombia', 'CO', $4, $5::text, jsonb_build_array($5::text), NOW() - $6::int * INTERVAL '1 day', repeat('Funciones y horario. ', 20), TRUE)`;
   await pool.query(sql, ["cv-link-1", "Auxiliar de Nómina", "Empresa Ejemplo SAS", "https://co.linkedin.com/jobs/view/auxiliar-de-nomina-4100000001", "LinkedIn", 2]);
@@ -295,6 +299,10 @@ async function main() {
   const alike = await findAlike({ title: "auxiliar de nomina", company: "empresa ejemplo" } as never);
   assert.deepEqual(alike.map((j) => [j.title, j.company]), [["Auxiliar de Nómina", "Empresa Ejemplo SAS"]], "sin tildes también, y solo la vigente");
   assert.deepEqual(await findAlike({ title: "conductor", company: null } as never), [], "un cargo suelto no identifica nada");
+  await pool.query(sql, ["cv-link-4", "Auxiliar de nómina senior", "Otra Empresa SAS", "https://otra.invalid/4", "Otra", 1]);
+  const more = await findSimilar("Auxiliar de Nómina", "Medellín", { title: "Auxiliar de nomina", company: "Empresa Ejemplo SAS" });
+  assert.deepEqual(more.map((j) => j.company), ["Otra Empresa SAS"], "ni la misma vacante ni la vencida");
+  assert.deepEqual(await findSimilar("%_", "", { title: "", company: "" }), [], "sin un oficio no se ofrece nada");
   ok("un link de otro portal encuentra la misma vacante en nuestra base, si sigue vigente");
   // Leer el link ya adelanta la lectura de la vacante; con el botón no se paga dos veces.
   const asked = async () => (await readFile(`${CONTROL}.log`, "utf8")).split("\n").filter((x) => x === "cv_requirements").length;

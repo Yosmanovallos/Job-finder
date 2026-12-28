@@ -79,6 +79,7 @@ export const api = {
   },
   start: (cv: string, job: JobDraft, consent: string) => call<{ id: string }>("/runs", send("POST", { cv, job, consent }, 30_000)),
   run: (id: string) => call<RunState>(`/runs/${id}`),
+  similar: (id: string) => call<{ jobs: { id: string; title: string; company: string | null; location: string | null }[] }>(`/runs/${id}/similar`),
   page: (id: string, template: TemplateId) => call<Laid>(`/runs/${id}/page?template=${template}`),
   fileUrl: (id: string, format: "pdf" | "docx", template: TemplateId) => `/api/cv/runs/${id}/file?format=${format}&template=${template}`,
   edit: (id: string, change: { id: string; text: string; term?: string } | { confirm: string; yes: boolean } | { template: TemplateId } | { undo: true }) => call<RunState>(`/runs/${id}`, send("PATCH", change)),

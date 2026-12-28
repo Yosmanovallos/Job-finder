@@ -133,3 +133,10 @@ test("mientras se compara, la pantalla dice qué punto busca, y calla cuando ya 
   assert.deepEqual([0, 1, 2].map((n) => waiting(ready, n)!.apply(ready).dock.title), ["Busco en tu CV: RETHUS", "Busco en tu CV: Curaciones", "Busco en tu CV: RETHUS"]);
   assert.equal(waiting({ ...ready, needs: [{ ...needs[0], state: "yes" }, needs[1]] }, 0), null);
 });
+
+test("los puntos de la vacante suman lo mismo mientras trabaja y en el resultado", () => {
+  const needs = [{ term: "curaciones", must: true, state: "new" as const }, { term: "trabajar en Ibagué", must: true, state: "new" as const }];
+  const beats = beatsOf({ type: "match", final: true, fit: "yes", covered: [{ term: "curaciones", quote: "Curaciones", line: 3 }, { term: "RETHUS", quote: "RETHUS vigente", line: 1 }], near: [{ term: "BLS vigente", quote: "BLS, 2023" }], missing: ["gastrostomía"], confirm: ["turnos de 12 horas"] });
+  const scene = beats.reduce<Scene>((s, b) => b.apply(s), { ...opening, needs });
+  assert.deepEqual(scene.needs.map((n) => [n.term, n.state]), [["curaciones", "yes"], ["RETHUS", "yes"], ["BLS vigente", "near"], ["gastrostomía", "no"], ["turnos de 12 horas", "ask"]]);
+});

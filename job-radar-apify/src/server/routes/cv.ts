@@ -8,6 +8,7 @@ import { readingOf } from "../../cv-studio/cv-file/doubt.js";
 import { CV_FILE_MESSAGES, CV_TEXT_MAX_CHARS, CvFileError, normalizeExtractedText } from "../../cv-studio/cv-file/cv-file-types.js";
 import { readAhead } from "../../cv-studio/service/ahead.js";
 import { jobLinkDeps } from "../../cv-studio/job-link/deps.js";
+import { findSimilar } from "../../cv-studio/job-link/repository.js";
 import { recordLinkOutcome } from "../../cv-studio/job-link/repository.js";
 import { resolveJobLink } from "../../cv-studio/job-link/resolve.js";
 import { docxOf } from "../../cv-studio/document/docx.js";
@@ -255,6 +256,15 @@ export async function handleCvRoute(req: IncomingMessage, res: ServerResponse, d
 
     const doc = vault.result;
     if (!doc) return no(409, "Todavía no está listo.", "not_ready");
+
+    // Otras vacantes de su oficio que tenemos hoy. Si falla, el resultado sigue igual.
+    if (method === "GET" && what === "similar") {
+      if (!checkRateLimit(clientIp, 20, 60_000, "cv-similar")) return no(429, "Vas muy rápido. Espera un minuto.", "slow_down");
+      const own = doc.cv.experience.find((e) => e.kind !== "project" && e.role)?.role ?? "";
+      const job = { title: doc.job.title || vault.input.job.title, company: doc.job.company || vault.input.job.company };
+      const city = doc.cv.contact.find((c) => !/[\d@]|https?:|www\.|\.com/i.test(c))?.split(",")[0] ?? "";
+      return json(200, { jobs: await findSimilar(doc.fit === "yes" ? job.title : own, city, job).catch(() => []) });
+    }
 
     if (method === "GET" && (what === "page" || what === "file")) {
       const asked = params.get("template");

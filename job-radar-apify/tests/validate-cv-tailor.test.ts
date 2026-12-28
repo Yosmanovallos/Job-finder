@@ -5,7 +5,7 @@ import { alternatives, languageNeeds, untold } from "../src/cv-tailor/gaps.js";
 import { datesIn, claimIssues, movedNumbers, standing, supportedDate } from "../src/cv-tailor/checks.js";
 import { cvDocx, cvHtml, plainText } from "../src/cv-tailor/export.js";
 import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.js";
-import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
+import { confirmPoint, settlePoint, type EditedTrace, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
 import { carried, journey } from "../src/cv-tailor/portrait.js";
 import { asNoun, kindred, postOf, ungerund, lostPurpose, inTrade, lostAim, lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
@@ -1752,4 +1752,17 @@ test("banco53: una línea no se vacía, lo que se está aprendiendo no se sabe t
   assert.equal(calm("COMPAÑÍA LA CEIBA AZUL", true), "Compañía La Ceiba Azul");
   assert.equal(calm("JEFE DE LA TIENDA", true), "Jefe de la Tienda");
   assert.equal(calm("RESULTS OF 3 A/B TESTS"), "Results of 3 A/B tests");
+});
+
+test("crítica del 27: lo que el CV ya dice con otras palabras se confirma con un toque, y el resto no lo adivina nadie", () => {
+  const cv: Standing["cv"] = { lang: "es", name: "Ana Prueba", contact: [], headline: "", summary: "", experience: [], education: [], credentials: [], skills: ["Curaciones"], languages: [] };
+  const near = [{ term: "higiene y confort", must: true, quote: "Baño y alimentación de adultos mayores", note: "Se parece a lo que hiciste, pero tu CV no lo dice así." }];
+  const doc: Standing & { trace: EditedTrace[] } = { cv, trace: [], covered: [], near, missing: [], confirm: [] };
+  const yes = confirmPoint(doc, "higiene y confort", true)!;
+  assert.deepEqual([yes.cv.skills, yes.cv.extra, yes.near, yes.trace.map((t) => t.how)], [["Higiene y confort", "Curaciones"], undefined, [], ["yours"]]);
+  assert.deepEqual(confirmPoint(doc, "higiene y confort", false)!.cv.skills, ["Curaciones"]);
+  assert.equal(asTold("Entregué turno", ["Entrega de turno"], true, "es"), "Hice entrega de turno");
+  assert.equal(asTold("Di baño, alimentación y acompañamiento a adultos mayores", ["Baño, alimentación y acompañamiento de adultos mayores"], true, "es"), "Me encargué del baño, la alimentación y el acompañamiento de adultos mayores");
+  // «Tomé» por «controlé» no agranda nada; «Lideré» sí.
+  assert.deepEqual(clearStops([{ text: "Tomé signos vitales a 12 pacientes", problem: "«Tomé» es otra acción. Usa el verbo de la línea." }, { text: "Lideré el equipo de enfermería", problem: "«Lideré» es otra acción. Usa el verbo de la línea." }]).map((c) => c.text), ["Lideré el equipo de enfermería"]);
 });

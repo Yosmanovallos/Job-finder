@@ -554,6 +554,9 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   // «Learning Next.js in my free time»: lo está aprendiendo; «Learned» dice que ya lo sabe.
   if (lang === "en" && lines.length === 1 && /^[^\p{L}]*learning /iu.test(lines[0]) && /^learn(?:ed|t)? /i.test(out)) out = out.replace(/^learn(?:ed|t)? /i, "Learning ");
   if (lang === "es" && lines.length === 1 && /^[^\p{L}]*(?:learning|aprendiendo) /iu.test(lines[0])) out = out.replace(/^(?:Aprendí(?: a usar)?|Aprendiendo|Aprendo) /u, ended ? "Estaba aprendiendo " : "Estoy aprendiendo ");
+  // «Entregué turno» y «Di baño» no los dice nadie en el oficio.
+  if (lang === "es") out = out.replace(/^Entreg(ué|o) turnos?(?=$|[.,])/u, (_, end: string) => `${end === "o" ? "Hago" : "Hice"} entrega de turno`)
+    .replace(/^(Di|Doy|Brind[éo]|Hice|Hago) baño, alimentación y acompañamiento (?:a|de) (?=\p{L})/u, (_, w: string) => `Me encarg${/^(?:Doy|Brindo|Hago)$/.test(w) ? "o" : "ué"} del baño, la alimentación y el acompañamiento de `);
   if (lang === "es") out = theirs(out, lines, ended);
   if (lang === "en" && lines.some((l) => /\bthe\s+other\s+two\b/i.test(l))) out = out.replace(/(?<=\band )(?:other two|two other)(?= )/, "the other two");
   out = out.replace(/(?<=\d )([ap])\.? ?m\.?(?!\p{L})(?= |$)/giu, (_, x: string) => `${x.toLowerCase()}.m.`);

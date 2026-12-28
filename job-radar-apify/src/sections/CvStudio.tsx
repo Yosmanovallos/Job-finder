@@ -35,7 +35,7 @@ export default function CvStudio() {
     const reference = new URLSearchParams(location.search).get("pago");
     return reference ? { reference, state: "checking" } : null;
   });
-  const [link] = useState(() => new URLSearchParams(location.search).get("vacante") ?? "");
+  const [link, setLink] = useState(() => new URLSearchParams(location.search).get("vacante") ?? "");
   const starting = useRef(false);
 
   const setDraft = useCallback((d: Draft | ((d: Draft) => Draft)) => keepDraft((old) => {
@@ -140,7 +140,8 @@ export default function CvStudio() {
       setBusy(false);
     }
   };
-  const again = () => {
+  const again = (next = "") => {
+    setLink(next);
     setDraft((d) => ({ ...d, job: null }));
     setError("");
     at("");

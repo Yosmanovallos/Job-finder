@@ -4,7 +4,7 @@ import { Written } from "./Paper.js";
 
 // Un ejemplo inventado, con la misma hoja que verá la persona.
 const LINES: { was: string; now: string; term: string }[] = [
-  { was: "sacar los pedidos de los clientes con la lista, 80 al dia", now: "Alisté unos 80 pedidos diarios con la lista (picking)", term: "picking" },
+  { was: "sacar los pedidos de los clientes con la lista, 80 al dia", now: "Hice picking de unos 80 pedidos diarios con la lista", term: "picking" },
   { was: "recibir la mercancia y revisar contra la factura", now: "Hice la verificación de mercancía contra la factura", term: "verificación de mercancía" },
   { was: "cargue y descargue de camiones", now: "Apoyé el cargue y descargue de camiones", term: "cargue y descargue" }
 ];

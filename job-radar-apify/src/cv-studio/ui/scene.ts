@@ -72,7 +72,8 @@ const settled = (needs: Scene["needs"], e: Extract<RunEvent, { type: "match" }>)
   const state = (term: string): NeedState | null => (e.covered.some((c) => c.term === term) ? "yes" : e.near.some((c) => c.term === term) ? "near" : e.missing.includes(term) ? "no" : !e.confirm || e.confirm.includes(term) ? "ask" : null);
   return [
     ...needs.flatMap((n) => { const now = state(n.term); return now ? [{ ...n, state: now }] : []; }),
-    ...(e.confirm ?? []).filter((term) => !needs.some((n) => n.term === term)).map((term) => ({ term, must: true, state: "ask" as const }))
+    // Lo que el informe separó o nombró de otra forma también entra: la suma es la misma que en el resultado.
+    ...[...new Set([...e.covered.map((c) => c.term), ...e.near.map((c) => c.term), ...e.missing, ...(e.confirm ?? [])])].filter((term) => !needs.some((n) => n.term === term)).map((term) => ({ term, must: true, state: state(term)! }))
   ];
 };
 

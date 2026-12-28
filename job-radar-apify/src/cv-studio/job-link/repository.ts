@@ -95,6 +95,26 @@ export async function findAlike(hint: UrlHint): Promise<AlikeJob[]> {
   return result.rows;
 }
 
+const FILLER = /^(?:para|con|sin|por|del|las|los|una|the|and|for|turno|turnos|experiencia|urgente|medio|tiempo|completo)$/;
+
+/** Hasta tres vacantes vigentes del mismo oficio, primero las de su ciudad. Solo se muestran: la persona elige. */
+export async function findSimilar(role: string, city: string, skip: { title: string; company: string }): Promise<AlikeJob[]> {
+  const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const words = [...new Set(plain(role).split(/[,|/(]/)[0].split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !FILLER.test(w)))].slice(0, 2);
+  if (!words.length) return [];
+  const place = plain(city).replace(/[^a-z ]/g, "").trim();
+  const result = await pool.query<AlikeJob>(
+    `SELECT j.id, j.title, j.company, j.location FROM jobs j
+     WHERE j.is_active = TRUE AND ${liveJobSql("j")} AND length(COALESCE(j.description, '')) > 200
+       AND j.title ILIKE ALL($1::text[])
+     ORDER BY ($2::text <> '' AND COALESCE(j.location, '') ILIKE $3) DESC, j.published_at DESC NULLS LAST LIMIT 12`,
+    [words.map(like), place, like(place)]
+  );
+  const key = (j: { title: string; company: string | null }) => `${plain(j.title).trim()}|${plain(j.company ?? "").trim()}`;
+  const seen = new Set([key(skip)]);
+  return result.rows.filter((j) => !seen.has(key(j)) && Boolean(seen.add(key(j)))).slice(0, 3);
+}
+
 /**
  * The same vacancy by company + title (doc 11 §5.3 step 4), only on an
  * exact match after trimming and case folding: a fuzzy match could hand the

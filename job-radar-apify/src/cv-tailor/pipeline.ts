@@ -1079,7 +1079,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   };
   const summed = (from: Term[]) => {
     const joint = (x: string) => / (?:y|e|and) |, /.test(x);
-    const list = from.map((t) => inline(t.term, lang).replace(/^(?=clientes )/, "manejo de ").replace(/^(?=(?:adultos mayores|niñ[oa]s|primera infancia|pacientes|personas) ?)/, "trabajo con ")).sort((a, b) => Number(joint(b)) - Number(joint(a)));
+    const list = from.map((t) => inline(t.term, lang).replace(/^(?=clientes )/, "manejo de ").replace(/^(?=hallazgos )/, "presentación de ").replace(/^(?=(?:adultos mayores|niñ[oa]s|primera infancia|pacientes|personas) ?)/, "trabajo con ")).sort((a, b) => Number(joint(b)) - Number(joint(a)));
     const many = list.length > 1 && joint(list[list.length - 1]);
     return `${lang === "es" ? "Experiencia en" : "Experience with"} ${many ? `${list.slice(0, -1).join(", ")}${lang === "es" ? ", y en " : ", and "}${list[list.length - 1]}` : listed(list, lang)}`;
   };
@@ -1428,6 +1428,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       }
     }
   }
+  // «Pacientes crónicos y adulto mayor», y la persona cuidó adultos mayores tres años: con quién ha trabajado es su mejor carta, y va en el perfil.
+  if (whom && !translate && fit !== "no" && profile.length && !mentions(profile.map((p) => p.text).join("\n"), whom.term)) profile.splice(1, 0, { id: "s5", text: `He trabajado con ${whom.term}`, from: cite([whom.line]), terms: [], how: "adapted" });
   // El perfil se muestra cuando ya es el definitivo: sale de lo que pasó la revisión.
   emit({ type: "summary", headline: headline.text, sentences: profile });
 
@@ -1452,6 +1454,8 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     if (!translate && !skills.some((x) => mentions(x, name))) skills.push(capital(calm(levelled(name, t.src.map((id) => clean.get(id) ?? line.get(id) ?? "").join("\n")))));
   }
   for (const x of labelled) if (usable.some((t) => norm(t.term) === norm(x) || mentions(t.term, x) || mentions(x, t.term)) && !skills.some((k) => mentions(k, x))) skills.unshift(capital(x));
+  // Lo que se anuncia arriba y el CV dice con esas palabras también es una habilidad: muchos filtros solo miran esa lista.
+  if (!translate) for (const x of headline.terms) if (x.length <= 40 && source.lines.some((l) => structure.jobs.some((j) => j.body.includes(l.id)) && ` ${norm(l.text)} `.includes(` ${norm(x)} `)) && !skills.some((k) => mentions(k, x) || mentions(x, k))) skills.push(capital(x));
   // «Conozco muy bien las rutas»: es una frase, no una habilidad. No se pierde: va aparte.
   const phrases = structure.skills.flatMap((id) => (clean.get(id) ?? line.get(id) ?? "").split(/[,;|]\s*/)).map(trim).filter((x) => SKILL_PHRASE.test(norm(x)) && contentWords(x).length > 2);
   // «Analizar requerimientos», en una lista de habilidades, es «Análisis de requerimientos».

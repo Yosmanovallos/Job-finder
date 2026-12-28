@@ -73,6 +73,10 @@ async function walk(page: Page, what: (typeof CASES)[number]): Promise<number> {
     assert.match(text, /Jose Armando Peñuela Ruiz[\s\S]*Distribuciones El Roble Andino[\s\S]*Bachiller/i, `${label}: el archivo no trae el CV completo`);
   }
   assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, "la página se desborda a lo ancho");
+  // También se sale del resultado: ahí la página llegó a quedar en blanco.
+  await page.getByRole("button", { name: "Borrar ahora" }).click();
+  await page.getByRole("button", { name: "Borrar", exact: true }).click();
+  await page.getByRole("button", { name: "Adaptar mi CV" }).waitFor();
   return took;
 }
 

@@ -3,7 +3,7 @@ import { checkClaim, unproven } from "./evidence.js";
 import type { ModelClient } from "./model.js";
 import { adjustPrompt, verifyPrompt } from "./prompts.js";
 import type { TailoredCv } from "./schema.js";
-import type { TailorResult, Trace } from "./pipeline.js";
+import { asNoun, type TailorResult, type Trace } from "./pipeline.js";
 
 // Cambios después de entregar: a mano (la persona responde por lo que
 // escribe) o pedidos por chat (pasan por las mismas pruebas que el resto).
@@ -70,9 +70,20 @@ export function settlePoint<T extends Standing>(doc: T, term: string, proof: str
     : { ...rest, covered: [...rest.covered, { term, kind: "conocimiento" as const, must, src: [], quote: proof }] };
 }
 
-/** «Sí, lo tengo vigente»: queda escrito en la información adicional, con las palabras de la vacante. */
-export function confirmPoint<T extends Standing>(doc: T, term: string, yes: boolean): T | null {
+/** El CV cuenta una tarea parecida con otras palabras: solo la persona sabe si es lo mismo. */
+export const SIMILAR = /^Se parece a lo que hiciste/;
+
+/** «Sí, lo tengo vigente»: queda escrito en la información adicional, con las palabras de la vacante. Una tarea que ya contó con otras palabras queda en sus habilidades. */
+export function confirmPoint<T extends Standing & { trace?: EditedTrace[] }>(doc: T, term: string, yes: boolean): T | null {
   if (!yes) return settlePoint(doc, term, null);
+  const like = doc.near.find((n) => n.term === term && SIMILAR.test(n.note ?? ""));
+  const skill = like ? asNoun(term.replace(/\s*\([^)]*\)/g, "").trim(), doc.cv.lang) : "";
+  if (skill && skill.length <= 70 && doc.cv.skills.length < 30) {
+    const name = skill.charAt(0).toUpperCase() + skill.slice(1);
+    const has = doc.cv.skills.some((s) => s.toLowerCase() === name.toLowerCase());
+    const next = has ? doc : { ...doc, cv: { ...doc.cv, skills: [name, ...doc.cv.skills] }, trace: [...(doc.trace ?? []), { id: `k9${(doc.trace ?? []).length}`, text: name, from: [], terms: [term], how: "yours" as const }] };
+    return settlePoint(next, term, name);
+  }
   const text = term.charAt(0).toUpperCase() + term.slice(1);
   const extra = doc.cv.extra ?? [];
   if (extra.length >= MAX_EXTRA) return null;
