@@ -9,6 +9,7 @@ import {
   buildCategoryMeta,
   buildCategoryPath,
   buildJobTitleTag,
+  buildJobSlug,
   isGuardedCityHub,
   listGuardedCityHubs,
   resolveCategorySlug,
@@ -263,6 +264,7 @@ test("Phase 2 (2C-1 + 2C-2): 4 verified guarded hubs active, Aburrá/puerto-orda
     country: "CO"
   };
   const titleTag = buildJobTitleTag(multiCityJob);
-  assert.ok(titleTag.startsWith(multiCityJob.title));
+  assert.equal(buildJobSlug(multiCityJob), slugify(`${multiCityJob.title} ${multiCityJob.location}`));
+  assert.ok(titleTag.startsWith("Gestor comercial de servicios") && titleTag.length <= 60);
   assert.ok(titleTag.endsWith(" en Palmira"), `expected city preserved in '${titleTag}'`);
 });

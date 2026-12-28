@@ -70,3 +70,15 @@ Copilot, que hoy traen el 12 % de las sesiones.
   corresponde, nunca un enlace roto.
 - Bing puede tardar o rechazar la clave hasta que se verifique el sitio. Un
   403 o 422 es un error permanente y no se reintenta.
+
+## Enmienda del 28 de diciembre de 2026 · enlaces por ciudad
+
+En páginas de ciudad el bloque prioriza hasta diez fichas públicas de la
+misma instantánea de 72 horas cuyo ID no esté ya en la página. Si alguna
+pertenece a otro día local, el encabezado indica «últimas 72 horas».
+Si no hay fichas adicionales, se conserva el destacado original de hoy.
+Con la caché fría se omite. Se respeta la exclusión de extractos de terceros.
+No cambia el listado principal, la ventana del sitemap, la cuota de avisos
+ni la consulta de base de datos. Los roles y las intenciones conservan el
+criterio de hoy. Para revertir, retirar el conjunto de ID de ciudad de la
+llamada a buildNewTodayBlock.

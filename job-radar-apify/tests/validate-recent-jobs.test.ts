@@ -216,3 +216,26 @@ test("IndexNow execute: one POST with the payload; retries 429/5xx, stops on per
   assert.equal(failingCalls, 3);
   assert.equal(exhausted.status, "failed");
 });
+
+test("City links surface additional eligible jobs, never label yesterday as today", () => {
+  const first = job({ jobId: "listed" });
+  const recent = [
+    first,
+    job({ jobId: "extra", publishedAt: "2026-11-05T17:00:00Z" }),
+    job({ jobId: "boundary", publishedAt: "2026-11-03T20:00:00Z" }),
+    job({ jobId: "expired", publishedAt: "2026-11-03T19:59:59Z" }),
+    job({ jobId: "future", publishedAt: "2026-11-06T20:00:01Z" }),
+    job({ jobId: "invalid", publishedAt: "invalid" }),
+    job({ jobId: "other", location: "Medellín" }),
+    job({ jobId: "abroad", country: "VE" }),
+    job({ jobId: "locked", isLocked: true }),
+    job({ jobId: "masked", url: null })
+  ];
+  const listed = new Set(["listed"]);
+  const block = buildNewTodayBlock(bogota, recent, NOW, listed)!;
+  assert.equal(block.heading, "Más vacantes en Bogotá de las últimas 72 horas");
+  assert.deepEqual(block.links.map((link) => link.path), recent.slice(1, 3).map(buildJobPath));
+  assert.equal(buildNewTodayBlock(bogota, [first], NOW, listed)?.heading, "Nuevas hoy en Bogotá");
+  assert.equal(buildNewTodayBlock(bogota, undefined, NOW, listed), null);
+  assert.equal(buildNewTodayBlock(bogota, [recent[1]!], NOW, new Set(["extra"])), null);
+});

@@ -1,7 +1,7 @@
 // Writes the golden job pages with the pre-F2 composition of /empleos/:id (449c981). See cases.ts.
 import fs from "node:fs";
 import path from "node:path";
-import { buildJobPageBody, buildJobPagePayload, buildJobPosting, buildJobMeta, injectJobHeadMeta, injectJobPageContent, isGoogleEligiblePage } from "../../../src/lib/job-seo.js";
+import { jobApplicationAnswers, escapeHtml, buildJobPageBody, buildJobPagePayload, buildJobPosting, buildJobMeta, injectJobHeadMeta, injectJobPageContent, isGoogleEligiblePage } from "../../../src/lib/job-seo.js";
 import { buildJobBreadcrumbList, renderJobBreadcrumbHtml, renderRelatedJobsHtml, resolveJobCityHub } from "../../../src/lib/job-internal-links.js";
 import { isAdEligibleJobPage, markAdEligible } from "../../../src/lib/ad-eligibility.js";
 import { goldenCases } from "./cases.js";
@@ -12,8 +12,11 @@ for (const c of goldenCases) {
   const googleReady = isGoogleEligiblePage(visible);
   const jobPosting = googleReady ? buildJobPosting(visible) : null;
   const cityHub = resolveJobCityHub(visible);
+  const answers = jobApplicationAnswers(visible).map(({ question, answer }) =>
+    `<section data-job-answer><h2>${escapeHtml(question)}</h2><p>${escapeHtml(answer)}</p></section>`
+  ).join("");
   let html = injectJobPageContent(shell, {
-    appHtml: `${renderJobBreadcrumbHtml(visible, cityHub)}${buildJobPageBody(visible)}${renderRelatedJobsHtml(cityHub, c.related)}`,
+    appHtml: `${renderJobBreadcrumbHtml(visible, cityHub)}${buildJobPageBody(visible)}${answers}${renderRelatedJobsHtml(cityHub, c.related)}`,
     links: { jobId: visible.jobId, related: c.related },
     breadcrumb: buildJobBreadcrumbList(visible, cityHub),
     payload: buildJobPagePayload(visible),

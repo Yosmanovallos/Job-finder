@@ -140,19 +140,22 @@ export function newTodayHeading(hub: ResolvedCategory): string {
 /**
  * The hub's «Nuevas hoy» block: Google-ready jobs of this hub published on
  * today's calendar day (hub country's time zone), newest first, at most
- * NEW_TODAY_LIMIT. Null when none qualify — the block is omitted, never
- * padded with older jobs.
+ * NEW_TODAY_LIMIT. With a city page, prefer additional jobs from the
+ * 72-hour snapshot, explicitly labelled when they are not from today.
  */
 export function buildNewTodayBlock(
   hub: ResolvedCategory,
   recent: readonly RecentReadyJob[] | undefined,
-  now: Date = new Date()
+  now: Date = new Date(),
+  cityPageIds?: ReadonlySet<string>
 ): NewTodayBlock | null {
   if (!recent || recent.length === 0) return null;
   const timeZone = hubTimeZone(hub.country);
   const today = calendarDay(now, timeZone);
   const matches = hubMatcher(hub);
-  const links = recent
+  const extendCity = hub.kind === "ciudad" && cityPageIds !== undefined;
+  const cutoff = now.getTime() - RECENT_SITEMAP_WINDOW_HOURS * 3_600_000;
+  const eligible = recent
     .filter((job) => job.company && job.location && job.url && !job.isLocked)
     // The hub filter first (cheap string test), so only this hub's jobs are
     // date-formatted.
@@ -162,20 +165,27 @@ export function buildNewTodayBlock(
       return (
         Number.isFinite(published.getTime()) &&
         published.getTime() <= now.getTime() &&
-        calendarDay(published, timeZone) === today
+        (extendCity ? published.getTime() >= cutoff : calendarDay(published, timeZone) === today)
       );
     })
     .sort(
       (a, b) =>
         new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime() ||
         (a.jobId < b.jobId ? 1 : -1)
-    )
-    .slice(0, NEW_TODAY_LIMIT)
-    .map((job) => ({
-      path: buildJobPath(job),
-      title: job.title,
-      company: job.company as string,
-      location: job.location as string
-    }));
-  return links.length > 0 ? { heading: newTodayHeading(hub), links } : null;
+    );
+  const isToday = (job: RecentReadyJob) => calendarDay(new Date(job.publishedAt), timeZone) === today;
+  const extra = extendCity ? eligible.filter((job) => !cityPageIds.has(job.jobId)) : [];
+  // Keep today's highlights if the listing already contains the whole snapshot.
+  const chosen = extra.length ? extra : extendCity ? eligible.filter(isToday) : eligible;
+  const selected = chosen.slice(0, NEW_TODAY_LIMIT);
+  const heading = extendCity && selected.some((job) => !isToday(job))
+    ? `Más vacantes en ${hub.label} de las últimas 72 horas`
+    : newTodayHeading(hub);
+  const links = selected.map((job) => ({
+    path: buildJobPath(job),
+    title: job.title,
+    company: job.company as string,
+    location: job.location as string
+  }));
+  return links.length > 0 ? { heading, links } : null;
 }

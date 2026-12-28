@@ -77,7 +77,7 @@ export const ROUTE_META: Record<string, RouteMeta> = {
   ...Object.fromEntries(
     Object.entries(LEGAL).map(([path, legal]) => [
       path,
-      { title: `${legal.heading} | BuscoTrabajo`, description: legal.description, heading: legal.heading }
+      { title: path === "/legal/uso-aceptable" ? "Reglas de uso aceptable del buscador | BuscoTrabajo" : `${legal.heading} | BuscoTrabajo`, description: legal.description, heading: legal.heading }
     ])
   ),
   "/login": {
