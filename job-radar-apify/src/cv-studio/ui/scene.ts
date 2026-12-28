@@ -99,7 +99,7 @@ export function beatsOf(e: RunEvent): Beat[] {
           jobs: e.jobs.map((j) => ({ role: j.role, company: j.company, lines: e.lines.filter((l) => j.lines.includes(l.id)), uses: null, bullets: [], state: "raw" as const })),
           dock: {
             tone: "read", title: `Entendí tu CV: ${plural(e.jobs.length, "experiencia", "experiencias")}${e.education ? ` y ${plural(e.education, "estudio o curso", "estudios y cursos")}` : ""}`,
-            note: e.removed.length ? "Dejé por fuera datos que no deben ir en un CV, como la cédula o la edad." : "Ahora busco en tus líneas lo que pide la vacante."
+            note: e.removed.includes("texto dirigido a la IA") ? "Quité un texto dirigido a una IA: a ti no te ayuda y no sale en tu CV." : e.removed.length ? "Dejé por fuera datos que no deben ir en un CV, como la cédula o la edad." : "Ahora busco en tus líneas lo que pide la vacante."
           }
         };
       });
