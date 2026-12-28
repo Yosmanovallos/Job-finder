@@ -30,6 +30,8 @@ function otherPeople(line: string): [string, string, string][] {
   return out;
 }
 
+/** «My manager edited», traducido: «que mi gerente editó» y «que editó mi jefe» sí dicen quién fue. */
+const SAME_BOSS: Record<string, string> = { manager: "manager|gerente|jef[ea]", boss: "boss|jef[ea]", lead: "lead|lider|jef[ea]", teammate: "teammate|companer[oa]", colleague: "colleague|companer[oa]|colega", coworker: "coworker|companer[oa]", accountant: "accountant|contador[a]?" };
 export function limitIssues(id: string, text: string, lines: string): Issue[] {
   const out: Issue[] = [];
   const add = (code: string, message: string) => out.push({ id, kind: "fact", code, message });
@@ -47,7 +49,7 @@ export function limitIssues(id: string, text: string, lines: string): Issue[] {
   for (const [verb, who, said] of otherPeople(e)) {
     // Una forma en primera persona de ese verbo, sin nombrar a quien de verdad lo hizo.
     const mine = t.split(/[^a-z]+/).some((w) => w.length > 3 && /(?:e|i|o|ed)$/.test(w) && w.slice(0, 4) === verb.slice(0, 4) && !contentWords(own.replace(said, " ")).some((x) => sameWord(x, w)));
-    if (mine && !new RegExp(`\\b(?:el|la|mi|my|the|by) (?:\\w+ )?${who}`).test(t)) add("not_mine", `Eso lo hacía otra persona («${said}»). Quítalo o di quién.`);
+    if (mine && !new RegExp(`\\b(?:el|la|mi|my|the|by) (?:\\w+ )?(?:${SAME_BOSS[who] ?? who})`).test(t)) add("not_mine", `Eso lo hacía otra persona («${said}»). Quítalo o di quién.`);
   }
 
   // «Un evento» no son «eventos»; «una jornada» no son «jornadas».

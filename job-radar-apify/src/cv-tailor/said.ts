@@ -41,9 +41,74 @@ const NEEDS: [asked: RegExp, said: RegExp][] = [
 /** Lo que se da por hecho con facilidad y solo cuenta si la línea lo nombra, en español o en inglés. */
 const PLAIN_PROOF: [asked: RegExp, said: RegExp][] = [
   [/\bdocument(?:acion|ar|ation|ing)\b/, /\bdocument|\bmanual(?:es|s)? (?:de|for)\b|\bwiki\b/],
+  // «Seguimiento de defectos hasta el cierre» no es solo reportarlos.
+  [/\b(?:seguimiento (?:de|a) (?:los )?(?:defectos|errores|bugs|incidencias|fallas)|(?:defect|bug|issue) (?:tracking|follow))/, /\b(?:seguimiento|segui|sigo|track|follow|clos(?:e|ed|ing|ure)|cierre|cerr|retest|verif\w+ (?:the )?fix)/],
+  // «97 clientes activos en mi cartera» es de quien vende; gestionar cartera es cobrarla.
+  [/\bcartera\b(?! (?:de clientes|comercial))/, /\b(?:cobr|mora\b|morosidad|vencid|recaud|acuerdos? de pago|contab)|\b(?:practicante|auxiliar|analista|asesor|asesora|gestor|gestora|gestion|jef[ea]|area|departamento) (?:de|en) cartera\b/],
   [/\b(?:registros? contables?|contabilidad|bookkeeping)\b/, /\b(?:contab|contador|bookkeep|accounting|accounts? (?:payable|receivable)|concili|reconcil|causa|factur|invoic|ledger|impuest|nomina|payroll)/]
 ];
 export const unbacked = (term: string, quoted: SourceLine[]): boolean => PLAIN_PROOF.some(([asked, said]) => asked.test(norm(term)) && !quoted.some((l) => said.test(norm(l.text))));
+
+/** Lo que dice quien de verdad hizo esa acción, en español o en inglés. Las que no están aquí se prueban con su propia raíz. */
+const ACTS: [act: RegExp, done: RegExp][] = [
+  [/^(?:gestion|manejo|administracion|management|administration)$/, /\b(?:gestion|gestor|manej|administr|resolv|resuelv|coordin|llev\w+ (?!.*\b(?:al?|hasta|para)\b)|manag|keep|kept|handl|dirig|dirij|cuadr|program)/],
+  [/^(?:seguimiento|monitoreo|tracking|monitoring)$/, /\b(?:seguimiento|segui|sigo|rastre|monitor|track|follow)/],
+  [/^(?:analisis|analysis)$/, /\banali|\banaly/],
+  [/^(?:planeacion|planificacion|planning|scheduling)$/, /\b(?:plane|planific|program|agend|plan|schedul)/],
+  [/^(?:desarrollo|development|construccion|creacion)$/, /\b(?:desarroll|develop|constru|build|built|program|cre[aeo]|creat|hic|hag|hac|diseñ|disen)/],
+  [/^(?:liderazgo|leadership|direccion)$/, /\b(?:lider|led|lead|dirig|dirij|direct|jef|coordin|a cargo|manag)/],
+  [/^(?:capacitacion|formacion|entrenamiento|training|onboarding)$/, /\b(?:capacit|ensen|entren|form[aeo]|induc|train|taught|teach|onboard|coach)/],
+  [/^(?:elaboracion|preparacion|redaccion|realizacion|ejecucion|preparation|reporting)$/, /\b(?:elabor|prepar|hic|hag|hac|redact|escrib|constru|arm[aeo]|realiz|ejecut|aplic|report|resum|write|wrote|built|build|creat|made|pas[aeo]|mand)/],
+  [/^(?:operacion|operation)$/, /\b(?:oper|manej|conduc|run|ran|maquina)/],
+  [/^(?:atencion|servicio|support|service)$/, /\b(?:atenc|atend|atiend|serv|sirv|contest|respond|resolv|resuelv|support|answer|help|recib)/],
+  [/^(?:recepcion|recibo)$/, /\b(?:recep|recib)/],
+  [/^(?:optimizacion|mejoramiento|mejora|optimization|improvement)$/, /\b(?:optimi|mejor|reduj|reduc|baj[aeo]|aument|improv|cut|faster)/],
+  [/^(?:mantenimiento|maintenance|reparacion|repair)$/, /\b(?:mante|maint|repar|arregl|cambi|repair|fix)/],
+  [/^(?:implementacion|implementation|despliegue|deployment)$/, /\b(?:implement|despleg|despli|deploy|instal|mont[aeo]|configur|launch|migr|rolled)/],
+  [/^manipulacion$/, /\b(?:manip|lav|guard|prepar|cocin|empac|almacen|conserv)/],
+  [/^(?:separacion|clasificacion)$/, /\b(?:separ|clasific|recicl)/],
+  [/^(?:limpieza|aseo|cleaning)$/, /\b(?:limpi|ase[aoe]|clean|lav|desinfec|barr|trap)/],
+  [/^(?:toma|captura)$/, /\b(?:tom[aeo]|captur|digit|ingres)/],
+  [/^(?:contratacion|seleccion|reclutamiento|recruiting|recruitment|hiring)$/, /\b(?:contrat|selecc|reclut|entrevist|recruit|hir|interview)/],
+  [/^(?:verificacion|revision|inspeccion|validacion|review|inspection|verification)$/, /\b(?:verif|revis|inspec|valid|compar|check|review|inspect)/],
+  [/^control$/, /\bcontrol/],
+  [/^(?:coordinacion|coordination)$/, /\b(?:coordin|organi[zc]|a cargo)/],
+  [/^(?:supervision)$/, /\b(?:supervis|a cargo|lider|oversaw|led)/],
+  [/^(?:negociacion|negotiation)$/, /\bnegoti|\bnegoci/],
+  [/^(?:auditoria|audit)$/, /\baudit/],
+  [/^(?:diseno|design)$/, /\b(?:disen|design|dibuj|draw|drew)/],
+  [/^(?:investigacion|research)$/, /\b(?:investig|research)/],
+  [/^(?:instalacion|installation)$/, /\b(?:instal|mont[aeo])/],
+  [/^(?:evaluacion|evaluation)$/, /\b(?:evalu|calific|grad(?:e|ed|ing)\b)/],
+  [/^(?:facturacion|billing|invoicing)$/, /\b(?:factur|invoic|bill)/],
+  [/^(?:conciliacion|reconciliation)$/, /\b(?:concil|reconcil|cuadr)/],
+  [/^(?:liquidacion|payroll)$/, /\b(?:liquid|payroll|nomina)/],
+  [/^(?:distribucion|distribution)$/, /\b(?:distrib|repart|entreg|deliver)/],
+  [/^testing$/, /\b(?:test|prob|prueb|pruebas)/]
+];
+const ACT = /^(?:\p{L}{3,}(?:cion|sion|miento)|gestion|control|manejo|analisis|diseno|desarrollo|liderazgo|monitoreo|limpieza|aseo|toma|despliegue|servicio|auditoria|mejora)$/u;
+const ENGLISH_ACT = /^(?:management|administration|tracking|monitoring|analysis|planning|scheduling|development|leadership|training|onboarding|preparation|reporting|operation|support|optimization|improvement|maintenance|repair|implementation|deployment|cleaning|recruiting|recruitment|hiring|coordination|negotiation|installation|evaluation|testing|design)$/;
+
+/**
+ * «Gestión de cartera», «Seguimiento de defectos»: una especialidad es una acción sobre algo. Que la línea
+ * nombre la cosa no basta; tiene que contar que la persona hizo esa acción. Lo que no nombra una acción pasa.
+ */
+export function overclaims(topic: string, quoted: SourceLine[]): boolean {
+  const said = norm(topic).trim();
+  const own = quoted.map((l) => norm(l.text));
+  if (own.some((l) => ` ${l.replace(/[^a-z0-9]+/g, " ")} `.includes(` ${said.replace(/[^a-z0-9]+/g, " ")} `)) || plainlySaid(topic, quoted)) return false;
+  const es = /^([a-z]+) (?:(?:de|del|en|a|al|para|con) )?(.+)$/.exec(said);
+  const en = /^(.+) ([a-z]+)$/.exec(said);
+  const [act, thing] = es && ACT.test(es[1]) ? [es[1], es[2]] : /^[a-z]+ of /.test(said) && ENGLISH_ACT.test(said.split(" ")[0]) ? [said.split(" ")[0], said.replace(/^[a-z]+ of /, "")] : en && ENGLISH_ACT.test(en[2]) ? [en[2], en[1]] : ["", ""];
+  if (!act) return false;
+  const done = ACTS.find(([re]) => re.test(act))?.[1];
+  const root = act.slice(0, 5);
+  // La acción y la cosa, en la misma línea; si está en otro idioma, la cosa no se puede comparar por su nombre.
+  const did = own.filter((l) => done?.test(l) || l.split(/[^a-z]+/).some((w) => w.startsWith(root)));
+  if (!did.length) return true;
+  const things = contentWords(thing);
+  return things.length > 0 && own.some((l) => things.some((w) => contentWords(l).some((x) => sameWord(w, x)))) && !did.some((l) => things.some((w) => contentWords(l).some((x) => sameWord(w, x))));
+}
 
 export const needsProof = (term: string): boolean => NEEDS.some(([re]) => re.test(norm(term)));
 
@@ -78,7 +143,9 @@ export function plainlySaid(term: string, lines: SourceLine[]): SourceLine | nul
   // «Dicto matemáticas en octavo» es enseñar matemáticas.
   const subject = /^(?:ensenar|ensenanza (?:de|del)|docencia (?:de|en)|dictar(?: clases de)?) (?:la |las |los |el )?([a-z]{4,})/.exec(asked)?.[1];
   const same = SAME.find(([re]) => re.test(asked))?.[1];
-  return lines.find((l) => {
+  // «Gestión de redes» la prueba mejor «Manejo el Instagram» que «Hice pauta en Facebook».
+  const managing = /^(?:gestion|manej|administr)/.test(asked) ? /^[^a-z]*(?:gestion|manej|administr)/ : null;
+  return (managing ? [...lines].sort((a, b) => Number(managing.test(norm(b.text))) - Number(managing.test(norm(a.text)))) : lines).find((l) => {
     const own = norm(l.text);
     if (HELPED.test(own)) return false;
     // Haberlo enseñado, o nombrarlo entre lo que maneja, prueba menos que haberlo hecho.

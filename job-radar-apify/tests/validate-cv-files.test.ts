@@ -315,6 +315,18 @@ test("ASCII85: «/JS» por azar no es contenido activo; lo que de verdad se esco
   assert.throws(() => precheckPdf(block("/Filter /ASCII85Decode", toAscii85(action))), { code: "active_content" });
   // Un bloque que dice ser ASCII85 y no lo es se revisa tal cual.
   assert.throws(() => precheckPdf(block("/Filter /ASCII85Decode", "9 0 obj << /S /Launch /JS (x) >> endobj ~>")), { code: "active_content" });
+  // «#41» dentro de ASCII85 son tres letras más, no una «A».
+  assert.doesNotThrow(() => precheckPdf(block("/Filter [ /ASCII85Decode ]", `${"9jqo^BlbD-".repeat(4)}#41#5a/JS(${"9jqo^".repeat(4)}~>`)));
+  // El filtro escrito con «#» sigue siendo ese filtro, para lo bueno y para lo malo.
+  assert.doesNotThrow(() => precheckPdf(block("/Filter /ASCII85#44ecode", `${"9jqo^BlbD-".repeat(4)}/JS(${"9jqo^".repeat(4)}~>`)));
+  assert.throws(() => precheckPdf(block("/Type /Obj#53tm /Filt#65r [ /ASCII85#44ecode /Fl#61teDecode ]", toAscii85(deflateSync(action)))), { code: "active_content" });
+  // Una acción escrita sin espacios para que parezca ASCII85, dentro de un bloque fingido en un texto, y con el nombre disfrazado.
+  for (const name of ["Ja#76aScript", "Launch", "L#61unch", "GoToE"]) {
+    const fake = `40 0 obj\n<</Filter/ASCII85Decode/N(>>stream\n)/S/${name}/J#53(app.alert#281#29)/E(~>\nendstream)>>\nendobj`;
+    assert.throws(() => precheckPdf(makePdf({ catalogExtra: "/OpenAction 40 0 R", extraObjects: [fake] })), { code: "active_content" }, name);
+  }
+  // «str#65am» no es una palabra clave: no abre ningún bloque, y lo de adentro se revisa.
+  assert.throws(() => precheckPdf(makePdf({ extraObjects: ["41 0 obj\n<</Filter/ASCII85Decode>>str#65am\n/S/JavaScript/JS(x)~>\nendstream\nendobj"] })), { code: "active_content" });
   // Y una bomba escrita en letras también se para.
   assert.throws(() => precheckPdf(block("/Filter [ /ASCII85Decode /FlateDecode ]", toAscii85(deflateSync(Buffer.alloc(30 * 1024 * 1024))))), { code: "zip_bomb" });
 });

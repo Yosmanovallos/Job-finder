@@ -191,7 +191,7 @@ export function splitSkills(lines: string[]): string[] {
       const short = whole.replace(VERB_LED, "");
       for (const item of short !== whole && contentWords(short).length <= 3 ? short.split(/\s+y\s+|\s+and\s+/) : [whole]) {
         const n = norm(item);
-        if (item.length < 2 || !/\p{L}/u.test(item) || item.length > 60 || contentWords(item).length > 7 || TRAIT.test(n) || LANGUAGE_WORD.test(n) || /^(habilidades|skills|herramientas|conocimientos|sistemas|tools)\b.{0,20}$/.test(n)) continue;
+        if (item.length < 2 || !/\p{L}/u.test(item) || item.length > 60 || contentWords(item).length > 7 || TRAIT.test(n) || LANGUAGE_WORD.test(n) || /^(?!herramientas de desarroll)(habilidades|skills|herramientas|conocimientos|sistemas|tools)\b.{0,20}$/.test(n)) continue;
         if (!out.some((x) => norm(x) === n)) out.push(capital(item));
       }
     }

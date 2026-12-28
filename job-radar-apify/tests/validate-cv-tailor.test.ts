@@ -8,14 +8,15 @@ import { ModelClient, parseJson, type Transport } from "../src/cv-tailor/model.j
 import { confirmPoint, settlePoint, type Standing } from "../src/cv-tailor/edit.js";
 import { openingOf } from "../src/cv-tailor/opening.js";
 import { carried, journey } from "../src/cv-tailor/portrait.js";
-import { asNoun, lostPurpose, inTrade, lostAim, lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
+import { asNoun, kindred, postOf, ungerund, lostPurpose, inTrade, lostAim, lostOther, othersPart, whenNeeded, bindingLacks, eitherCity, degreeHere, sameTradeAs, unadorned, unsaidTools, accented, withoutPlaces, background, droppedItem, movedTime, sameBeat, sameMoment, sameYear, unrelated, askNeeds, attached, cleanLines, coined, inDoubt, asksIn, twinOf, unrepeated, strayed, twoTimes, mixedTimes, orElse, reheaded, stillNow, unglossed, unswapped, properName, untidy, namesMissing, companyName, copied, curtail, fitOf, honestNote, unsaidIn, sharedPeople, answered, leadsUnproven, fused, levelled, newestFirst, newInitials, oncePerLine, onlyOmits, ownWords, provenPart, swapped, choices, outranks, pointsOf, reasonOf, settleNeeds, settleReport, settleStructure, shared, statedYears, studyStep, tailorCv, type TailorEvent, type TailorOptions, unsaid } from "../src/cv-tailor/pipeline.js";
 import { bare, clearStops, plainReason } from "../src/cv-studio/ui/marks.js";
 import { contentWords } from "../src/cv-tailor/text.js";
 import { checkClaim, lostFrequencies, newFrequencies, sameWord } from "../src/cv-tailor/evidence.js";
-import { englishToday, usedToDo, sameHabit, sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
+import { habitNow, englishToday, usedToDo, sameHabit, sameTense, asTold, verbal, englishNow, englishPast, firstPerson, pastYear, plainer, plainVerbs, spell, toNow, toPast, unowned, verbFor } from "../src/cv-tailor/first-person.js";
 import { halfMissing, lostActions, lostDetail, lostHelp, lostItems, misnamed, movedPace, rescaled, strangeVerb } from "../src/cv-tailor/verbs.js";
 import { byOther, onlyHelped, onlyTitle, rule, trueLack, type Doubt, type Ruling, otherPost } from "../src/cv-tailor/arbiter.js";
-import { namedIn, unbacked, plainlySaid, whyNear, levelNote } from "../src/cv-tailor/said.js";
+import { limitIssues } from "../src/cv-tailor/limits.js";
+import { namedIn, overclaims, unbacked, plainlySaid, whyNear, levelNote } from "../src/cv-tailor/said.js";
 import { fence, requirementsPrompt } from "../src/cv-tailor/prompts.js";
 import { z } from "zod";
 import { cleanSchema, requirementsSchema, type JobNeeds, type Structure } from "../src/cv-tailor/schema.js";
@@ -1639,4 +1640,116 @@ test("banco 52: ni hechos pegados, ni programas que se dan por tareas, ni result
   const gone = [must("Manejo de Angular"), must("Uso de GraphQL")];
   const same = (test: string) => namesMissing({ covered: [must("Manejo de React"), must("Accesibilidad web"), must(test), must("Revisión de código")], near: [], missing: gone }, [{ id: 1, text: "React" }]);
   assert.equal(same("Experiencia escribiendo pruebas unitarias"), same("Realización de pruebas unitarias"));
+});
+
+test("CV real: una traducción fiel no se rechaza por estilo, y lo que se pierde se nota", () => {
+  assert.equal(ungerund("Ejecuté un enfoque híbrido, combinando pruebas manuales con automatización"), "Ejecuté un enfoque híbrido y combiné pruebas manuales con automatización");
+  assert.equal(ungerund("Lideré pruebas de carga y optimicé los tiempos, facilitando la comunicación con el cliente"), "Lideré pruebas de carga y optimicé los tiempos, y facilité la comunicación con el cliente");
+  assert.equal(ungerund("Hice análisis de datos con Google Analytics"), "Hice análisis de datos con Google Analytics");
+  assert.equal(lostPurpose("Implementé pruebas para identificar cuellos de botella en componentes críticos", "Implementé pruebas para identificar cuellos de botella en componentes críticos y optimizar procesos internos"), "y optimizar procesos internos");
+  const at = (text: string) => [{ id: 1, text }] as never;
+  assert.equal(unbacked("Seguimiento de defectos hasta su cierre", at("Managed bug reporting, performance testing and UAT")), true);
+  // Traducido, también se dice quién lo hizo.
+  assert.deepEqual(limitIssues("x", "Escribí 8 artículos de ayuda que mi gerente editó", "Wrote 8 help articles that my manager edited"), []);
+  assert.equal(limitIssues("x", "Escribí y edité 8 artículos de ayuda", "Wrote 8 help articles that my manager edited")[0]?.code, "not_mine");
+  assert.equal(unbacked("Seguimiento de defectos", at("Tracked bugs in Jira until they were closed")), false);
+});
+
+test("banco53: una especialidad del titular necesita una línea que cuente esa acción, no solo la palabra", () => {
+  const at = (text: string) => [{ id: 1, text }] as Parameters<typeof overclaims>[1];
+  const claims = (topic: string, text: string) => overclaims(topic, at(text)) || unbacked(topic, at(text));
+  // Frases escritas antes de probar la regla: ninguna salió de los bancos.
+  const true_ = [
+    ["Gestión de inventarios", "Administraba el inventario de 3 bodegas"],
+    ["Seguimiento a proveedores", "Sigo los pedidos de los proveedores hasta que llegan"],
+    ["Análisis de costos", "Analizo los costos de cada obra"],
+    ["Capacitación de personal", "Entrené a 6 personas nuevas"],
+    ["Coordinación de turnos", "Coordiné los turnos de 12 personas"],
+    ["Selección de personal", "Entrevisto candidatos para bodega"],
+    ["Inventory management", "Managed the inventory of two stores"],
+    ["Employee training", "Trained 5 new cashiers"],
+    ["Liquidación de nómina", "Liquido la nómina de 40 empleados"],
+    ["Mantenimiento de motos", "Reparaba motos y cambiaba el aceite"],
+    ["Facturación electrónica", "Hago la facturación electrónica del almacén"],
+    ["Atención de urgencias", "Atendía urgencias en el turno de noche"],
+    ["Diseño de piezas", "Diseño piezas para redes"],
+    ["Gestión de cobranza", "Llamaba a clientes con mora de 60 días"],
+    ["Negociación de contratos", "Negocié 4 contratos de arriendo"],
+    ["Issue tracking", "Tracked issues in Jira until they were closed"],
+    ["Soldadura", "Soldé tuberías de acero"],
+    ["Gestión de compras", "Administro las compras del restaurante"],
+    ["Seguimiento de pacientes", "Hago seguimiento telefónico a pacientes crónicos"],
+    ["Mantenimiento locativo", "Arreglaba las chapas y pintaba el local"],
+    ["Planeación de rutas", "Programaba las rutas de 9 camiones"],
+    ["Elaboración de informes", "Preparo informes mensuales para el gerente"],
+    ["Operación de montacargas", "Manejaba el montacargas en la bodega"],
+    ["Control de calidad", "Controlaba la calidad del empaque"],
+    ["Data analysis", "Analyzed data from 12 stores"],
+    ["Customer support", "Answered customers by chat"],
+    ["Process improvement", "Improved the packing process"],
+    ["Recepción de mercancía", "Recibía la mercancía y la contaba"],
+    ["Instalación de redes", "Instalé redes en 30 casas"],
+    ["Supervisión de personal", "Supervisaba el personal de aseo"],
+    ["Preparación de pedidos", "Armaba los pedidos con la lista"],
+    ["Dirección de obra", "Jefe de obra en 2 edificios"]
+  ];
+  const loose = [
+    ["Gestión de inventarios", "Avisaba cuando faltaba algo en el inventario"],
+    ["Seguimiento de proyectos", "Trabajé en 3 proyectos de vías"],
+    ["Análisis de datos", "Pasaba los datos de los recibos a una hoja"],
+    ["Gestión de cartera", "Visitaba los 60 clientes de mi cartera"],
+    ["Coordinación de equipos", "Hice parte de un equipo de 8 personas"],
+    ["Supervisión de obra", "Cargaba materiales en la obra"],
+    ["Project management", "Wrote code for 4 projects"],
+    ["Control de calidad", "Un premio por la calidad del servicio"],
+    ["Negociación de contratos", "Archivaba los contratos en carpetas"],
+    ["Budget planning", "Spent within the budget of each event"],
+    ["Capacitación de personal", "Asistí a una charla para el personal"],
+    ["Liderazgo de equipos", "Trabajé con 3 equipos en turnos rotativos"],
+    ["Performance optimization", "Won an award for sales performance"],
+    ["Auditoría de inventarios", "Guardaba el inventario en estantes"],
+    ["Gestión documental", "Llevaba documentos a los bancos"],
+    ["Bug tracking", "Found bugs in the checkout page"],
+    ["Implementación de ERP", "Uso el ERP para sacar facturas"],
+    ["Gestión de compras", "Recogía las compras en la plaza"],
+    ["Seguimiento de pacientes", "Lavaba la ropa de los pacientes"],
+    ["Gestión de riesgos", "Firmaba la planilla de riesgos"],
+    ["Planeación de rutas", "Barría las rutas del parque"],
+    ["Data analysis", "Typed data into a form"],
+    ["People management", "Worked with 8 people"],
+    ["Implementation of CRM", "Used the CRM to look up phones"],
+    ["Supervisión de personal", "Comía con el personal de turno"],
+    ["Desarrollo de negocios", "Le vendía a negocios del barrio"],
+    ["Gestión de proyectos", "Participé en 2 proyectos de grado"],
+    ["Control de presupuesto", "Pedía presupuesto para la fiesta"],
+    ["Diseño de procesos", "Seguía los procesos de la empresa"],
+    ["Mantenimiento de equipos", "Cargaba los equipos al camión"],
+    ["Recaudo de cartera", "Tenía 45 clientes en mi cartera de seguros"],
+    ["Inspección de vehículos", "Lavaba vehículos los sábados"]
+  ];
+  for (const [topic, text] of true_) assert.equal(claims(topic, text), false, `${topic} < ${text}`);
+  for (const [topic, text] of loose) assert.equal(claims(topic, text), true, `${topic} < ${text}`);
+  assert.equal(claims("Gestión de cartera", "CASI 97 CLIENTES ACTIVOS EN MI CARTERA"), true);
+});
+
+test("banco53: los años de un cargo se comparan con el cargo, en los dos idiomas", () => {
+  assert.deepEqual(postOf("Mínimo 1 año de experiencia como Desarrollador Frontend"), ["desarrollador", "frontend"]);
+  assert.deepEqual(postOf("Mínimo 1 año de experiencia en el cargo de mesera"), ["mesera"]);
+  assert.deepEqual(postOf("2 años de experiencia"), []);
+  assert.equal(kindred("developer", "desarrollador"), true);
+  assert.equal(kindred("support", "desarrollador"), false);
+  assert.equal(kindred("teacher", "docente"), true);
+});
+
+test("banco53: una línea no se vacía, lo que se está aprendiendo no se sabe todavía y el trabajo de hoy va en presente", () => {
+  const line = ["Trabajo con marcador automático, Excel básico y negociación, en la sede principal y en las otras dos sedes"];
+  const skills = "marcador automático, Excel básico, negociación";
+  const emptied = "Trabajo en la sede principal y en las otras dos sedes";
+  assert.notEqual(droppedItem(line, `${emptied}\n${skills}`, emptied), "");
+  assert.equal(droppedItem(line, `${line[0]}\n${skills}`, line[0]), "");
+  assert.equal(asTold("Aprendí Next.js en mi tiempo libre", ["LEARNING NEXT.JS IN MY FREE TIME"], true, "es"), "Estaba aprendiendo Next.js en mi tiempo libre");
+  assert.equal(habitNow("Etiquetaba cada caso en Freshdesk y escalaba los difíciles al nivel 2"), "Etiqueto cada caso en Freshdesk y escalo los difíciles al nivel 2");
+  assert.equal(calm("COMPAÑÍA LA CEIBA AZUL", true), "Compañía La Ceiba Azul");
+  assert.equal(calm("JEFE DE LA TIENDA", true), "Jefe de la Tienda");
+  assert.equal(calm("RESULTS OF 3 A/B TESTS"), "Results of 3 A/B tests");
 });

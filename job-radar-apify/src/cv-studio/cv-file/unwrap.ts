@@ -65,9 +65,12 @@ const glue = (a: string, b: string) => {
   return /\p{Ll}-$/u.test(one) && /^\p{Ll}/u.test(two) && !/\s-$/.test(one) ? `${one.slice(0, -1)}${two}` : /[/]$/.test(one) ? `${one}${two}` : `${one} ${two}`;
 };
 
+/** «…reports (6» y, abajo, «/ Month)»: el paréntesis sigue abierto. */
+const inside = (a: string, b: string): boolean => /\([^()]{0,40}$/.test(a) && /^[^()]{0,40}\)/.test(b.trimStart()) && !MARK.test(b);
 /** Lo que se sabe solo con las letras: si dos renglones seguidos pueden ser la misma frase. */
 function reads(a: string, b: string, marked: boolean): "yes" | "maybe" | "no" {
   const next = b.trimStart();
+  if (inside(a, b)) return "yes";
   if (!next || !a.trim() || MARK.test(b) || CONTACT.test(a) || CONTACT.test(b) || HEADER.test(b) || isHeading(a) || (isHeading(b) && !(OPEN.test(a) && next.split(/\s+/).length >= 4))) return "no";
   if (OPEN.test(a) && !HEADER.test(a)) return "yes";
   if (CLOSED.test(a) || HEADER.test(a) || (!marked && DATE_END.test(a))) return "no";
@@ -182,6 +185,7 @@ export function unwrapPdf(pages: PdfPiece[][]): string[] {
     // Otra columna, o un espacio de sección.
     if (says === "no" || far < 0.6 || far > 2.1 || (says === "maybe" && opensAnother(after))) return false;
     if (b.x < a.x - (goes ? 75 : 3) || b.x > a.x + 60) return false;
+    if (inside(a.text, b.text)) return true;
     // El ancho de su columna: hasta dónde llegan los renglones que empiezan donde este.
     const column = solid.filter((r) => r.page === a.page && Math.abs(r.x - a.x) < 40 && !r.gap && Math.abs(r.size - a.size) < 1.5);
     const limit = Math.max(...column.map((r) => r.right));
@@ -223,7 +227,7 @@ export function unwrapText(text: string): string {
     const prose = !marked && says !== "no" && reached && last.trim().length >= 65 && PROSE.test(out[out.length - 1]) && (says === "yes" || endsClosed(lines.slice(i)));
     // Con todo en mayúsculas, la mayúscula no dice que empiece otra frase: «…EN LA SEDE» y, sin viñeta, «PRINCIPAL Y EN LAS OTRAS DOS».
     const capped = shouted && marked && bullets >= 2 && reached && last.trim().length >= 60 && Boolean(line.trim()) && !MARK.test(line) && !CLOSED.test(last) && !HEADER.test(line) && !CONTACT.test(line) && !opensAnother(lines.slice(i, i + 3)) && (!lines[i + 1]?.trim() || MARK.test(lines[i + 1]));
-    if (prose || capped || (few ? open : reached && ((says === "yes" && (OPEN.test(last) || marked || FOLLOWS.test(line) || !lower)) || (says === "maybe" && marked && bullets >= 2 && limit >= 75)))) out[out.length - 1] = glue(out[out.length - 1], line);
+    if (prose || (last && inside(last, line)) || capped || (few ? open : reached && ((says === "yes" && (OPEN.test(last) || marked || FOLLOWS.test(line) || !lower)) || (says === "maybe" && marked && bullets >= 2 && limit >= 75)))) out[out.length - 1] = glue(out[out.length - 1], line);
     else {
       marked = MARK.test(line);
       out.push(line);

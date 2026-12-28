@@ -149,3 +149,8 @@ test("banco 52: en un CV todo en mayúsculas, la frase que sigue en otro rengló
   assert.ok(out.some((l) => l.includes("EN LA SEDE PRINCIPAL Y EN LAS OTRAS DOS SEDES")), out.join("\n"));
   assert.equal(out.length, cv.split("\n").length - 1);
 });
+
+test("con un paréntesis abierto el renglón no se corta", () => {
+  const cv = "EXPERIENCE\nQA Analyst\nPrepared the monthly reports for the finance team and the main office (6\n/ Month)\nChecked the invoices of all the suppliers before the payment of each week\nAnswered the questions of the clients about their orders and deliveries";
+  assert.ok(unwrapText(cv).includes("(6 / Month)"));
+});

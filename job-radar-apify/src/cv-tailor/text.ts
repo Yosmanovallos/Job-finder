@@ -103,7 +103,10 @@ export function calm(text: string, title = false): string {
   if (!shouting(text)) return text;
   return text
     .split(/(\s+)/)
-    .map((w, i) => {
+    .map((w, i, all) => {
+      // «Pruebas A/B»; y en un nombre, «Compañía La Ceiba Azul», pero «Jefe de la tienda».
+      if (/^\W*\p{Lu}\/\p{Lu}\W*$/u.test(w)) return w;
+      if (title && i > 0 && /^(?:LA|EL|LOS|LAS)$/.test(w) && !SMALL.test(all[i - 2] ?? "de")) return w.charAt(0) + w.slice(1).toLowerCase();
       if (KEEP_UPPER.test(w.replace(/[^\p{L}\d.]/gu, "")) || (!/[aeiouáéíóú]/i.test(w) && !SMALL.test(w))) return w;
       const low = w.toLowerCase();
       return i === 0 || (title && !SMALL.test(w)) || PLACES.has(norm(w).replace(/[^a-z]/g, "")) ? low.replace(/\p{Ll}/u, (c) => c.toUpperCase()) : low;

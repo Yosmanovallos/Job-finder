@@ -58,6 +58,8 @@ function fromAscii85(body: string): Buffer | null {
   }
   return out.subarray(0, n);
 }
+/** Estos nombres largos no salen por azar: si están, alguien los escribió, aunque el bloque parezca ASCII85. Sin ellos, «/JS» solo no corre nada. */
+const SPELLED_OUT = /JavaScript|Launch|EmbeddedFile|RichMedia|SubmitForm|ImportData|GoToE/;
 const IN_LETTERS = /\/Filter\s*\[?\s*\/(?:ASCII85Decode|A85)(?![A-Za-z0-9])/;
 
 function inspectStreams(buf: Buffer): void {
@@ -106,7 +108,7 @@ export function withoutStreamBodies(raw: string): string {
     if (body.length < 16) return whole;
     // En ASCII85 «/JS» sale por azar. Solo se quita si de verdad lo es: bien cerrado, sin espacios y sin objetos dentro.
     // Lo que dice al decodificarlo se revisa en inspectStreams.
-    if (/~>\s*$/.test(body) && !/[ \t]|obj/.test(body.trim()) && IN_LETTERS.test(raw.slice(Math.max(0, raw.lastIndexOf("obj", at)), at)) && fromAscii85(body)) return "stream endstream";
+    if (/~>\s*$/.test(body) && !/[ \t]|obj/.test(body.trim()) && !SPELLED_OUT.test(unescapeNames(body)) && IN_LETTERS.test(unescapeNames(raw.slice(Math.max(0, raw.lastIndexOf("obj", at)), at))) && fromAscii85(body)) return "stream endstream";
     let binary = 0;
     for (let i = 0; i < body.length; i++) {
       const c = body.charCodeAt(i);
@@ -120,7 +122,9 @@ export function withoutStreamBodies(raw: string): string {
 export function precheckPdf(bytes: Uint8Array): void {
   const raw = normalizedLatin1(bytes);
   if (/\/Encrypt(?![A-Za-z0-9])/.test(raw)) throw new CvFileError("encrypted");
-  if (ACTIVE_NAMES.test(withoutStreamBodies(raw))) throw new CvFileError("active_content");
+  // Los bloques se quitan antes de traducir «#41»: en ASCII85 «#» es una letra más, y traducirla daña el bloque.
+  const plain = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("latin1");
+  if (ACTIVE_NAMES.test(unescapeNames(withoutStreamBodies(plain)))) throw new CvFileError("active_content");
   inspectStreams(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
 }
 

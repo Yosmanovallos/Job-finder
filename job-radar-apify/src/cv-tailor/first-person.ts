@@ -553,6 +553,7 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   if (lang === "en") out = out.replace(/(\p{L}+ed and )(\p{Ll}+)(?= )/gu, (all, by: string, w: string) => (!/ed$/.test(w) && lines.some((l) => bare(l).includes(bare(`${by}${past(w)}`))) ? `${by}${past(w)}` : all));
   // «Learning Next.js in my free time»: lo está aprendiendo; «Learned» dice que ya lo sabe.
   if (lang === "en" && lines.length === 1 && /^[^\p{L}]*learning /iu.test(lines[0]) && /^learn(?:ed|t)? /i.test(out)) out = out.replace(/^learn(?:ed|t)? /i, "Learning ");
+  if (lang === "es" && lines.length === 1 && /^[^\p{L}]*(?:learning|aprendiendo) /iu.test(lines[0])) out = out.replace(/^(?:Aprendí(?: a usar)?|Aprendiendo|Aprendo) /u, ended ? "Estaba aprendiendo " : "Estoy aprendiendo ");
   if (lang === "es") out = theirs(out, lines, ended);
   if (lang === "en" && lines.some((l) => /\bthe\s+other\s+two\b/i.test(l))) out = out.replace(/(?<=\band )(?:other two|two other)(?= )/, "the other two");
   out = out.replace(/(?<=\d )([ap])\.? ?m\.?(?!\p{L})(?= |$)/giu, (_, x: string) => `${x.toLowerCase()}.m.`);
@@ -600,6 +601,11 @@ export function englishToday(text: string, line: string): string {
     const base = Object.keys(ENGLISH_PAST).find((v) => ENGLISH_PAST[v] === said && v !== said) ?? (/ed$/.test(said) ? [said.slice(0, -2), said.slice(0, -1)].find((v) => ENGLISH_NOW.test(`${v} `)) : undefined);
     return base ? `${by}${/^\p{Lu}/u.test(w) ? upper(base) : base}` : all;
   });
+}
+/** «Etiquetaba cada caso y escalaba los difíciles», en el trabajo de hoy: «Etiqueto… y escalo…». */
+export function habitNow(text: string): string {
+  const now = (w: string) => { const l = w.toLowerCase(); const v = /aba$/.test(l) ? `${l.slice(0, -3)}ar` : [`${l.slice(0, -2)}er`, `${l.slice(0, -2)}ir`].find((x) => NOW[bare(x)] || ER_IR.includes(x)); const done = v ? conjugate(v, true) : null; return done ? (/^\p{Lu}/u.test(w) ? upper(done) : done) : w; };
+  return /^\p{L}+(?:aba|ía) /u.test(text) ? text.replace(/^\p{L}+(?:aba|ía)(?= )/u, now).replace(/(?<=(?:,| y| e) )\p{Ll}+(?:aba|ía)(?= )/gu, now) : text;
 }
 export function englishNow(text: string, line: string): string {
   const verb = /^\p{L}+/u.exec(text)?.[0].toLowerCase() ?? "";
