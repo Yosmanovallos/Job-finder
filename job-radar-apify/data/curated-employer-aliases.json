@@ -417,6 +417,47 @@
         "Cencosud",
         "Cencosud Colombia"
       ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "seguros-sura",
+      "aliases": [
+        "Seguros SURA",
+        "Sura Colombia",
+        "SURA",
+        "Grupo SURA",
+        "Suramericana",
+        "EPS SURA",
+        "Ayudas Diagnósticas SURA"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "kpmg",
+      "aliases": [
+        "KPMG",
+        "KPMG Colombia",
+        "KPMG Advisory, Tax & Legal"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "proteccion",
+      "aliases": [
+        "Protección",
+        "AFP Protección",
+        "Grupo Empresarial Proteccion S.A.S.",
+        "Fondo de Pensiones y Cesantías Protección"
+      ]
+    },
+    {
+      "atsType": "avature",
+      "atsRef": "jobs.ea.com/en_US/careers",
+      "aliases": [
+        "Electronic Arts",
+        "Electronic Arts (EA)",
+        "Electronic Arts Colombia"
+      ]
     }
   ]
 }

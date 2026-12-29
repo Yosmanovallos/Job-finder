@@ -299,11 +299,15 @@ function raw(overrides: Partial<RawAtsPosting>): RawAtsPosting {
   };
 }
 
-test("selection: 30-day window and validThrough by the ATS's own dates; unknown date kept; test postings out", () => {
+test("selection: 90/180-day official window and validThrough by the ATS's own dates; unknown date kept; test postings out", () => {
+  const futureDeadline = new Date(NOW.getTime() + 120 * 86_400_000).toISOString();
   const { postings, stats } = selectColombianPostings(
     [
       raw({ externalId: "fresh" }),
-      raw({ externalId: "old", publishedAt: DAYS(31) }),
+      raw({ externalId: "open45", publishedAt: DAYS(45) }),
+      raw({ externalId: "deadline140", publishedAt: DAYS(140), validThrough: futureDeadline }),
+      raw({ externalId: "placeholder95", publishedAt: DAYS(95), validThrough: "2099-12-31T00:00:00Z" }),
+      raw({ externalId: "old91", publishedAt: DAYS(91) }),
       raw({ externalId: "expired", validThrough: DAYS(1) }),
       raw({ externalId: "undated", publishedAt: null }),
       raw({ externalId: "test", title: "Test 09222026 AI interview" }),
@@ -311,8 +315,8 @@ test("selection: 30-day window and validThrough by the ATS's own dates; unknown 
     ],
     NOW
   );
-  assert.deepEqual(postings.map((posting) => posting.externalId).sort(), ["fresh", "undated"]);
-  assert.equal(stats.stale, 2);
+  assert.deepEqual(postings.map((posting) => posting.externalId).sort(), ["deadline140", "fresh", "open45", "undated"]);
+  assert.equal(stats.stale, 3);
   assert.equal(stats.testPostings, 1);
   assert.equal(postings.find((posting) => posting.externalId === "undated")?.publishedAt, null, "never invented");
 });
@@ -592,4 +596,55 @@ test("static/sitemap.xml includes /empresas-oficiales and curated aliases have u
   }
   assert.equal(seenKeys.get("dhlsupplychain"), "phenom:careers.dhl.com/amer/es");
   assert.equal(seenKeys.get("movistar"), "successfactors:jobs.telefonica.com");
+  assert.equal(seenKeys.get("sura"), "magneto:seguros-sura");
+  assert.equal(seenKeys.get("segurossura"), "magneto:seguros-sura");
+  assert.equal(seenKeys.get("kpmg"), "magneto:kpmg");
+  assert.equal(seenKeys.get("proteccion"), "magneto:proteccion");
+});
+
+test("runSource disables applyClosures and suspect drop guard on partialBoard Magneto listings", async () => {
+  const magnetoFixtures = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "direct", "magneto");
+  const robots = readFileSync(path.join(magnetoFixtures, "robots.magneto365.com.txt"), "utf8");
+  const vantiFacet = '\\"counters\\":[{\\"field\\":\\"company_show_slug\\",\\"counts\\":[{\\"id\\":\\"vanti\\",\\"total\\":25}]}]';
+  const vantiHtml = readFileSync(path.join(magnetoFixtures, "listing-vanti-incomplete.html"), "utf8").replace(
+    '\\"counters\\":[]',
+    vantiFacet
+  );
+  let capturedApplyClosures: boolean | null = null;
+  let capturedCount = 0;
+  const report = await runSource(
+    {
+      id: "src-partial",
+      employerId: "emp-vanti",
+      employerSlug: "vanti",
+      atsType: "magneto",
+      atsRef: "vanti",
+      lastBoardTotal: 120,
+      lastColombiaTotal: 120,
+      consecutiveSuspect: 0
+    },
+    {
+      http: fakeHttp({
+        "https://www.magneto365.com/robots.txt": { status: 200, body: robots },
+        "https://www.magneto365.com/co/empresas/vanti/empleos": { status: 200, body: vantiHtml }
+      }),
+      saveListing: async (_src, postings, applyClosures) => {
+        capturedApplyClosures = applyClosures;
+        capturedCount = postings.length;
+        return { inserted: postings.length, updated: 0, closed: 0, markedMissing: 0, missingIds: [] };
+      },
+      recordOutcome: async () => {},
+      closeConfirmed: async () => 0,
+      knownIds: async () =>
+        new Set(
+          Array.from({ length: 30 }, (_, idx) => String(1100000 + idx)).concat(
+            [...(vantiHtml.matchAll(/\\"id\\":(\d{6,8}),\\"title\\"/g))].map((m) => m[1])
+          )
+        )
+    },
+    new Date("2026-10-20T18:00:00Z")
+  );
+  assert.equal(report.status, "ok");
+  assert.equal(capturedApplyClosures, false, "partialBoard must never close unseen postings");
+  assert.ok(capturedCount > 0);
 });

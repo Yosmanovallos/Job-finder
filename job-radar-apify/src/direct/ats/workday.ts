@@ -63,6 +63,7 @@ const Detail = z.object({
     title: z.string(),
     jobDescription: z.string().nullable().optional(),
     location: z.string().nullable().optional(),
+    additionalLocations: z.array(z.string()).nullable().optional(),
     startDate: z.string().nullable().optional(),
     endDate: z.string().nullable().optional(),
     timeType: z.string().nullable().optional(),
@@ -162,9 +163,14 @@ export function parseWorkdayWorkplace(value: string | null | undefined): RawAtsP
   return null;
 }
 
-/** "Posted 30+ Days Ago" is already outside the 30-day window. */
+/** "Posted 30+ Days Ago" — deprioritized behind <30d rows so fresh postings take detailBudget first (ADR 0018). */
 export function postedOver30Days(postedOn: string | null | undefined): boolean {
   return /30\+/.test(postedOn ?? "");
+}
+
+/** Expands Workday's `COL-City` prefix so ambiguous Colombian cities carry explicit country context. */
+export function normalizeWorkdayLocation(value: string): string {
+  return value.trim().replace(/^COL(?:\s*-\s*|\s+)/i, "Colombia - ");
 }
 
 /** The posting id: last segment of externalPath (`{slug}_{reqId}[-n]`), stable across city renames. */
@@ -277,7 +283,12 @@ export async function listWorkday(
   let budget = options.detailBudget ?? 0;
   let deferred = 0;
   const postings: RawAtsPosting[] = [];
-  for (const row of listing.rows) {
+  // Inspect <30d rows before "Posted 30+ Days Ago" rows so limited budgets prioritize newest openings,
+  // while still reading 31-90d official postings (e.g. Rappi COL-Bogotá) with remaining budget (ADR 0018).
+  const orderedRows = [...listing.rows].sort(
+    (a, b) => Number(postedOver30Days(a.postedOn)) - Number(postedOver30Days(b.postedOn))
+  );
+  for (const row of orderedRows) {
     const externalId = workdayExternalId(row.externalPath);
     if (!externalId || !row.externalPath.startsWith("/job/"))
       return { kind: "error", detail: "externalPath inesperado" };
@@ -289,7 +300,7 @@ export async function listWorkday(
         externalId,
         title: row.title.trim(),
         applyUrl,
-        locationTexts: [text(row.locationsText) ?? "Colombia"],
+        locationTexts: [normalizeWorkdayLocation(text(row.locationsText) ?? "Colombia")],
         countryCodes: ["CO"],
         structuredCity: null,
         workplace: null,
@@ -303,10 +314,10 @@ export async function listWorkday(
       });
       continue;
     }
-    if (postedOver30Days(row.postedOn)) continue;
-    // Tenants that prefix the location with the ISO-3 country ("PER-Lima",
+    // Tenants that prefix a single location with the ISO-3 country ("PER-Lima",
     // "BRA-São Paulo", "COL-Bogotá") say it is not Colombian without a detail
-    // request; the Colombia filter drops it.
+    // request; multi-location tiles ("2 Locations", "36 Locations") carry no
+    // ISO-3 prefix and proceed to detail inspection for additionalLocations.
     const prefix = /^([A-Z]{3})-/.exec(row.locationsText ?? "")?.[1];
     if (prefix && prefix !== "COL") {
       postings.push({
@@ -334,20 +345,34 @@ export async function listWorkday(
     budget--;
     await pause();
     const response = await http(`${base}${row.externalPath}`).catch(() => null);
+    if (response?.status === 404 && postedOver30Days(row.postedOn)) {
+      // A retired 30+ listing tile already answering 404 need not block probe completion as deferred.
+      continue;
+    }
     const detail = response?.status === 200 ? Detail.safeParse(safeJson(response.body)) : null;
     if (!detail?.success) {
       deferred++;
       continue;
     }
     const info = detail.data.jobPostingInfo;
+    const primaryLocation = text(info.location) ?? text(info.jobRequisitionLocation?.descriptor);
+    const extraLocations = (info.additionalLocations ?? [])
+      .map((item) => text(item))
+      .filter((item): item is string => Boolean(item));
+    const locationTexts = [
+      ...(primaryLocation ? [normalizeWorkdayLocation(primaryLocation)] : []),
+      ...extraLocations.map(normalizeWorkdayLocation)
+    ];
     const alpha2 = text(info.jobRequisitionLocation?.country?.alpha2Code);
-    const location = text(info.location) ?? text(info.jobRequisitionLocation?.descriptor);
+    // Primary requisition country vetoes only when there are no secondary locations (same rule as Lever).
+    const countryCodes =
+      alpha2 && (extraLocations.length === 0 || alpha2.toUpperCase() === "CO") ? [alpha2] : [];
     postings.push({
       externalId,
       title: info.title.trim(),
       applyUrl,
-      locationTexts: location ? [location] : [],
-      countryCodes: alpha2 ? [alpha2] : [],
+      locationTexts,
+      countryCodes,
       structuredCity: null,
       workplace: parseWorkdayWorkplace(info.remoteType),
       descriptionText: info.jobDescription ? htmlToText(info.jobDescription) || null : null,

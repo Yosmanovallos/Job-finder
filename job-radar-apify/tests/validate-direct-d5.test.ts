@@ -417,7 +417,7 @@ test("Teamtailor: tt:city stays null unless corroborated by title or description
   assert.equal(postings.find((p) => p.externalId === "2")?.city, "Medellín");
 });
 
-test("Teamtailor: regional ref and the 30-day window by pubDate", async () => {
+test("Teamtailor: regional ref and the 90-day official window by pubDate", async () => {
   const listing = await listBoard(
     { atsType: TT, atsRef: "connectassistance.na" },
     fakeHttp({ [ttUrl("connectassistance.na", 0)]: { status: 200, body: fixture(TT, "jobs-connect-all7.rss.xml") } }),
@@ -428,7 +428,10 @@ test("Teamtailor: regional ref and the 30-day window by pubDate", async () => {
   const { stats } = selectColombianPostings(listing.postings, NOW);
   assert.equal(stats.colombia, 5);
   assert.equal(stats.notColombia, 2, "Puerto Rico");
-  assert.ok(stats.stale > 0, "postings older than 30 days by pubDate are not stored");
+  assert.equal(stats.stale, 0, "31-53 day open postings stay live within the 90-day official window");
+  const { stats: laterStats } = selectColombianPostings(listing.postings, new Date("2026-12-20T12:00:00Z"));
+  assert.equal(laterStats.stale, 2, "Aug 28 (114d) and Sep 16 (95d) postings older than 90 days are not stored");
+  assert.equal(laterStats.kept, 3, "Sep 28 (83d) and Oct 13 (68d) postings remain live under 90 days");
 });
 
 function ttItem(id: number): string {

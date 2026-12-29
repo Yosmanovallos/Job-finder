@@ -1,4 +1,4 @@
-import { jobStaleReason } from "../../lib/job-freshness.js";
+import { directJobStaleReason } from "../../lib/job-freshness.js";
 import { matchColombia, workplaceFromText } from "../colombia-location.js";
 import { decodeEntities, htmlToText, isoDate, text } from "../text.js";
 import type { BoardListing, HttpGet, HttpRequestInit, HttpResponse, ListOptions, RawAtsPosting, Workplace } from "../types.js";
@@ -454,8 +454,8 @@ export async function listAvature(ref: string, http: HttpGet, options: ListOptio
       continue;
     }
 
-    // Never spend detailBudget on postings whose RSS pubDate is already > 30 days stale.
-    if (options.now && item.publishedAt && jobStaleReason(item.publishedAt, null, options.now)) {
+    // Never spend detailBudget on postings whose RSS pubDate is already outside the official 90-day window.
+    if (options.now && item.publishedAt && directJobStaleReason(item.publishedAt, null, options.now)) {
       continue;
     }
 

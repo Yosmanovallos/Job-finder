@@ -1,9 +1,9 @@
 {
   "generatedFrom": "verified_portals",
-  "total": 1435,
+  "total": 1436,
   "stats": {
     "excluded_agency": 5,
-    "connector": 966,
+    "connector": 967,
     "link_only": 296,
     "unsupported": 173
   },
@@ -15792,6 +15792,17 @@
       "colombiaJobsUrl": "https://www.careers.zurich.com/search/?createNewAlert=false&q=&locationsearch=Colombia",
       "website": "https://www.zurich.com",
       "verifiedAt": "2026-12-06"
+    },
+    {
+      "companyName": "Protección",
+      "atsTechnology": "Magneto (Enlace Corporativo Oficial)",
+      "atsType": "magneto",
+      "atsRef": "proteccion",
+      "mode": "connector",
+      "careerPortalUrl": "https://www.magneto365.com/co/empresas/proteccion/empleos",
+      "colombiaJobsUrl": "https://www.magneto365.com/co/empresas/proteccion/empleos",
+      "website": "https://www.proteccion.com",
+      "verifiedAt": "2026-12-28"
     }
   ]
 }

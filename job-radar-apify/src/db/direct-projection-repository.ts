@@ -5,7 +5,11 @@ import { mutateReadinessRelevantJobs, refreshGoogleReadiness } from "./job-readi
 import { deleteClosedJobs } from "./scheduler-repository.js";
 import { liveDirectJobSql } from "../direct/ingest.js";
 import { BROAD_LOCATION_KEYS, copyMatchLocationSql, copySpecificCityMismatchSql } from "../lib/official-copy-location.js";
-import { MAX_JOB_AGE_DAYS } from "../lib/job-freshness.js";
+import {
+  MAX_DIRECT_DEADLINE_AGE_DAYS,
+  MAX_DIRECT_JOB_AGE_DAYS,
+  MAX_TRUSTED_VALID_THROUGH_DAYS
+} from "../lib/job-freshness.js";
 
 /**
  * Official vacancies as rows of `jobs` (docs/adr/0006-direct-employers.md
@@ -45,7 +49,12 @@ const LIVE_PROJECTABLE = `
   WHERE ${liveDirectJobSql("d")}
     AND NOT EXISTS (
       SELECT 1 FROM archived_jobs a WHERE a.job_id = d.id
-        AND (a.snapshot->>'published_at')::timestamptz < NOW() - INTERVAL '${MAX_JOB_AGE_DAYS} days'
+        AND (a.snapshot->>'published_at')::timestamptz < NOW() - INTERVAL '${MAX_DIRECT_JOB_AGE_DAYS} days'
+        AND NOT (
+          d.valid_through > NOW()
+          AND d.valid_through <= NOW() + INTERVAL '${MAX_TRUSTED_VALID_THROUGH_DAYS} days'
+          AND (a.snapshot->>'published_at')::timestamptz >= NOW() - INTERVAL '${MAX_DIRECT_DEADLINE_AGE_DAYS} days'
+        )
     )`;
 
 export interface ProjectionResult {

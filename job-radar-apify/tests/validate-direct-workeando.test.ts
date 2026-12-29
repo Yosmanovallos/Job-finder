@@ -32,14 +32,17 @@ test("Workeando: reference, full listing, source date and Colombia freshness", a
   assert.equal(isValidRef(ref), true);
   assert.equal(isValidRef({ ...ref, atsRef: "../other" }), false);
   assert.equal(portalUrl(ref), `${origin}/ofertas/`);
-  const listing = await listBoard(ref, valid([offer(1), offer(2, "2026-08-01T00:00:00")]));
+  const listing = await listBoard(
+    ref,
+    valid([offer(1), offer(2, "2026-08-01T00:00:00"), offer(3, "2026-07-01T00:00:00")])
+  );
   assert.equal(listing.kind, "complete");
   if (listing.kind !== "complete") return;
-  assert.equal(listing.boardTotal, 2);
+  assert.equal(listing.boardTotal, 3);
   assert.equal(listing.postings[0].publishedAt, "2026-10-20T21:56:30.000Z");
   assert.deepEqual(listing.postings[0].locationTexts, ["MEDELLÍN"]);
   assert.deepEqual(listing.postings[0].countryCodes, []);
-  assert.equal(selectColombianPostings(listing.postings, new Date("2026-10-25T00:00:00Z")).postings.length, 1);
+  assert.equal(selectColombianPostings(listing.postings, new Date("2026-10-25T00:00:00Z")).postings.length, 2);
 });
 
 test("Workeando: complete pagination and stable WordPress totals", async () => {

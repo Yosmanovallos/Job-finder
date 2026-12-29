@@ -265,12 +265,19 @@ async function run(): Promise<void> {
     `La caída no se aceptó: ${JSON.stringify({ report, source: accepted.rows[0] })}`
   );
 
-  // 5) Read window: undated postings age by first sighting; closed ones never show.
-  await pool.query(`UPDATE direct_jobs SET first_seen_at = NOW() - INTERVAL '40 days' WHERE external_id = 'b'`);
+  // 5) Read window: undated postings age by first sighting (90-day official window); closed ones never show.
+  await pool.query(`UPDATE direct_jobs SET first_seen_at = NOW() - INTERVAL '45 days' WHERE external_id = 'b'`);
+  const live45 = await pool.query(`SELECT external_id FROM direct_jobs WHERE ${liveDirectJobSql()} AND employer_id = $1 ORDER BY external_id`, [first.employerId]);
+  check(
+    live45.rows.map((row) => row.external_id).join(",") === "b,c",
+    "Ventana oficial de 90 días: una vacante abierta de 45 días sigue vigente.",
+    `Ventana 45d incorrecta: ${live45.rows.map((row) => row.external_id).join(",")}`
+  );
+  await pool.query(`UPDATE direct_jobs SET first_seen_at = NOW() - INTERVAL '95 days' WHERE external_id = 'b'`);
   const live = await pool.query(`SELECT external_id FROM direct_jobs WHERE ${liveDirectJobSql()} AND employer_id = $1 ORDER BY external_id`, [first.employerId]);
   check(
     live.rows.map((row) => row.external_id).join(",") === "c",
-    "Ventana de 30 días en lectura: sin fecha cuenta desde que se vio; las cerradas no se muestran.",
+    "Ventana oficial de 90 días en lectura: sin fecha cuenta desde que se vio; >90 días y cerradas no se muestran.",
     `Ventana incorrecta: ${live.rows.map((row) => row.external_id).join(",")}`
   );
 
