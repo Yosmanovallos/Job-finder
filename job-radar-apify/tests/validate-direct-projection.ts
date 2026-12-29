@@ -313,13 +313,13 @@ async function run(): Promise<void> {
     `Reversión antigua: ${JSON.stringify(staleCityReversion)}`
   );
 
-  // Even a later source date cannot renew the archived original's 30-day clock.
+  // Even a later source date cannot renew the archived original's 90-day official clock.
   await pool.query(`UPDATE archived_jobs SET snapshot = jsonb_set(snapshot, '{published_at}',
-    to_jsonb((NOW() - INTERVAL '45 days')::text)) WHERE job_id = $1`, [p2]);
+    to_jsonb((NOW() - INTERVAL '95 days')::text)) WHERE job_id = $1`, [p2]);
   await syncProjections();
   await syncProjections();
   check((await row(p2)) === undefined,
-    "Archivo oficial mayor de 30 días nunca revive aunque cambie la fecha de fuente.", "Proyección renovó vacante vencida.");
+    "Archivo oficial mayor de 90 días nunca revive aunque cambie la fecha de fuente.", "Proyección renovó vacante vencida.");
 
   // 9) ADR 0006 §15: Google-ready official portals enqueue URL_UPDATED and outrank newer board jobs.
   const richDescription = [

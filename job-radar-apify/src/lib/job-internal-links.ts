@@ -11,7 +11,7 @@
  * render the same links from the same functions.
  */
 import { getCountryConfig } from "../countries/index.js";
-import { jobStaleReason } from "./job-freshness.js";
+import { isOfficialJobLike, jobStaleReason } from "./job-freshness.js";
 import { SITE_URL, buildCategoryPath, buildCategoryUrl, buildJobPath, buildJobUrl, cityHubPlaces, escapeHtml, type ResolvedCategory } from "./job-seo.js";
 
 /** City hubs list their first 60 jobs (server.ts). Sharing it keeps one cache entry per city. */
@@ -81,11 +81,19 @@ export function stableHash(value: string): number {
  * the cached one is never mutated. An archived row that is still young can't
  * be told apart here; the next cache refresh drops it.
  */
-export function liveListingJobs<T extends { publishedAt?: string | Date | null; validThrough?: string | Date | null }>(
+export function liveListingJobs<
+  T extends {
+    publishedAt?: string | Date | null;
+    validThrough?: string | Date | null;
+    directJobId?: string | null;
+    direct_job_id?: string | null;
+    source?: string | null;
+  }
+>(
   jobs: readonly T[],
   now: Date = new Date()
 ): T[] {
-  return jobs.filter((job) => jobStaleReason(job.publishedAt, job.validThrough, now) === null);
+  return jobs.filter((job) => jobStaleReason(job.publishedAt, job.validThrough, now, { official: isOfficialJobLike(job) }) === null);
 }
 
 // Words that say nothing about the role ("Analista de Datos" ~ "Analista de Cartera" by "analista").

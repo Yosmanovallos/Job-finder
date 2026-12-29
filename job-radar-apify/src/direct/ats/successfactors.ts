@@ -1,3 +1,4 @@
+import { MAX_DIRECT_JOB_AGE_DAYS } from "../../lib/job-freshness.js";
 import { decodeEntities, htmlToText, text } from "../text.js";
 import type { BoardListing, HttpGet, ListOptions, RawAtsPosting } from "../types.js";
 import { allowedUrl, innerHtmlAt, readRobots, splitSiteRef } from "./site.js";
@@ -271,8 +272,9 @@ export async function listSuccessFactors(ref: string, http: HttpGet, options: Li
     };
     // Detail only for new postings that may be Colombian; everything else
     // goes out as listed (the Colombia filter drops the rest).
-    // A listing date already past the 30-day window needs no page either.
-    const stale = base.publishedAt !== null && Date.now() - Date.parse(base.publishedAt) > 30 * 86_400_000;
+    // A listing date already past the 90-day official window needs no page either.
+    const nowMs = options.now?.getTime() ?? Date.now();
+    const stale = base.publishedAt !== null && nowMs - Date.parse(base.publishedAt) > MAX_DIRECT_JOB_AGE_DAYS * 86_400_000;
     if (known.has(row.id) || stale || (listedCountry !== null && listedCountry !== "CO")) {
       postings.push(base);
       continue;
