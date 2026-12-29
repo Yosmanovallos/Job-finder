@@ -7,14 +7,14 @@ import { yearsInFigures } from "../src/cv-tailor/checks.js";
 import { firstAccent, pastYear, toPast } from "../src/cv-tailor/first-person.js";
 import { HEADING } from "../src/cv-tailor/headings.js";
 import { casualJob, latest, spanOf, splitSkills } from "../src/cv-tailor/assemble.js";
-import { alsoSaid, hardLacks, proves, trueNote, unheard } from "../src/cv-tailor/honest.js";
-import { brokenVoice, cased, chooseWording, gains, goodProfile, ownProfile, sound, unprovenLabel, wellSaid, type Wording } from "../src/cv-tailor/own-words.js";
-import { accented, inThePast, PROMOTED, reallyTold, settleStructure, thenOf, timeOf, wholeName, type Trace } from "../src/cv-tailor/pipeline.js";
+import { alsoSaid, hardLacks, lapsed, proves, trueNote, unheard } from "../src/cv-tailor/honest.js";
+import { brokenVoice, cased, chooseWording, gains, goodProfile, lessMeddling, ownProfile, sound, unprovenLabel, wellSaid, type Wording } from "../src/cv-tailor/own-words.js";
+import { accented, inThePast, PROMOTED, reallyTold, settleStructure, sideLast, thenOf, timeOf, wholeName, type Trace } from "../src/cv-tailor/pipeline.js";
 import { noteToMachine, readCv } from "../src/cv-tailor/source.js";
 import { levelNote } from "../src/cv-tailor/said.js";
 import { shortened } from "../src/cv-tailor/schema.js";
 import { calm, norm } from "../src/cv-tailor/text.js";
-import { announced, asTask, isPlace, notASkill, rightWord, sound as heard, tradeOf, withoutPlace } from "../src/cv-tailor/tidy.js";
+import { announced, asTask, isPlace, notASkill, rightWord, sound as heard, tradeOf, trueLevel, withoutPlace } from "../src/cv-tailor/tidy.js";
 
 // Cada caso nace de una falla de la prueba final del 2026-12-28, contada con otra persona inventada.
 
@@ -299,4 +299,35 @@ test("el titular nombra lo que sabe, no lo que manda la vacante; y nada se corta
   assert.equal(shortened("pruebas de tipo híbrido", 20), "pruebas de tipo");
   assert.equal(shortened("mejora de los procesos de calidad", 28), "mejora de los procesos");
   assert.equal(readCv("Marta Ríos Vélez\nBordadora\nCali, Colombia | 300 000 00 11 | marta@ejemplo.test").country, "Colombia");
+});
+
+test("traducir no sube el nivel, y a quien escribe bien no se le corrige lo que está bien", () => {
+  assert.equal(trueLevel("Experta en bordar uniformes.", "Proficient in embroidering uniforms."), "Competente en bordar uniformes.");
+  assert.equal(trueLevel("Experta en bordado", "Expert in embroidery"), "Experta en bordado");
+  assert.equal(trueLevel("Extensive experience in embroidery", "Experiencia en bordado"), "Experience in embroidery");
+  const told = [{ id: 1, text: "Verifico el triage de las prendas y el triage final" }, { id: 2, text: "Diagnostico con lupa antes de cambiar la aguja" }, { id: 3, text: "Entrego los uniformes con su lista de medidas y dejo escrito qué cambié. ".repeat(7) }, { id: 4, text: "Recivo las telas del proveedor" }];
+  const fixed = lessMeddling(told, new Map([[1, "Verifico el triaje de las prendas y el triaje final"], [2, "Diagnóstico con lupa antes de cambiar la aguja"], [3, told[2].text], [4, "Recibo las telas del proveedor"]]));
+  assert.deepEqual([1, 2, 4].map((id) => fixed.get(id)), [told[0].text, told[1].text, "Recibo las telas del proveedor"]);
+});
+
+test("un certificado con fecha pasada ya venció, y lo parecido no es lo mismo", () => {
+  const now = new Date("2026-12-29T12:00:00Z");
+  assert.equal(lapsed("Primeros auxilios, vigente hasta noviembre de 2026", now), "noviembre de 2026");
+  assert.equal(lapsed("Primeros auxilios, vigente hasta diciembre de 2026", now), "");
+  assert.equal(lapsed("Valid until March 2028", now), "");
+  assert.equal(alsoSaid("Transporte de mercancías peligrosas", lines("Entregaba mercancía en 32 tiendas")), undefined);
+  assert.equal(alsoSaid("Detectar interferencias entre disciplinas", lines("Trabajé con interventorías exigentes")), undefined);
+  assert.equal(alsoSaid("Organizar catas y eventos", lines("Hago catas los jueves"))?.whole, false);
+});
+
+test("lo que hace por su cuenta o como voluntario no se pone antes del empleo", () => {
+  const cv = lines("Bordadora, Taller Hilo Claro, 2019 - actualidad", "Voluntariado", "Brigadista, 2020 - actualidad");
+  const jobs = [{ kind: "job", company: "Bomberos", head: [3] }, { kind: "job", company: "Taller Hilo Claro", head: [1] }];
+  assert.deepEqual(sideLast(jobs, cv).map((j) => j.head[0]), [1, 3]);
+});
+
+test("lo que hizo un equipo no se le da a una sola persona", () => {
+  const own = ["Entregamos 300 uniformes con 21 días de anticipación"];
+  const out = chooseWording([[task("Entregué 300 uniformes con 21 días de anticipación", 1)]], wording(own, { termsOf: () => ["uniformes"] }), [false]);
+  assert.match(out[0][0].text, /^Entregamos/);
 });

@@ -1,8 +1,9 @@
 import { mentions } from "./checks.js";
+import { HEADING } from "./headings.js";
 import { sameWord } from "./evidence.js";
 import { monthsIn, type Term, type Trace } from "./pipeline.js";
 import type { Entry, Job, Lang, Structure, TailoredCv } from "./schema.js";
-import type { CvSource } from "./source.js";
+import type { CvSource, SourceLine } from "./source.js";
 import { calm, contentWords, norm } from "./text.js";
 
 // La parte del CV que arma el código, sin modelo: encabezado, tiempo de
@@ -207,7 +208,7 @@ export function splitSkills(lines: string[]): string[] {
     // «También manejo datáfono, bandeja»: así se cuenta de corrido; la habilidad es «datáfono».
     const body = line.replace(/^[^:,;]{0,45}:\s*/, "").replace(ALSO, "");
     for (const part of body.split(/[,;|·•]\s*(?![^(]*\))|\.\s+/)) {
-      const cut = part.replace(/^[\s*–—-]+|[\s.]+$/g, "").trim();
+      const cut = part.replace(/^[\s*–—-]+|[\s.]+$/g, "").replace(/^(?:and|y|e) (?=\S)/iu, "").trim();
       const whole = cut.includes("(") && !cut.includes(")") ? `${cut})` : cut;
       if ((SKILL_PHRASE.test(norm(whole)) && contentWords(whole).length > 2) || OFFERED.test(norm(whole))) continue;
       // «Manejo waze y planillas» son dos: Waze y planillas.
@@ -250,6 +251,24 @@ export function formatDate(value: string, lang: Lang): string {
   const [y, m] = value.split("-");
   return m ? `${MONTHS[lang][Number(m) - 1]} ${y}` : y;
 }
+
+/** El título bajo el que la persona puso ese trabajo. */
+const titleOver = (job: { kind: string; head: number[] }, lines: SourceLine[]) => {
+  const at = lines.findIndex((l) => l.id === Math.min(...job.head));
+  const title = job.kind === "job" && at > 0 ? lines.slice(0, at + 1).reverse().find((l) => HEADING.test(norm(l.text))) : undefined;
+  return norm(title?.text ?? "").replace(/[^a-z ]/g, "").trim();
+};
+/** Lo que estaba bajo «Voluntariado» se dice voluntariado: quien contrata no debe creer que fue un empleo. */
+const unpaid = (job: { kind: string; role: string; company: string; head: number[] }, lines: SourceLine[], lang: Lang) =>
+  /^(?:voluntariados?|volunteer(?:ing| work| experience)?)$/.test(titleOver(job, lines)) && !/voluntari|volunteer/.test(norm(`${job.role} ${job.company}`)) ? (lang === "es" ? " (voluntariado)" : " (volunteer)") : "";
+/** «Por mi cuenta: hago reparaciones los domingos» no se muestra como un segundo empleo de tiempo completo. */
+const ownAccount = (job: { kind: string; company: string; head: number[]; body: number[] }, lines: SourceLine[], lang: Lang) => {
+  if (job.company || !/^(?:(?:trabajos? )?por mi cuenta|(?:trabajos? )?independientes?|freelance(?: work)?|self ?employed)$/.test(titleOver(job, lines))) return "";
+  const own = lines.filter((l) => job.head.includes(l.id) || job.body.includes(l.id)).map((l) => norm(l.text)).join(" ");
+  const day = /\b(?:los (domingos|sabados|fines de semana)|on (sundays|saturdays|weekends))\b/.exec(own);
+  const when = day ? ({ domingos: ["los domingos", "Sundays"], sabados: ["los sábados", "Saturdays"], "fines de semana": ["los fines de semana", "weekends"], sundays: ["los domingos", "Sundays"], saturdays: ["los sábados", "Saturdays"], weekends: ["los fines de semana", "weekends"] } as Record<string, string[]>)[day[1] ?? day[2]][lang === "es" ? 0 : 1] : "";
+  return [lang === "es" ? "Por mi cuenta" : "Self-employed", when].filter(Boolean).join(", ");
+};
 
 export const sameDegree = (text: string, studies: { name: string; place: string; date: string }[]): boolean =>
   studies.some((e) => Boolean(e.place && e.date) && norm(text).includes(norm(e.place)) && text.includes(e.date) && contentWords(e.name).filter((w) => contentWords(text).some((x) => sameWord(w, x))).length >= 2);
@@ -296,9 +315,11 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
     contact: [source.city && [capital(source.city), !mentions(source.city, source.country ?? "") && source.country].filter(Boolean).join(", "), source.phone, source.email, ...source.links].filter(Boolean),
     headline,
     summary: summary.map((s) => (/[.!?]$/.test(s.text) ? s.text : `${s.text}.`)).join(" "),
-    experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: capital(heads.jobs[i].role), company: e.company && /^\W*(?:voluntari|volunteer)/.test(norm(e.role)) && mentions(heads.jobs[i].role, e.company) ? "" : calm(e.company, true), city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),
+    experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: capital(heads.jobs[i].role) + unpaid(e, input.source.lines, lang), company: ownAccount(e, input.source.lines, lang) || (e.company && /^\W*(?:voluntari|volunteer)/.test(norm(e.role)) && mentions(heads.jobs[i].role, e.company) ? "" : calm(e.company, true)), city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),
     education: heads.education.map(({ name, place, date, detail }) => ({ name: capital(name.replace(/,\s*(?:licenciatura|bachelor(?:'s)?(?: degree)?)$/i, "")), place, date, detail })),
-    credentials: heads.credentials.map(({ name, place, date, detail }) => ({ name: capital(courseOf(capital(detail && !mentions(name, detail) ? `${name} (${detail})` : name))), place, date })),
+    credentials: heads.credentials.map(({ name, place, date, detail }) => (date && /^\W*(?:venci|vence|expir|vigente|valid|hasta|until)/.test(norm(detail ?? "")) && !mentions(name, detail ?? "")
+      // «CKA, 2022 (venció en 2025)», no «CKA (venció en 2025), 2022».
+      ? { name: `${capital(courseOf(capital(name)))}, ${date} (${detail})`, place, date: "" } : { name: capital(courseOf(capital(detail && !mentions(name, detail) ? `${name} (${detail})` : name))), place, date })),
     // «Transportadoras» suelto no dice qué sabe hacer: se ve copiado de la vacante.
     skills: all.filter((x) => !/^(?:transportadoras?|entidades|contratistas|clientes|proveedores)$/i.test(x) || input.source.lines.some((l) => input.structure.skills.includes(l.id) && l.text.toLowerCase().includes(x.toLowerCase()))).slice(0, 40),
     languages: structure.languages.map((l) => {
@@ -306,7 +327,7 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
       const words = LEVELS.filter(([re]) => l.level.split("+").includes(re.source)).map((x) => x[lang === "es" ? 1 : 2]);
       const code = /^[abc][12](?:\/[abc][12])?$/.test(l.level) ? l.level.toUpperCase() : "";
       // «B2+ (certificado 2025)»: el más y el certificado también son suyos.
-      const near = code ? input.source.lines.map((x) => new RegExp(`${NAMES[i].map((n) => n.slice(0, 4)).join("|")}`).test(norm(x.text)) ? new RegExp(`${code}\\+?(?:\\W{1,3}(?:certificad[oa]|certified)(?:\\W{1,3}(?:19|20)\\d\\d)?)?`, "iu").exec(x.text)?.[0] ?? "" : "").sort((a, b) => b.length - a.length)[0] ?? "" : "";
+      const near = code ? input.source.lines.map((x) => new RegExp(`${NAMES[i].map((n) => n.slice(0, 4)).join("|")}`).test(norm(x.text)) ? new RegExp(`${code}\\+?(?:\\W{1,3}(?:certificad[oa]|certified)(?:\\W{1,3}(?:en |in )?(?:19|20)\\d\\d)?)?`, "iu").exec(x.text)?.[0] ?? "" : "").sort((a, b) => b.length - a.length)[0] ?? "" : "";
       const paper = /certif/i.test(near) ? `, ${lang === "es" ? "certificado" : "certified"}${/(?:19|20)\d\d/.exec(near) ? ` ${/(?:19|20)\d\d/.exec(near)![0]}` : ""}` : "";
       const level = code ? `${code}${near.includes("+") ? "+" : ""}${paper}` : words.join(", ");
       return level ? `${LABELS[lang][i]} (${level})` : LABELS[lang][i];

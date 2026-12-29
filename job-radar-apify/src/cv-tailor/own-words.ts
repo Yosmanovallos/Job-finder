@@ -98,6 +98,9 @@ export function cased(own: string, other: string): string {
   return own.replace(/(?<=\s)\p{Ll}[\p{Ll}\d.+#]*(?=[\s,;.)]|$)/gu, (w) => names.get(w.replace(/\.$/, "")) ?? w);
 }
 
+/** Lo que la persona cuenta que hizo con otros. */
+const TOGETHER = /^\p{L}{2,}[aei]mos (?=\p{L}|\d)|^we /iu;
+
 /** Palabras que no dicen si alguien sabe escribir: artículos y preposiciones. */
 const SMALL = /^(?:el|la|los|las|un|una|unos|unas|de|del|a|al|en|con|por|para|y|e|the|an?|of|in|on|at|to|and|with|for)$/;
 /** ¿Está bien escrita? Lo está si al corregirla no hubo nada que corregir, y cuenta algo con verbo. */
@@ -108,11 +111,30 @@ export function wellSaid(raw: string, clean: string, timeOf: (t: string) => stri
   // «…bolsas blancas, negras y»: el renglón sigue abajo.
   if (/(?:,| (?:y|e|o|u|de|del|con|para|en|a|el|la|los|las|and|or|of|with|for|to|the))$/iu.test(own)) return false;
   // «Archivo físico y digital de comprobantes»: es el nombre de la tarea, no «yo archivo».
-  if (/^\p{L}+o de /iu.test(own) || /^(?:apoyo|manejo|control|registro|trabajo|cargo|recaudo|reparto|dise[nñ]o|archivo|cobro|corte|turno|pago|cuadro|surtido|empaque|dibujo|calculo|cálculo|costeo|monitoreo|sondeo)(?! (?:el|la|los|las|un|una|unos|unas|al?|mi|mis|con|\d+|todo|toda|cada) )/iu.test(own)) return false;
+  if (/^trabajo (?:en|con) /iu.test(own) || TOGETHER.test(own)) return true;
+  if (/^\p{L}+o de /iu.test(own) || /^(?:apoyo|manejo|control|registro|trabajo|cargo|recaudo|reparto|dise[nñ]o|archivo|cobro|corte|turno|pago|cuadro|surtido|empaque|dibujo|cálculo|costeo|monitoreo|sondeo)(?! (?:el|la|los|las|un|una|unos|unas|al?|mi|mis|con|\d+|todo|toda|cada) )/iu.test(own)) return false;
   // «Bordo uniformes»: un verbo que ninguna lista trae. «Servicio al cliente» y «Equipo de ventas» no lo son.
   const bold = /^(\p{L}{2,}o) (?!(?:en|de|del|por|para|sin) )\p{Ll}/u.exec(own)?.[1] ?? "";
   if (bold && !/(?:miento|[cr]io|ado|ido|ecto|ajo|ipo|uno|empo|eso|ulo|ogo|smo|cto|nto|tro|ero|ito|ico|ivo|oso|ano|eno|ino)$/u.test(bold)) return true;
   return timeOf(own) !== "" || USED_TO.test(own) || /\p{L}{2,}(?:aron|ieron|ó)(?!\p{L})|\b(?:went|fell|grew|rose|dropped)\b/u.test(own);
+}
+
+/**
+ * Un CV sin faltas no necesita corrector: en C21 cambió «triage» por «triaje» y en C27 «Diagnostico con manómetros» por «Diagnóstico».
+ * Si en todo el CV casi nada cambió, solo se acepta lo que de verdad parece un error de dedo.
+ */
+export function lessMeddling(lines: { id: number; text: string }[], clean: Map<number, string>): Map<number, string> {
+  const all = lines.flatMap((l) => words(l.text));
+  const changed = lines.map((l) => ({ l, raw: words(l.text), now: words(clean.get(l.id) ?? l.text) })).filter((x) => x.raw.join(" ") !== x.now.join(" "));
+  // «Triage» tres veces es un solo cambio.
+  const off = new Set(changed.flatMap((x) => (x.raw.length === x.now.length ? x.raw.flatMap((w, i) => (w === x.now[i] ? [] : [w])) : [String(x.l.id)]))).size;
+  if (all.length < 80 || off > Math.max(3, all.length * 0.02)) return clean;
+  const out = new Map(clean);
+  for (const { l, raw, now } of changed) {
+    const slip = raw.length === now.length && raw.every((w, i) => w === now[i] || (now[i] !== undefined && all.filter((x) => x === w).length < 2 && w.length > 3 && w[0] === now[i][0] && Math.abs(w.length - now[i].length) < 3 && !(i === 0 && norm(w) === norm(now[i]))));
+    if (!slip) out.set(l.id, l.text.replace(/^[^\p{L}\d«"(¿¡]+/u, "").trim());
+  }
+  return out;
 }
 
 /** Lo que justifica cambiar una línea buena: dice un término comprobado que ella no decía, con una palabra suya de base, y no se cae ninguna de las otras. */
@@ -140,7 +162,9 @@ export function chooseWording(jobs: Trace[][], w: Wording, current: boolean[] = 
       // Un renglón que se unió al de encima para entenderse sigue unido, y una forma entera no se toca.
       // «Move cards when a task is done», en un trabajo que ya terminó: hay que cambiarle el tiempo, así que no está lista.
       const kept = (id: number) => Boolean(w.solid?.(id)) && !(current[at] === false && ((w.lang === "en" && w.timeOf(w.own(id)) === "now") || / y l[ao]s? \p{L}+a (?:la|el|mi|su) /u.test(w.own(id))));
-      const worth = (t: string, from: number[]) => !from.every(kept) || gains(t, from.map(w.own).join("\n"), w.termsOf(from));
+      // «Entregamos el tramo 2» lo hizo un equipo: «entregué» se lo da a una sola persona.
+      const alone = (t: string, from: number[]) => from.some((id) => TOGETHER.test(w.own(id))) && !/\p{L}{2,}[aei]mos(?!\p{L})|\b(?:we|our|team)\b|equipo/iu.test(t);
+      const worth = (t: string, from: number[]) => !alone(t, from) && (!from.every(kept) || gains(t, from.map(w.own).join("\n"), w.termsOf(from)));
       const good = b.how === "adapted" && sound(b, w, current[at]) && worth(b.text, ids);
       if (b.from.length > 1 && (b.how !== "adapted" || good) && !(ids.length > 1 && ids.every(kept))) return [{ now: b, more: [] }];
       return ids.map((id, n): Pick => {

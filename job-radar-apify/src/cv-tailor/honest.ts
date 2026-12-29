@@ -15,8 +15,8 @@ const same = (a: string, b: string) => sameWord(a, b) || (a.length > 3 && sound(
 const wordsOf = (t: string) => norm(t).match(/[a-z0-9+#%]+/g) ?? [];
 
 /** «Excel avanzado» con «excel avansado», «PPT vigente» con «Permiso (PPT) vigente»: la cita ya dice todo lo que piden. */
-export function proves(near: { term: string; quote: string }, lines: SourceLine[]): boolean {
-  if (!near.quote || levelNote(near, lines) || standing(near.quote, near.term) !== "has") return false;
+export function proves(near: { term: string; quote: string; note?: string }, lines: SourceLine[]): boolean {
+  if (!near.quote || /venció/.test(near.note ?? "") || levelNote(near, lines) || standing(near.quote, near.term) !== "has") return false;
   if (/^[^a-z0-9]*(?:le )?(?:apoy|ayud|colabor|asist[io]|helped|assisted|supported)/.test(norm(near.quote))) return false;
   const asked = contentWords(near.term.replace(/\((?:deseable|obligatori[oa])\)/giu, "")).filter((w) => !FILLER.test(w));
   const said = contentWords(near.quote);
@@ -32,9 +32,20 @@ const named = /(?<=.)\p{Lu}/u.test(near.term) || /^(?:excel|word|canva|figma|pho
   return ["vigente", "avanzado", "intermedio", "advanced", "intermediate"].filter((w) => terms.some((t) => sound(t) === sound(w))).every((w) => wordsOf(near.quote).some((t) => sound(t) === sound(w)));
 }
 
+const MONTH = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const ENGLISH = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+/** «Vigente hasta noviembre de 2026» leído en diciembre de 2026: ya venció, aunque diga «vigente». Devuelve la fecha como la escribió la persona. */
+export function lapsed(text: string, now: Date): string {
+  const m = /(?:\b(?:hasta|vence|vencio|until|through|expires?|expired|valid thru)(?: el| en| on| in| de)*:? )(?:\d{1,2} (?:de )?)?(?:([a-z]{3,10})\.? (?:de |del )?|(\d{1,2})[/-])?((?:19|20)\d\d)\b/.exec(norm(text));
+  if (!m) return "";
+  const at = m[1] ? Math.max(MONTH.indexOf(m[1].slice(0, 3)), ENGLISH.indexOf(m[1].slice(0, 3))) : m[2] ? Number(m[2]) - 1 : 11;
+  if (at < 0 || at > 11 || Number(m[3]) * 12 + at >= now.getFullYear() * 12 + now.getMonth()) return "";
+  return m[1] ? `${m[1]} de ${m[3]}` : m[2] ? `${m[2]}/${m[3]}` : m[3];
+}
+
 /** La nota, si es cierta; si no, una que no afirma nada de más. */
 export function trueNote(note: string, near: { term: string; quote: string }, lines: SourceLine[], translated: boolean, year: number): string {
-  if (!note) return note;
+  if (!note || /venció/.test(note)) return note;
   const all = lines.map((l) => l.text).join("\n");
   if (/sigue vigente/.test(note)) {
     const cited = lines.filter((l) => near.quote && norm(l.text).includes(norm(near.quote).slice(0, 25))).map((l) => l.text).join("\n") || near.quote;
@@ -90,18 +101,22 @@ export function unheard(posting: string, listed: string[], own: string[] = []): 
 }
 
 /** Palabras que están en casi cualquier trabajo: compartirlas no dice nada. */
-const COMMONPLACE = /^(?:client|equip|servici|product|personal|person|proces|inform|dat[oa]s?$|sistem|trabaj|gestion|area|empres|control|calidad|activid|sector|cargo|team|custom|servic|project|proyect|report|data$|manag|work|busines|compan|qualit|system|atencion|apoy|nivel|activ|plan|resultad|materi|registr|segui)/;
+const COMMONPLACE = /^(?:client|equip|servici|product|personal|person|proces|inform|dat[oa]s?$|sistem|trabaj|gestion|area|empres|control|calidad|activid|sector|cargo|team|custom|servic|project|proyect|report|data$|manag|work|busines|compan|qualit|system|atencion|apoy|nivel|activ|plan|resultad|materi|registr|segui|question|pregunt)/;
 /**
  * «Supervisar equipos de 20 a 30 asesores» y el CV dice «Coordino a 26 asesores»: decirle «tu CV no lo dice» es falso.
  * Si lo que piden nombra algo que la persona contó en un trabajo o en su resumen, se le muestra esa línea para que compare.
  */
-export function alsoSaid(term: string, lines: SourceLine[]): SourceLine | undefined {
+export function alsoSaid(term: string, lines: SourceLine[]): (SourceLine & { whole: boolean }) | undefined {
   const things = contentWords(term).filter((w) => w.length >= 4 && !/\d/.test(w) && !FILLER.test(w) && !COMMONPLACE.test(w) && !/(?:ar|er|ir)$/.test(w) && !/^(?:lead|drive|build|support|identify|supervis|coordin|opportunit)/.test(w));
   if (!things.length) return undefined;
-  const hits = (l: SourceLine) => things.filter((w) => contentWords(l.text).some((x) => same(w, x))).length;
+  // «Interferencias» no es «interventorías»: tienen que compartir casi toda la palabra.
+  const alike = (a: string, b: string) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return same(a, b) && i >= Math.min(a.length, b.length) * 0.7; };
+  const hits = (l: SourceLine) => things.filter((w) => contentWords(l.text).some((x) => alike(w, x))).length;
   const best = [...lines].sort((a, b) => hits(b) - hits(a))[0];
   // «Plan ambiental de la obra» con «camino la obra»: la obra no es lo que piden. Tiene que estar lo primero que nombran.
-  return best && hits(best) >= things.length / 2 && contentWords(best.text).some((x) => same(things[0], x)) ? best : undefined;
+  // «Mercancías peligrosas» con «entregaba mercancía» no es lo mismo; «catas y eventos» con las catas sí es una parte.
+  const share = best ? hits(best) / things.length : 0;
+  return best && (/ (?:y|e|o|and|or) |, /.test(term) ? share >= 0.5 : share > 0.5) && contentWords(best.text).some((x) => alike(things[0], x)) ? { ...best, whole: share === 1 } : undefined;
 }
 
 /** Un certificado o un idioma que piden sí o sí y no está: por mucho que coincida lo demás, encaja en parte. */

@@ -78,6 +78,25 @@ export function rightWord(text: string, own: string): string {
   return out;
 }
 
+/** «Proficient in» no es «experto en», ni «conocimiento de» es «extensive experience»: al traducir, el nivel no puede subir. */
+const RAISED: [RegExp, RegExp, string][] = [
+  [/\bexpert/, /(?<!\p{L})expert[oa]s? (?=en(?!\p{L}))/giu, "competente "],
+  [/\bexpert/, /(?<!\p{L})experts? (?=(?:in|at)(?!\p{L}))/giu, "skilled "],
+  [/\bexpert/, /(?<!\p{L})expertise (?=in(?!\p{L}))/giu, "experience "],
+  [/\b(?:ampli|vast|extens|broad|wide|deep|profund|solid|strong|robust)/, /(?<!\p{L})(?:amplia|vasta|extensa|s[oó]lida) (?=experiencia)/giu, ""],
+  [/\b(?:ampli|vast|extens|broad|wide|deep|profund|solid|strong|robust)/, /(?<!\p{L})(?:extensive|vast|broad|deep|strong|solid) (?=experience|knowledge|background)/giu, ""],
+  [/\b(?:ampli|vast|extens|broad|wide|deep|profund|solid|strong|robust)/, /(?<=conocimientos?) (?:profundos?|s[oó]lidos?|amplios?|avanzados?)(?!\p{L})/giu, ""],
+  [/\b(?:avanz|advanced|expert|domin|master)/, /(?<!\p{L})(?:con )?dominio avanzado (?=de)/giu, "manejo "],
+  [/\b(?:especialis|especializ|speciali[sz])/, /(?<!\p{L})especialista (?=en(?!\p{L}))/giu, "con experiencia "],
+  [/\b(?:especialis|especializ|speciali[sz])/, /(?<!\p{L})(?:specialist|specialized) (?=in(?!\p{L}))/giu, "experienced "]
+];
+export function trueLevel(text: string, own: string): string {
+  const said = norm(own);
+  let out = text;
+  for (const [level, raised, plain] of RAISED) if (!level.test(said)) out = out.replace(raised, (w) => (/^\p{Lu}/u.test(w) ? plain.replace(/^./, (c) => c.toUpperCase()) : plain));
+  return /^\p{Lu}/u.test(text) ? out.replace(/^\p{Ll}/u, (c) => c.toUpperCase()) : out;
+}
+
 /** «Ahí hago el aseo de 5 pisos», «Antes de eso trabajé en casa de familia»: una frase no es un cargo. Queda lo que hacía, con sus palabras; si no se sabe, vacío. */
 export function tradeOf(role: string): string {
   if (!/^(?:ahi|alli|aqui|antes|despues|luego|desde|entonces|tambien|yo|me|he|soy|estoy|estuve|trabaj(?:e|o|aba)|hago|hice|hacia|i|then|before)\b/.test(norm(role))) return role;

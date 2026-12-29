@@ -577,6 +577,8 @@ export function asTold(text: string, lines: string[], ended: boolean, lang: "es"
   if (lang === "en" && lines.some((l) => /\bthe\s+other\s+two\b/i.test(l))) out = out.replace(/(?<=\band )(?:other two|two other)(?= )/, "the other two");
   out = out.replace(/(?<=\d )([ap])\.? ?m\.?(?!\p{L})(?= |$)/giu, (_, x: string) => `${x.toLowerCase()}.m.`);
   // «y hice» se dice «e hice», y a un paciente no se le «cambia de pañal»: se le cambia el pañal.
+  // «Tengo el curso de alturas vencido»: «tuve» suena a que ya lo renovó.
+  if (lines.some((l) => /\btengo (?:el |la |mi |un |una )?(?:curso|licencia|certificad|libreta|carne|tarjeta|titulo|diplomado)/.test(l.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()))) out = out.replace(/(?<!\p{L})tuve (?=(?:el |la |mi |un |una )?(?:curso|licencia|certificad|libreta|carn[eé]|tarjeta|t[ií]tulo|diplomado))/giu, (w) => (w[0] === "T" ? "Tengo " : "tengo "));
   return lang === "es" ? out.replace(/ y (?=h?i(?![aeo])\p{L})/giu, " e ").replace(/(?<=\bcambi)(?<!(?:el|un|del?|al) cambi)(?<!cama y cambi(?=o))(é|o) de pañal(?:es)?(?!\p{L})/gu, "$1 pañales") : out;
 }
 
