@@ -14,6 +14,8 @@ fecha_revision: 2026-11-14
 ---
 Cuando una empresa te hace una oferta, lo primero que conviene preguntar no es el salario sino el tipo de contrato. De eso dependen tu estabilidad, cómo y cuándo puede terminar la relación, qué te deben pagar al final y si tienes prestaciones sociales. Esta guía explica los tipos de contrato que reconoce la legislación colombiana, con los cambios de la reforma laboral de 2025,[^ley2466] y cómo distinguir un contrato de trabajo de un contrato de prestación de servicios.
 
+Esta guía explica las reglas de Colombia. Si el empleo es en Venezuela, consulta la guía de [derechos laborales en Venezuela](/guias/derechos-laborales-venezuela) para revisar la jornada, las vacaciones y las prestaciones.
+
 ## Qué hace que algo sea un contrato de trabajo
 
 El Código Sustantivo del Trabajo define el contrato de trabajo como aquel en que una persona natural se obliga a prestar un servicio personal a otra persona, natural o jurídica, bajo su continuada dependencia o subordinación y a cambio de una remuneración.[^cst] Para que exista, deben concurrir tres elementos: que hagas la actividad tú mismo, que haya subordinación y que haya salario.[^cst]

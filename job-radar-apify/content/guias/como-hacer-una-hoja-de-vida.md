@@ -45,6 +45,8 @@ Enviar la misma hoja de vida a todas las ofertas es el error más fácil de corr
 
 Algunos portales y empresas usan filtros automáticos que buscan esas palabras en el texto. Escribe los nombres de cargos y herramientas igual que aparecen en la vacante, y guarda el archivo en PDF con tu nombre, para que se vea igual en cualquier equipo.
 
+Si buscas empleo como [auxiliar de enfermería](/guias/auxiliar-de-enfermeria), compara las funciones del anuncio con tus prácticas y menciona las tareas que realizaste. Revisa también qué formación y registro exige el cargo.
+
 ## Si aspiras a un cargo público
 
 Para un empleo público o un contrato de prestación de servicios con el Estado, la norma exige diligenciar el formato único de hoja de vida.[^ley190] En él se consigna la formación académica con años de estudio y títulos, la experiencia laboral en los sectores público y privado con datos para verificarla, y la ausencia de inhabilidades e incompatibilidades.[^ley190] Al posesionarte o firmar el contrato, además, te pedirán certificados de antecedentes.[^ley190] Tener esta información organizada te ahorra tiempo cuando aparece una convocatoria.
