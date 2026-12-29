@@ -134,7 +134,7 @@ export function liveDirectJobSql(alias = ""): string {
   return (
     `(${col("closed_at")} IS NULL` +
     ` AND (${pub} >= NOW() - INTERVAL '${MAX_DIRECT_JOB_AGE_DAYS} days'` +
-    ` OR (${vt} > NOW() AND ${vt} <= NOW() + INTERVAL '${MAX_TRUSTED_VALID_THROUGH_DAYS} days'` +
+    ` OR (${vt} IS NOT NULL AND ${vt} > NOW() AND ${vt} <= NOW() + INTERVAL '${MAX_TRUSTED_VALID_THROUGH_DAYS} days'` +
     ` AND ${pub} >= NOW() - INTERVAL '${MAX_DIRECT_DEADLINE_AGE_DAYS} days'))` +
     ` AND (${vt} IS NULL OR ${vt} > NOW()))`
   );

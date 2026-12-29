@@ -45,11 +45,11 @@ test("jobStaleReason: older than 30 days or past validThrough is stale, everythi
 test("liveJobSql enforces 30 days on boards and 90/180 days on official projections, aliased or not", () => {
   assert.equal(
     liveJobSql(),
-    "(((direct_job_id IS NULL AND published_at >= NOW() - INTERVAL '30 days') OR (direct_job_id IS NOT NULL AND (published_at >= NOW() - INTERVAL '90 days' OR (valid_through > NOW() AND valid_through <= NOW() + INTERVAL '365 days' AND published_at >= NOW() - INTERVAL '180 days')))) AND (valid_through IS NULL OR valid_through > NOW()))"
+    "(((direct_job_id IS NULL AND published_at >= NOW() - INTERVAL '30 days') OR (direct_job_id IS NOT NULL AND (published_at >= NOW() - INTERVAL '90 days' OR (valid_through IS NOT NULL AND valid_through > NOW() AND valid_through <= NOW() + INTERVAL '365 days' AND published_at >= NOW() - INTERVAL '180 days')))) AND (valid_through IS NULL OR valid_through > NOW()))"
   );
   assert.equal(
     liveJobSql("j"),
-    "(((j.direct_job_id IS NULL AND j.published_at >= NOW() - INTERVAL '30 days') OR (j.direct_job_id IS NOT NULL AND (j.published_at >= NOW() - INTERVAL '90 days' OR (j.valid_through > NOW() AND j.valid_through <= NOW() + INTERVAL '365 days' AND j.published_at >= NOW() - INTERVAL '180 days')))) AND (j.valid_through IS NULL OR j.valid_through > NOW()))"
+    "(((j.direct_job_id IS NULL AND j.published_at >= NOW() - INTERVAL '30 days') OR (j.direct_job_id IS NOT NULL AND (j.published_at >= NOW() - INTERVAL '90 days' OR (j.valid_through IS NOT NULL AND j.valid_through > NOW() AND j.valid_through <= NOW() + INTERVAL '365 days' AND j.published_at >= NOW() - INTERVAL '180 days')))) AND (j.valid_through IS NULL OR j.valid_through > NOW()))"
   );
 });
 

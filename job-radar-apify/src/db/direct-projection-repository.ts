@@ -50,10 +50,11 @@ const LIVE_PROJECTABLE = `
     AND NOT EXISTS (
       SELECT 1 FROM archived_jobs a WHERE a.job_id = d.id
         AND (a.snapshot->>'published_at')::timestamptz < NOW() - INTERVAL '${MAX_DIRECT_JOB_AGE_DAYS} days'
-        AND NOT (
+        AND NOT COALESCE(
           d.valid_through > NOW()
           AND d.valid_through <= NOW() + INTERVAL '${MAX_TRUSTED_VALID_THROUGH_DAYS} days'
-          AND (a.snapshot->>'published_at')::timestamptz >= NOW() - INTERVAL '${MAX_DIRECT_DEADLINE_AGE_DAYS} days'
+          AND (a.snapshot->>'published_at')::timestamptz >= NOW() - INTERVAL '${MAX_DIRECT_DEADLINE_AGE_DAYS} days',
+          FALSE
         )
     )`;
 

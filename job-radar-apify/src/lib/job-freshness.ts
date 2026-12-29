@@ -56,7 +56,7 @@ export function liveJobSql(alias = ""): string {
   const boardWindow = `(${directId} IS NULL AND ${pub} >= NOW() - INTERVAL '${MAX_JOB_AGE_DAYS} days')`;
   const officialWindow =
     `(${directId} IS NOT NULL AND (${pub} >= NOW() - INTERVAL '${MAX_DIRECT_JOB_AGE_DAYS} days'` +
-    ` OR (${vt} > NOW() AND ${vt} <= NOW() + INTERVAL '${MAX_TRUSTED_VALID_THROUGH_DAYS} days'` +
+    ` OR (${vt} IS NOT NULL AND ${vt} > NOW() AND ${vt} <= NOW() + INTERVAL '${MAX_TRUSTED_VALID_THROUGH_DAYS} days'` +
     ` AND ${pub} >= NOW() - INTERVAL '${MAX_DIRECT_DEADLINE_AGE_DAYS} days')))`;
   return `((${boardWindow} OR ${officialWindow}) AND (${vt} IS NULL OR ${vt} > NOW()))`;
 }
