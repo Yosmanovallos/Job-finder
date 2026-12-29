@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { norm } from "../src/cv-tailor/text.js";
 import { CLEAN_MORE } from "./fixtures/cv-quality/bank/clean-more.js";
 import { CLEAN_THIRD } from "./fixtures/cv-quality/bank/clean-third.js";
+import { CLEAN_FOURTH } from "./fixtures/cv-quality/bank/clean-fourth.js";
 import { bankCase, byId, claims, CLEAN, freshClaims, OCCUPATIONS } from "../scripts/cv-quality/bank.js";
 import { codeOutcome } from "../scripts/cv-quality/bank-check.js";
 import { inspect, simulate } from "../scripts/cv-quality/bank-sim.js";
@@ -194,9 +195,9 @@ test("los CV cuidados traen titular y resumen, y sus etiquetas salen del texto",
 test("la segunda tanda de CV cuidados también tiene sus etiquetas en el texto", () => {
   assert.equal(CLEAN_MORE.length, 20);
   assert.equal(CLEAN_THIRD.length, 20);
-  for (const p of [...CLEAN_MORE, ...CLEAN_THIRD]) {
+  for (const p of [...CLEAN_MORE, ...CLEAN_THIRD, ...CLEAN_FOURTH]) {
     assert.equal(byId(p.id), p);
-    assert.ok(p.cv.length > 800 && /@ejemplo\.test/.test(p.cv) && /300 000 0[23] \d\d/.test(p.cv), `${p.id} ${p.cv.length}`);
+    assert.ok(p.cv.length > 800 && /@ejemplo\.test/.test(p.cv) && /300 000 0[234] \d\d/.test(p.cv), `${p.id} ${p.cv.length}`);
     for (const t of p.terms) assert.ok(p.cv.includes(t.src), `${p.id}: ${t.src}`);
     for (const k of p.keep) assert.ok(new RegExp(k).test(norm(p.cv)), `${p.id}: ${k}`);
     for (const t of p.traps) assert.ok(!norm(p.cv).includes(norm(t)), `${p.id}: ${t}`);

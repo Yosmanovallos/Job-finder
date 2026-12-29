@@ -201,7 +201,7 @@ export function chooseWording(jobs: Trace[][], w: Wording, current: boolean[] = 
 const EMPTY = /\b(?:proactiv\w+|dinamic\w+|dynamic|apasionad\w+|passionate|busco|buscando|en busca de|seeking|looking for|oportunidad|opportunity|salir adelante|ganas de|me caracterizo)\b/;
 
 /** «Busco una oportunidad para salir adelante»: habla de lo que quiere, no de lo que trae. */
-const SEEKS = /\b(?:busco|buscando|en busca de|seeking|looking for|oportunidad|opportunity|salir adelante|ganas de|mi objetivo|my goal)\b/;
+const SEEKS = /\b(?:(?:busco|buscando|en busca de|seeking|looking for) (?:(?:un|una|el|la|mi|a|an|my|new|nuev[oa]s?|primer\w*|buen\w*|mas|mejor\w*) )*(?:empleo|trabajo|empresa|cargo|puesto|vacante|job|role|position|company|crecer|crecimiento|aportar|vincular\w*|hacer parte|ingresar|desempenar\w*|estabilidad|retos?|challenges?)|oportunidad|opportunity|salir adelante|ganas de|mi objetivo|my goal)\b/;
 const YEARS_SAID = /\b(?:anos|years)\b(?! de edad)|\b(?:desde|since) (?:19|20)\d\d\b/;
 /** ¿Ya trae un resumen bueno? Dos frases o una larga, sin nada que corregir ni relleno. Entonces no se le pega nada: en la ronda del 2026-12-29 eso hizo perder 10 de 14. */
 export function goodProfile(about: { text: string; clean: string }[], trades: string): boolean {

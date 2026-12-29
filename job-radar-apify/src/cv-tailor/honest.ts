@@ -90,6 +90,9 @@ export function unheard(posting: string, listed: string[], own: string[] = []): 
     if (heading && (STARTS.test(plain) || STOPS.test(plain))) { asking = STARTS.test(plain); continue; }
     if (STOPS.test(plain)) { asking = false; continue; }
     if (!asking) continue;
+    // «1 año de experiencia en máquina plana»: que la lista nombre la máquina no dice nada de los años.
+    const years = /^[-•*·–\s]*((?:m[ií]nimo |al menos |at least )?\d{1,2}\+? (?:a[nñ]os?|years?) (?:de |of |en |in |como |as )[^.;]{4,110})/iu.exec(line)?.[1];
+    if (years && !listed.some((t) => /\b(?:anos?|years?|meses|months)\b/.test(norm(t)))) { out.push(years.trim()); continue; }
     for (const part of line.replace(/^[-•*·–\d.)\s]+/, "").split(/(?<=\p{L}{3}[.;]) (?=\p{L})/u)) {
       const words = contentWords(part.replace(/^[^:]{3,30}: /, "")).filter((w) => !FILLER.test(w));
       if (words.length < 2 || part.length > 170 || STOPS.test(norm(part)) || own.some((o) => o && norm(part).includes(norm(o)))) continue;
@@ -110,6 +113,8 @@ export function alsoSaid(term: string, lines: SourceLine[]): (SourceLine & { who
   const things = contentWords(term).filter((w) => w.length >= 4 && !/\d/.test(w) && !FILLER.test(w) && !COMMONPLACE.test(w) && !/(?:ar|er|ir)$/.test(w) && !/^(?:lead|drive|build|support|identify|supervis|coordin|opportunit)/.test(w));
   if (!things.length) return undefined;
   // «Interferencias» no es «interventorías»: tienen que compartir casi toda la palabra.
+  const leads = /\b(?:coordin|supervis|lider|dirig|lead|manag|jef[ea]|a cargo|encargad|capitan)/;
+  if (/^(?:coordinar|supervisar|liderar|dirigir|lead|manage|supervise|coordinate) /.test(norm(term)) && /\b(?:equipo|personal|personas|team|staff|auxiliares|asesores|operarios)\b/.test(norm(term))) lines = lines.filter((l) => leads.test(norm(l.text)));
   const alike = (a: string, b: string) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return same(a, b) && i >= Math.min(a.length, b.length) * 0.7; };
   const hits = (l: SourceLine) => things.filter((w) => contentWords(l.text).some((x) => alike(w, x))).length;
   const best = [...lines].sort((a, b) => hits(b) - hits(a))[0];
@@ -118,6 +123,25 @@ export function alsoSaid(term: string, lines: SourceLine[]): (SourceLine & { who
   const share = best ? hits(best) / things.length : 0;
   return best && (/ (?:y|e|o|and|or) |, /.test(term) ? share >= 0.5 : share > 0.5) && contentWords(best.text).some((x) => alike(things[0], x)) ? { ...best, whole: share === 1 } : undefined;
 }
+
+/** Las partes de un requisito («contratistas y temporales», «minutas y ciclos de menú») de las que el CV no dice ni una palabra. Vacío si no tiene partes o si no se ve ninguna. */
+export function unsupported(term: string, cv: string): string[] {
+  const own = contentWords(cv);
+  const parts = term.replace(/\s*\([^)]*\)/g, "").replace(/\.$/, "").split(/, (?:y |e |and )?| y | e | and /).map((x) => x.trim()).filter(Boolean);
+  const tells = (t: string) => contentWords(t).filter((w) => w.length > 3 && !/\d/.test(w) && !FILLER.test(w) && !/^(?:afin|area|otr|demas|general|cargo|empres|work|strong|similar|relat)/.test(w));
+  const there = (t: string) => tells(t).some((w) => own.some((x) => same(w, x) || (w.length > 5 && x.slice(0, 5) === w.slice(0, 5))));
+  // Un verbo suelto («tomar e interpretar») no es una parte.
+  const absent = parts.filter((t) => !/^\p{L}+(?:ar|er|ir)$|^(?:design|build|manage|develop|maintain|write|lead|plan)$/iu.test(t) && tells(t).length > 0 && !there(t));
+  return absent.length < parts.length && parts.some(there) ? absent : [];
+}
+
+/** Piden años dirigiendo gente y en ninguna parte del CV aparece que haya dirigido a alguien. */
+export const leadsNobody = (term: string, cv: string) => /\b(?:coordinando|supervisando|liderando|dirigiendo|leading|managing|supervising) (?:a |un |el |de |a )*(?:personal|personas|equipos?|gente|auxiliares|operarios|teams?|people|staff)\b/.test(norm(term))
+  && !/\b(?:coordin|supervis|lider|dirig|lead|manag|jef[ea]|a cargo|encargad|capitan|gerent|director|head of|mentor)/.test(norm(cv));
+
+const LONG_NAMES: Record<string, string> = { bpm: "buenas practicas de manufactura", sst: "seguridad y salud en el trabajo", epp: "elementos de proteccion personal", bpa: "buenas practicas agricolas", gmp: "good manufacturing practices" };
+/** El nombre largo de una sigla que piden sola: «BPM», «Conocimiento en BPM». */
+export const longName = (term: string) => LONG_NAMES[norm(term).replace(/^(?:conocimientos?|manejo|normas?|cumplimiento) (?:en |de )?/, "").replace(/[^a-z]/g, "")] ?? "";
 
 /** Un certificado o un idioma que piden sí o sí y no está: por mucho que coincida lo demás, encaja en parte. */
 export function hardLacks(missing: { term: string; must: boolean }[], kindOf: (term: string) => string | undefined): boolean {

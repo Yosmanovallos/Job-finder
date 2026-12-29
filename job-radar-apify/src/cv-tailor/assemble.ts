@@ -215,7 +215,7 @@ export function splitSkills(lines: string[]): string[] {
       const short = whole.replace(VERB_LED, "");
       for (const item of short !== whole && contentWords(short).length <= 3 ? short.split(/\s+y\s+|\s+and\s+/) : [whole]) {
         const n = norm(item);
-        if (item.length < 2 || !/\p{L}/u.test(item) || item.length > 60 || contentWords(item).length > 7 || TRAIT.test(n) || LANGUAGE_WORD.test(n) || /^(?!herramientas de desarroll)(habilidades|skills|herramientas|conocimientos|sistemas|tools)\b.{0,20}$/.test(n)) continue;
+        if ((item.length < 2 && !/^[RC]$/.test(item)) || !/\p{L}/u.test(item) || item.length > 60 || contentWords(item).length > 7 || TRAIT.test(n) || LANGUAGE_WORD.test(n) || /^(?!herramientas de desarroll)(habilidades|skills|herramientas|conocimientos|sistemas|tools)\b.{0,20}$/.test(n)) continue;
         if (!out.some((x) => norm(x) === n)) out.push(capital(item));
       }
     }
@@ -253,7 +253,7 @@ export function formatDate(value: string, lang: Lang): string {
 }
 
 /** El título bajo el que la persona puso ese trabajo. */
-const titleOver = (job: { kind: string; head: number[] }, lines: SourceLine[]) => {
+export const titleOver = (job: { kind: string; head: number[] }, lines: SourceLine[]) => {
   const at = lines.findIndex((l) => l.id === Math.min(...job.head));
   const title = job.kind === "job" && at > 0 ? lines.slice(0, at + 1).reverse().find((l) => HEADING.test(norm(l.text))) : undefined;
   return norm(title?.text ?? "").replace(/[^a-z ]/g, "").trim();
@@ -269,6 +269,13 @@ const ownAccount = (job: { kind: string; company: string; head: number[]; body: 
   const when = day ? ({ domingos: ["los domingos", "Sundays"], sabados: ["los sábados", "Saturdays"], "fines de semana": ["los fines de semana", "weekends"], sundays: ["los domingos", "Sundays"], saturdays: ["los sábados", "Saturdays"], weekends: ["los fines de semana", "weekends"] } as Record<string, string[]>)[day[1] ?? day[2]][lang === "es" ? 0 : 1] : "";
   return [lang === "es" ? "Por mi cuenta" : "Self-employed", when].filter(Boolean).join(", ");
 };
+/** «Reviso carros los sábados» no lo vuelve «revisor de vehículos»: si ese cargo no lo escribió la persona, se dice que es por su cuenta. */
+const ownTitle = (job: Job, role: string, lines: SourceLine[], lang: Lang): { role: string; plain?: true } => {
+  const mine = ownAccount(job, lines, lang);
+  const said = lines.filter((l) => job.head.includes(l.id) || job.body.includes(l.id)).flatMap((l) => contentWords(l.text));
+  return mine && !contentWords(job.role).every((w) => said.some((x) => x === w)) ? { role: mine, plain: true } : { role: capital(role) + unpaid(job, lines, lang) };
+};
+
 
 export const sameDegree = (text: string, studies: { name: string; place: string; date: string }[]): boolean =>
   studies.some((e) => Boolean(e.place && e.date) && norm(text).includes(norm(e.place)) && text.includes(e.date) && contentWords(e.name).filter((w) => contentWords(text).some((x) => sameWord(w, x))).length >= 2);
@@ -315,8 +322,8 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
     contact: [source.city && [capital(source.city), !mentions(source.city, source.country ?? "") && source.country].filter(Boolean).join(", "), source.phone, source.email, ...source.links].filter(Boolean),
     headline,
     summary: summary.map((s) => (/[.!?]$/.test(s.text) ? s.text : `${s.text}.`)).join(" "),
-    experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: capital(heads.jobs[i].role) + unpaid(e, input.source.lines, lang), company: ownAccount(e, input.source.lines, lang) || (e.company && /^\W*(?:voluntari|volunteer)/.test(norm(e.role)) && mentions(heads.jobs[i].role, e.company) ? "" : calm(e.company, true)), city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),
-    education: heads.education.map(({ name, place, date, detail }) => ({ name: capital(name.replace(/,\s*(?:licenciatura|bachelor(?:'s)?(?: degree)?)$/i, "")), place, date, detail })),
+    experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: ownTitle(e, heads.jobs[i].role, input.source.lines, lang).role, company: ownTitle(e, heads.jobs[i].role, input.source.lines, lang).plain ? "" : ownAccount(e, input.source.lines, lang) || (e.company && /^\W*(?:voluntari|volunteer)/.test(norm(e.role)) && mentions(heads.jobs[i].role, e.company) ? "" : calm(e.company, true)), city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),
+    education: heads.education.map(({ name, place, date, detail }) => ({ name: capital(name.replace(/,\s*(?:licenciatura|bachelor(?:'s)?(?: degree)?)$/i, "")) + (/^(?:en curso|in progress|incomplet[oa]|sin terminar|aplazad[oa])$/i.test((detail ?? "").trim()) ? ` (${detail.trim().toLowerCase()})` : ""), place, date, detail: /^(?:en curso|in progress|incomplet[oa]|sin terminar|aplazad[oa])$/i.test((detail ?? "").trim()) ? "" : detail })),
     credentials: heads.credentials.map(({ name, place, date, detail }) => (date && /^\W*(?:venci|vence|expir|vigente|valid|hasta|until)/.test(norm(detail ?? "")) && !mentions(name, detail ?? "")
       // «CKA, 2022 (venció en 2025)», no «CKA (venció en 2025), 2022».
       ? { name: `${capital(courseOf(capital(name)))}, ${date} (${detail})`, place, date: "" } : { name: capital(courseOf(capital(detail && !mentions(name, detail) ? `${name} (${detail})` : name))), place, date })),

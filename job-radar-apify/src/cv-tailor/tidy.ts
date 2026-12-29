@@ -80,6 +80,7 @@ export function rightWord(text: string, own: string): string {
 
 /** «Proficient in» no es «experto en», ni «conocimiento de» es «extensive experience»: al traducir, el nivel no puede subir. */
 const RAISED: [RegExp, RegExp, string][] = [
+  [/^$/, /(?<!\p{L})proficiente (?=en(?!\p{L}))/giu, "competente "],
   [/\bexpert/, /(?<!\p{L})expert[oa]s? (?=en(?!\p{L}))/giu, "competente "],
   [/\bexpert/, /(?<!\p{L})experts? (?=(?:in|at)(?!\p{L}))/giu, "skilled "],
   [/\bexpert/, /(?<!\p{L})expertise (?=in(?!\p{L}))/giu, "experience "],

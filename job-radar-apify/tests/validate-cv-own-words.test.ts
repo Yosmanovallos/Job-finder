@@ -7,7 +7,7 @@ import { yearsInFigures } from "../src/cv-tailor/checks.js";
 import { firstAccent, pastYear, toPast } from "../src/cv-tailor/first-person.js";
 import { HEADING } from "../src/cv-tailor/headings.js";
 import { casualJob, latest, spanOf, splitSkills } from "../src/cv-tailor/assemble.js";
-import { alsoSaid, hardLacks, lapsed, proves, trueNote, unheard } from "../src/cv-tailor/honest.js";
+import { alsoSaid, hardLacks, lapsed, leadsNobody, longName, proves, trueNote, unheard, unsupported } from "../src/cv-tailor/honest.js";
 import { brokenVoice, cased, chooseWording, gains, goodProfile, lessMeddling, ownProfile, sound, unprovenLabel, wellSaid, type Wording } from "../src/cv-tailor/own-words.js";
 import { accented, inThePast, PROMOTED, reallyTold, settleStructure, sideLast, thenOf, timeOf, wholeName, type Trace } from "../src/cv-tailor/pipeline.js";
 import { noteToMachine, readCv } from "../src/cv-tailor/source.js";
@@ -330,4 +330,22 @@ test("lo que hizo un equipo no se le da a una sola persona", () => {
   const own = ["Entregamos 300 uniformes con 21 días de anticipación"];
   const out = chooseWording([[task("Entregué 300 uniformes con 21 días de anticipación", 1)]], wording(own, { termsOf: () => ["uniformes"] }), [false]);
   assert.match(out[0][0].text, /^Entregamos/);
+});
+
+test("un requisito coincide cuando el CV sostiene todas sus partes", () => {
+  const cv = "Reviso contratos de contratistas. Diseño minutas para 11 casinos. Auxiliar de bodega desde 2022";
+  assert.deepEqual(unsupported("Revisar contratos con contratistas y temporales", cv), ["temporales"]);
+  assert.deepEqual(unsupported("Planear minutas y ciclos de menú", cv), ["ciclos de menú"]);
+  assert.deepEqual(unsupported("Tomar y revisar contratos", cv), []);
+  assert.ok(leadsNobody("2 años coordinando personal de bodega", cv));
+  assert.ok(!leadsNobody("2 años coordinando personal de bodega", `${cv}. Coordino a 6 auxiliares`));
+  assert.ok(!leadsNobody("5 años en obra", cv));
+  assert.equal(longName("BPM"), "buenas practicas de manufactura");
+  assert.deepEqual(unheard("Requisitos:\n- 1 año de experiencia en máquina plana.", ["Operar máquina plana"]), ["1 año de experiencia en máquina plana"]);
+});
+
+test("«busco la causa» no es buscar empleo, y R es un programa", () => {
+  const about = [{ id: 1, text: "Bordadora con doce años en talleres. Busco la causa antes de cambiar la aguja." }, { id: 2, text: "Busco un empleo estable cerca de mi casa." }];
+  assert.deepEqual(ownProfile(about, () => false, true).map((p) => p.src[0]), [1]);
+  assert.deepEqual(splitSkills(["SQL, Python, R, Excel"]), ["SQL", "Python", "R", "Excel"]);
 });

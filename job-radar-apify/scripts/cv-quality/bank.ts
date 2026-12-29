@@ -5,6 +5,7 @@
 import { SHAPES, shapeCv } from "./bank-shapes.js";
 import { CLEAN_MORE } from "../../tests/fixtures/cv-quality/bank/clean-more.js";
 import { CLEAN_THIRD } from "../../tests/fixtures/cv-quality/bank/clean-third.js";
+import { CLEAN_FOURTH } from "../../tests/fixtures/cv-quality/bank/clean-fourth.js";
 import { CLEAN_EN } from "../../tests/fixtures/cv-quality/bank/clean-en.js";
 import { CLEAN_ES } from "../../tests/fixtures/cv-quality/bank/clean-es.js";
 import { EN } from "../../tests/fixtures/cv-quality/bank/en.js";
@@ -245,4 +246,4 @@ export function bankCase(index: number, seed = 1): BankCase {
 /** Los CV largos y cuidados (C01 a C20), con titular y resumen propios. */
 export const CLEAN: QualityPair[] = [...CLEAN_ES, ...CLEAN_EN];
 /** Un caso del banco por su nombre: «B0147» se fabrica, «C07» está escrito a mano. */
-export const byId = (id: string): QualityPair | undefined => (/^B\d{4}$/.test(id) ? bankCase(Number(id.slice(1)) - 1, 7).pair : [...CLEAN, ...CLEAN_MORE, ...CLEAN_THIRD].find((p) => p.id === id));
+export const byId = (id: string): QualityPair | undefined => (/^B\d{4}$/.test(id) ? bankCase(Number(id.slice(1)) - 1, 7).pair : [...CLEAN, ...CLEAN_MORE, ...CLEAN_THIRD, ...CLEAN_FOURTH].find((p) => p.id === id));
