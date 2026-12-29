@@ -35,7 +35,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "365scores",
     "company": "365Scores",
     "portalUrl": "https://www.comeet.com/jobs/365scores/B3.006",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "3yhealth",
@@ -125,7 +125,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "aciworldwide",
     "company": "ACI Worldwide",
     "portalUrl": "https://ebwg.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "acronis",
@@ -143,7 +143,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "acuristhemergermarketgroup",
     "company": "Acuris / The Mergermarket Group",
     "portalUrl": "https://jobs.jobvite.com/themergermarketgroup/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "adaptiveteams",
@@ -191,7 +191,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "advancio",
     "company": "Advancio",
     "portalUrl": "https://advanc.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "aecom",
@@ -233,7 +233,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "agileengine",
     "company": "AgileEngine",
     "portalUrl": "https://agileengine.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "agilityio",
@@ -317,7 +317,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "alcachofa",
     "company": "Alcachofa",
     "portalUrl": "https://join.com/companies/alcachofa",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "aleph",
@@ -341,7 +341,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "aliaddo",
     "company": "Aliaddo",
     "portalUrl": "https://aliaddo.freshteam.com/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "aliancers",
@@ -425,7 +425,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "alseacolombiastarbucksdominosburgerkingpfchangsarchies",
     "company": "Alsea Colombia (Starbucks / Domino's / Burger King / P.F. Chang's / Archie's)",
     "portalUrl": "https://alsea.hiringroom.com/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "alstom",
@@ -527,7 +527,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "angelcityva",
     "company": "Angel City VA",
     "portalUrl": "https://angelcityva.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "animals",
@@ -557,7 +557,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "anthology",
     "company": "Anthology Inc",
     "portalUrl": "https://jobs.jobvite.com/anthology/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "antonpaar",
@@ -623,7 +623,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "archetypethemes",
     "company": "Archetype Themes",
     "portalUrl": "https://archetypestrategy.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "archy",
@@ -659,13 +659,13 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "arquitecturadeltalento",
     "company": "Arquitectura del Talento",
     "portalUrl": "https://arquitecturadeltalento.hiringroom.com/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "arrise",
     "company": "ARRISE",
     "portalUrl": "https://jobs.jobvite.com/pragmaticplay/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "artmodesasbig",
@@ -695,7 +695,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "aseguradorasolidariadecolombia",
     "company": "Aseguradora Solidaria de Colombia",
     "portalUrl": "https://ibadqy.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "asocalungo",
@@ -725,7 +725,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "assistcard",
     "company": "Assist Card",
     "portalUrl": "https://assistcard.careers-page.com/",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "assistworld",
@@ -743,7 +743,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "associatedenergygroupaegfuels",
     "company": "Associated Energy Group (AEG Fuels)",
     "portalUrl": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=e2e0638e-98c0-469a-86b1-317c05719639&ccId=19000101_000001",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "assurant",
@@ -767,7 +767,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "atdev",
     "company": "ATDEV",
     "portalUrl": "https://atdev.freshteam.com/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "atlasassistants",
@@ -821,7 +821,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "autodesk",
     "company": "Autodesk",
     "portalUrl": "https://app.eightfold.ai/careers?location=Colombia",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "autotecnicacolombiana",
@@ -857,7 +857,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "avient",
     "company": "Avient",
     "portalUrl": "https://fa-eqzh-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/Avient/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "avreklaw",
@@ -869,7 +869,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "axiskey",
     "company": "AxisKey",
     "portalUrl": "https://axiskey.hire.trakstar.com/",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "axongroup",
@@ -881,7 +881,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "aztia",
     "company": "Aztia",
     "portalUrl": "https://aztia.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "azumo",
@@ -977,7 +977,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "bancogeneral",
     "company": "Banco General",
     "portalUrl": "https://bancogeneral.hiringroom.com/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "bancounion",
@@ -1007,13 +1007,13 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "bathconceptsindependentdealers",
     "company": "Bath Concepts Independent Dealers",
     "portalUrl": "https://bciacrylic.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "bavariaabinbev",
     "company": "Bavaria (AB InBev)",
     "portalUrl": "https://wd1.myworkdaysite.com/recruiting/abinbev/COL",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "baxter",
@@ -1049,7 +1049,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "bechangeconsulting",
     "company": "Be.change Consulting",
     "portalUrl": "https://join.com/companies/bechangeconsulting",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "belltech",
@@ -1067,7 +1067,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "berlitz",
     "company": "Berlitz Colombia",
     "portalUrl": "https://recruiting.ultipro.com/BER1010BERLA/JobBoard/e29139b4-d372-4d70-a3ff-bd197b49e894",
-    "portalMode": "unsupported"
+    "portalMode": "link_only"
   },
   {
     "key": "berryvirtualmedvirtualaivirtual",
@@ -1139,7 +1139,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "blossom",
     "company": "Blossom",
     "portalUrl": "https://careers.jobscore.com/careers/blossom",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "blue",
@@ -1181,7 +1181,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "bmicompanies",
     "company": "BMI Companies",
     "portalUrl": "https://bmi.hiringroom.com/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "boehringeringelheim",
@@ -1205,7 +1205,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "boothpartners",
     "company": "Booth & Partners",
     "portalUrl": "https://boothandpartners.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "bosch",
@@ -1367,7 +1367,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "cadreai",
     "company": "Cadre AI",
     "portalUrl": "https://jobs.gem.com/go-cadre",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "caliza",
@@ -1385,7 +1385,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "camaradecomerciodecartagena",
     "company": "Cámara de Comercio de Cartagena",
     "portalUrl": "https://jobs.airavirtual.com/cccartagena",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "camaradecomerciodemanizalesporcaldas",
@@ -1517,7 +1517,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "celerityfiber",
     "company": "Celerity Fiber LLC",
     "portalUrl": "https://celerityfiber.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "cemex",
@@ -1541,7 +1541,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "cenit",
     "company": "Cenit",
     "portalUrl": "https://jobs.airavirtual.com/cenit",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "centralcervecera",
@@ -1607,7 +1607,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "chiri",
     "company": "Chiri",
     "portalUrl": "https://jobs.gem.com/chiri",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "christie",
@@ -1619,7 +1619,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "chubb",
     "company": "Chubb Colombia",
     "portalUrl": "https://fa-ewgu-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "ciandt",
@@ -1631,7 +1631,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "cidenet",
     "company": "Cidenet",
     "portalUrl": "https://cidenet.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "cimaingenieria",
@@ -1721,7 +1721,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "clinicaloutcomessolutions",
     "company": "Clinical Outcomes Solutions",
     "portalUrl": "https://iblyjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "clipboard",
@@ -1757,7 +1757,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "cobaltotalent",
     "company": "Cobalto Talent",
     "portalUrl": "https://www.comeet.com/jobs/cobaltotalent/9A.00E",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "cobre",
@@ -1805,7 +1805,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "cogstate",
     "company": "Cogstate",
     "portalUrl": "https://cogstate.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "coinpoker",
@@ -1967,7 +1967,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "constructorajaramillomora",
     "company": "Constructora Jaramillo Mora",
     "portalUrl": "https://jobs.airavirtual.com/jaramillomora",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "consultecci",
@@ -2021,7 +2021,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "coopercompanies",
     "company": "CooperCompanies",
     "portalUrl": "https://hcjy.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "cooperidgeconsultingfirm",
@@ -2069,7 +2069,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "cosmitet",
     "company": "COSMITET",
     "portalUrl": "https://jobs.airavirtual.com/cosmitet",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "cotrafa",
@@ -2117,7 +2117,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "craneworldwidelogistics",
     "company": "Crane Worldwide Logistics",
     "portalUrl": "https://recruiting2.ultipro.com/CRA1009CRWL/JobBoard/755fc3a5-077f-4395-ad9a-01ffdc6dea89",
-    "portalMode": "unsupported"
+    "portalMode": "link_only"
   },
   {
     "key": "credicorpcapital",
@@ -2165,7 +2165,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "crossboundary",
     "company": "CrossBoundary",
     "portalUrl": "https://crossboundary.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "crowdstrike",
@@ -2219,7 +2219,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "cummins",
     "company": "Cummins",
     "portalUrl": "https://fa-espx-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1005/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "cupula",
@@ -2261,7 +2261,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "dalbergadvisors",
     "company": "Dalberg Advisors",
     "portalUrl": "https://www.comeet.com/jobs/dalbergadvisors/2A.001",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "danone",
@@ -2393,13 +2393,13 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "dieboldnixdorf",
     "company": "Diebold Nixdorf",
     "portalUrl": "https://eeug.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "directvcolombiavriogrupowerthein",
     "company": "DIRECTV Colombia (Vrio / Grupo Werthein)",
     "portalUrl": "https://egky.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "dispropan",
@@ -2453,7 +2453,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "dixio",
     "company": "DiXiO",
     "portalUrl": "https://www.comeet.com/jobs/dixio/0B.00E",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "doitinternational",
@@ -2645,7 +2645,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "emerson",
     "company": "Emerson",
     "portalUrl": "https://hdjq.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "emilabs",
@@ -2705,7 +2705,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "entrepreneurcooperative",
     "company": "Entrepreneur Cooperative",
     "portalUrl": "https://operatorequity.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "enumerate",
@@ -2729,7 +2729,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "epmempresaspublicasdemedellin",
     "company": "EPM (Empresas Públicas de Medellín)",
     "portalUrl": "https://hbcp.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "equisoft",
@@ -2825,13 +2825,13 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "exlexlservice",
     "company": "EXL (ExlService)",
     "portalUrl": "https://fa-ewjt-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "expatrioglobalservicesgmbh",
     "company": "Expatrio Global Services GmbH",
     "portalUrl": "https://expatrio1.jobs.personio.de/",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "experian",
@@ -2843,7 +2843,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "expresoviajesyturismo",
     "company": "Expreso Viajes y Turismo",
     "portalUrl": "https://jobs.airavirtual.com/expresoviajes",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "expresschipping",
@@ -2879,7 +2879,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "falck",
     "company": "Falck",
     "portalUrl": "https://fa-expf-saasfaeuraprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "familyoffice",
@@ -2909,7 +2909,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "felixpago",
     "company": "Félix Pago",
     "portalUrl": "https://jobs.gem.com/felix",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "femsa",
@@ -2927,7 +2927,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "filta",
     "company": "Filta.",
     "portalUrl": "https://jobs.jobvite.com/filtaglobal-careers/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "finaktiva",
@@ -2963,7 +2963,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "fintiba",
     "company": "Fintiba",
     "portalUrl": "https://fintiba.jobs.personio.com/",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "firstinsolutions",
@@ -3035,13 +3035,13 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "fortinet",
     "company": "Fortinet",
     "portalUrl": "https://edel.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "fortive",
     "company": "Fortive",
     "portalUrl": "https://ejta.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "fortra",
@@ -3065,7 +3065,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "foundationai",
     "company": "Foundation AI",
     "portalUrl": "https://foundationai.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "foundever",
@@ -3125,7 +3125,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "freewayconsulting",
     "company": "Freeway Consulting",
     "portalUrl": "https://freewayconsulting.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "fuku",
@@ -3185,7 +3185,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "gbm",
     "company": "GBM",
     "portalUrl": "https://gbmcostaricacompanyid3101003252.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "gehealthcare",
@@ -3239,7 +3239,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "gentecompetente",
     "company": "Gente Competente",
     "portalUrl": "https://gentecompetente.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "genuinelab",
@@ -3275,7 +3275,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "ghlhoteles",
     "company": "GHL Hoteles",
     "portalUrl": "https://ghlcreadoresdeexperiencias.hiringroom.com/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "giglatam",
@@ -3323,7 +3323,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "globalpartnerships",
     "company": "Global Partnerships",
     "portalUrl": "https://recruiting.paylocity.com/recruiting/jobs/All/5cdb6ce6-9a99-4c48-b1a5-becdc276ab05/Global-Partnerships",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "globaluniversitysystems",
@@ -3353,7 +3353,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "gmfinancial",
     "company": "GM Financial",
     "portalUrl": "https://fa-exvu-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1003/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "godoycordoba",
@@ -3437,7 +3437,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "gpstrategiescorporation",
     "company": "GP Strategies Corporation",
     "portalUrl": "https://eetz.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "gr8tech",
@@ -3509,7 +3509,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "grupoepmfilialesessachecedeqcx2",
     "company": "Grupo EPM Filiales (ESSA / CHEC / EDEQ) CX_2",
     "portalUrl": "https://hbcp.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "grupoexito",
@@ -3545,7 +3545,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "grupopetromil",
     "company": "Grupo Petromil",
     "portalUrl": "https://petromil.hiringroom.com/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "grupoprevisalud",
@@ -3599,7 +3599,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "guesty",
     "company": "Guesty",
     "portalUrl": "https://www.comeet.com/jobs/guesty/10.000",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "gxa",
@@ -3635,7 +3635,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "haleon",
     "company": "Haleon",
     "portalUrl": "https://careers.haleon.com/careers/job/563705893230407-regulatory-affairs-coordinator-bogota-samsung-tower-bogota-colombia?domain=haleon.com",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "halliburton",
@@ -3701,7 +3701,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "heliosworldwide",
     "company": "Helios Worldwide",
     "portalUrl": "https://heliosww.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "hellokindred",
@@ -3737,7 +3737,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "hilton",
     "company": "Hilton",
     "portalUrl": "https://efet.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "himedsolutions",
@@ -3761,7 +3761,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "hirehoratiocx",
     "company": "Hire Horatio CX",
     "portalUrl": "https://hirehoratiocx.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "hireoverseas",
@@ -3893,7 +3893,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "hyperguest",
     "company": "HyperGuest",
     "portalUrl": "https://www.comeet.com/jobs/hyperguest/09.00B",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "ibero",
@@ -3947,7 +3947,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "igtsolutions",
     "company": "IGT Solutions",
     "portalUrl": "https://igtsolutions-iadriz.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/IGTCareers/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "ikeasistencia",
@@ -3959,7 +3959,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "ikea",
     "company": "IKEA Colombia",
     "portalUrl": "https://jobs.airavirtual.com/ikea_chile",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "illumio",
@@ -4049,7 +4049,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "inevent",
     "company": "InEvent",
     "portalUrl": "https://ineventapp.hire.trakstar.com/",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "infoquest",
@@ -4127,7 +4127,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "insideouthiring",
     "company": "Inside Out Hiring",
     "portalUrl": "https://insideouthiring.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "insiderone",
@@ -4157,7 +4157,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "intcomex",
     "company": "Intcomex",
     "portalUrl": "https://wd1.myworkdaysite.com/recruiting/intcomex/intcomex?q=Colombia",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "intellect",
@@ -4193,7 +4193,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "interscripts",
     "company": "InterScripts",
     "portalUrl": "https://interscriptsus.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "intetics",
@@ -4277,7 +4277,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "janie",
     "company": "Janie",
     "portalUrl": "https://jobs.gem.com/janie",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "jeeves",
@@ -4373,7 +4373,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "kalam",
     "company": "Kalam",
     "portalUrl": "https://kalam.freshteam.com/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "kalley",
@@ -4517,7 +4517,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "kroll",
     "company": "Kroll",
     "portalUrl": "https://hcxs.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "kuehnenagel",
@@ -4625,7 +4625,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "leansolutionsgroup",
     "company": "Lean Solutions Group",
     "portalUrl": "https://jobs.jobvite.com/leantechio/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "learningtechnologiesgroupltgopenlms",
@@ -4649,7 +4649,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "lgconsultores",
     "company": "LG Consultores",
     "portalUrl": "https://lgconsultores.hiringroom.com/portal",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "libertexgroup",
@@ -4829,7 +4829,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "mapei",
     "company": "Mapei",
     "portalUrl": "https://fa-elhu-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "maper",
@@ -4859,7 +4859,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "marriottinternational",
     "company": "Marriott International",
     "portalUrl": "https://ejwl.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "marsh",
@@ -4919,7 +4919,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "matrixglobalmatrixifs",
     "company": "Matrix Global (Matrix IFS)",
     "portalUrl": "https://www.comeet.com/jobs/matrix-ifs/19.00F",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "maxibienes",
@@ -4967,7 +4967,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "medisonpharma",
     "company": "Medison Pharma",
     "portalUrl": "https://www.comeet.com/jobs/medison/67.00A",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "medtronic",
@@ -5015,7 +5015,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "mercycorps",
     "company": "Mercycorps",
     "portalUrl": "https://jobs.jobvite.com/prosperglobal/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "mesh",
@@ -5075,7 +5075,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "midea",
     "company": "Midea",
     "portalUrl": "https://midea.hire.trakstar.com/",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "mimica",
@@ -5099,7 +5099,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "minut",
     "company": "Minut",
     "portalUrl": "https://minut.jobs.personio.com/",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "miratech",
@@ -5129,13 +5129,13 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "mmsholdings",
     "company": "MMS Holdings",
     "portalUrl": "https://mmsholdingsinc.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "moabits",
     "company": "Moabits",
     "portalUrl": "https://moabits.jobs.personio.com/",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "modak",
@@ -5159,13 +5159,13 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "moffattnichol",
     "company": "Moffatt & Nichol",
     "portalUrl": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=4c9b5572-11d3-4da0-8092-712e81e614b9&ccId=19000101_000001",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "mondelezinternational",
     "company": "Mondelēz International",
     "portalUrl": "https://wd3.myworkdaysite.com/recruiting/mdlz/External?q=Colombia",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "monks",
@@ -5327,7 +5327,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "netafim",
     "company": "Netafim",
     "portalUrl": "https://www.comeet.com/jobs/netafim/B7.002",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "netpartnersinternational",
@@ -5405,7 +5405,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "nokia",
     "company": "Nokia",
     "portalUrl": "https://fa-evmr-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "nortal",
@@ -5477,13 +5477,13 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "ocasa",
     "company": "OCASA",
     "portalUrl": "https://join.com/companies/ocasa",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "ocensa",
     "company": "Ocensa",
     "portalUrl": "https://jobs.airavirtual.com/ocensa",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "octaneai",
@@ -5549,7 +5549,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "oneworldglobalservices",
     "company": "One World Global Services",
     "portalUrl": "https://oneworldglobalservices.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "oneleet",
@@ -5567,7 +5567,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "onespaworld",
     "company": "OneSpaWorld",
     "portalUrl": "https://osw.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "onetouchdirect",
@@ -5627,7 +5627,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "oracle",
     "company": "Oracle",
     "portalUrl": "https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_45001/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "orafa",
@@ -5675,7 +5675,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "osctopsolutionsgroup",
     "company": "OSC Top Solutions Group",
     "portalUrl": "https://osctopsolutionsgroup.zohorecruit.com/jobs/careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "otdamericas",
@@ -5705,7 +5705,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "outsourcing",
     "company": "Outsourcing S.A.S. BIC",
     "portalUrl": "https://jobs.airavirtual.com/outsourcing_sa",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "ownercom",
@@ -5777,7 +5777,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "parexel",
     "company": "Parexel",
     "portalUrl": "https://wd1.myworkdaysite.com/recruiting/parexel/Parexel_External_Careers?q=Colombia",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "pariveda",
@@ -5831,7 +5831,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "peaksupport",
     "company": "Peak Support LLC",
     "portalUrl": "https://recruiting.paylocity.com/recruiting/jobs/All/67c76e24-da8b-4733-a8b3-9c1fe859c5b9/Peak-Support-LLC",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "pearl",
@@ -5903,7 +5903,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "petragroup",
     "company": "Petra Group",
     "portalUrl": "https://petra-group.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "pfizer",
@@ -5927,7 +5927,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "phoenixtowerinternationalpti",
     "company": "Phoenix Tower International (PTI)",
     "portalUrl": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=23110d4b-3422-4212-96c5-b8fe3949b717&ccId=19000101_000001",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "pieinsurance",
@@ -5939,7 +5939,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "pipecaregroup",
     "company": "Pipecare Group",
     "portalUrl": "https://pipecaregroup.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "pitchblack",
@@ -6152,6 +6152,12 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "portalMode": "connector"
   },
   {
+    "key": "proteccion",
+    "company": "Protección",
+    "portalUrl": "https://www.magneto365.com/co/empresas/proteccion/empleos",
+    "portalMode": "connector"
+  },
+  {
     "key": "proteianasdeloriente",
     "company": "Proteíanas Del Oriente SAS",
     "portalUrl": "https://clusteragroindustrial.buk.co/trabaja-con-nosotros",
@@ -6215,7 +6221,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "qentaztrazo",
     "company": "Qentaz (Trazo)",
     "portalUrl": "https://qentaz.freshteam.com/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "qima",
@@ -6287,7 +6293,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "rainforestalliance",
     "company": "Rainforest Alliance",
     "portalUrl": "https://recruiting.ultipro.com/RAI1015FORES/JobBoard/7a1c3d86-f0fa-4e0e-a501-dcfedd4f7d8c",
-    "portalMode": "unsupported"
+    "portalMode": "link_only"
   },
   {
     "key": "rambpo",
@@ -6317,7 +6323,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "rapyd",
     "company": "Rapyd",
     "portalUrl": "https://www.comeet.com/jobs/rapyd/73.00E",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "ratehawk",
@@ -6341,7 +6347,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "rdamobility",
     "company": "RDA Mobility",
     "portalUrl": "https://rdamobility.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "realadvisor",
@@ -6377,13 +6383,13 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "redcolholding",
     "company": "Redcol Holding",
     "portalUrl": "https://jobs.airavirtual.com/redcol_holding",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "redhat",
     "company": "RedHat",
     "portalUrl": "https://redhat.wd5.myworkdayjobs.com/jobs?q=Colombia",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "rehire",
@@ -6425,13 +6431,13 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "rentingcarzholdings",
     "company": "RentingCarz Holdings",
     "portalUrl": "https://rentingcarz.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "resolvglobal",
     "company": "Resolv.Global",
     "portalUrl": "https://www.comeet.com/jobs/resolvglobal/BA.006",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "revstar",
@@ -6551,7 +6557,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "samsonite",
     "company": "Samsonite",
     "portalUrl": "https://ekkf.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "samy",
@@ -6575,7 +6581,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "sanofi",
     "company": "Sanofi",
     "portalUrl": "https://jobs.sanofi.com/en/colombia",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "santareyes",
@@ -6617,7 +6623,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "scaleops",
     "company": "ScaleOps",
     "portalUrl": "https://www.comeet.com/jobs/scaleops/99.003",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "scalesource",
@@ -6647,7 +6653,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "search4",
     "company": "Search4",
     "portalUrl": "https://search4.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "searchapi",
@@ -6731,7 +6737,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "setasdoradas",
     "company": "Setas Doradas S.A.S.",
     "portalUrl": "https://jobs.airavirtual.com/setas_doradas",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "seti",
@@ -6743,7 +6749,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "sevenelephants",
     "company": "Seven Elephants",
     "portalUrl": "https://jobs.airavirtual.com/sevenelephants",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "sezzle",
@@ -6893,13 +6899,13 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "smashcr",
     "company": "Smash CR",
     "portalUrl": "https://smashcr.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "smf360",
     "company": "SMF360",
     "portalUrl": "https://smf360.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "smiletrain",
@@ -6929,7 +6935,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "snapscale",
     "company": "Snapscale",
     "portalUrl": "https://www.comeet.com/jobs/snapscale/C9.006",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "snipebridge",
@@ -6965,7 +6971,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "softgic",
     "company": "Softgic",
     "portalUrl": "https://softwareestrategico.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "softserve",
@@ -7241,7 +7247,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "supportninja",
     "company": "SupportNinja",
     "portalUrl": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=41a778b2-3a5e-42c7-9770-87f62458fb3e&ccId=9200871461467_2",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "supportyourapp",
@@ -7343,7 +7349,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "talentmatch",
     "company": "Talent Match",
     "portalUrl": "https://t-match.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "talentsam",
@@ -7379,7 +7385,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "talentop",
     "company": "Talentop",
     "portalUrl": "https://talentop.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "talentpop",
@@ -7451,7 +7457,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "technipenergies",
     "company": "Technip Energies",
     "portalUrl": "https://hcxg.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "tecnologiainformaticatecinf",
@@ -7607,7 +7613,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "thelutheranworldfederation",
     "company": "The Lutheran World Federation",
     "portalUrl": "https://lutheranworld.hire.trakstar.com/",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "thereallygreatteachercompany",
@@ -7661,7 +7667,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "thinkbighr",
     "company": "ThinkBig HR",
     "portalUrl": "https://thinkbighr.hiringroom.com/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "thinkwell",
@@ -7733,13 +7739,13 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "toolsgroup",
     "company": "ToolsGroup",
     "portalUrl": "https://toolsgroup.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "topmanagement",
     "company": "Top Management",
     "portalUrl": "https://topmanagement.zohorecruit.com/jobs/careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "topazlatam",
@@ -7787,13 +7793,13 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "tpcwirecable",
     "company": "TPC Wire & Cable",
     "portalUrl": "https://recruiting.paylocity.com/recruiting/jobs/All/baef4a8c-69dd-478d-8418-c4d0902c71c7/TPC-Wire-and-Cable",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "tradealliancecorporation",
     "company": "Trade Alliance Corporation",
     "portalUrl": "https://tradealliancecorporation.hiringroom.com/portal",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "tradequo",
@@ -7805,7 +7811,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "traffictech",
     "company": "Traffic Tech",
     "portalUrl": "https://jobs.jobvite.com/traffictech/jobs",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "traild",
@@ -7835,7 +7841,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "trashlab",
     "company": "TrashLab",
     "portalUrl": "https://jobs.gem.com/trashlab",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "triadaema",
@@ -7865,7 +7871,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "tripleten",
     "company": "TripleTen",
     "portalUrl": "https://www.comeet.com/jobs/tripleten/98.008",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "trivium",
@@ -7979,7 +7985,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "uber",
     "company": "Uber",
     "portalUrl": "https://iaziqy.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/UberCareers/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "ubisoft",
@@ -8009,7 +8015,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "undppnud",
     "company": "UNDP (PNUD)",
     "portalUrl": "https://estm.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "unilever",
@@ -8093,7 +8099,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "upwindsecurity",
     "company": "Upwind Security",
     "portalUrl": "https://www.comeet.com/jobs/upwind/49.004",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "urbansa",
@@ -8213,7 +8219,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "ventureglobalsolutions",
     "company": "Venture Global Solutions",
     "portalUrl": "https://ventureglobalsolution.zohorecruit.com/jobs/Careers",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "ventusconsultores",
@@ -8267,7 +8273,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "very",
     "company": "Very",
     "portalUrl": "https://veryllcfc.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "vgfmanagement",
@@ -8291,7 +8297,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "vidashoesinternational",
     "company": "Vida Shoes International",
     "portalUrl": "https://vidagroup.hire.trakstar.com/",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "vincicompass",
@@ -8339,7 +8345,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "viseo",
     "company": "VISEO",
     "portalUrl": "https://viseospain.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "visionamossistemadepagocooperativo",
@@ -8423,7 +8429,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "weatherford",
     "company": "Weatherford",
     "portalUrl": "https://fa-exmi-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "weekdayai",
@@ -8471,7 +8477,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "widergy",
     "company": "Widergy",
     "portalUrl": "https://widergy.jobs.personio.com/",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "wingassistant",
@@ -8537,7 +8543,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "wood",
     "company": "Wood",
     "portalUrl": "https://ehif.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?keyword=Colombia",
-    "portalMode": "link_only"
+    "portalMode": "connector"
   },
   {
     "key": "workbetternow",
@@ -8567,7 +8573,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "worldfoodprogrammewfp",
     "company": "World Food Programme (WFP)",
     "portalUrl": "https://wd3.myworkdaysite.com/recruiting/wfp/job_openings?q=Colombia",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "worldvision",
@@ -8687,7 +8693,7 @@ export const VERIFIED_OFFICIAL_PORTALS_CO: readonly VerifiedOfficialPortalEntry[
     "key": "zonarsystems",
     "company": "Zonar Systems",
     "portalUrl": "https://zonar.applytojob.com/apply",
-    "portalMode": "unsupported"
+    "portalMode": "connector"
   },
   {
     "key": "zoneco",

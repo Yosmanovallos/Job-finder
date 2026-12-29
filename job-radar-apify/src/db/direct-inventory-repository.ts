@@ -4,6 +4,7 @@ import { employerSlug } from "./direct-discovery-repository.js";
 import { companyKeySql } from "../lib/company-identity.js";
 import { liveJobSql } from "../lib/job-freshness.js";
 import { portalUrl } from "../direct/connectors.js";
+import { ATS_URL_PATTERN } from "../direct/discovery/ats-links.js";
 import { initialStatus, inventoryKey, type InventoryRow } from "../direct/discovery/inventory.js";
 import {
   conflictOf,
@@ -32,7 +33,7 @@ import { DIRECT_ATS_TYPES, type DirectAtsType } from "../direct/types.js";
 
 // ATS hosts the parsers recognise (ats-links.ts). Only URLs on these hosts
 // leave the database — never description text, e-mails or other links.
-export const ATS_URL_PATTERN = String.raw`https?://(?:[a-z0-9_-]+\.)*(?:greenhouse\.io|lever\.co|ashbyhq\.com|smartrecruiters\.com|myworkdayjobs\.com|successfactors\.(?:com|eu)|gupy\.io|buk\.co|teamtailor\.com|icims\.com|eightfold\.ai|workable\.com|recruitee\.com|pinpointhq\.com|breezy\.hr|bamboohr\.com|rippling\.com|avature\.net)[^][:space:]"'<>()]*`;
+export { ATS_URL_PATTERN };
 
 /** inventoryKey()s of every board an employer already owns. */
 export async function ownedBoardKeys(): Promise<Set<string>> {
@@ -367,7 +368,12 @@ export async function listCuratedInventoryRows(
          JOIN unnest($1::text[], $2::text[]) AS c(target_type, target_ref)
            ON i.ats_type = c.target_type AND i.ref_key = lower(c.target_ref)
         WHERE i.status = ANY($3::text[])
-        ORDER BY (i.status = 'ambiguous') DESC, i.colombia_count DESC NULLS LAST, i.ats_type, i.ref_key
+        ORDER BY (i.status = 'pending') DESC,
+                 (i.status = 'ambiguous') DESC,
+                 i.last_probed_at ASC NULLS FIRST,
+                 i.colombia_count DESC NULLS LAST,
+                 i.ats_type,
+                 i.ref_key
         LIMIT $4`,
       [keys.map((entry) => entry.atsType), keys.map((entry) => entry.atsRef), [...statuses], limit]
     );
