@@ -297,7 +297,7 @@ for (const width of [390, 1440]) {
       const browser = await chromium.launch({ headless: true });
       try {
         const shell = await readFile(path.join(root, "public/index.html"), "utf8");
-        const source = { ...parity.job, validThrough: "2099-01-28T16:30:00Z" };
+        const source = { ...parity.job, validThrough: width === 390 ? "2099-01-28T00:00:00Z" : "2099-01-28T16:30:00Z" };
         const html = renderJobPageHtml(shell, { job: source, publicJob: source, related: [], companyJobs: block }, {});
         const answers: string[][] = [];
         const snapshots: Blocks[] = [];

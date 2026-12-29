@@ -229,6 +229,27 @@ export function buildJobLocationLabel(job: SeoJob): string {
   return job.location.slice(0, at) + replacement + job.location.slice(at + locality.length);
 }
 
+function sourceDeadline(job: SeoJob) {
+  if (!job.validThrough || job.isLocked) return null;
+  const end = new Date(job.validThrough);
+  if (!Number.isFinite(end.getTime())) return null;
+  // Reject calendar rollover (e.g. February 30) and preserve date-only values stored at UTC midnight.
+  const day = /^(\d{4}-\d{2}-\d{2})(?:T|$)/.exec(job.validThrough)?.[1];
+  if (day && new Date(day).toISOString().slice(0, 10) !== day) return null;
+  const dateOnly = end.getTime() % 86_400_000 === 0;
+  const timeZone = dateOnly ? "UTC" : job.country === "VE" ? "America/Caracas" : "America/Bogota";
+  return { end, dateOnly, timeZone };
+}
+
+function applicationReference(job: SeoJob) {
+  const url = !job.isLocked && safeHttpUrl(job.url);
+  if (!url) return undefined;
+  const { hostname, pathname } = new URL(url);
+  if (hostname === "apply.workable.com") return /^\/j\/([A-F0-9]{10})\/?$/.exec(pathname)?.[1];
+  if (hostname === "jobs.lenovo.com") return /^Req #\s+(WD\d{8})\s*$/m.exec(job.description || "")?.[1];
+  return undefined;
+}
+
 export function jobApplicationAnswers(job: SeoJob): Array<{ question: string; answer: string }> {
   const url = safeHttpUrl(job.url);
   if (!url || job.isLocked) return [];
@@ -237,17 +258,39 @@ export function jobApplicationAnswers(job: SeoJob): Array<{ question: string; an
     question: "¿Cómo verifico dónde postularme?",
     answer: `El botón de postulación enlaza a ${host}. Comprueba que el cargo y la empresa coincidan antes de compartir datos personales. BuscoTrabajo no envía tu candidatura ni cobra por postularte.`
   }];
-  if (job.validThrough) {
-    const end = new Date(job.validThrough);
-    // Date-only values are persisted as midnight UTC. After normalization
-    // we cannot distinguish them from explicit midnight deadlines. Avoid
-    // claiming an invented hour on the preceding local calendar day.
-    if (Number.isFinite(end.getTime()) && end.getTime() % 86_400_000 !== 0) {
-      const zone = job.country === "VE" ? "America/Caracas" : "America/Bogota";
-      const date = end.toLocaleString("es-CO", { timeZone: zone, dateStyle: "long", timeStyle: "short" });
+  const deadline = sourceDeadline(job);
+  if (deadline) {
+    const { end, dateOnly, timeZone } = deadline;
+    if (dateOnly) {
+      const date = end.toLocaleDateString("es-CO", { timeZone, dateStyle: "long" });
+      answers.push({
+        question: "¿Hasta cuándo puedo postularme?",
+        answer: "La fecha de cierre registrada es el " + date + ". Confirma la hora límite y la zona horaria en " + host + " antes de esperar al último día."
+      });
+    } else {
+      const date = end.toLocaleString("es-CO", { timeZone, dateStyle: "long", timeStyle: "short" });
       answers.push({
         question: "¿Hasta cuándo puedo postularme?",
         answer: `La fuente indica como cierre el ${date} (hora de ${job.country === "VE" ? "Caracas" : "Bogotá"}). Confirma que la convocatoria siga abierta antes de enviar tus datos.`
+      });
+    }
+  }
+  const reference = applicationReference(job);
+  if (reference) answers.push({
+    question: "¿Cómo identifico esta oferta entre cargos similares?",
+    answer: "Busca la referencia " + reference + " en la ficha o el enlace de " + host + ". Comprueba las funciones y los requisitos de esa convocatoria antes de postularte."
+  });
+  if (job.description && job.description.trim().split(/\s+/, 151).length <= 150) {
+    const salaryLine = /^salario:\s*[$\d]/im.test(job.description);
+    if ((job.salary && /\d/.test(job.salary)) || salaryLine) {
+      answers.push({
+        question: "¿Qué conviene confirmar sobre la remuneración?",
+        answer: "Para comparar la cifra publicada con otras ofertas, verifica qué parte es fija, si incluye comisiones y a qué periodo de pago corresponde."
+      });
+    } else if (job.remoteType === "fully_remote" && job.applicantCountries?.length) {
+      answers.push({
+        question: "¿Desde dónde puedo trabajar?",
+        answer: "La oferta remota admite candidaturas desde " + job.applicantCountries.map(code => countryNameFor(code) || code).join(", ") + ". Confirma el horario del equipo y si exige disponibilidad en otra zona horaria."
       });
     }
   }
@@ -449,6 +492,16 @@ export function buildJobTitleTag(job: SeoJob): string {
   const title = collapseSpaces(job.title);
   const city = titleCity(job);
   const company = realCompany(job);
+  if (city && job.source === "Magneto" && job.location.startsWith(city + ", ")) {
+    const places = job.location.split(", ");
+    if (places.length >= 3 && places[1] && !/^(Colombia|Venezuela)$/i.test(places[2])) {
+      const suffix = " en " + places.slice(0, 2).join(", ") + "…";
+      if (codePoints(suffix) <= 35) {
+        const role = clipAtWord(title, JOB_TITLE_TAG_MAX - codePoints(suffix));
+        if (codePoints(role) >= 18) return role + suffix;
+      }
+    }
+  }
   const where = city ? `${title} en ${city}` : title;
   // The brand goes first: Google already shows the site name beside the
   // result, while the city and the employer are what the searcher scans for.
@@ -466,6 +519,20 @@ export function buildJobTitleTag(job: SeoJob): string {
   // Preserve a locality even when it was at the end of the source title.
   const resolved = resolveGoogleLocation(job).location;
   const locality = resolved?.kind === "physical" ? collapseSpaces(resolved.locality) : "";
+  const deadline = sourceDeadline(job);
+  const ref = !locality && applicationReference(job);
+  if (deadline || ref) {
+    const detail = deadline
+      ? " · vence " + deadline.end.toLocaleDateString("es-CO", { day: "numeric", month: "numeric", timeZone: deadline.timeZone })
+      : " · ref. " + ref;
+    const place = locality.replace(/^(.+) Metropolitan Area$/i, "el área de $1");
+    const tail = (place ? " en " + place : "") + detail;
+    const available = JOB_TITLE_TAG_MAX - codePoints(tail);
+    if (available >= 20) {
+      const role = clipAtWord(title, available).replace(/ (?:de|para|con|y|en|del|a|and|&|call)…$/iu, "…");
+      if (codePoints(role) >= 18 && (!locality || titleCity({ ...job, title: role }) !== null)) return role + tail;
+    }
+  }
   const suffix = locality ? ` en ${locality}` : "";
   const room = JOB_TITLE_TAG_MAX - codePoints(suffix);
   if (room < 15) return where;
