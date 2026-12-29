@@ -1,5 +1,5 @@
 import { sameWord } from "./evidence.js";
-import { contentWords, norm } from "./text.js";
+import { contentWords, norm, PLACES } from "./text.js";
 
 // Lo pequeño que en la prueba final del 2026-12-28 hacía ver descuidado un CV bien contado:
 // un departamento entre las habilidades, el SOAT anunciado como destreza, la ciudad repetida al final.
@@ -9,7 +9,7 @@ const REGIONS = new Set(("amazonas|antioquia|arauca|atlantico|bolivar|boyaca|cal
   "|anzoategui|apure|aragua|barinas|carabobo|cojedes|delta amacuro|falcon|guarico|lara|merida|miranda|monagas|nueva esparta|portuguesa|tachira|trujillo|vargas|yaracuy|zulia|distrito capital").split("|"));
 const place = (t: string) => norm(t).replace(/\b(?:estado|state|departamento(?: de)?|island|isla(?: de)?)\b/g, " ").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
 /** «Nariño», «Pasto», «estado Lara»: un lugar, no algo que se sabe hacer. `city` es la ciudad que ya se leyó. */
-export const isPlace = (text: string, city = ""): boolean => { const t = place(text); return REGIONS.has(t) || (city !== "" && t === place(city)); };
+export const isPlace = (text: string, city = ""): boolean => { const t = place(text); return REGIONS.has(t) || PLACES.has(t) || (city !== "" && t === place(city)); };
 
 /** «Montería, Córdoba — disponible para trasladarme» → «Disponible para trasladarme»; «Bogotá, Colombia (UTC-5)» → vacío. Sin un lugar al comienzo, igual. */
 export function withoutPlace(text: string, city = ""): string {

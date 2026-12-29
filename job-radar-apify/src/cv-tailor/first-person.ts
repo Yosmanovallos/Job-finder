@@ -647,3 +647,9 @@ export function englishNow(text: string, line: string): string {
   const bare = irregular ?? ["work", "conduct", "perform", "manage", "support", "answer", "deliver", "assist", "provide", "maintain", "refund", "train", "track", "process", "review", "use", "share", "handle", "resolve", "report", "create"].find((v) => (/e$/.test(v) ? `${v}d` : `${v}ed`) === verb);
   return bare && bare !== verb ? upper(bare) + text.slice(verb.length) : text;
 }
+
+/** «Analice registros»: al traducir se cayó la tilde, y así suena a una orden. Solo si la línea de origen no lo escribe igual. */
+export function firstAccent(text: string, own: string): string {
+  return text.replace(/^(\p{Lu}\p{Ll}+)e(?= )|(?<= y )(\p{Ll}+)e(?= (?:los?|las?|el|en|con|una?|a|su|sus|\p{L}+[sn])(?!\p{L}))/gu, (w) =>
+    /^(?:analic|monitore|valid|ejecut|diseñ|desarroll|cre|implement|lider|gestion|automatic|optimic|realic|coordin|particip|utilic|supervis|document|planifiqu|identifiqu|configur|administr|elabor|prepar|revis|verifiqu|organic|capacit|colabor|mejor)e$/iu.test(w) && !new RegExp(`(?<!\\p{L})${w}(?!\\p{L})`, "iu").test(own) ? `${w.slice(0, -1)}é` : w);
+}

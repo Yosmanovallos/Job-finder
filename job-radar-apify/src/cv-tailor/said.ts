@@ -165,6 +165,8 @@ export function plainlySaid(term: string, lines: SourceLine[]): SourceLine | nul
 }
 
 const RANKS = ["intermedi", "avanzad"];
+const IN_ENGLISH: Record<string, string> = { ingles: "english", frances: "french", portugues: "portuguese" };
+const LEVEL_ES: Record<string, string> = { basic: "básico", intermediate: "intermedio", advanced: "avanzado" };
 /** Un idioma con otro nivel se explica siempre con los dos niveles: «Tienes inglés B1; piden B2.» */
 export function levelNote(near: { term: string }, lines: SourceLine[]): string {
   const asked = norm(near.term);
@@ -172,8 +174,8 @@ export function levelNote(near: { term: string }, lines: SourceLine[]): string {
   const wanted = /\b([abc][12])\b|\b(basic|intermedi|avanzad|intermediate|advanced|fluid|fluent)/.exec(asked)?.[0];
   if (tongue && wanted) {
     const root = { english: "ingles", french: "frances", portuguese: "portugues" }[tongue] ?? tongue;
-    const own = lines.map((l) => new RegExp(`${root.slice(0, 5)}\\w* *[:(-]? *(b[aá]sico|intermedio|avanzado|[abc][12])\\b`, "iu").exec(l.text.normalize("NFC").replace(/Inglés/gi, "ingles"))?.[1]).find(Boolean);
-    if (own) return `Tienes ${root === "ingles" ? "inglés" : root === "frances" ? "francés" : "portugués"} ${/\d/.test(own) ? own.toUpperCase() : own.toLowerCase()}; piden ${/\d/.test(wanted) ? wanted.toUpperCase() : "más nivel"}.`;
+    const own = lines.map((l) => new RegExp(`(?:${root.slice(0, 5)}|${IN_ENGLISH[root]})\\w* *[:(-]? *(b[aá]sico|basic|intermedi(?:o|ate)|avanzado|advanced|[abc][12])\\b`, "iu").exec(l.text.normalize("NFC").replace(/Inglés/gi, "ingles"))?.[1]).find(Boolean);
+    if (own) return `Tienes ${root === "ingles" ? "inglés" : root === "frances" ? "francés" : "portugués"} ${/\d/.test(own) ? own.toUpperCase() : LEVEL_ES[own.toLowerCase()] ?? own.toLowerCase()}; piden ${/\d/.test(wanted) ? wanted.toUpperCase() : "más nivel"}.`;
   }
   return "";
 }

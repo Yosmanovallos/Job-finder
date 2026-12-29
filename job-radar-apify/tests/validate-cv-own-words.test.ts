@@ -4,14 +4,15 @@ import { bankCase, MESSY } from "../scripts/cv-quality/bank.js";
 import { SHAPES } from "../scripts/cv-quality/bank-shapes.js";
 import { pastedCv, splitColumns } from "../src/cv-studio/cv-file/columns.js";
 import { yearsInFigures } from "../src/cv-tailor/checks.js";
-import { pastYear, toPast } from "../src/cv-tailor/first-person.js";
+import { firstAccent, pastYear, toPast } from "../src/cv-tailor/first-person.js";
 import { HEADING } from "../src/cv-tailor/headings.js";
-import { latest, splitSkills } from "../src/cv-tailor/assemble.js";
+import { latest, spanOf, splitSkills } from "../src/cv-tailor/assemble.js";
 import { hardLacks, proves, trueNote, unheard } from "../src/cv-tailor/honest.js";
 import { brokenVoice, cased, chooseWording, ownProfile, sound, unprovenLabel, type Wording } from "../src/cv-tailor/own-words.js";
-import { accented, inThePast, PROMOTED, settleStructure, thenOf, timeOf, wholeName, type Trace } from "../src/cv-tailor/pipeline.js";
+import { accented, inThePast, PROMOTED, reallyTold, settleStructure, thenOf, timeOf, wholeName, type Trace } from "../src/cv-tailor/pipeline.js";
 import { noteToMachine, readCv } from "../src/cv-tailor/source.js";
-import { norm } from "../src/cv-tailor/text.js";
+import { levelNote } from "../src/cv-tailor/said.js";
+import { calm, norm } from "../src/cv-tailor/text.js";
 import { announced, isPlace, notASkill, rightWord, sound as heard, tradeOf, withoutPlace } from "../src/cv-tailor/tidy.js";
 
 // Cada caso nace de una falla de la prueba final del 2026-12-28, contada con otra persona inventada.
@@ -209,4 +210,28 @@ test("«Excel básico: filtro la base» entre las tareas de un trabajo es de ese
   const out = settleStructure({ title: { text: "", src: [] }, jobs: [{ kind: "job", role: "Bordadora", company: "Taller Hilo Claro", city: "", start: "2019", end: "2023", head: [1], body: [2] }], education: [{ name: "Bachiller", place: "Colegio Río Azul", date: "2015", detail: "", src: [5] }], credentials: [], tools: [], languages: [], skills: [3], about: [] }, source);
   assert.deepEqual(out.jobs[0].body, [2, 3]);
   assert.deepEqual(out.skills, [6]);
+});
+
+test("una frase que cita dos renglones y cuenta uno no tapa el otro, y la ciudad no es una habilidad", () => {
+  const said = ["Diseñé y desarrollé automatizaciones con Power Automate, de extremo a extremo", "Lideré la validación de flujos de RPA hechos con UiPath y Power Automate"];
+  const both = [{ line: 1 }, { line: 2 }];
+  const told = (text: string) => reallyTold(text, both, (id) => said[id - 1], "es").map((f) => f.line);
+  assert.deepEqual(told("Lideré la validación de flujos de RPA hechos con UiPath y Power Automate"), [2]);
+  assert.deepEqual(told("Diseñé automatizaciones de extremo a extremo y lideré la validación de flujos de RPA hechos con UiPath"), [1, 2]);
+  assert.ok(notASkill("Ibagué") && notASkill("ibagué", "Ibagué"));
+});
+
+test("los meses de una práctica dentro del mismo empleo no suman años de oficio", () => {
+  const job = (role: string, start: string, end: string) => ({ kind: "job" as const, role, company: "Taller Hilo Claro", city: "", start, end, head: [], body: [] });
+  const main = job("Bordadora", "2016-01", "2020-03");
+  const now = new Date("2026-12-25");
+  assert.equal(spanOf([main], now, "es", [main]).time, "más de 4 años");
+  assert.equal(spanOf([main], now, "es", [main, job("Practicante de bordado", "2018-01", "2018-06")]).time, "más de 3 años");
+});
+
+test("detalles que delatan una traducción o un renglón en mayúsculas", () => {
+  assert.equal(firstAccent("Analice registros y monitoree la infraestructura", "Analyzed logs"), "Analicé registros y monitoreé la infraestructura");
+  assert.equal(firstAccent("Enchape de baños", ""), "Enchape de baños");
+  assert.equal(calm("THE HOME PAGE WENT FROM 5 TO 2 SECONDS AFTER I COMPRESSED THE IMAGES"), "The home page went from 5 to 2 seconds after I compressed the images");
+  assert.equal(levelNote({ term: "Nivel de inglés C1" }, lines("English: intermediate, leo documentación")), "Tienes inglés intermedio; piden C1.");
 });

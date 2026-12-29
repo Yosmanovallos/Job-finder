@@ -3,7 +3,7 @@ import { carried, journey, type Trade } from "./portrait.js";
 import { ALSO, latest, sameDegree, CASUAL, INTERN, COURSE, VAGUE, courseOf, listed, ownOpening, assemble, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, spanOf, splitSkills, type Heads, WEAK_TOOL } from "./assemble.js";
 import { datesIn, mentions, supportedDate, standing, yearsInFigures } from "./checks.js";
 import { checkClaim, lostFrequencies, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
-import { conjugate, presentAgain, habitNow, usedToDo, sameHabit, wasDoing, sameTense, asTold, unowned, verbal, englishNow, englishToday, englishPast, firstPerson, joinedVerbs, pastYear, plainer, plainVerbs, spell, isVerb, toNow, toPast, verbFor } from "./first-person.js";
+import { conjugate, firstAccent, presentAgain, habitNow, usedToDo, sameHabit, wasDoing, sameTense, asTold, unowned, verbal, englishNow, englishToday, englishPast, firstPerson, joinedVerbs, pastYear, plainer, plainVerbs, spell, isVerb, toNow, toPast, verbFor } from "./first-person.js";
 import { type ModelClient, ModelFailure, type CallRecord } from "./model.js";
 import { byOther, onlyHelped, onlyTitle, namesAbsent, rule, type Doubt, otherPost } from "./arbiter.js";
 import { arbiterPrompt, bulletsPrompt, cleanPrompt, composePrompt, matchPrompt, focusPrompt, reportPrompt, repairPrompt, versionsPrompt, requirementsPrompt, structurePrompt, summaryPrompt, termCheckPrompt, termDoubtPrompt, verifyPrompt, type TermForJob } from "./prompts.js";
@@ -1331,7 +1331,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   if (bullets.flat().length <= SHORT_CV) profile = profile.filter((p) => p.id === "s0" || !twiceTold(p));
   // Con solo el cargo y los años, el perfil no dice con qué cuenta la persona: sus estudios y lo que anotó en sus habilidades, tal cual.
   if (profile.length === 1 && profile[0].id === "s0" && bullets.flat().length <= SHORT_CV) {
-    const own = splitSkills(structure.skills.map((id) => clean.get(id) ?? line.get(id) ?? "")).filter((x) => standing(x, x) === "has" && contentWords(x).length <= 4 && x.length <= 34 && !VAGUE.test(norm(x)) && !foreignLine(x, lang) && !byOther(x, source.lines.filter((l) => mentions(l.text, x)).map((l) => l.text)));
+    const own = splitSkills(structure.skills.map((id) => clean.get(id) ?? line.get(id) ?? "")).filter((x) => standing(x, x) === "has" && !notASkill(x, source.city) && contentWords(x).length <= 4 && x.length <= 34 && !VAGUE.test(norm(x)) && !foreignLine(x, lang) && !byOther(x, source.lines.filter((l) => mentions(l.text, x)).map((l) => l.text)));
     const fresh = own.filter((x) => !mentions(headline.text, x));
     // Lo que ya cuentan las tareas o el titular no se repite: la lista completa está en su sección.
     const news = fresh.filter((x) => !bullets.flat().some((b) => mentions(b.text, x)) || mentions(posting, x));
@@ -1479,7 +1479,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     const role = heads.jobs[i].role;
     if (j.kind !== "job" || !j.start || !j.end || !role || trades.some((t) => norm(t.role) === norm(role)) || source.lines.some((l) => [...j.head, ...j.body].includes(l.id) && CASUAL.test(norm(l.text)))) return;
     const same = structure.jobs.filter((x, k) => x.kind === "job" && x.start && x.end && norm(heads.jobs[k].role) === norm(role));
-    const span = spanOf(same, now, lang);
+    const span = spanOf(same, now, lang, structure.jobs);
     if (span.months >= 6) trades.push({ role, ...span, head: same.flatMap((x) => x.head) });
   });
   const inCv = bullets.flat();
@@ -1502,7 +1502,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
       // Con una sola frase, lo que además pide la vacante y ya hizo; si no alcanza, lo que la persona anotó en sus habilidades.
       if (profile.length === 1) {
         const more = fit === "no" ? [] : [...themes, ...usable].filter((t, i, all) => usable.includes(t) && t.kind !== "anos" && t.term.length <= 40 && claimable(t.term) && !mentions(`${headline.text}\n${profile[0].text}`, t.term) && !mentions(t.term, headline.role) && !all.slice(0, i).some((x) => mentions(x.term, t.term) || mentions(t.term, x.term))).slice(0, 3);
-        const own = splitSkills(structure.skills.map((id) => clean.get(id) ?? line.get(id) ?? "")).filter((x) => standing(x, x) === "has" && x.length <= 34 && contentWords(x).length <= 4 && !VAGUE.test(norm(x)) && !foreignLine(x, lang)).slice(0, 3).map((x) => (PROGRAMS.test(x) ? x : inline(x, lang)));
+        const own = splitSkills(structure.skills.map((id) => clean.get(id) ?? line.get(id) ?? "")).filter((x) => standing(x, x) === "has" && !notASkill(x, source.city) && x.length <= 34 && contentWords(x).length <= 4 && !VAGUE.test(norm(x)) && !foreignLine(x, lang)).slice(0, 3).map((x) => (PROGRAMS.test(x) ? x : inline(x, lang)));
         if (more.length >= 2) profile.push({ id: "s1", text: summed(more), from: cite([...new Set(more.map((t) => t.src[0]))]), terms: more.map((t) => t.term), how: "computed" });
         else if (own.length >= 2) profile.push({ id: "s9", text: background("", own, lang), from: cite(structure.skills), terms: [], how: "computed" });
       }
@@ -1584,6 +1584,9 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   profile = profile.map((p) => ({ ...p, text: keepLimit(p.text, source.lines.map((l) => (translate ? clean.get(l.id) ?? "" : clean.get(l.id) ?? l.text))) }));
   // «Algo de Python» no es «Manejo Python»: lo que la persona dijo a medias no se anuncia arriba.
   profile = profile.map((p) => (p.how === "original" ? p : { ...p, text: withoutHalf(p.text, source.lines.map((l) => l.text)) }));
+  // Una frase que cita dos renglones y solo cuenta uno: el otro no está dicho, y vuelve abajo como su propia tarea.
+  if (lang === "es") bullets.flat().forEach((b) => { b.text = firstAccent(b.text, b.from.map((f) => clean.get(f.line) ?? "").join("\n")); });
+  bullets.forEach((list) => list.forEach((b) => { if (b.from.length > 1) b.from = reallyTold(b.text, b.from, (id) => clean.get(id) ?? line.get(id) ?? "", lang); }));
   const build = () => nouns(asWritten(assemble({ source, structure, heads, headline: headline.text, summary: profile, bullets, terms: usable.filter((t) => literal(t) && (t.kind === "herramienta" || !named.includes(t))), skills, lang, extra: [...phrases, ...extraLines(structure, source, clean)] }), lang));
   let cv = build();
   // Lo que solo quedó en el perfil, o se cayó con un término rechazado, también va en su trabajo.
@@ -1656,7 +1659,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
     // «De marzo del dos mil dieciocho a la fecha» ya está, en cifras, junto a su trabajo.
     const onlyDates = (text: string) => ranged(text) && datesIn(text).every((d) => cv.experience.some((e) => e.dates.includes(d.slice(0, 4)))) && !newWords(yearsInFigures(norm(text)).replace(/\d+/g, " "), DATE_WORDS).some((w) => !CURRENT.test(w));
     const inSkills = (text: string) => contentWords(text).length > 0 && contentWords(text).every((w) => cv.skills.some((k) => contentWords(k).some((x) => sameWord(w, x))));
-    const rest = untold(source.lines, clean, phrasesOf(cv), HEADING, true).filter((u) => !(source.city && contentWords(u.text).length <= 1 && mentions(line.get(u.line) ?? "", source.city)) && !degree(u) && !(tongues.includes(u.line) && contentWords(u.text).length <= 6)).filter((u) => !told(u.text) && !moved(u) && !inSkills(u.text.replace(ALSO, "").replace(/^(?:some|algo de|un poco de) /iu, "")) && !onlyDates(u.text) && !retoldAs(u) && (isTrait(u.text) || !(used(line.get(u.line) ?? "") || used(clean.get(u.line) ?? ""))) && !named(u.text) && !(label.test(norm(u.text)) && contentWords(u.text).length <= 3));
+    const rest = untold(source.lines, clean, phrasesOf(cv), HEADING, true).filter((u) => !(source.city && contentWords(u.text).length <= 1 && mentions(line.get(u.line) ?? "", source.city)) && !degree(u) && !(tongues.includes(u.line) && contentWords(u.text).length <= 6)).filter((u) => !told(u.text) && !moved(u) && !inSkills(u.text.replace(ALSO, "").replace(/^(?:some|algo de|un poco de) /iu, "")) && !onlyDates(u.text) && !retoldAs(u) && !/^(?:before (?:that|this)|antes(?: de eso)?|after that|despues(?: de eso)?|ahora|now|currently|actualmente)$/.test(norm(u.text).trim()) && (isTrait(u.text) || !(used(line.get(u.line) ?? "") || used(clean.get(u.line) ?? ""))) && !named(u.text) && !(label.test(norm(u.text)) && contentWords(u.text).length <= 3));
     // Lo que quedó fuera se dice con las palabras de la persona, no con la traducción.
     return [...new Set(rest.map((u) => u.line))].map((id) => {
       const parts = rest.filter((u) => u.line === id).map((u) => u.text).join(", ");
@@ -3713,6 +3716,17 @@ export function timeOf(text: string, lang: Lang): "now" | "then" | "" {
 }
 /** «Hago aseo de 3 pisos, y separé el reciclaje», en una sola frase del perfil: dos tiempos para el mismo trabajo. */
 export const mixedTimes = (text: string, lang: Lang): boolean => twoTimes(text.split(/, (?:y |e |and )?| y | e | and /).filter((x) => x.trim()), lang);
+/** De los renglones que cita una frase, los que de verdad cuenta: de cada uno se busca lo que los otros no dicen. */
+export function reallyTold<T extends { line: number }>(text: string, from: T[], said: (line: number) => string, lang: Lang): T[] {
+  const own = contentWords(text);
+  const share = (f: T): number => {
+    const other = from.filter((x) => x.line !== f.line).flatMap((x) => contentWords(said(x.line)));
+    const words = foreignLine(said(f.line), lang) ? [] : contentWords(said(f.line)).filter((w) => !other.some((x) => sameWord(w, x)));
+    return words.length < 3 ? 1 : words.filter((w) => own.some((x) => sameWord(w, x))).length / words.length;
+  };
+  const kept = from.filter((f) => share(f) >= 0.3);
+  return kept.length ? kept : from;
+}
 /** En un CV corto las tareas están justo debajo: una frase del perfil que las repite no dice nada nuevo. En uno largo, sí ayuda a encontrar lo principal. */
 export function unrepeated(profile: Trace[], tasks: Trace[], closing?: string): Trace[] {
   if (tasks.length > SHORT_CV) return profile;
@@ -3761,7 +3775,7 @@ const properNames = (t: string) => t.replace(new RegExp(`(?<!\\p{L})(?:${Object.
 /** Los nombres de programas de todo el CV, como los escriben sus dueños. */
 const asWritten = (cv: TailoredCv, lang: Lang): TailoredCv => {
   const re = new RegExp(`(?<!\\p{L})(?:${Object.keys(PROPER).filter((x) => (lang === "en" ? x !== "excel" && x !== "agile" && x !== "react" : !/day$/.test(x))).join("|")})(?!\\p{L})`, "giu");
-  const fix = (t: string) => t.replace(re, (w) => (w.length > 3 && w === w.toUpperCase() ? w : PROPER[w.toLowerCase()])).replace(/(?<= )i(?= \p{L})/gu, (w) => (lang === "en" ? "I" : w));
+  const fix = (t: string) => t.replace(re, (w) => (w.length > 3 && w === w.toUpperCase() && !/\.JS$/.test(w) ? w : PROPER[w.toLowerCase()])).replace(/(?<= )i(?= \p{L})/gu, (w) => (lang === "en" ? "I" : w)).replace(/(?<!\d )(?<!\p{L})(\d+) (otr[oa]s)(?= \p{L})/gu, "$2 $1");
   return { ...cv, summary: fix(cv.summary), skills: cv.skills.map((x) => { const t = fix(x).replace(/^Google Sheet$/i, "Google Sheets"); return lang === "es" ? t.replace(/cion(?!\p{L})/gu, "ción").replace(/onic([oa]s?)(?!\p{L})/gu, "ónic$1") : t; }), experience: cv.experience.map((e) => ({ ...e, bullets: e.bullets.map(fix) })) };
 };
 

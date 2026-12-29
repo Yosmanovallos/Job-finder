@@ -119,8 +119,10 @@ export function ownOpening(about: { id: number; text: string }[], title: string,
 }
 
 /** «Más de 5 años», contado con las fechas de esos trabajos. */
-export function spanOf(dated: Job[], now: Date, lang: Lang): { months: number; time: string } {
-  const months = monthsIn(dated, now);
+export function spanOf(dated: Job[], now: Date, lang: Lang, all: Job[] = []): { months: number; time: string } {
+  // «Practicante de enero a junio de 2021» dentro del mismo empleo: esos meses no son de auxiliar.
+  const practice = all.filter((x) => !dated.includes(x) && INTERN.test(norm(x.role)) && x.start.length > 4 && x.end.length > 4 && dated.some((j) => norm(j.company) === norm(x.company) && !INTERN.test(norm(j.role))));
+  const months = practice.length ? monthsIn([...dated, ...practice], now) - monthsIn(practice, now) : monthsIn(dated, now);
   // «Enero 2015 – enero 2019» son 4 años justos: si la cifra redonda depende de contar enteros el primer y el último mes, se dice la anterior.
   const strict = months - dated.filter((j) => j.end !== "actual" && j.end.length > 4).length;
   const tight = months >= 24 && Math.floor(strict / 12) < Math.floor(months / 12);
@@ -161,7 +163,7 @@ export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: 
   // «Cajera y promovida a supervisora» no fue cajera todo ese tiempo: esos años no se suman.
   const chosen = jobs.filter((j) => j === main || !/\b(?:promovid[oa]|ascendid[oa]|promoted|luego|despues|then)\b/.test(norm(heads.jobs[j.index].role)) && contentWords(role).every((w) => contentWords(heads.jobs[j.index].role).some((x) => sameWord(w, x)))).map((x) => x.job);
   const dated = chosen.filter((j) => j.start && j.end);
-  const { months, time } = spanOf(dated, now, lang);
+  const { months, time } = spanOf(dated, now, lang, s.jobs);
   const names = dated.map((j) => calm(j.company, true)).filter(Boolean);
   if (chosen.some((j) => own.some((l) => [...j.head, ...j.body].includes(l.id) && CASUAL.test(norm(l.text))))) return null;
   if (months < 3 || names.length !== dated.length || !names.length) return null;
