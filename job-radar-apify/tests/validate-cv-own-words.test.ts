@@ -227,6 +227,13 @@ test("los meses de una práctica dentro del mismo empleo no suman años de ofici
   const now = new Date("2026-12-25");
   assert.equal(spanOf([main], now, "es", [main]).time, "más de 4 años");
   assert.equal(spanOf([main], now, "es", [main, job("Practicante de bordado", "2018-01", "2018-06")]).time, "más de 3 años");
+  // La lectura le dio a la práctica el renglón de la empresa: sigue siendo una línea del mismo empleo.
+  const source = { name: "", email: "", phone: "", city: "", links: [], removed: [], lines: lines("Taller Hilo Claro", "Bordadora | enero de 2016 – marzo de 2020", "Practicante de bordado de enero a junio de 2018", "Bordaba uniformes de colegio") };
+  const read = settleStructure({ title: { text: "", src: [] }, jobs: [{ ...main, head: [1, 2], body: [4] }, { ...job("Practicante de bordado", "2018-01", "2018-06"), head: [1, 3] }], education: [], credentials: [], skills: [], tools: [], languages: [], about: [] } as never, source as never);
+  assert.equal(read.jobs.length, 1);
+  assert.deepEqual(read.jobs[0].body, [3, 4]);
+  assert.equal(spanOf(read.jobs, now, "es", read.jobs).time, "más de 3 años");
+  assert.deepEqual(splitSkills(["Bordado, Herramienta propia y disponibilidad para viajar"]), ["Bordado"]);
 });
 
 test("detalles que delatan una traducción o un renglón en mayúsculas", () => {
@@ -234,4 +241,12 @@ test("detalles que delatan una traducción o un renglón en mayúsculas", () => 
   assert.equal(firstAccent("Enchape de baños", ""), "Enchape de baños");
   assert.equal(calm("THE HOME PAGE WENT FROM 5 TO 2 SECONDS AFTER I COMPRESSED THE IMAGES"), "The home page went from 5 to 2 seconds after I compressed the images");
   assert.equal(levelNote({ term: "Nivel de inglés C1" }, lines("English: intermediate, leo documentación")), "Tienes inglés intermedio; piden C1.");
+});
+
+test("la ciudad es la que está junto al teléfono, no la primera que se nombra", () => {
+  const city = (...head: string[]) => readCv([...head, "Perfil", "Conozco las rutas de Bogotá a la Costa y a Buenaventura.", "Experiencia", "Conductor, Transportes Hilo Claro, 2015 - 2020"].join("\n")).city;
+  assert.equal(city("Marta Ríos Vélez", "Conductora", "Girardot | 300 000 00 11 | marta@ejemplo.test"), "Girardot");
+  assert.equal(city("Marta Ríos Vélez", "Conductora", "Yumbo, Valle · 300 000 00 11 · marta@ejemplo.test"), "Yumbo");
+  assert.equal(city("Marta Ríos Vélez", "Conductora", "Villa Rica, Cauca · 300 000 00 11 · marta@ejemplo.test"), "Villa Rica");
+  assert.equal(city("Marta Ríos Vélez", "Cali", "Conductora | 300 000 00 11 | marta@ejemplo.test"), "Cali");
 });

@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bankCase, claims, freshClaims, OCCUPATIONS } from "../scripts/cv-quality/bank.js";
+import { bankCase, byId, claims, CLEAN, freshClaims, OCCUPATIONS } from "../scripts/cv-quality/bank.js";
 import { codeOutcome } from "../scripts/cv-quality/bank-check.js";
 import { inspect, simulate } from "../scripts/cv-quality/bank-sim.js";
 import { toNow, plainer, toPast } from "../src/cv-tailor/first-person.js";
 import { limitIssues } from "../src/cv-tailor/limits.js";
 import { ModelClient, type ModelRequest } from "../src/cv-tailor/model.js";
 import { settleStructure, tailorCv } from "../src/cv-tailor/pipeline.js";
+import { pastedCv } from "../src/cv-studio/cv-file/columns.js";
 import { readCv } from "../src/cv-tailor/source.js";
 import { NOT_PERSONAL, PERSONAL } from "./fixtures/cv-quality/personal-data.js";
 
@@ -172,5 +173,17 @@ test("frases reales de la tanda con IA: las bien dichas pasan y los fallos verda
     const cv = { lang: "es", name: c.name, contact: ["300 000 00 20", "a@ejemplo.test"], headline: "", summary: "", experience: [{ role: job.role, company: job.company, city: "", dates: job.start.slice(0, 4), bullets: [bullet] }], education: [{ name: c.study.name, place: "", date: "" }], credentials: [], skills: c.skills, languages: [] };
     const out = { cv, leftOut: [], trace: [{ id: "b0.0", text: bullet, from: [{ line: 1, text: line }], terms: [], how: "adapted" }] } as unknown as Parameters<typeof inspect>[1];
     assert.deepEqual(inspect(c, out, []).problems.map((p) => p.kind), expected, bullet);
+  }
+});
+
+test("los CV cuidados traen titular y resumen, y sus etiquetas salen del texto", () => {
+  assert.equal(CLEAN.length, 20);
+  for (const p of CLEAN) {
+    assert.equal(byId(p.id), p);
+    assert.ok(p.cv.length > 1100 && /@ejemplo\.test/.test(p.cv) && /300 000 01 \d\d/.test(p.cv), p.id);
+    for (const t of p.terms) assert.ok(p.cv.includes(t.src), `${p.id}: ${t.src}`);
+    for (const k of p.keep) assert.ok(p.cv.includes(k), `${p.id}: ${k}`);
+    const read = readCv(pastedCv(p.cv));
+    assert.ok(read.name.length > 8 && read.city, `${p.id}: ${read.name} / ${read.city}`);
   }
 });

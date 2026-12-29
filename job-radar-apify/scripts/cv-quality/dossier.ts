@@ -4,7 +4,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { bankCase } from "./bank.js";
+import { byId } from "./bank.js";
 import { arg, OUT_DIR, pairsOf } from "./common.js";
 import { writeReview } from "./review.js";
 
@@ -14,7 +14,7 @@ const from = join(OUT_DIR, "runs", split, variant);
 const to = join(OUT_DIR, "revision", split, variant);
 // Con `--only B0241,B0245` se leen casos del banco grande.
 const only = arg("only").split(",").filter(Boolean);
-const pairs = only.length ? [...pairsOf(split).filter((p) => only.includes(p.id)), ...only.filter((id) => /^B\d{4}$/.test(id)).map((id) => bankCase(Number(id.slice(1)) - 1, 7).pair)] : pairsOf(split);
+const pairs = only.length ? [...pairsOf(split).filter((p) => only.includes(p.id)), ...only.flatMap((id) => byId(id) ?? [])] : pairsOf(split);
 const { done, failed } = writeReview(to, pairs.map((pair) => {
   const file = join(from, `${pair.id}.json`);
   const r = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { error: "no se corrió" };

@@ -1,6 +1,7 @@
 import { unwrapText } from "../cv-studio/cv-file/unwrap.js";
 import { HEADING } from "./headings.js";
 import { norm } from "./text.js";
+import { isPlace } from "./tidy.js";
 
 // Lo que el modelo ve del CV: líneas numeradas, sin datos de contacto, sin
 // datos sensibles que un CV no necesita y sin personas ajenas (referencias).
@@ -238,6 +239,8 @@ export function readCv(pasted: string): CvSource {
 
 const CITIES =
   "Bogotá D.C.|Bogotá|Medellín|Cali|Barranquilla|Cartagena|Cúcuta|Bucaramanga|Pereira|Manizales|Ibagué|Armenia|Neiva|Villavicencio|Pasto|Santa Marta|Montería|Popayán|Valledupar|Tunja|Sincelejo|Soacha|Itagüí|Envigado|Bello|Palmira|Caracas|Maracaibo|Valencia|Barquisimeto|Maracay|Mérida|San Cristóbal|Puerto Ordaz|Acarigua|Araure|Guanare|Barinas|Maturín|Cumaná|Puerto La Cruz|Los Teques|Cabimas|Ciudad Bolívar|Ciudad Guayana|Yopal|Riohacha|Quibdó|Barrancabermeja|Buenaventura|Tuluá|Cartago|Rionegro|Chía|Zipaquirá|Facatativá|Floridablanca|Piedecuesta|Dosquebradas|Apartadó|Ocaña|Ipiales|Sabaneta|Fusagasugá|Girardot|Duitama|Sogamoso";
+/** Otras ciudades donde alguien puede vivir; las de arriba también se buscan en la vacante. */
+const HOMES = `${CITIES}|Yumbo|Jamundí|Mosquera|Funza|Chiquinquirá|La Ceja|Marinilla|Turbo|Caucasia|Girón|San Gil|Santa Rosa de Cabal|Calarcá|La Dorada|Chinchiná|Buga|Tumaco|Túquerres|Maicao|Ciénaga|Magangué|Soledad|Malambo|Lorica|Arauca|Florencia|Pitalito|Garzón|Espinal|Melgar|Mocoa|Pamplona|Aguachica|Quito|Guayaquil|Lima`;
 
 /** La ciudad donde es el trabajo: «en Bucaramanga, con viajes a Cúcuta» es Bucaramanga. */
 export const jobCity = (posting: string): string => new RegExp(`(?<!\\p{L})(?:en|in) (${CITIES.replace(/\./g, "\\.")})(?!\\p{L})`, "u").exec(posting)?.[1] ??
@@ -247,10 +250,18 @@ export const jobCity = (posting: string): string => new RegExp(`(?<!\\p{L})(?:en
 /** Solo en el encabezado (primeras líneas o «Ciudad: …»): más abajo puede ser la de una empresa. */
 function findCity(original: string): string {
   const head = original.split(/\r?\n/).filter((l) => l.trim());
+  const known = (text: string) => HOMES.split("|").map((c) => ({ c, at: new RegExp(`(?:^|[^a-z])${norm(c).replace(/\\./g, "\\\\.")}(?:$|[^a-z])`).exec(norm(text))?.index ?? -1 })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at || b.c.length - a.c.length)[0]?.c ?? "";
+  // La que está junto al teléfono o al correo manda: «Conozco las rutas de Bogotá a la Costa», en el perfil, no dice dónde vive.
+  const reach = head.slice(0, 7).filter((l) => l.length <= 160 && (l.match(EMAIL) || l.match(PHONE)) && !/\b(?:vivo|resido|i live)\b/i.test(l));
+  for (const l of reach) {
+    const [, town = "", region = ""] = /(?:^|[|·•] *)(\p{Lu}[\p{L}' ]{2,28}), *(\p{Lu}[\p{L} ]{3,20}?) *(?:$|[|·•])/u.exec(l) ?? [];
+    const beside = known(l) || (region && isPlace(region) ? town.trim() : "");
+    if (beside) return beside;
+  }
   const plain = norm([...head.filter((l) => /^\s*ciudad\b/i.test(l)), ...head.slice(0, 5),
     // Con el nombre en dos renglones y el teléfono y el correo en los suyos, la ciudad queda más abajo; ahí cuenta solo si está sola en su renglón.
-    ...head.slice(5, 9).filter((l) => CITIES.split("|").some((c) => norm(l).trim() === norm(c)))].join("\n"));
-  return CITIES.split("|").find((c) => new RegExp(`(^|[^a-z])${norm(c).replace(/\./g, "\\.")}($|[^a-z])`).test(plain)) ?? "";
+    ...head.slice(5, 9).filter((l) => HOMES.split("|").some((c) => norm(l).trim() === norm(c)))].join("\n"));
+  return known(plain);
 }
 
 function tidyName(name: string): string {

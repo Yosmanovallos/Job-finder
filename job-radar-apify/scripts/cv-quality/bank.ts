@@ -3,6 +3,8 @@
  * los mismos para una misma semilla. No necesita IA ni red.
  */
 import { SHAPES, shapeCv } from "./bank-shapes.js";
+import { CLEAN_EN } from "../../tests/fixtures/cv-quality/bank/clean-en.js";
+import { CLEAN_ES } from "../../tests/fixtures/cv-quality/bank/clean-es.js";
 import { EN } from "../../tests/fixtures/cv-quality/bank/en.js";
 import { ES } from "../../tests/fixtures/cv-quality/bank/es.js";
 import { FRESH } from "../../tests/fixtures/cv-quality/bank/fresh.js";
@@ -237,3 +239,8 @@ export function bankCase(index: number, seed = 1): BankCase {
   };
   return { pair, jobs, study, skills: o.skills, layout: shape ?? layout, name, secret, asks };
 }
+
+/** Los CV largos y cuidados (C01 a C20), con titular y resumen propios. */
+export const CLEAN: QualityPair[] = [...CLEAN_ES, ...CLEAN_EN];
+/** Un caso del banco por su nombre: «B0147» se fabrica, «C07» está escrito a mano. */
+export const byId = (id: string): QualityPair | undefined => (/^B\d{4}$/.test(id) ? bankCase(Number(id.slice(1)) - 1, 7).pair : CLEAN.find((p) => p.id === id));

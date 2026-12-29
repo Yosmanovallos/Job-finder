@@ -122,6 +122,8 @@ export function ownOpening(about: { id: number; text: string }[], title: string,
 export function spanOf(dated: Job[], now: Date, lang: Lang, all: Job[] = []): { months: number; time: string } {
   // «Practicante de enero a junio de 2021» dentro del mismo empleo: esos meses no son de auxiliar.
   const practice = all.filter((x) => !dated.includes(x) && INTERN.test(norm(x.role)) && x.start.length > 4 && x.end.length > 4 && dated.some((j) => norm(j.company) === norm(x.company) && !INTERN.test(norm(j.role))));
+  const own = dated.flatMap((j) => (j.practice ? [{ ...j, ...j.practice }] : []));
+  practice.push(...own);
   const months = practice.length ? monthsIn([...dated, ...practice], now) - monthsIn(practice, now) : monthsIn(dated, now);
   // «Enero 2015 – enero 2019» son 4 años justos: si la cifra redonda depende de contar enteros el primer y el último mes, se dice la anterior.
   const strict = months - dated.filter((j) => j.end !== "actual" && j.end.length > 4).length;
@@ -184,6 +186,8 @@ export const capital = (t: string) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase
 const TRAIT = /\b(responsab\w+|honest\w+|puntual\w*|proactiv\w+|(?<!tablas? )dinamic\w+|trabajo en equipo|trabajo bajo presion|liderazgo|comunicacion( asertiva| efectiva)?|adapta\w+|compromis\w+|comprometid\w+|empatia|creativ\w+|organizad\w+|actitud|iniciativa|resolucion de (problemas|conflictos)|teamwork|leadership|proactive|punctual|responsible|hard ?working|ganas de|aprendizaje rapido|tolerancia|amable\w*|amabilidad|rapid[oa]\w* con|carismatic\w+|buena presentacion|buen trato)\b/;
 const LANGUAGE_WORD = /^(espanol|spanish|ingles|english|frances|french|portugues|portuguese|italiano|italian|aleman|german)\b/;
 
+/** «Herramienta propia y disponibilidad para viajar»: lo que la persona ofrece, no lo que sabe hacer. */
+export const OFFERED = /^(?:(?:herramientas?|moto|motocicleta|vehiculo|carro|transporte|computador) propi[oa]s?|disponibilidad|disponible|available|availability|own (?:car|tools|vehicle))\b/;
 export const SKILL_PHRASE = /^(\w{3,}o (?:el|la|los|las|un|una|lo|mis?)\b|conozco|se|tengo|cuento con|soy|i know|i have)\b/;
 /** «También manejo…»: así entra una lista contada de corrido. */
 export const ALSO = /^(?:tambi[eé]n|adem[aá]s) (?:s[eé] )?(?:manej(?:o|ar)|us(?:o|ar)|utilizo|conozco)\s+|^(?:i )?also (?:i )?(?:use|know|handle)\s+/iu;
@@ -198,7 +202,7 @@ export function splitSkills(lines: string[]): string[] {
     for (const part of body.split(/[,;|·•]\s*(?![^(]*\))|\.\s+/)) {
       const cut = part.replace(/^[\s*–—-]+|[\s.]+$/g, "").trim();
       const whole = cut.includes("(") && !cut.includes(")") ? `${cut})` : cut;
-      if (SKILL_PHRASE.test(norm(whole)) && contentWords(whole).length > 2) continue;
+      if ((SKILL_PHRASE.test(norm(whole)) && contentWords(whole).length > 2) || OFFERED.test(norm(whole))) continue;
       // «Manejo waze y planillas» son dos: Waze y planillas.
       const short = whole.replace(VERB_LED, "");
       for (const item of short !== whole && contentWords(short).length <= 3 ? short.split(/\s+y\s+|\s+and\s+/) : [whole]) {

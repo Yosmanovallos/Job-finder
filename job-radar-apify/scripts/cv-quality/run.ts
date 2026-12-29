@@ -10,14 +10,14 @@ import { join } from "node:path";
 import { ModelClient } from "../../src/cv-tailor/model.js";
 import { pastedCv } from "../../src/cv-studio/cv-file/columns.js";
 import { tailorCv, type TailorEvent } from "../../src/cv-tailor/pipeline.js";
-import { bankCase } from "./bank.js";
+import { byId } from "./bank.js";
 import { runBaseline } from "./baseline.js";
 import { arg, pairsOf, pool, OUT_DIR } from "./common.js";
 import { bridgeStatus, cachedTransport } from "./transport.js";
 
 const split = arg("split", "dev");
 const only = arg("only").split(",").filter(Boolean);
-const pairs = [...pairsOf(split), ...only.filter((id) => /^B\d{4}$/.test(id)).map((id) => bankCase(Number(id.slice(1)) - 1, 7).pair)].filter((p) => !only.length || only.includes(p.id));
+const pairs = [...pairsOf(split), ...only.flatMap((id) => byId(id) ?? [])].filter((p) => !only.length || only.includes(p.id));
 const variants = arg("variants").split(",").filter(Boolean);
 const transport = cachedTransport();
 const tasks = variants.flatMap((variant) => pairs.map((pair) => ({ variant, pair })));

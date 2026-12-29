@@ -63,8 +63,10 @@ export const structureSchema = z.object({
   languages: list(z.object({ name: text(30), level: text(40), src }).refine((l) => l.name.length > 0), 6),
   about: src
 });
-export type Structure = z.output<typeof structureSchema>;
-export type Job = Structure["jobs"][number];
+type Read = z.output<typeof structureSchema>;
+/** `practice`: los meses de una práctica dentro del mismo empleo, que no cuentan como años del oficio. */
+export type Job = Read["jobs"][number] & { practice?: { start: string; end: string } };
+export type Structure = Omit<Read, "jobs"> & { jobs: Job[] };
 export type Entry = Structure["education"][number];
 
 /** Cada línea del CV, bien escrita y en el idioma pedido, sin cambiar lo que dice. */

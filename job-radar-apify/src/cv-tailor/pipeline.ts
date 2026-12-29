@@ -1,6 +1,6 @@
 import { keepLimit, withoutHalf } from "./limits.js";
 import { carried, journey, type Trade } from "./portrait.js";
-import { ALSO, latest, sameDegree, CASUAL, INTERN, COURSE, VAGUE, courseOf, listed, ownOpening, assemble, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, spanOf, splitSkills, type Heads, WEAK_TOOL } from "./assemble.js";
+import { ALSO, OFFERED, latest, sameDegree, CASUAL, INTERN, COURSE, VAGUE, courseOf, listed, ownOpening, assemble, SKILL_PHRASE, capital, chooseHeadline, languageLabel, openingSentence, spanOf, splitSkills, type Heads, WEAK_TOOL } from "./assemble.js";
 import { datesIn, mentions, supportedDate, standing, yearsInFigures } from "./checks.js";
 import { checkClaim, lostFrequencies, lostNumbers, newWords, sameWord, unproven, type Claim } from "./evidence.js";
 import { conjugate, firstAccent, presentAgain, habitNow, usedToDo, sameHabit, wasDoing, sameTense, asTold, unowned, verbal, englishNow, englishToday, englishPast, firstPerson, joinedVerbs, pastYear, plainer, plainVerbs, spell, isVerb, toNow, toPast, verbFor } from "./first-person.js";
@@ -1571,7 +1571,7 @@ export async function tailorCv(input: { cv: string; job: { title: string; text: 
   // Lo que se anuncia arriba y el CV dice con esas palabras también es una habilidad: muchos filtros solo miran esa lista.
   if (!translate) for (const x of headline.terms) if (x.length <= 40 && source.lines.some((l) => structure.jobs.some((j) => j.body.includes(l.id)) && ` ${norm(l.text)} `.includes(` ${norm(x)} `)) && !skills.some((k) => mentions(k, x) || mentions(x, k))) skills.push(capital(x));
   // «Conozco muy bien las rutas»: es una frase, no una habilidad. No se pierde: va aparte.
-  const phrases = structure.skills.flatMap((id) => (clean.get(id) ?? line.get(id) ?? "").split(/[,;|]\s*/)).map(trim).filter((x) => SKILL_PHRASE.test(norm(x)) && contentWords(x).length > 2);
+  const phrases = structure.skills.flatMap((id) => (clean.get(id) ?? line.get(id) ?? "").split(/[,;|]\s*/)).map(trim).filter((x) => (SKILL_PHRASE.test(norm(x)) && contentWords(x).length > 2) || OFFERED.test(norm(x)));
   // «Analizar requerimientos», en una lista de habilidades, es «Análisis de requerimientos».
   const nouns = (made: TailoredCv): TailoredCv => ({ ...made, skills: made.skills.map((x) => asNoun(x, lang)).filter((x) => !notASkill(x, source.city)).filter((x, i, all) => all.findIndex((y) => norm(y) === norm(x)) === i) });
   // «Escucho los reclamos y los pasé», de quien escribió «y los paso»: en el trabajo de hoy, los verbos van como los dijo.
@@ -2360,7 +2360,7 @@ export function settleStructure(read: Structure, source: CvSource): Structure {
   const inside = (value: string, where: string) => value !== "" && contentWords(value).every((w) => contentWords(where).some((x) => x === w || sameWord(w, x)));
   const whole = text([...valid]);
   const studies = new Set([...s.education, ...s.credentials].flatMap((e) => e.src));
-  const jobs = squared({ ...s, jobs: reheaded(s, source) }, source).map((j) => {
+  const jobs: Job[] = squared({ ...s, jobs: reheaded(s, source) }, source).map((j) => {
     let head = only(j.head.length ? j.head : j.body.slice(0, 1));
     // «• Practicante de cartera de enero a junio de 2021» debajo de la empresa: con viñeta y sin nombrarla, es algo que hizo ahí y no se puede perder.
     const dotted = (id: number) => /^\s*[•·*▪●-]\s*\p{L}/u.test(text([id]));
@@ -2397,12 +2397,16 @@ export function settleStructure(read: Structure, source: CvSource): Structure {
   // «Practicante de cartera de enero a junio de 2021» debajo de otro cargo y sin empresa: es una etapa de ese trabajo, no otro.
   for (const j of [...jobs]) {
     // El modelo a veces le copia la empresa de encima: solo cuenta la que está en sus propias líneas.
-    const own = j.company !== "" && inside(j.company, text(j.head));
+    // La lectura también les pone a los dos el mismo renglón de la empresa: ese es del trabajo de encima.
+    const alone = INTERN.test(norm(j.role)) ? j.head.filter((id) => !jobs.some((o) => o !== j && o.head.includes(id))) : j.head;
+    if (!alone.length) continue;
+    const own = j.company !== "" && inside(j.company, text(alone));
     if (own || /^\W*(?:voluntari|volunteer)/.test(norm(j.role)) || (j.kind !== "job" && !INTERN.test(norm(j.role))) || !j.start || !j.end || j.end === "actual") continue;
-    const first = Math.min(...j.head);
+    const first = Math.min(...alone);
     const host = jobs.filter((o) => o !== j && o.kind === "job" && o.company && (!j.company || norm(o.company) === norm(j.company)) && Math.min(...o.head) < first && o.start && o.start <= j.start && (o.end === "actual" || (o.end !== "" && o.end >= j.end))).sort((a, b) => Math.min(...b.head) - Math.min(...a.head))[0];
     if (!host || jobs.some((o) => o !== j && Math.min(...o.head) > Math.min(...host.head) && Math.min(...o.head) < first)) continue;
-    host.body = [...new Set([...host.body, ...j.head, ...j.body])].sort((a, b) => a - b);
+    host.body = [...new Set([...host.body, ...j.head.filter((id) => !host.head.includes(id)), ...j.body])].sort((a, b) => a - b);
+    if (INTERN.test(norm(j.role)) && j.start.length > 4 && j.end.length > 4) host.practice = { start: j.start, end: j.end };
     jobs.splice(jobs.indexOf(j), 1);
   }
   // «Voluntaria en el bazar de la parroquia, diciembre 2023: …» no es una tarea del restaurante de encima.
