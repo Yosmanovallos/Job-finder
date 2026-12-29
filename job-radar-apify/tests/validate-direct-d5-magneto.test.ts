@@ -160,15 +160,44 @@ test("Magneto: rows == totalRows < totalHits is complete, and >20 boards complet
   assert.equal(extra.structuredCity, "Ibagué");
   assert.equal(extra.partial, false);
 
-  // If API count mismatches totalRows, must reject as incomplete error.
-  const vantiMismatch = await listBoard(
+  // If API count mismatches totalRows (or returns 404), ADR 0018 falls back to partialBoard: true
+  // so runSource stores verified postings with applyClosures = false (zero false closures).
+  const vantiPartial = await listBoard(
     { atsType: "magneto", atsRef: "vanti" },
     fakeHttp({
       [`${ORIGIN}/robots.txt`]: { status: 200, body: robots },
       [`${ORIGIN}/co/empresas/vanti/empleos`]: { status: 200, body: vantiHtml },
       [`https://api.magneto365.com/jobs/v1/vacancies/vanti`]: { status: 200, body: JSON.stringify(apiFull.slice(0, 20)) }
     }),
-    {}
+    { knownIds: new Set(vantiRowsIds.map(String)), detailBudget: 0 }
   );
-  assert.equal(vantiMismatch.kind, "error");
+  assert.equal(vantiPartial.kind, "complete");
+  if (vantiPartial.kind !== "complete") return;
+  assert.equal(vantiPartial.partialBoard, true, "partial window flags partialBoard so unseen rows are never closed");
+  assert.ok(vantiPartial.postings.length > 0);
+
+  // Superset API response (Seguros SURA / KPMG pattern: API returns 23 rows including all 20 SSR IDs while SSR totalRows is 21):
+  // ingests the extra API rows via JSON-LD detail while keeping partialBoard = true.
+  const apiSuperset = [
+    ...apiFull,
+    { id: 999950, title: "Médico General Sura", slug: "medico-general-sura-999950" }
+  ];
+  const suraPattern = await listBoard(
+    { atsType: "magneto", atsRef: "vanti" },
+    fakeHttp({
+      [`${ORIGIN}/robots.txt`]: { status: 200, body: robots },
+      [`${ORIGIN}/co/empresas/vanti/empleos`]: { status: 200, body: vantiHtml },
+      [`https://api.magneto365.com/jobs/v1/vacancies/vanti`]: { status: 200, body: JSON.stringify(apiSuperset) },
+      [`${ORIGIN}/co/empresas/vanti/empleos/${extraSlug}`]: { status: 200, body: detailHtml },
+      [`${ORIGIN}/co/empresas/vanti/empleos/medico-general-sura-999950`]: { status: 200, body: detailHtml }
+    }),
+    {
+      knownIds: new Set([...vantiRowsIds.map(String), ...apiFull.slice(vantiRowsIds.length, -1).map((r) => String(r.id))]),
+      detailBudget: 5
+    }
+  );
+  assert.equal(suraPattern.kind, "complete");
+  if (suraPattern.kind !== "complete") return;
+  assert.equal(suraPattern.partialBoard, true);
+  assert.ok(suraPattern.postings.some((p) => p.externalId === "999950"), "superset API rows are enriched via JSON-LD");
 });

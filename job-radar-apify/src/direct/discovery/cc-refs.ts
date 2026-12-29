@@ -19,13 +19,29 @@ export function workdayRefFromUrl(raw: string): string | null {
   } catch {
     return null;
   }
-  const host = /^([a-z0-9][a-z0-9_-]*)\.(wd\d{1,3})\.myworkdayjobs\.com$/.exec(url.hostname.toLowerCase());
-  if (!host) return null;
+  const hostname = url.hostname.toLowerCase();
   const segments = url.pathname.split("/").filter(Boolean);
-  const site = segments[0] && LOCALE.test(segments[0]) ? segments[1] : segments[0];
-  if (!site || NOT_A_SITE.has(site)) return null;
-  const ref = `${host[1]}/${host[2]}/${site}`;
-  return WORKDAY_REF.test(ref) ? ref : null;
+
+  const host = /^([a-z0-9][a-z0-9_-]*)\.(wd\d{1,3})\.myworkdayjobs\.com$/.exec(hostname);
+  if (host) {
+    const site = segments[0] && LOCALE.test(segments[0]) ? segments[1] : segments[0];
+    if (!site || NOT_A_SITE.has(site)) return null;
+    const ref = `${host[1]}/${host[2]}/${site}`;
+    return WORKDAY_REF.test(ref) ? ref : null;
+  }
+
+  const legacyHost = /^(wd\d{1,3})\.myworkdaysite\.com$/.exec(hostname);
+  if (legacyHost && segments[0]?.toLowerCase() === "recruiting") {
+    let idx = 1;
+    if (segments[idx] && LOCALE.test(segments[idx])) idx++;
+    const tenant = segments[idx]?.toLowerCase();
+    const site = segments[idx + 1];
+    if (!tenant || !site || NOT_A_SITE.has(site)) return null;
+    const ref = `${tenant}/${legacyHost[1]}/${site}`;
+    return WORKDAY_REF.test(ref) ? ref : null;
+  }
+
+  return null;
 }
 
 export function smartRecruitersIdFromUrl(raw: string): string | null {

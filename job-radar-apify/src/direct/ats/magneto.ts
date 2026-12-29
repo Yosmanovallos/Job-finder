@@ -219,12 +219,13 @@ export function magnetoDescription(html: string): string | null {
 
 type MagnetoApiRow = z.infer<typeof MagnetoApiVacancies>[number];
 
-async function fetchCompleteApiRows(
+async function fetchApiRows(
   candidates: string[],
   expectedTotal: number,
   htmlRowIds: number[],
   http: HttpGet
-): Promise<MagnetoApiRow[] | null> {
+): Promise<{ rows: MagnetoApiRow[]; exact: boolean } | null> {
+  let fallback: MagnetoApiRow[] | null = null;
   for (const candidate of candidates) {
     const resp = await http(`https://api.magneto365.com/jobs/v1/vacancies/${candidate}`, {
       accept: "application/json"
@@ -233,12 +234,15 @@ async function fetchCompleteApiRows(
     const parsed = MagnetoApiVacancies.safeParse(safeJson(resp.body));
     if (!parsed.success) continue;
     const rows = parsed.data;
-    if (rows.length !== expectedTotal) continue;
     const ids = new Set(rows.map((r) => r.id));
     if (ids.size !== rows.length) continue;
-    if (htmlRowIds.every((id) => ids.has(id))) return rows;
+    if (!htmlRowIds.every((id) => ids.has(id))) continue;
+    if (rows.length === expectedTotal) return { rows, exact: true };
+    if (rows.length > htmlRowIds.length && (!fallback || rows.length > fallback.length)) {
+      fallback = rows;
+    }
   }
-  return null;
+  return fallback ? { rows: fallback, exact: false } : null;
 }
 
 export async function listMagneto(ref: string, http: HttpGet, options: ListOptions): Promise<BoardListing> {
@@ -265,16 +269,22 @@ export async function listMagneto(ref: string, http: HttpGet, options: ListOptio
   if ("error" in page) return { kind: "error", detail: page.error };
 
   let extraApiRows: MagnetoApiRow[] = [];
+  let partialBoard = false;
   if (page.kind === "incomplete") {
-    const apiRows = await fetchCompleteApiRows(
+    const apiResult = await fetchApiRows(
       page.apiSlugCandidates,
       page.total,
       page.rows.map((r) => r.id),
       http
     );
-    if (!apiRows) return { kind: "error", detail: page.incompleteDetail };
-    const htmlIds = new Set(page.rows.map((r) => r.id));
-    extraApiRows = apiRows.filter((row) => !htmlIds.has(row.id));
+    if (apiResult) {
+      const htmlIds = new Set(page.rows.map((r) => r.id));
+      extraApiRows = apiResult.rows.filter((row) => !htmlIds.has(row.id));
+      partialBoard = !apiResult.exact;
+    } else {
+      // ADR 0018: store the verified 20 newest SSR rows without closing unseen rows beyond page 1.
+      partialBoard = true;
+    }
   }
 
   const known = options.knownIds ?? new Set<string>();
@@ -379,5 +389,11 @@ export async function listMagneto(ref: string, http: HttpGet, options: ListOptio
     });
   }
 
-  return { kind: "complete", boardTotal: page.total, postings, deferred };
+  return {
+    kind: "complete",
+    boardTotal: page.total,
+    postings,
+    deferred,
+    ...(partialBoard ? { partialBoard: true } : {})
+  };
 }

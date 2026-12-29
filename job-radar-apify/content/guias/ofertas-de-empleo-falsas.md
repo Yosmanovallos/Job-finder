@@ -20,6 +20,8 @@ Una buena primera pista es el origen de la oferta. Una vacante publicada en el s
 
 Al corte de esta guía, 1.089 de las 33.511 vacantes activas en Colombia que reunía BuscoTrabajo venían del portal oficial del empleador; el resto venía de portales de empleo de terceros.[^bt-oficial][^bt-total] Eso no hace falsas a las demás, pero sí indica dónde verificar: si la vacante está en un portal de terceros, busca si la empresa existe y si publica lo mismo en su propio sitio.
 
+Si la vacante está en Venezuela, la guía para [buscar empleo en Venezuela](/guias/buscar-empleo-en-venezuela) explica dónde encontrar ofertas y qué señales de estafa conviene revisar.
+
 ## Lo que la norma prohíbe a quienes intermedian empleo
 
 En Colombia, quien se dedica a conectar personas con vacantes, como una agencia de colocación o una bolsa de empleo, necesita una autorización del Ministerio del Trabajo.[^ley1636] Quien lo haga sin autorización puede ser multado.[^ley1636]

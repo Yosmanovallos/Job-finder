@@ -417,6 +417,204 @@
         "Cencosud",
         "Cencosud Colombia"
       ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "seguros-sura",
+      "aliases": [
+        "Seguros SURA",
+        "Sura Colombia",
+        "SURA",
+        "Grupo SURA",
+        "Suramericana",
+        "EPS SURA",
+        "Ayudas Diagnósticas SURA"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "kpmg",
+      "aliases": [
+        "KPMG",
+        "KPMG Colombia",
+        "KPMG Advisory, Tax & Legal"
+      ]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "proteccion",
+      "aliases": [
+        "Protección",
+        "AFP Protección",
+        "Grupo Empresarial Proteccion S.A.S.",
+        "Fondo de Pensiones y Cesantías Protección"
+      ]
+    },
+    {
+      "atsType": "avature",
+      "atsRef": "jobs.ea.com/en_US/careers",
+      "aliases": [
+        "Electronic Arts",
+        "Electronic Arts (EA)",
+        "Electronic Arts Colombia"
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "abinbev/wd1/COL",
+      "aliases": [
+        "Bavaria",
+        "Bavaria (AB InBev)",
+        "AB InBev",
+        "Cervecería Bavaria",
+        "Bavaria S.A."
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "intcomex/wd1/intcomex",
+      "aliases": [
+        "Intcomex",
+        "Intcomex Colombia"
+      ]
+    },
+    {
+      "atsType": "workday",
+      "atsRef": "mdlz/wd3/External",
+      "aliases": [
+        "Mondelēz International",
+        "Mondelez",
+        "Mondelez Colombia"
+      ]
+    },
+    {
+      "atsType": "oracle",
+      "atsRef": "hbcp.fa.us2.oraclecloud.com/CX_1",
+      "aliases": [
+        "EPM",
+        "Empresas Públicas de Medellín",
+        "EPM (Empresas Públicas de Medellín)"
+      ]
+    },
+    {
+      "atsType": "oracle",
+      "atsRef": "ibadqy.fa.ocs.oraclecloud.com/CX_1",
+      "aliases": [
+        "Aseguradora Solidaria de Colombia",
+        "Aseguradora Solidaria"
+      ]
+    },
+    {
+      "atsType": "oracle",
+      "atsRef": "egky.fa.us6.oraclecloud.com/CX_2",
+      "aliases": [
+        "DIRECTV Colombia",
+        "DIRECTV",
+        "DIRECTV Colombia (Vrio / Grupo Werthein)"
+      ]
+    },
+    {
+      "atsType": "oracle",
+      "atsRef": "fa-ewgu-saasfaprod1.fa.ocs.oraclecloud.com/CX_2001",
+      "aliases": [
+        "Chubb Colombia",
+        "Chubb",
+        "Chubb Seguros Colombia"
+      ]
+    },
+    {
+      "atsType": "oracle",
+      "atsRef": "eeho.fa.us2.oraclecloud.com/CX_45001",
+      "aliases": [
+        "Oracle",
+        "Oracle Colombia"
+      ]
+    },
+    {
+      "atsType": "oracle",
+      "atsRef": "efet.fa.us2.oraclecloud.com/CX_1",
+      "aliases": [
+        "Hilton",
+        "Hilton Bogotá",
+        "Hoteles Hilton"
+      ]
+    },
+    {
+      "atsType": "oracle",
+      "atsRef": "iaziqy.fa.ocs.oraclecloud.com/UberCareers",
+      "aliases": [
+        "Uber",
+        "Uber Colombia"
+      ]
+    },
+    {
+      "atsType": "hiringroom",
+      "atsRef": "alsea",
+      "aliases": [
+        "Alsea",
+        "Alsea Colombia",
+        "Starbucks Colombia",
+        "Domino's Pizza Colombia",
+        "Burger King Colombia",
+        "Archie's",
+        "Alsea Colombia (Starbucks / Domino's / Burger King / P.F. Chang's / Archie's)"
+      ]
+    },
+    {
+      "atsType": "hiringroom",
+      "atsRef": "ghlcreadoresdeexperiencias",
+      "aliases": [
+        "GHL Hoteles",
+        "Hoteles GHL"
+      ]
+    },
+    {
+      "atsType": "aira",
+      "atsRef": "ocensa",
+      "aliases": [
+        "Ocensa",
+        "Oleoducto Central S.A."
+      ]
+    },
+    {
+      "atsType": "aira",
+      "atsRef": "cenit",
+      "aliases": [
+        "Cenit",
+        "Cenit Transporte y Logística de Hidrocarburos"
+      ]
+    },
+    {
+      "atsType": "aira",
+      "atsRef": "jaramillomora",
+      "aliases": [
+        "Constructora Jaramillo Mora",
+        "Jaramillo Mora"
+      ]
+    },
+    {
+      "atsType": "eightfold",
+      "atsRef": "careers.haleon.com@haleon.com",
+      "aliases": [
+        "Haleon",
+        "Haleon Colombia"
+      ]
+    },
+    {
+      "atsType": "gem",
+      "atsRef": "felix",
+      "aliases": [
+        "Félix Pago",
+        "Felix Pago"
+      ]
+    },
+    {
+      "atsType": "manatal",
+      "atsRef": "assistcard",
+      "aliases": [
+        "Assist Card",
+        "Assist Card Colombia"
+      ]
     }
   ]
 }

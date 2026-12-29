@@ -106,10 +106,25 @@ test("CPC-07 «sin experiencia» links its city versions that pass the guard", (
     ["/empleos/bogota/sin-experiencia", "/empleos/medellin/sin-experiencia"]
   );
   assert.deepEqual(buildHubIntentLinks(national, () => undefined), []);
-  for (const page of pages.filter((entry) => entry !== national)) {
-    if (page.intent === "sin-experiencia" && !page.city) continue;
+  for (const page of pages.filter((entry) => entry.city)) {
     assert.deepEqual(buildHubIntentLinks(page, () => 100), [], buildCategoryPath(page));
   }
+});
+
+test("national intent links respect the country, intent and known job threshold", () => {
+  const pages = listIntentCategories();
+  for (const parent of pages.filter((page) => !page.city)) {
+    const children = pages.filter((page) => page.city && page.intent === parent.intent && page.country === parent.country);
+    const links = buildHubIntentLinks(parent, () => 10);
+    assert.deepEqual(links.map((link) => link.href), children.map((child) => buildCategoryPath(child)), buildCategoryPath(parent));
+    assert.equal(new Set(links.map((link) => link.href)).size, links.length);
+    assert.deepEqual(buildHubIntentLinks(parent, () => 9), []);
+    assert.deepEqual(buildHubIntentLinks(parent, () => undefined), []);
+  }
+  const remote = pages.find((page) => buildCategoryPath(page) === "/empleos/remoto")!;
+  assert.deepEqual(buildHubIntentLinks(remote, (page) => page.city === "Cali" ? 10 : 9), [
+    { href: "/empleos/cali/remoto", label: "Trabajo remoto en Cali" }
+  ]);
 });
 
 test("CPC-08 the calculator says it is not the Ministry's", () => {

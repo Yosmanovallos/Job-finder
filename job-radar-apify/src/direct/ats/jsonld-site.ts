@@ -280,11 +280,48 @@ function mapJobPostingNode(node: Record<string, unknown>, pageUrl: string, origi
   };
 }
 
+function escapeControlCharsInJsonStrings(raw: string): string {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+        out += ch;
+        continue;
+      }
+      if (ch === "\\") {
+        escaped = true;
+        out += ch;
+        continue;
+      }
+      if (ch === '"') {
+        inString = false;
+        out += ch;
+        continue;
+      }
+      const code = ch.charCodeAt(0);
+      if (code < 0x20) {
+        out += ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : ch === "\t" ? "\\t" : " ";
+        continue;
+      }
+      out += ch;
+    } else {
+      if (ch === '"') inString = true;
+      out += ch;
+    }
+  }
+  return out;
+}
+
 export function extractJsonLdPostingsFromHtml(html: string, pageUrl: string, origin: string): RawAtsPosting[] {
   const scriptRe = /<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]{1,400000}?)<\/script>/gi;
   const nodes: Record<string, unknown>[] = [];
   for (const match of html.matchAll(scriptRe)) {
-    const parsed = safeJson(match[1].trim());
+    const raw = match[1].trim();
+    const parsed = safeJson(raw) ?? safeJson(escapeControlCharsInJsonStrings(raw));
     if (parsed) collectJobPostingNodes(parsed, nodes);
   }
   const byId = new Map<string, RawAtsPosting>();

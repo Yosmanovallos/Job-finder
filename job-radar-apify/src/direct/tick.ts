@@ -62,7 +62,12 @@ export const FAST_LANE_ATS = new Set<DirectAtsType>([
   "pinpoint",
   "breezy",
   "bamboohr",
-  "rippling"
+  "rippling",
+  "comeet",
+  "gem",
+  "trakstar",
+  "jobscore",
+  "zohorecruit"
 ]);
 
 export const WORKDAY_POD_PAUSE_MS = 2_500;
@@ -142,21 +147,24 @@ export async function runSource(source: EmployerSourceRow, deps: TickDeps, now =
     return { employer: source.employerSlug, board, status: listing.kind, detail: listing.detail, stats: null, saved: null };
   }
   const { postings, stats } = selectColombianPostings(listing.postings, now);
-  const drop = isSuspectDrop(source.lastBoardTotal, listing.boardTotal)
-    ? `el tablero pasó de ${source.lastBoardTotal} a ${listing.boardTotal} vacantes`
-    : isSuspectDrop(source.lastColombiaTotal, stats.colombia)
-      ? `las vacantes en Colombia pasaron de ${source.lastColombiaTotal} a ${stats.colombia}`
-      : null;
+  const partialBoard = listing.partialBoard === true;
+  const drop = partialBoard
+    ? null
+    : isSuspectDrop(source.lastBoardTotal, listing.boardTotal)
+      ? `el tablero pasó de ${source.lastBoardTotal} a ${listing.boardTotal} vacantes`
+      : isSuspectDrop(source.lastColombiaTotal, stats.colombia)
+        ? `las vacantes en Colombia pasaron de ${source.lastColombiaTotal} a ${stats.colombia}`
+        : null;
   // The same drop seen SUSPECT_LISTINGS_BEFORE_ACCEPTING times in a row is
   // real: accept it as the new baseline and let closures run.
   const suspect = drop !== null && source.consecutiveSuspect + 1 < SUSPECT_LISTINGS_BEFORE_ACCEPTING;
-  // A suspicious listing still refreshes what it does show; it just can't
-  // prove anything is gone.
-  const saved = await deps.saveListing(source, postings, !suspect);
+  // A suspicious or partial-window listing still refreshes what it does show;
+  // it just can't prove unseen postings are gone.
+  const saved = await deps.saveListing(source, postings, !suspect && !partialBoard);
   // First miss: where the ATS has a per-posting endpoint, ask it. A 404/410
   // closes now — the apply link is already dead — instead of after a second
   // listing. Bounded per board.
-  if (canConfirmClosure(source.atsType) && saved.missingIds.length > 0) {
+  if (!partialBoard && canConfirmClosure(source.atsType) && saved.missingIds.length > 0) {
     const gone: string[] = [];
     for (const externalId of saved.missingIds.slice(0, MAX_CLOSURE_CONFIRMATIONS)) {
       if (await confirmPostingGone(source, externalId, deps.http)) gone.push(externalId);

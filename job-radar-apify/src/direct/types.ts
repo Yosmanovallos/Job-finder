@@ -27,7 +27,24 @@ export const DIRECT_ATS_TYPES = [
   "breezy",
   "bamboohr",
   "rippling",
-  "jsonld_site"
+  "jsonld_site",
+  "oracle",
+  "jazzhr",
+  "zohorecruit",
+  "comeet",
+  "aira",
+  "hiringroom",
+  "jobvite",
+  "trakstar",
+  "personio",
+  "gem",
+  "freshteam",
+  "adp",
+  "paylocity",
+  "ultipro",
+  "join",
+  "manatal",
+  "jobscore"
 ] as const;
 export type DirectAtsType = (typeof DIRECT_ATS_TYPES)[number];
 
@@ -96,6 +113,13 @@ export type BoardListing =
        * nothing, and the next read fetches them.
        */
       deferred?: number;
+      /**
+       * True when the connector returned a verified subset/window of a larger
+       * board (e.g. Magneto >20 rows when the vacancies API count differs or is
+       * unavailable; ADR 0018): seen postings are stored/refreshed, while
+       * unseen rows are never marked missing or mass-closed.
+       */
+      partialBoard?: boolean;
       etag?: string | null;
       lastModified?: string | null;
     }

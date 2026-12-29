@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import { jobStaleReason, MAX_JOB_AGE_DAYS } from "../lib/job-freshness.js";
+import {
+  directJobStaleReason,
+  MAX_DIRECT_DEADLINE_AGE_DAYS,
+  MAX_DIRECT_JOB_AGE_DAYS,
+  MAX_TRUSTED_VALID_THROUGH_DAYS
+} from "../lib/job-freshness.js";
 import { matchColombia, workplaceFromText } from "./colombia-location.js";
 import type { DirectPosting, RawAtsPosting } from "./types.js";
 
@@ -51,7 +56,7 @@ export function selectColombianPostings(
       continue;
     }
     stats.colombia++;
-    if (jobStaleReason(raw.publishedAt, raw.validThrough, now)) {
+    if (directJobStaleReason(raw.publishedAt, raw.validThrough, now)) {
       stats.stale++;
       continue;
     }
@@ -117,15 +122,20 @@ export const SUSPECT_LISTINGS_BEFORE_ACCEPTING = 3;
 export const MISSING_LISTINGS_TO_CLOSE = 2;
 
 /**
- * SQL predicate: an official vacancy that may be shown — open, within the
- * same 30-day window as `jobs` (by the ATS's date, or by when we first saw
- * it when the ATS states none) and not past its validThrough.
+ * SQL predicate: an official vacancy that may be shown — open on the employer's
+ * ATS board, within the official retention window (90 days, or 180 days when
+ * the ATS declares an explicit future validThrough within 365 days; ADR 0018),
+ * and not past its validThrough.
  */
 export function liveDirectJobSql(alias = ""): string {
   const col = (name: string) => (alias ? `${alias}.${name}` : name);
+  const pub = `COALESCE(${col("published_at")}, ${col("first_seen_at")})`;
+  const vt = col("valid_through");
   return (
     `(${col("closed_at")} IS NULL` +
-    ` AND COALESCE(${col("published_at")}, ${col("first_seen_at")}) >= NOW() - INTERVAL '${MAX_JOB_AGE_DAYS} days'` +
-    ` AND (${col("valid_through")} IS NULL OR ${col("valid_through")} > NOW()))`
+    ` AND (${pub} >= NOW() - INTERVAL '${MAX_DIRECT_JOB_AGE_DAYS} days'` +
+    ` OR (${vt} IS NOT NULL AND ${vt} > NOW() AND ${vt} <= NOW() + INTERVAL '${MAX_TRUSTED_VALID_THROUGH_DAYS} days'` +
+    ` AND ${pub} >= NOW() - INTERVAL '${MAX_DIRECT_DEADLINE_AGE_DAYS} days'))` +
+    ` AND (${vt} IS NULL OR ${vt} > NOW()))`
   );
 }

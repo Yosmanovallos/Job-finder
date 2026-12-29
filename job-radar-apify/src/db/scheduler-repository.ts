@@ -165,7 +165,7 @@ export async function purgeOldJobs(limit: number = PURGE_BATCH_LIMIT, dryRun = f
        INSERT INTO archived_jobs (job_id, url_hash, reason, snapshot)
        SELECT id, url_hash,
               CASE WHEN valid_through <= NOW() THEN 'source_deadline'
-                   WHEN published_at < NOW() - INTERVAL '${MAX_JOB_AGE_DAYS} days' THEN 'age_limit'
+                   WHEN NOT ${liveJobSql("retired")} THEN 'age_limit'
                    ELSE 'unseen' END,
               to_jsonb(retired) FROM retired
        ON CONFLICT (job_id) DO NOTHING
