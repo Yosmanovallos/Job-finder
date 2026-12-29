@@ -97,6 +97,13 @@ export const latest = (role: string): string => /(?:promovid[oa]|ascendid[oa]|as
 /** Ayudar los fines de semana en el negocio de la familia no son «2 años de experiencia» como cargo. */
 /** Ayudar los fines de semana no es un cargo; un turno de disponibilidad en un empleo fijo sí es parte de él. */
 export const CASUAL = /^(?!.*\b(?:turnos?|disponib\w*|guardias?|on.?call|shifts?)\b).*\b(?:fin(?:es)? de semana|medio tiempo|por horas|por dias|ocasional\w*|en vacaciones|weekends?|part.?time|mi (?:tia|tio|mama|papa|madre|padre|familia|hermano|hermana|abuela|abuelo)|negocio familiar|family business)\b/;
+/** «Migré el correo en siete fines de semana» es una tarea contada; ayudar los fines de semana es cómo trabajó. Lo primero no dice nada del cargo. */
+const COUNTED = /\b(?:\d+|un|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|varios|algunos|one|two|three|four|five|six|seven|eight|nine|ten|several) (?:fin(?:es)? de semana|weekends?)\b/g;
+/** ¿El trabajo entero fue de ratos? Lo dice su encabezado, o la única cosa que contó de él. */
+export const casualJob = (job: { head: number[]; body: number[] }, lines: { id: number; text: string }[]): boolean => {
+  const tasks = job.body.filter((id) => !job.head.includes(id));
+  return lines.some((l) => (job.head.includes(l.id) || (tasks.length <= 2 ? tasks.includes(l.id) : l.id === tasks[0])) && CASUAL.test(norm(l.text).replace(COUNTED, " ")));
+};
 const PADDED = /\b(?:proactiv\w+|dinamic\w+|dynamic|apasionad\w+|passionate|excelente|excellent|busco|buscando|seeking|looking for|oportunidad|opportunity|amplia|solida|responsable|comprometid\w+|orientad\w+ a|me caracterizo|me gusta|i like)\b/;
 
 /** La frase con que la persona ya se presentó, si cuenta sus años y no es relleno: nadie la dice mejor ni con más verdad. */
@@ -167,7 +174,7 @@ export function openingSentence(heads: Heads, s: Structure, terms: Term[], now: 
   const dated = chosen.filter((j) => j.start && j.end);
   const { months, time } = spanOf(dated, now, lang, s.jobs);
   const names = dated.map((j) => calm(j.company, true)).filter(Boolean);
-  if (chosen.some((j) => own.some((l) => [...j.head, ...j.body].includes(l.id) && CASUAL.test(norm(l.text))))) return null;
+  if (chosen.some((j) => casualJob(j, own))) return null;
   if (months < 3 || names.length !== dated.length || !names.length) return null;
   const unique = [...new Set(names)];
   const where = unique.length <= 3 ? listed(unique, lang) : lang === "es" ? `${unique.length} empresas` : `${unique.length} companies`;
@@ -286,7 +293,7 @@ export function assemble(input: { source: CvSource; structure: Structure; heads:
   return {
     lang,
     name: source.name,
-    contact: [source.city && capital(source.city), source.phone, source.email, ...source.links].filter(Boolean),
+    contact: [source.city && [capital(source.city), !mentions(source.city, source.country ?? "") && source.country].filter(Boolean).join(", "), source.phone, source.email, ...source.links].filter(Boolean),
     headline,
     summary: summary.map((s) => (/[.!?]$/.test(s.text) ? s.text : `${s.text}.`)).join(" "),
     experience: structure.jobs.map((e, i) => ({ kind: e.kind, role: capital(heads.jobs[i].role), company: e.company && /^\W*(?:voluntari|volunteer)/.test(norm(e.role)) && mentions(heads.jobs[i].role, e.company) ? "" : calm(e.company, true), city: e.city, dates: range(e.start, e.end), bullets: bullets[i].map((b) => b.text) })),

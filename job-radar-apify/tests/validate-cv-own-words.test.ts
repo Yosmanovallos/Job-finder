@@ -6,14 +6,15 @@ import { pastedCv, splitColumns } from "../src/cv-studio/cv-file/columns.js";
 import { yearsInFigures } from "../src/cv-tailor/checks.js";
 import { firstAccent, pastYear, toPast } from "../src/cv-tailor/first-person.js";
 import { HEADING } from "../src/cv-tailor/headings.js";
-import { latest, spanOf, splitSkills } from "../src/cv-tailor/assemble.js";
-import { hardLacks, proves, trueNote, unheard } from "../src/cv-tailor/honest.js";
-import { brokenVoice, cased, chooseWording, ownProfile, sound, unprovenLabel, type Wording } from "../src/cv-tailor/own-words.js";
+import { casualJob, latest, spanOf, splitSkills } from "../src/cv-tailor/assemble.js";
+import { alsoSaid, hardLacks, proves, trueNote, unheard } from "../src/cv-tailor/honest.js";
+import { brokenVoice, cased, chooseWording, gains, goodProfile, ownProfile, sound, unprovenLabel, wellSaid, type Wording } from "../src/cv-tailor/own-words.js";
 import { accented, inThePast, PROMOTED, reallyTold, settleStructure, thenOf, timeOf, wholeName, type Trace } from "../src/cv-tailor/pipeline.js";
 import { noteToMachine, readCv } from "../src/cv-tailor/source.js";
 import { levelNote } from "../src/cv-tailor/said.js";
+import { shortened } from "../src/cv-tailor/schema.js";
 import { calm, norm } from "../src/cv-tailor/text.js";
-import { announced, isPlace, notASkill, rightWord, sound as heard, tradeOf, withoutPlace } from "../src/cv-tailor/tidy.js";
+import { announced, asTask, isPlace, notASkill, rightWord, sound as heard, tradeOf, withoutPlace } from "../src/cv-tailor/tidy.js";
 
 // Cada caso nace de una falla de la prueba final del 2026-12-28, contada con otra persona inventada.
 
@@ -249,4 +250,53 @@ test("la ciudad es la que está junto al teléfono, no la primera que se nombra"
   assert.equal(city("Marta Ríos Vélez", "Conductora", "Yumbo, Valle · 300 000 00 11 · marta@ejemplo.test"), "Yumbo");
   assert.equal(city("Marta Ríos Vélez", "Conductora", "Villa Rica, Cauca · 300 000 00 11 · marta@ejemplo.test"), "Villa Rica");
   assert.equal(city("Marta Ríos Vélez", "Cali", "Conductora | 300 000 00 11 | marta@ejemplo.test"), "Cali");
+});
+
+// Ronda del 2026-12-29 con CV bien escritos: el original ganó 12 de 20 porque se cambiaba lo que ya estaba bien.
+const now = (t: string) => timeOf(t, "es");
+
+test("una línea bien escrita se queda como está, salvo que otra forma sume un término sin perder nada", () => {
+  const good = "• Bordo uniformes de colegio y entrego 40 prendas al día.";
+  assert.ok(wellSaid(good, "Bordo uniformes de colegio y entrego 40 prendas al día", now));
+  for (const [raw, clean] of [["• bordo unifomes de colejio", "Bordo uniformes de colegio"], ["• Separo hilos blancos, negros y", "Separo hilos blancos, negros y"], ["• Archivo físico y digital de moldes", "Archivo físico y digital de moldes"], ["• Traslado de máquinas y telas", "Traslado de máquinas y telas"], ["BORDO UNIFORMES DE COLEGIO", "Bordo uniformes de colegio"]]) assert.ok(!wellSaid(raw, clean, now), raw);
+  const own = ["Bordo uniformes de colegio y entrego 40 prendas al día"];
+  const pick = (text: string, terms: string[] = []) => chooseWording([[task(text, 1)]], wording(own, { solid: () => true, termsOf: () => terms }), [true])[0][0].text;
+  assert.equal(pick("Hago el bordado de uniformes de colegio y entrego 40 prendas diarias"), own[0]);
+  assert.equal(pick("Bordo uniformes de colegio a máquina y entrego 40 prendas al día"), own[0]);
+  assert.ok(gains("Bordo uniformes de colegio bilingüe y entrego 40 prendas al día", own[0], ["colegio bilingüe"]));
+  assert.ok(!gains("Coordino importaciones con agentes de aduana", "Coordino con agentes de aduana", ["importaciones"]));
+  assert.ok(!gains("Bordo uniformes de colegio bilingüe", own[0], ["colegio bilingüe"]));
+});
+
+test("a un resumen bueno no se le pega nada; uno con faltas, un lugar o puros deseos no cuenta como bueno", () => {
+  const said = (...t: string[]) => t.map((text) => ({ text, clean: text }));
+  const mine = said("Quién soy", "Bordadora con doce años en talleres de uniformes y ropa de hogar.", "Entrego cada prenda revisada y a tiempo.");
+  assert.ok(goodProfile(mine, "Bordadora"));
+  assert.ok(HEADING.test(norm("Dónde he trabajado")) && HEADING.test(norm("Por mi cuenta")) && !HEADING.test(norm("Manejo de caja")) && !HEADING.test(norm("Por mi cuenta hago arreglos")));
+  assert.ok(!goodProfile(said("Barranquilla, Colombia (vengo de Punto Fijo, estado Falcón)", ...mine.map((l) => l.text)), "Bordadora"));
+  assert.ok(!goodProfile(said("Busco una oportunidad en una empresa seria para salir adelante con mi familia y aprender cosas nuevas cada día"), "Bordadora"));
+  assert.ok(!goodProfile([{ text: "Bordadora con dose años en talleres de uniformes y ropa de ogar, entrego cada prenda revisada y a tiempo", clean: "Bordadora con doce años en talleres de uniformes y ropa de hogar, entrego cada prenda revisada y a tiempo" }], "Bordadora"));
+  assert.equal(ownProfile(mine.map((l, id) => ({ id, text: l.text })), () => false, true).length, 2);
+});
+
+test("contar fines de semana dentro de una tarea no vuelve casual el trabajo", () => {
+  const job = { head: [1], body: [2, 3, 4] };
+  assert.ok(!casualJob(job, lines("Bordadora, Taller Hilo Claro, 2019 - 2024", "Bordé uniformes de colegio", "Pasé los moldes a digital en siete fines de semana", "Revisé las prendas")));
+  assert.ok(casualJob({ head: [1], body: [2] }, lines("Panadería de mi tía, 2019 - 2024", "Ayudé los fines de semana en la caja")));
+});
+
+test("lo que el CV dice con otras palabras no se muestra como si no lo dijera", () => {
+  const cv = lines("Coordino a 26 bordadoras y 2 cortadores", "Camino la obra y hablo con la gente");
+  assert.equal(alsoSaid("Supervisar equipos de 20 a 30 bordadoras", cv)?.id, 1);
+  assert.equal(alsoSaid("Gestionar el plan de manejo ambiental de la obra", cv), undefined);
+  assert.equal(alsoSaid("Atender clientes y equipos", cv), undefined);
+  assert.deepEqual(unheard("The role:\n- Domestic and international travel.", ["Calendar management"]), ["Domestic and international travel"]);
+});
+
+test("el titular nombra lo que sabe, no lo que manda la vacante; y nada se corta a media palabra", () => {
+  assert.ok(asTask("Educar al paciente") && !asTask("Líder de taller") && !asTask("Bordar"));
+  assert.deepEqual(announced(["Educar al paciente", "Liderar equipos de más de 25 personas"], ["Educo al paciente y lidero equipos de personas"], []), []);
+  assert.equal(shortened("pruebas de tipo híbrido", 20), "pruebas de tipo");
+  assert.equal(shortened("mejora de los procesos de calidad", 28), "mejora de los procesos");
+  assert.equal(readCv("Marta Ríos Vélez\nBordadora\nCali, Colombia | 300 000 00 11 | marta@ejemplo.test").country, "Colombia");
 });

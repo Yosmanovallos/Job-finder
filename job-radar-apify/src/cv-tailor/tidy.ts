@@ -1,4 +1,5 @@
 import { sameWord } from "./evidence.js";
+import { VERBS } from "./first-person.js";
 import { contentWords, norm, PLACES } from "./text.js";
 
 // Lo pequeño que en la prueba final del 2026-12-28 hacía ver descuidado un CV bien contado:
@@ -42,6 +43,9 @@ export function notASkill(text: string, city = ""): boolean {
 export const sound = (word: string): string => word.toLowerCase().replace(/ñ/g, "ñ").replace(/ñ/g, "1").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .replace(/ch/g, "2").replace(/h/g, "").replace(/ll/g, "y").replace(/g(?=[ei])/g, "j").replace(/gu(?=[ei])/g, "g").replace(/qu/g, "k").replace(/cc(?=[ei])/g, "c").replace(/c(?=[ei])/g, "s").replace(/c/g, "k").replace(/z/g, "s").replace(/x(?=\p{L})/gu, "s").replace(/v/g, "b").replace(/(.)\1+/g, "$1").replace(/m(?=[bp])/g, "n");
 
+/** «Educar al paciente», «Liderar equipos»: es lo que manda la vacante, no el nombre de algo que la persona sabe. */
+export const asTask = (text: string): boolean => /\s/.test(text.trim()) && (VERBS.has(norm(text).trim().split(/\s+/)[0]) || /^[a-z]{2,}(?:ar|er|ir) (?:al?|el|las?|los|un|una) /.test(norm(text).trim()));
+
 /**
  * El titular lleva el oficio y pocas palabras que alguien buscaría. Cada término ya pasó sus revisiones; aquí se quita lo que suena a lista:
  * papeles, lugares y gente, una sigla que el CV no trae, y más de una palabra suelta que no sea un programa («Inyectores, Embrague»).
@@ -51,7 +55,8 @@ export function announced(terms: string[], lines: string[], named: string[], cit
   let loose = 0;
   return terms.filter((term) => {
     const words = contentWords(term);
-    if (/,/.test(term) || notASkill(term, city) || !words.length || words.length > 5) return false;
+    if (/\bm[aá]s de \d|\bover \d|\d\+? (?:a|to|-) \d/i.test(term)) return false;
+    if (/,/.test(term) || asTask(term) || notASkill(term, city) || !words.length || words.length > 5) return false;
     if ((term.match(/\b\p{Lu}{3,}\b/gu) ?? []).some((x) => !lines.some((l) => plain(l).includes(plain(x))))) return false;
     // «Wine Pairing» de quien recomienda vinos: traducido, más de la mitad del término tiene que estar en una misma línea.
     if (met && !met.some((t) => norm(t).includes(norm(term))) && !lines.some((l) => { const own = contentWords(l); return words.filter((w) => own.some((x) => sameWord(w, x))).length > words.length / 2; })) return false;

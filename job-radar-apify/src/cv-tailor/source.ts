@@ -19,6 +19,8 @@ export interface CvSource {
   /** Ciudad, si está en el encabezado. */
   city: string;
   links: string[];
+  /** El país, si lo escribió junto a su ciudad: para una vacante de otro país, importa. */
+  country?: string;
   lines: SourceLine[];
   /** Tipos de dato retirados (para informar, sin el valor). */
   removed: string[];
@@ -146,6 +148,9 @@ function splitLong(line: string): string[] {
   }).map((s) => s.trim()).filter(Boolean);
 }
 
+const COUNTRY = /,\s*(Colombia|Venezuela|Ecuador|Per[uú]|Panam[aá]|M[eé]xico|Chile|Argentina|Costa Rica|Bolivia|Rep[uú]blica Dominicana|Espa[nñ]a|Spain|United States|USA|Canad[aá])(?=\s*(?:$|[|·•\-–—(]))/iu;
+const countryOf = (opening: string[]): { country?: string } => { const name = opening.map((l) => COUNTRY.exec(l)?.[1]).find(Boolean); return name ? { country: name } : {}; };
+
 export function readCv(pasted: string): CvSource {
   const original = unwrapText(pasted);
   const removed = new Set<string>();
@@ -231,6 +236,7 @@ export function readCv(pasted: string): CvSource {
     email: emails[0] ?? "",
     phone,
     city: findCity(original),
+    ...countryOf(opening),
     links: links.slice(0, 3),
     lines: texts.map((text, i) => ({ id: i + 1, text })),
     removed: [...removed]

@@ -9,4 +9,7 @@ const OPENS = "^(?:perfil|resumen|experiencia|experiencias|trayectoria|estudios?
 /** Todo el renglón son palabras de título: «OTROS», «STUDIES», «EXPERIENCE / EXPERIENCIA», «Work history». */
 const WHOLE = `^[^a-z0-9]*(?=.*\\b(?:${CORE})\\b)(?:(?:${CORE}|${AROUND})\\b[^a-z0-9]*){1,6}$`;
 
-export const HEADING = new RegExp(`${OPENS}|${WHOLE}`);
+/** «Quién soy», «Dónde he trabajado», «Por mi cuenta»: así titula quien escribe su CV como habla. El renglón entero tiene que ser eso. */
+const PLAIN = "^[^a-z0-9]*(?:quien soy|donde (?:he trabajado|trabaje)|(?:trabajos? )?por mi cuenta|(?:trabajos? )?independientes?|lo que (?:se(?: hacer)?|hago|manejo|he hecho|estudie)|manejo|que (?:se hacer|manejo)|(?:mi )?(?:camino|recorrido)|who i am|where i(?: have|'ve)? worked|what i (?:do|know|have done)|how i work|freelance(?: work)?|self[- ]employed)[^a-z0-9]*$";
+
+export const HEADING = new RegExp(`${OPENS}|${WHOLE}|${PLAIN}`);

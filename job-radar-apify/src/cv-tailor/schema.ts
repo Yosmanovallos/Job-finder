@@ -3,8 +3,10 @@ import { z } from "zod";
 // Tolerante con la forma (claves de más, null, números sueltos), nunca con el
 // contenido: todo texto pasa después por evidence.ts y por el verificador.
 
+/** Lo que no cabe se corta entre palabras: «pruebas híbrid» se lee como un error. */
+export const shortened = (t: string, max: number): string => (t.length <= max ? t : t.slice(0, max + 1).replace(/\s+\S*$/, "").replace(/(?:[\s,;]+(?:de|del|la|el|los|las|y|e|o|en|con|para|por|a|the|of|and|to|in|with|for))+$/i, "").slice(0, max));
 const text = (max: number) =>
-  z.preprocess((v) => (v === null || v === undefined ? "" : typeof v === "number" ? String(v) : v), z.string()).transform((v) => v.replace(/\s+/g, " ").trim().slice(0, max));
+  z.preprocess((v) => (v === null || v === undefined ? "" : typeof v === "number" ? String(v) : v), z.string()).transform((v) => v.replace(/\s+/g, " ").trim()).transform((v) => shortened(v, max));
 
 const src = z
   .preprocess((v) => (Array.isArray(v) ? v : v === null || v === undefined ? [] : [v]), z.array(z.unknown()))
@@ -38,7 +40,7 @@ export const requirementsSchema = z.object({
   title: text(120),
   company: text(120),
   requirements: list(
-    z.object({ term: text(90), ask: text(110), kind: z.enum(KINDS).catch("conocimiento"), must: yes, years: z.coerce.number().min(0).max(40).catch(0) }).refine((r) => r.term.length > 1),
+    z.object({ term: text(90), ask: text(160), kind: z.enum(KINDS).catch("conocimiento"), must: yes, years: z.coerce.number().min(0).max(40).catch(0) }).refine((r) => r.term.length > 1),
     40
   ).transform((all) => mostAsked(all))
 });
@@ -47,7 +49,7 @@ type Asked = z.output<typeof requirementsSchema>;
 export type JobNeeds = Omit<Asked, "requirements"> & { requirements: (Asked["requirements"][number] & { skipped?: boolean })[] };
 
 /** Qué línea del CV es qué. Los valores se comprueban contra esas líneas. */
-const entry = z.object({ name: text(170), place: text(120), date: text(24), detail: text(200), src }).refine((e) => e.name.length > 0);
+const entry = z.object({ name: text(170), place: text(120), date: text(48), detail: text(200), src }).refine((e) => e.name.length > 0);
 export const structureSchema = z.object({
   title: z.object({ text: text(110), src }).catch({ text: "", src: [] }),
   jobs: list(

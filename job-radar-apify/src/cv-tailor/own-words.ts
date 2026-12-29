@@ -49,6 +49,8 @@ export interface Wording {
   timeOf: (t: string) => "now" | "then" | "";
   /** La línea contada en pasado, para un trabajo que ya terminó. */
   past?: (t: string) => string;
+  /** La persona ya la escribió bien: se queda como está, salvo que otra forma diga un término de la vacante sin perder nada. */
+  solid?: (id: number) => boolean;
   /** Vacío si la frase cuenta lo mismo. */
   strays: (b: Trace) => string;
 }
@@ -96,6 +98,30 @@ export function cased(own: string, other: string): string {
   return own.replace(/(?<=\s)\p{Ll}[\p{Ll}\d.+#]*(?=[\s,;.)]|$)/gu, (w) => names.get(w.replace(/\.$/, "")) ?? w);
 }
 
+/** Palabras que no dicen si alguien sabe escribir: artículos y preposiciones. */
+const SMALL = /^(?:el|la|los|las|un|una|unos|unas|de|del|a|al|en|con|por|para|y|e|the|an?|of|in|on|at|to|and|with|for)$/;
+/** ¿Está bien escrita? Lo está si al corregirla no hubo nada que corregir, y cuenta algo con verbo. */
+export function wellSaid(raw: string, clean: string, timeOf: (t: string) => string): boolean {
+  const own = raw.replace(/^[^\p{L}\d]+/u, "").trim();
+  const list = (t: string) => words(t).filter((w) => !SMALL.test(w)).join(" ");
+  if (!/^[\p{Lu}\d]/u.test(own) || own === own.toUpperCase() || contentWords(own).length < 3 || list(own) !== list(clean)) return false;
+  // «…bolsas blancas, negras y»: el renglón sigue abajo.
+  if (/(?:,| (?:y|e|o|u|de|del|con|para|en|a|el|la|los|las|and|or|of|with|for|to|the))$/iu.test(own)) return false;
+  // «Archivo físico y digital de comprobantes»: es el nombre de la tarea, no «yo archivo».
+  if (/^\p{L}+o de /iu.test(own) || /^(?:apoyo|manejo|control|registro|trabajo|cargo|recaudo|reparto|dise[nñ]o|archivo|cobro|corte|turno|pago|cuadro|surtido|empaque|dibujo|calculo|cálculo|costeo|monitoreo|sondeo)(?! (?:el|la|los|las|un|una|unos|unas|al?|mi|mis|con|\d+|todo|toda|cada) )/iu.test(own)) return false;
+  // «Bordo uniformes»: un verbo que ninguna lista trae. «Servicio al cliente» y «Equipo de ventas» no lo son.
+  const bold = /^(\p{L}{2,}o) (?!(?:en|de|del|por|para|sin) )\p{Ll}/u.exec(own)?.[1] ?? "";
+  if (bold && !/(?:miento|[cr]io|ado|ido|ecto|ajo|ipo|uno|empo|eso|ulo|ogo|smo|cto|nto|tro|ero|ito|ico|ivo|oso|ano|eno|ino)$/u.test(bold)) return true;
+  return timeOf(own) !== "" || USED_TO.test(own) || /\p{L}{2,}(?:aron|ieron|ó)(?!\p{L})|\b(?:went|fell|grew|rose|dropped)\b/u.test(own);
+}
+
+/** Lo que justifica cambiar una línea buena: dice un término comprobado que ella no decía, con una palabra suya de base, y no se cae ninguna de las otras. */
+export function gains(text: string, own: string, terms: string[]): boolean {
+  const [mine, theirs] = [contentWords(own), contentWords(text)];
+  if (mine.some((w) => !theirs.some((x) => sameWord(w, x)))) return false;
+  return terms.some((t) => norm(text).includes(norm(t)) && !norm(own).includes(norm(t)) && contentWords(t).some((w) => mine.some((x) => sameWord(w, x))));
+}
+
 /** Con esto o menos, un CV no se ve «casi igual» al original. */
 const ALIKE = 0.84;
 
@@ -112,8 +138,11 @@ export function chooseWording(jobs: Trace[][], w: Wording, current: boolean[] = 
       const ids = [...new Set(b.from.map((f) => f.line))].filter((id) => !used.has(id));
       ids.forEach((id) => used.add(id));
       // Un renglón que se unió al de encima para entenderse sigue unido, y una forma entera no se toca.
-      const good = b.how === "adapted" && sound(b, w, current[at]);
-      if (b.from.length > 1 && (b.how !== "adapted" || good)) return [{ now: b, more: [] }];
+      // «Move cards when a task is done», en un trabajo que ya terminó: hay que cambiarle el tiempo, así que no está lista.
+      const kept = (id: number) => Boolean(w.solid?.(id)) && !(current[at] === false && ((w.lang === "en" && w.timeOf(w.own(id)) === "now") || / y l[ao]s? \p{L}+a (?:la|el|mi|su) /u.test(w.own(id))));
+      const worth = (t: string, from: number[]) => !from.every(kept) || gains(t, from.map(w.own).join("\n"), w.termsOf(from));
+      const good = b.how === "adapted" && sound(b, w, current[at]) && worth(b.text, ids);
+      if (b.from.length > 1 && (b.how !== "adapted" || good) && !(ids.length > 1 && ids.every(kept))) return [{ now: b, more: [] }];
       return ids.map((id, n): Pick => {
         const from = b.from.filter((f) => f.line === id);
         const says = (t: string) => w.termsOf([id]).filter((x) => norm(t).includes(norm(x)));
@@ -123,11 +152,11 @@ export function chooseWording(jobs: Trace[][], w: Wording, current: boolean[] = 
         const made = [...new Set([...(b.from.length === 1 && b.how === "adapted" ? [b.text] : []), ...w.forms(id)])]
           .map((t) => (current[at] === false && w.past ? w.past(t) : t))
           .map((t): Trace => ({ ...base, text: t, terms: says(t), how: "adapted" }))
-          .filter((t) => norm(t.text) !== norm(own.text) && sound(t, w, current[at]) && (b.how === "adapted" || !w.timeOf(b.text) || w.timeOf(t.text) === w.timeOf(b.text)))
+          .filter((t) => norm(t.text) !== norm(own.text) && sound(t, w, current[at]) && worth(t.text, [id]) && (b.how === "adapted" || !w.timeOf(b.text) || w.timeOf(t.text) === w.timeOf(b.text)))
           .sort((x, y) => y.terms.length - x.terms.length || near(x.text, from) - near(y.text, from));
         if (good) return { now: b, more: made.filter((t) => t.text !== b.text) };
         // Lo que ya iba con sus palabras viene además con los tiempos y las mayúsculas puestos.
-        if (b.how !== "adapted") return { now: b, more: made };
+        if (b.how !== "adapted") return { now: ids.length > 1 && kept(id) ? own : b, more: made };
         return made.length ? { now: made[0], more: made.slice(1) } : { now: own, more: [] };
       });
     });
@@ -147,11 +176,26 @@ export function chooseWording(jobs: Trace[][], w: Wording, current: boolean[] = 
 
 const EMPTY = /\b(?:proactiv\w+|dinamic\w+|dynamic|apasionad\w+|passionate|busco|buscando|en busca de|seeking|looking for|oportunidad|opportunity|salir adelante|ganas de|me caracterizo)\b/;
 
+/** «Busco una oportunidad para salir adelante»: habla de lo que quiere, no de lo que trae. */
+const SEEKS = /\b(?:busco|buscando|en busca de|seeking|looking for|oportunidad|opportunity|salir adelante|ganas de|mi objetivo|my goal)\b/;
+const YEARS_SAID = /\b(?:anos|years)\b(?! de edad)|\b(?:desde|since) (?:19|20)\d\d\b/;
+/** ¿Ya trae un resumen bueno? Dos frases o una larga, sin nada que corregir ni relleno. Entonces no se le pega nada: en la ronda del 2026-12-29 eso hizo perder 10 de 14. */
+export function goodProfile(about: { text: string; clean: string }[], trades: string): boolean {
+  const said = about.filter((l) => !HEADING.test(norm(l.text)) && !SEEKS.test(norm(l.text)));
+  // «Barranquilla, Colombia (vengo de Punto Fijo)» y un permiso al día no la presentan.
+  const place = (t: string) => withoutPlace(t) !== t || /^\p{Lu}[\p{L} .]+, \p{Lu}\p{L}+(?: \(|$)/u.test(t.trim());
+  if (said.some((l) => place(l.text))) return false;
+  const text = said.map((l) => l.text.trim()).join(" ");
+  const list = (t: string) => words(t).filter((w) => !SMALL.test(w)).join(" ");
+  return text.length >= 90 && text.length <= 700 && (YEARS_SAID.test(norm(text)) || contentWords(text).some((w) => contentWords(trades).some((x) => sameWord(w, x)))) && /^[\p{Lu}\d¿¡]/u.test(text) && text !== text.toUpperCase()
+    && said.every((l) => list(l.text) === list(l.clean));
+}
+
 /**
  * El perfil que la persona ya escribió, entero y en su orden, con sus años de primero. Nadie la presenta con más verdad.
  * Vacío si no escribió uno, o si lo que hay no la presenta.
  */
-export function ownProfile(about: { id: number; text: string }[], isTrait: (t: string) => boolean): { text: string; src: number[] }[] {
+export function ownProfile(about: { id: number; text: string }[], isTrait: (t: string) => boolean, whole = false): { text: string; src: number[] }[] {
   const said = about.map((l) => ({ id: l.id, text: l.text.replace(/^\s*(?:perfil(?: profesional)?|resumen|summary|profile|about me|sobre m[ií])\s*:\s*/iu, "").trim() })).filter((l) => l.text && !HEADING.test(norm(l.text)));
   const parts: { text: string; src: number[] }[] = [];
   for (const l of said) {
@@ -160,6 +204,8 @@ export function ownProfile(about: { id: number; text: string }[], isTrait: (t: s
     if (last && /^\p{Ll}/u.test(l.text) && !/[.!?]$/.test(last.text)) { last.text = `${last.text.replace(/,$/, "")}, ${l.text}`; last.src.push(l.id); }
     else parts.push({ text: l.text.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), src: [l.id] });
   }
+  // Un resumen bien escrito va entero y en su orden.
+  if (whole) return parts.filter((p) => !SEEKS.test(norm(p.text)));
   for (const p of parts) p.text = p.text.split(/(?<=\p{L}{3}[.!?]) (?=\p{Lu})/u).filter((t) => withoutPlace(t) === t).join(" ");
   const tells = parts.filter((p) => !(EMPTY.test(norm(p.text)) && !/\d/.test(p.text)) && !(isTrait(p.text) && contentWords(p.text).length < 6 && !/\d/.test(p.text)) && contentWords(p.text).length >= 2);
   const years = tells.findIndex((p) => /\b\d{1,2}\+? (?:anos|years)\b/.test(norm(p.text)));

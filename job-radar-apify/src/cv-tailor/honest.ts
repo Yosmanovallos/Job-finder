@@ -59,7 +59,7 @@ export function trueNote(note: string, near: { term: string; quote: string }, li
   return note;
 }
 
-const STARTS = /^(?:what we.{0,3}re looking for|requisit|requerimient|requirement|qualification|perfil|buscamos|que buscamos|lo que buscamos|funciones|responsabilidad|responsibilit|what you|who you|about you|you (?:have|will|bring)|must|nice to have|bonus|deseable|preferred|formacion|experiencia|competencias|habilidades|skills|conocimientos)/;
+const STARTS = /^(?:what we(?:.{0,3}re looking| look) for|(?:the|your) (?:role|job)|what you.{0,3}ll do|you.{0,3}ll\b|tareas|actividades|lo que haras|que haras|requisit|requerimient|requirement|qualification|perfil|buscamos|que buscamos|lo que buscamos|funciones|responsabilidad|responsibilit|what you|who you|about you|you (?:have|will|bring)|must|nice to have|bonus|deseable|preferred|formacion|experiencia|competencias|habilidades|skills|conocimientos)/;
 const STOPS = /^(?:ofrecemos|se ofrece|what you.{0,3}(?:ll )?get|our process|the process|hiring process|presentarse|proceso de seleccion|que ofrecemos|beneficios|condiciones|salario|benefits|what we offer|we offer|perks|horario|lugar|ubicacion|contrato|sobre (?:la empresa|nosotros)|about us|about the company|como aplicar|how to apply|interesad|envi[ae]|postul|compensation|salary)/;
 /**
  * Los renglones de la vacante que piden algo y que ninguna lista del informe recoge. Se muestran con las palabras de la vacante.
@@ -87,6 +87,21 @@ export function unheard(posting: string, listed: string[], own: string[] = []): 
     }
   }
   return out;
+}
+
+/** Palabras que están en casi cualquier trabajo: compartirlas no dice nada. */
+const COMMONPLACE = /^(?:client|equip|servici|product|personal|person|proces|inform|dat[oa]s?$|sistem|trabaj|gestion|area|empres|control|calidad|activid|sector|cargo|team|custom|servic|project|proyect|report|data$|manag|work|busines|compan|qualit|system|atencion|apoy|nivel|activ|plan|resultad|materi|registr|segui)/;
+/**
+ * «Supervisar equipos de 20 a 30 asesores» y el CV dice «Coordino a 26 asesores»: decirle «tu CV no lo dice» es falso.
+ * Si lo que piden nombra algo que la persona contó en un trabajo o en su resumen, se le muestra esa línea para que compare.
+ */
+export function alsoSaid(term: string, lines: SourceLine[]): SourceLine | undefined {
+  const things = contentWords(term).filter((w) => w.length >= 4 && !/\d/.test(w) && !FILLER.test(w) && !COMMONPLACE.test(w) && !/(?:ar|er|ir)$/.test(w) && !/^(?:lead|drive|build|support|identify|supervis|coordin|opportunit)/.test(w));
+  if (!things.length) return undefined;
+  const hits = (l: SourceLine) => things.filter((w) => contentWords(l.text).some((x) => same(w, x))).length;
+  const best = [...lines].sort((a, b) => hits(b) - hits(a))[0];
+  // «Plan ambiental de la obra» con «camino la obra»: la obra no es lo que piden. Tiene que estar lo primero que nombran.
+  return best && hits(best) >= things.length / 2 && contentWords(best.text).some((x) => same(things[0], x)) ? best : undefined;
 }
 
 /** Un certificado o un idioma que piden sí o sí y no está: por mucho que coincida lo demás, encaja en parte. */
