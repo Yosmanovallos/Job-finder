@@ -38,7 +38,19 @@ export const NAME_DECLARING_ATS = [
   "recruitee",
   "breezy",
   "avature",
-  "jsonld_site"
+  "jsonld_site",
+  "jazzhr",
+  "comeet",
+  "aira",
+  "hiringroom",
+  "jobvite",
+  "trakstar",
+  "personio",
+  "freshteam",
+  "paylocity",
+  "join",
+  "manatal",
+  "jobscore"
 ] as const;
 
 export type ProbeStatus ="enabled" | "no_colombia" | "agency" | "ambiguous" | "blocked" | "error" | "owned";
@@ -55,7 +67,20 @@ const DETAIL_NEEDED_IN_PROBE = new Set<DirectAtsType>([
   "avature",
   "bamboohr",
   "rippling",
-  "jsonld_site"
+  "jsonld_site",
+  "oracle",
+  "jazzhr",
+  "zohorecruit",
+  "aira",
+  "hiringroom",
+  "jobvite",
+  "personio",
+  "freshteam",
+  "adp",
+  "paylocity",
+  "ultipro",
+  "join",
+  "manatal"
 ]);
 
 export interface InventoryBoard {

@@ -34,8 +34,8 @@
       "companyName": "Oracle",
       "sector": "tech_gaming",
       "websiteDomain": "oracle.com",
-      "careerPortalUrl": "https://careers.oracle.com/en/sites/jobsearch/jobs?location=Colombia",
-      "knownBoard": null
+      "careerPortalUrl": "https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_45001",
+      "knownBoard": { "atsType": "oracle", "atsRef": "eeho.fa.us2.oraclecloud.com/CX_45001" }
     },
     {
       "companyName": "SAP",

@@ -1,14 +1,28 @@
 import { z } from "zod";
 import { matchColombia } from "./colombia-location.js";
+import { ADP_REF, listAdp } from "./ats/adp.js";
+import { AIRA_REF, listAira } from "./ats/aira.js";
 import { listAltipal } from "./ats/altipal.js";
 import { AVATURE_REF, listAvature } from "./ats/avature.js";
 import { BAMBOOHR_REF, listBambooHr } from "./ats/bamboohr.js";
 import { BREEZY_REF, listBreezy } from "./ats/breezy.js";
+import { COMEET_REF, listComeet } from "./ats/comeet.js";
 import { EIGHTFOLD_REF, listEightfold } from "./ats/eightfold.js";
+import { FRESHTEAM_REF, listFreshteam } from "./ats/freshteam.js";
 import { listFrisby } from "./ats/frisby.js";
+import { GEM_REF, listGem } from "./ats/gem.js";
 import { listGoogle } from "./ats/google.js";
+import { HIRINGROOM_REF, listHiringRoom } from "./ats/hiringroom.js";
+import { JAZZHR_REF, listJazzHr } from "./ats/jazzhr.js";
+import { JOBSCORE_REF, listJobScore } from "./ats/jobscore.js";
+import { JOBVITE_REF, listJobvite } from "./ats/jobvite.js";
+import { JOIN_REF, listJoin } from "./ats/join.js";
 import { JSONLD_SITE_REF, listJsonLdSite, splitJsonLdSiteRef } from "./ats/jsonld-site.js";
 import { listMagneto, MAGNETO_REF } from "./ats/magneto.js";
+import { listManatal, MANATAL_REF } from "./ats/manatal.js";
+import { listOracle, ORACLE_REF } from "./ats/oracle.js";
+import { listPaylocity, PAYLOCITY_REF } from "./ats/paylocity.js";
+import { listPersonio, PERSONIO_REF } from "./ats/personio.js";
 import { listPhenom, PHENOM_REF } from "./ats/phenom.js";
 import { listPinpoint, PINPOINT_REF } from "./ats/pinpoint.js";
 import { listRecruitee, RECRUITEE_REF } from "./ats/recruitee.js";
@@ -16,9 +30,12 @@ import { listRippling, RIPPLING_REF } from "./ats/rippling.js";
 import { listSuccessFactors } from "./ats/successfactors.js";
 import { listTeamtailor } from "./ats/teamtailor.js";
 import { listTp } from "./ats/tp.js";
+import { listTrakstar, TRAKSTAR_REF } from "./ats/trakstar.js";
+import { listUltiPro, ULTIPRO_REF } from "./ats/ultipro.js";
 import { listWorkable, WORKABLE_REF } from "./ats/workable.js";
 import { listWorkeando } from "./ats/workeando.js";
 import { listWorkday, WORKDAY_REF } from "./ats/workday.js";
+import { listZohoRecruit, ZOHORECRUIT_REF } from "./ats/zohorecruit.js";
 import { SITE_REF } from "./ats/site.js";
 import { htmlToText, isoDate, safeJson, text } from "./text.js";
 import type { BoardListing, DirectAtsType, EmployerSourceRef, HttpGet, ListOptions, RawAtsPosting, Workplace } from "./types.js";
@@ -579,6 +596,120 @@ const CONNECTORS: Record<DirectAtsType, Connector> = {
       return `${origin}${entryPath}`;
     },
     list: listJsonLdSite
+  },
+  // Oracle Recruiting Cloud / HCM Candidate Experience (docs/source-catalog/oracle-recruiting-cloud.md).
+  oracle: {
+    refPattern: ORACLE_REF,
+    portalUrl: (ref) => {
+      const [host, site] = ref.split("/");
+      return `https://${host}/hcmUI/CandidateExperience/en/sites/${site}`;
+    },
+    list: listOracle
+  },
+  // JazzHR public career boards (https://{sub}.applytojob.com/apply).
+  jazzhr: {
+    refPattern: JAZZHR_REF,
+    portalUrl: (ref) => `https://${ref}.applytojob.com/apply`,
+    list: listJazzHr
+  },
+  // Zoho Recruit public CareerSite API.
+  zohorecruit: {
+    refPattern: ZOHORECRUIT_REF,
+    portalUrl: (ref) => `https://${ref}.zohorecruit.com/jobs/Careers`,
+    list: listZohoRecruit
+  },
+  // Comeet hosted career boards (COMPANY_POSITIONS_DATA).
+  comeet: {
+    refPattern: COMEET_REF,
+    portalUrl: (ref) => `https://www.comeet.com/jobs/${ref}`,
+    list: listComeet
+  },
+  // Aira public career portals (signed GCS feed + postula JSON-LD).
+  aira: {
+    refPattern: AIRA_REF,
+    portalUrl: (ref) => `https://jobs.airavirtual.com/${ref}`,
+    list: listAira
+  },
+  // HiringRoom corporate portals (/{jobs|portal}/get_vacancy/{id}).
+  hiringroom: {
+    refPattern: HIRINGROOM_REF,
+    portalUrl: (ref) => `https://${ref}.hiringroom.com/jobs`,
+    list: listHiringRoom
+  },
+  // Jobvite hosted boards (listing + JobPosting JSON-LD).
+  jobvite: {
+    refPattern: JOBVITE_REF,
+    portalUrl: (ref) => `https://jobs.jobvite.com/${ref}/jobs`,
+    list: listJobvite
+  },
+  // Trakstar Hire (Recruiterbox) public RSS 2.0 feed.
+  trakstar: {
+    refPattern: TRAKSTAR_REF,
+    portalUrl: (ref) => `https://${ref}.hire.trakstar.com/`,
+    list: listTrakstar
+  },
+  // Personio search.json + detail JobPosting JSON-LD (.com / .de).
+  personio: {
+    refPattern: PERSONIO_REF,
+    portalUrl: (ref) => {
+      const [, sub, tld] = PERSONIO_REF.exec(ref)!;
+      return `https://${sub}.jobs.personio.${tld}/`;
+    },
+    list: listPersonio
+  },
+  // Gem public job board v0 API.
+  gem: {
+    refPattern: GEM_REF,
+    portalUrl: (ref) => `https://jobs.gem.com/${ref}`,
+    list: listGem
+  },
+  // Freshteam hosted career portals (listing + JobPosting JSON-LD).
+  freshteam: {
+    refPattern: FRESHTEAM_REF,
+    portalUrl: (ref) => `https://${ref}.freshteam.com/jobs`,
+    list: listFreshteam
+  },
+  // ADP Workforce Now Career Center public job-requisitions API.
+  adp: {
+    refPattern: ADP_REF,
+    portalUrl: (ref) => {
+      const [cid, ccId] = ref.split("/");
+      return `https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=${cid}&ccId=${ccId}`;
+    },
+    list: listAdp
+  },
+  // Paylocity Recruiting public boards (window.pageData + Details).
+  paylocity: {
+    refPattern: PAYLOCITY_REF,
+    portalUrl: (ref) => `https://recruiting.paylocity.com/recruiting/jobs/All/${ref}`,
+    list: listPaylocity
+  },
+  // UKG Pro Recruiting / UltiPro JobBoard public search + OpportunityDetail.
+  ultipro: {
+    refPattern: ULTIPRO_REF,
+    portalUrl: (ref) => {
+      const [host, tenant, boardId] = ref.split("/");
+      return `https://${host}/${tenant}/JobBoard/${boardId}`;
+    },
+    list: listUltiPro
+  },
+  // JOIN corporate career profiles (listing + JobPosting JSON-LD).
+  join: {
+    refPattern: JOIN_REF,
+    portalUrl: (ref) => `https://join.com/companies/${ref}`,
+    list: listJoin
+  },
+  // Manatal hosted career portals (*.careers-page.com + JobPosting JSON-LD).
+  manatal: {
+    refPattern: MANATAL_REF,
+    portalUrl: (ref) => `https://${ref}.careers-page.com/`,
+    list: listManatal
+  },
+  // JobScore public Atom 1.0 feed.
+  jobscore: {
+    refPattern: JOBSCORE_REF,
+    portalUrl: (ref) => `https://careers.jobscore.com/careers/${ref}`,
+    list: listJobScore
   }
 };
 

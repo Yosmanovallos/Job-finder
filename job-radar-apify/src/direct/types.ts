@@ -27,7 +27,24 @@ export const DIRECT_ATS_TYPES = [
   "breezy",
   "bamboohr",
   "rippling",
-  "jsonld_site"
+  "jsonld_site",
+  "oracle",
+  "jazzhr",
+  "zohorecruit",
+  "comeet",
+  "aira",
+  "hiringroom",
+  "jobvite",
+  "trakstar",
+  "personio",
+  "gem",
+  "freshteam",
+  "adp",
+  "paylocity",
+  "ultipro",
+  "join",
+  "manatal",
+  "jobscore"
 ] as const;
 export type DirectAtsType = (typeof DIRECT_ATS_TYPES)[number];
 

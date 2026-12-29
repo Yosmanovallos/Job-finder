@@ -250,10 +250,10 @@ jobs:
             inventory-review-list) cmd="npx tsx scripts/direct-ats-inventory-review.ts list --status ambiguous --limit 200 --allow-remote-db" ;;
             inventory-approve-curated-dry-run)
               export REVIEW_NOTE="Aprobación curada Palancas 1-4"
-              cmd="npx tsx scripts/direct-ats-inventory-review.ts approve-curated --include-no-colombia --limit 400 --max-enable 100 --deadline-min 14 --allow-remote-db" ;;
+              cmd="npx tsx scripts/direct-ats-inventory-review.ts approve-curated --include-no-colombia --limit 600 --max-enable 200 --deadline-min 15 --allow-remote-db" ;;
             inventory-approve-curated)
               export REVIEW_NOTE="Aprobación curada Palancas 1-4"
-              cmd="npx tsx scripts/direct-ats-inventory-review.ts approve-curated --execute --include-no-colombia --limit 400 --max-enable 100 --deadline-min 14 --allow-remote-db" ;;
+              cmd="npx tsx scripts/direct-ats-inventory-review.ts approve-curated --execute --include-no-colombia --limit 600 --max-enable 200 --deadline-min 15 --allow-remote-db" ;;
             inventory-approve-dry-run|inventory-approve|inventory-revert-dry-run|inventory-revert)
               if [[ "$MODE" == inventory-revert* && "$BOARD" == all ]]; then target=all
               else

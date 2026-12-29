@@ -30,7 +30,7 @@ import { boundedGet } from "../src/direct/http.js";
 import { parseAgencyKeys } from "../src/direct/discovery/candidates.js";
 import { companyKey } from "../src/direct/discovery/company-key.js";
 import { canonicalStoredRef, inventoryKey } from "../src/direct/discovery/inventory.js";
-import { conflictOf, readBoard, reviewVerdict } from "../src/direct/discovery/inventory-probe.js";
+import { conflictOf, DUE_STATUSES, nextProbeDays, readBoard, reviewVerdict } from "../src/direct/discovery/inventory-probe.js";
 import { WORKDAY_POD_PAUSE_MS, workdayPodOf } from "../src/direct/tick.js";
 import { DIRECT_ATS_TYPES } from "../src/direct/types.js";
 
@@ -234,6 +234,20 @@ async function main() {
             const verdict = reviewVerdict(curatedName, boardRead, agencyKeys);
             if (verdict.status === "refused") {
               refused++;
+              if (execute && (DUE_STATUSES as readonly string[]).includes(row.status)) {
+                const probeStatus = boardRead.kind === "failed" ? boardRead.status : "no_colombia";
+                const notFound = boardRead.kind === "failed" ? boardRead.notFound : false;
+                await repo
+                  .recordInventoryProbe(row, {
+                    status: probeStatus,
+                    reason: verdict.reason,
+                    declaredName: curatedName,
+                    colombiaCount: boardRead.kind === "listed" ? boardRead.colombiaCount : null,
+                    totalCount: boardRead.kind === "listed" ? boardRead.totalCount : null,
+                    nextProbeDays: nextProbeDays(probeStatus, row.probeAttempts, notFound)
+                  })
+                  .catch(() => false);
+              }
               console.log(`  ${`${row.atsType}:${row.atsRef}`.padEnd(49)}refused     ${curatedName.slice(0, 28).padEnd(29)}${verdict.reason}`);
               continue;
             }

@@ -34,7 +34,26 @@ export const CC_PATTERNS: { atsType: DirectAtsType; pattern: string; sample: str
   { atsType: "breezy", pattern: "*.breezy.hr", sample: "https://vald.breezy.hr/" },
   { atsType: "bamboohr", pattern: "*.bamboohr.com/careers*", sample: "https://bold.bamboohr.com/careers" },
   { atsType: "rippling", pattern: "ats.rippling.com/*", sample: "https://ats.rippling.com/fountain/jobs" },
-  { atsType: "avature", pattern: "*.avature.net/*", sample: "https://acme.avature.net/en_US/careers/SearchJobs" }
+  { atsType: "avature", pattern: "*.avature.net/*", sample: "https://acme.avature.net/en_US/careers/SearchJobs" },
+  { atsType: "workday", pattern: "*.myworkdaysite.com/recruiting/*", sample: "https://wd1.myworkdaysite.com/recruiting/abinbev/COL" },
+  { atsType: "oracle", pattern: "*.oraclecloud.com/hcmUI/CandidateExperience/*", sample: "https://hbcp.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1" },
+  { atsType: "jazzhr", pattern: "*.applytojob.com", sample: "https://toolsgroup.applytojob.com/apply" },
+  { atsType: "zohorecruit", pattern: "*.zohorecruit.com", sample: "https://cidenet.zohorecruit.com/jobs/Careers" },
+  { atsType: "comeet", pattern: "www.comeet.com/jobs/*", sample: "https://www.comeet.com/jobs/rapyd/73.00E" },
+  { atsType: "aira", pattern: "jobs.airavirtual.com/*", sample: "https://jobs.airavirtual.com/jaramillomora" },
+  { atsType: "hiringroom", pattern: "*.hiringroom.com", sample: "https://alsea.hiringroom.com/jobs" },
+  { atsType: "jobvite", pattern: "jobs.jobvite.com/*", sample: "https://jobs.jobvite.com/leantechio/jobs" },
+  { atsType: "trakstar", pattern: "*.hire.trakstar.com", sample: "https://midea.hire.trakstar.com/" },
+  { atsType: "personio", pattern: "*.jobs.personio.com", sample: "https://fintiba.jobs.personio.com/" },
+  { atsType: "personio", pattern: "*.jobs.personio.de", sample: "https://expatrio1.jobs.personio.de/" },
+  { atsType: "gem", pattern: "jobs.gem.com/*", sample: "https://jobs.gem.com/felix" },
+  { atsType: "freshteam", pattern: "*.freshteam.com", sample: "https://aliaddo.freshteam.com/jobs" },
+  { atsType: "paylocity", pattern: "recruiting.paylocity.com/recruiting/jobs/All/*", sample: "https://recruiting.paylocity.com/recruiting/jobs/All/67c76e24-da8b-4733-a8b3-9c1fe859c5b9/Peak-Support-LLC" },
+  { atsType: "ultipro", pattern: "recruiting.ultipro.com/*", sample: "https://recruiting.ultipro.com/BER1010BERLA/JobBoard/e29139b4-d372-4d70-a3ff-bd197b49e894" },
+  { atsType: "ultipro", pattern: "recruiting2.ultipro.com/*", sample: "https://recruiting2.ultipro.com/CRA1009CRWL/JobBoard/755fc3a5-077f-4395-ad9a-01ffdc6dea89" },
+  { atsType: "join", pattern: "join.com/companies/*", sample: "https://join.com/companies/ocasa" },
+  { atsType: "manatal", pattern: "*.careers-page.com", sample: "https://assistcard.careers-page.com/" },
+  { atsType: "jobscore", pattern: "careers.jobscore.com/careers/*", sample: "https://careers.jobscore.com/careers/blossom" }
 ];
 
 /** Retries stop at `deadline`: a slow index ends the read, it never outlives the run. */

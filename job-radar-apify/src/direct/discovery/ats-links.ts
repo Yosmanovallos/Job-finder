@@ -7,10 +7,14 @@
 import { SMARTRECRUITERS_NOT_A_COMPANY, workdayRefFromUrl } from "./cc-refs.js";
 
 /** ATS types discovery can recognise; only some have a connector (src/direct/types.ts). */
+export const ATS_URL_PATTERN = String.raw`https?://(?:[a-z0-9_-]+\.)*(?:greenhouse\.io|lever\.co|ashbyhq\.com|smartrecruiters\.com|myworkdayjobs\.com|myworkdaysite\.com|successfactors\.(?:com|eu)|gupy\.io|buk\.co|teamtailor\.com|icims\.com|eightfold\.ai|workable\.com|recruitee\.com|pinpointhq\.com|breezy\.hr|bamboohr\.com|rippling\.com|avature\.net|oraclecloud\.com|applytojob\.com|zohorecruit\.com|comeet\.com|airavirtual\.com|hiringroom\.com|jobvite\.com|hire\.trakstar\.com|jobs\.personio\.(?:com|de)|jobs\.gem\.com|freshteam\.com|workforcenow\.adp\.com|recruiting\.paylocity\.com|recruiting2?\.ultipro\.com|join\.com|careers-page\.com|careers\.jobscore\.com)[^][:space:]"'<>()]*`;
+
 export const DETECTABLE_ATS_TYPES = [
   "greenhouse", "lever", "ashby", "smartrecruiters",
   "workday", "successfactors", "gupy", "buk", "teamtailor", "eightfold", "icims", "magneto", "phenom", "google", "tp", "workable",
-  "avature", "recruitee", "pinpoint", "breezy", "bamboohr", "rippling", "jsonld_site"
+  "avature", "recruitee", "pinpoint", "breezy", "bamboohr", "rippling", "jsonld_site",
+  "oracle", "jazzhr", "zohorecruit", "comeet", "aira", "hiringroom", "jobvite", "trakstar",
+  "personio", "gem", "freshteam", "adp", "paylocity", "ultipro", "join", "manatal", "jobscore"
 ] as const;
 export type DetectableAtsType = (typeof DETECTABLE_ATS_TYPES)[number];
 
@@ -72,7 +76,9 @@ export function atsLinkFromUrl(raw: string): AtsLink | null {
     const id = firstSegment(url);
     return found("smartrecruiters", id && !SMARTRECRUITERS_NOT_A_COMPANY.has(id) ? id : null);
   }
-  if (host.endsWith(".myworkdayjobs.com")) return found("workday", workdayRefFromUrl(url.toString()));
+  if (host.endsWith(".myworkdayjobs.com") || host.endsWith(".myworkdaysite.com")) {
+    return found("workday", workdayRefFromUrl(url.toString()));
+  }
   if (/^career\d*\.successfactors\.(com|eu)$/.test(host)) {
     const company = url.searchParams.get("company");
     return found("successfactors", company && REF.test(company) ? company : null);
@@ -107,11 +113,80 @@ export function atsLinkFromUrl(raw: string): AtsLink | null {
     [".eightfold.ai", "eightfold"],
     [".recruitee.com", "recruitee"],
     [".pinpointhq.com", "pinpoint"],
-    [".breezy.hr", "breezy"]
+    [".breezy.hr", "breezy"],
+    [".applytojob.com", "jazzhr"],
+    [".zohorecruit.com", "zohorecruit"],
+    [".hiringroom.com", "hiringroom"],
+    [".hire.trakstar.com", "trakstar"],
+    [".freshteam.com", "freshteam"],
+    [".careers-page.com", "manatal"]
   ];
   for (const [suffix, atsType] of bySubdomain) {
     const label = subdomain(host, suffix);
     if (label) return found(atsType, label);
+  }
+  const personioMatch = /^([a-z0-9](?:[a-z0-9-]{0,60}[a-z0-9])?)\.jobs\.personio\.(com|de)$/.exec(host);
+  if (personioMatch && !NOT_A_COMPANY.has(personioMatch[1])) {
+    return found("personio", `${personioMatch[1]}.${personioMatch[2]}`);
+  }
+  if (host.endsWith(".oraclecloud.com") && !/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+    const orc = /^\/hcmUI\/CandidateExperience\/[a-z]{2}(?:-[A-Z]{2})?\/sites\/([A-Za-z0-9_-]{1,60})(?:\/|$)/i.exec(
+      url.pathname
+    );
+    if (orc) return found("oracle", `${host}/${orc[1]}`);
+  }
+  if (host === "www.comeet.com" || host === "comeet.com") {
+    const cm = /^\/jobs\/([a-z0-9][a-z0-9-]{0,80})\/([A-Za-z0-9]{2}\.[A-Za-z0-9]{3})(?:\/|$)/i.exec(url.pathname);
+    return found("comeet", cm ? `${cm[1].toLowerCase()}/${cm[2].toUpperCase()}` : null);
+  }
+  if (host === "jobs.airavirtual.com") {
+    const seg = decodeURIComponent(url.pathname.split("/").filter(Boolean)[0] ?? "").toLowerCase();
+    return found("aira", /^[a-z0-9][a-z0-9_-]{0,80}$/.test(seg) && !NOT_A_COMPANY.has(seg) ? seg : null);
+  }
+  if (host === "jobs.jobvite.com") {
+    const seg = decodeURIComponent(url.pathname.split("/").filter(Boolean)[0] ?? "").toLowerCase();
+    return found("jobvite", /^[a-z0-9][a-z0-9_-]{0,80}$/.test(seg) && !NOT_A_COMPANY.has(seg) ? seg : null);
+  }
+  if (host === "jobs.gem.com") {
+    const seg = decodeURIComponent(url.pathname.split("/").filter(Boolean)[0] ?? "").toLowerCase();
+    return found("gem", /^[a-z0-9][a-z0-9_-]{0,80}$/.test(seg) && !NOT_A_COMPANY.has(seg) ? seg : null);
+  }
+  if (host === "api.gem.com") {
+    const gm = /^\/job_board\/v0\/([a-z0-9][a-z0-9_-]{0,80})(?:\/|$)/i.exec(url.pathname);
+    return found("gem", gm && !NOT_A_COMPANY.has(gm[1].toLowerCase()) ? gm[1].toLowerCase() : null);
+  }
+  if (host === "workforcenow.adp.com") {
+    const cid = url.searchParams.get("cid")?.trim();
+    const ccId = url.searchParams.get("ccId")?.trim();
+    const adpRef = cid && ccId ? `${cid.toLowerCase()}/${ccId}` : null;
+    return found(
+      "adp",
+      adpRef && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9]{6,20}_[0-9]{1,10}$/.test(adpRef)
+        ? adpRef
+        : null
+    );
+  }
+  if (host === "recruiting.paylocity.com") {
+    const pl =
+      /^\/recruiting\/jobs\/(?:All|List)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/([A-Za-z0-9][A-Za-z0-9_-]{0,99}))?(?:\/|$)/i.exec(
+        url.pathname
+      );
+    return found("paylocity", pl ? (pl[2] ? `${pl[1].toLowerCase()}/${pl[2]}` : pl[1].toLowerCase()) : null);
+  }
+  if (host === "recruiting.ultipro.com" || host === "recruiting2.ultipro.com") {
+    const up =
+      /^\/([A-Za-z0-9_-]{3,40})\/JobBoard\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|$)/i.exec(
+        url.pathname
+      );
+    return found("ultipro", up ? `${host}/${up[1]}/${up[2].toLowerCase()}` : null);
+  }
+  if (host === "join.com" || host === "www.join.com") {
+    const jn = /^\/companies\/([a-z0-9][a-z0-9_-]{0,80})(?:\/|$)/i.exec(url.pathname);
+    return found("join", jn && !NOT_A_COMPANY.has(jn[1].toLowerCase()) ? jn[1].toLowerCase() : null);
+  }
+  if (host === "careers.jobscore.com" || host === "www.jobscore.com") {
+    const js = /^\/(?:careers|jobs)\/([a-z0-9][a-z0-9_-]{0,80})(?:\/|$)/i.exec(url.pathname);
+    return found("jobscore", js && !NOT_A_COMPANY.has(js[1].toLowerCase()) ? js[1].toLowerCase() : null);
   }
   if (subdomain(host, ".avature.net")) {
     const avNet = /^\/([a-z]{2}(?:_[A-Z]{2})?)\/([A-Za-z0-9_-]{1,60})(?:\/([A-Za-z0-9_-]{1,60}))?(?:\/|$)/.exec(url.pathname);
