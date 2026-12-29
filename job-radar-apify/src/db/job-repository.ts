@@ -519,7 +519,7 @@ export async function streamCanonicalSitemapJobs(options: SitemapStreamOptions):
        FROM (
          SELECT DISTINCT ON (lower(trim(title)), lower(trim(COALESCE(company, 'confidencial'))), lower(trim(COALESCE(location, CASE country WHEN 'VE' THEN 'venezuela' ELSE 'colombia' END))))
                 id, title, company, location, url, published_at, content_updated_at, source,
-                seo_ready, is_active, valid_through
+                seo_ready, is_active, valid_through, direct_job_id
          FROM jobs
          WHERE is_active = TRUE AND ${liveJobSql()}
          ORDER BY lower(trim(title)), lower(trim(COALESCE(company, 'confidencial'))), lower(trim(COALESCE(location, CASE country WHEN 'VE' THEN 'venezuela' ELSE 'colombia' END))), published_at DESC, id DESC
@@ -619,7 +619,7 @@ export async function queryRecentSeoReadyJobs(
        FROM (
          SELECT DISTINCT ON (lower(trim(title)), lower(trim(COALESCE(company, 'confidencial'))), lower(trim(COALESCE(location, CASE country WHEN 'VE' THEN 'venezuela' ELSE 'colombia' END))))
                 id, title, company, location, url, country, published_at, content_updated_at, source,
-                seo_ready, is_active, valid_through
+                seo_ready, is_active, valid_through, direct_job_id
          FROM jobs
          WHERE is_active = TRUE AND ${liveJobSql()} AND published_at >= NOW() - ($1::int * INTERVAL '1 hour')
          ORDER BY lower(trim(title)), lower(trim(COALESCE(company, 'confidencial'))), lower(trim(COALESCE(location, CASE country WHEN 'VE' THEN 'venezuela' ELSE 'colombia' END))), published_at DESC, id DESC
