@@ -83,6 +83,8 @@ test("data/curated-employer-aliases.json validates cleanly with zero key collisi
   );
   const raw = JSON.parse(readFileSync(new URL("../data/curated-employer-aliases.json", import.meta.url), "utf8"));
   const entries = parseCuratedEmployerAliases(raw, agencies);
+  const agrario = entries.find(entry => entry.atsType === "magneto" && entry.atsRef === "banco-agrario");
+  assert.deepEqual(agrario?.keys.map(({ key }) => key).sort(), ["bancoagrario", "bancoagrariodecolombia"]);
   const bolivar = entries.find((entry) => entry.atsType === "magneto" && entry.atsRef === "seguros-bolivar-y-servicios-bolivar");
   assert.ok(bolivar?.keys.some(({ key }) => key === "segurosbolivaryserviciosbolivar"));
   assert.ok(bolivar?.keys.some(({ key }) => key === "segurosbolivar"));

@@ -18,6 +18,7 @@ import {
   buildCompanyMeta,
   buildJobMeta,
   jobApplicationAnswers,
+  buildJobTitleTag,
   buildJobPageBody,
   buildJobPagePayload,
   buildJobPosting,
@@ -237,6 +238,22 @@ test("JMT-010 injected head escapes source text and never expands $ patterns", (
   assert.ok(html.includes(`<link rel="canonical" href="${meta.canonicalUrl}" />`));
 });
 
+test("Truncated titles distinguish dates, places and public remote references", () => {
+  const job = { ...longTitleJob, location: "Medellín Metropolitan Area", validThrough: "2027-01-27T02:30:00Z" };
+  const title = buildJobTitleTag(job);
+  assert.match(title, /Medellín · vence 26\/0?1$/);
+  assert.ok(length(title) <= 60);
+  assert.notEqual(title, buildJobTitleTag({ ...job, validThrough: "2027-01-27" }));
+  const multi = { ...longTitleJob, source: "Magneto", location: "Girardota, Bello, Medellín" };
+  assert.match(buildJobTitleTag(multi), /Girardota, Bello…$/);
+  const remote = { ...remoteJob, title: longTitleJob.title, url: "https://apply.workable.com/j/123456789A?key=secret" };
+  assert.match(buildJobTitleTag(remote), /ref\. 123456789A$/);
+  assert.doesNotMatch(JSON.stringify(jobApplicationAnswers(remote)), /secret/);
+  assert.doesNotMatch(buildJobTitleTag({ ...remote, url: remote.url.replace(".com", ".com.invalid") }), /123456789A/);
+  assert.match(JSON.stringify(jobApplicationAnswers({ ...fullJob, description: "Salario: $123" })), /remuneración/);
+  assert.match(JSON.stringify(jobApplicationAnswers({ ...fullJob, url: "https://jobs.lenovo.com/", description: "Req #\n\nWD12345678" })), /WD12345678/);
+});
+
 test("Job answers expose only the public host and a source-stated deadline", () => {
   const job = { ...fullJob, url: "https://example.invalid/path?test=hidden", validThrough: "2026-12-08T02:30:00Z" };
   const answers = jobApplicationAnswers(job);
@@ -244,7 +261,12 @@ test("Job answers expose only the public host and a source-stated deadline", () 
   assert.doesNotMatch(answers[0]!.answer, /hidden/);
   assert.match(answers[1]!.answer, /7 de diciembre de 2026/);
   assert.equal(jobApplicationAnswers({ ...job, validThrough: undefined }).length, 1);
-  for (const validThrough of ["2026-12-08", "2026-12-08T00:00:00.000Z", "invalid"]) {
+  for (const validThrough of ["2026-12-08", "2026-12-08T00:00:00.000Z"]) {
+    const answer = jobApplicationAnswers({ ...job, validThrough })[1]!.answer;
+    assert.match(answer, /8 de diciembre de 2026/);
+    assert.doesNotMatch(answer, /\d:\d/);
+  }
+  for (const validThrough of ["2026-02-30", "invalid"]) {
     assert.equal(jobApplicationAnswers({ ...job, validThrough }).length, 1);
   }
   assert.match(jobApplicationAnswers({ ...job, country: "VE" })[1]!.answer, /hora de Caracas/);

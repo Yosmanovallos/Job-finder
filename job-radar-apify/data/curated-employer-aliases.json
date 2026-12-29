@@ -451,6 +451,11 @@
       ]
     },
     {
+      "atsType": "magneto",
+      "atsRef": "banco-agrario",
+      "aliases": ["Banco Agrario de Colombia", "Banco Agrario"]
+    },
+    {
       "atsType": "avature",
       "atsRef": "jobs.ea.com/en_US/careers",
       "aliases": [
