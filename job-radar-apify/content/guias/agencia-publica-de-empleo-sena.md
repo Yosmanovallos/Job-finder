@@ -45,6 +45,8 @@ Si alguien te pide dinero por inscribirte, por «asegurarte» una vacante o por 
 
 ## Cómo registrarte
 
+Si eres de Venezuela y buscas empleo en Colombia, consulta [qué documentos te permiten trabajar en Colombia](/guias/trabajar-en-colombia-siendo-venezolano) antes de iniciar el registro.
+
 Hay dos caminos, y puedes usar los dos:
 
 1. **En una oficina de la APE.** El SENA informa que, mientras actualiza su portal, sigue prestando sus servicios gratis en oficinas de atención presencial en todo el país, y recomienda consultar antes la ubicación y el horario de la más cercana.[^ape]
