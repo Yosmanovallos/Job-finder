@@ -23,7 +23,7 @@ try {
              ('census3','Three','Census Foreign','https://example.org/c','Indeed','[]','VE');
     INSERT INTO direct_jobs(employer_source_id,employer_id,external_id,title,apply_url,content_hash,published_at)
       SELECT id,employer_id,days::text,'Test','https://example.org','test',now()-days*interval '1 day'
-      FROM employer_sources CROSS JOIN (VALUES (1),(35),(95)) v(days) WHERE ats_ref='CensusLab';
+      FROM employer_sources CROSS JOIN (VALUES (1),(35)) v(days) WHERE ats_ref='CensusLab';
   `);
   const { candidates, boards } = await readCensus(pool);
   const report = reconcile(candidates, [], boards);
@@ -31,7 +31,7 @@ try {
   assert.equal(alias?.state, "check_projection");
   assert.equal(alias.discovery?.computrabajo, false);
   assert.equal(alias.ownedBoards?.length, 1);
-  assert.equal(boards[alias.ownedBoards[0]].live, 2);
+  assert.equal(boards[alias.ownedBoards[0]].live, 1);
   assert.equal(boards[alias.ownedBoards[0]].inventory, "owned");
   assert.equal(candidates.find(c => c.key === "censushistory")?.co, 0);
   assert.equal(candidates.find(c => c.key === "censusother")?.discovery?.computrabajo, true);
