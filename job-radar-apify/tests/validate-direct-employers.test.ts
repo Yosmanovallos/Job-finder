@@ -299,15 +299,13 @@ function raw(overrides: Partial<RawAtsPosting>): RawAtsPosting {
   };
 }
 
-test("selection: 90/180-day official window and validThrough by the ATS's own dates; unknown date kept; test postings out", () => {
+test("selection: strict 30-day window and validThrough by the ATS's own dates; unknown date kept; test postings out", () => {
   const futureDeadline = new Date(NOW.getTime() + 120 * 86_400_000).toISOString();
   const { postings, stats } = selectColombianPostings(
     [
       raw({ externalId: "fresh" }),
-      raw({ externalId: "open45", publishedAt: DAYS(45) }),
-      raw({ externalId: "deadline140", publishedAt: DAYS(140), validThrough: futureDeadline }),
-      raw({ externalId: "placeholder95", publishedAt: DAYS(95), validThrough: "2099-12-31T00:00:00Z" }),
-      raw({ externalId: "old91", publishedAt: DAYS(91) }),
+      raw({ externalId: "old31", publishedAt: DAYS(31) }),
+      raw({ externalId: "old45WithFutureDeadline", publishedAt: DAYS(45), validThrough: futureDeadline }),
       raw({ externalId: "expired", validThrough: DAYS(1) }),
       raw({ externalId: "undated", publishedAt: null }),
       raw({ externalId: "test", title: "Test 09222026 AI interview" }),
@@ -315,7 +313,7 @@ test("selection: 90/180-day official window and validThrough by the ATS's own da
     ],
     NOW
   );
-  assert.deepEqual(postings.map((posting) => posting.externalId).sort(), ["deadline140", "fresh", "open45", "undated"]);
+  assert.deepEqual(postings.map((posting) => posting.externalId).sort(), ["fresh", "undated"]);
   assert.equal(stats.stale, 3);
   assert.equal(stats.testPostings, 1);
   assert.equal(postings.find((posting) => posting.externalId === "undated")?.publishedAt, null, "never invented");

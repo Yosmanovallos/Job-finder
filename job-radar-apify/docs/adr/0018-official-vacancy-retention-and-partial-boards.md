@@ -1,8 +1,8 @@
 # ADR 0018 — Vigencia basada en evidencia para vacantes oficiales y lectura parcial segura en tableros Magneto >20
 
-**Fecha:** 2026-12-28
-**Estado:** aceptado e implementado
-**Actualiza:** alcance de `docs/adr/0005-job-freshness.md` (mantiene 30 días estrictos en bolsas de terceros; separa retención de portales corporativos verificados) y `docs/adr/0006-direct-employers.md` §3/§10.
+**Fecha:** 2026-12-28 (actualizado 2026-12-30: §1 revertido al máximo estricto de 30 días de ADR 0005; §2 y §3 vigentes)
+**Estado:** §1 revertido por instrucción del propietario (2026-12-30) · §2 y §3 aceptados e implementados
+**Actualiza:** mantiene intacto `docs/adr/0005-job-freshness.md` (30 días estrictos en toda la plataforma, bolsas y portales oficiales) y actualiza `docs/adr/0006-direct-employers.md` §3 (`partialBoard` en Magneto >20 y `additionalLocations` en Workday).
 
 ## Contexto y problema observado en producción
 
@@ -18,16 +18,10 @@ Tras activar las fases F1–F8 con 571 tableros oficiales habilitados y el refue
 
 ## Decisión
 
-### 1. Dos ventanas de vigencia según la evidencia de cierre de la fuente
+### 1. Vigencia uniforme de 30 días restaurada (2026-12-30)
 
-- **Bolsas de empleo de terceros (`jobs.direct_job_id IS NULL`):**
-  Se mantiene **intacto** el límite estricto de **`MAX_JOB_AGE_DAYS = 30` días** y `valid_through > NOW()` (ADR 0005). Ninguna oferta de bolsa supera los 30 días ni revive tras ser archivada.
-- **Portales corporativos oficiales verificados (`direct_jobs` con `closed_at IS NULL` y `jobs.direct_job_id IS NOT NULL`):**
-  - Mientras el tablero oficial siga habilitado y confirmando la vacante abierta en sus lecturas periódicas (`closed_at IS NULL`) y `valid_through` no haya vencido:
-    - Ventana estándar oficial: **`MAX_DIRECT_JOB_AGE_DAYS = 90` días** desde `published_at` (o `first_seen_at` cuando el ATS no declara fecha).
-    - Ventana con fecha de cierre explícita del ATS: hasta **`MAX_DIRECT_DEADLINE_AGE_DAYS = 180` días** únicamente cuando el ATS declara un `valid_through > NOW()` acotado dentro de **`MAX_TRUSTED_VALID_THROUGH_DAYS = 365` días** (evita que fechas de relleno como `2099-12-31` extiendan requisiciones indefinidamente).
-  - **Integridad SEO / Google for Jobs:** `published_at` jamás se falsifica ni se refresca al re-leer la vacante; `JobPosting.datePosted` conserva siempre la fecha original declarada por el ATS (y `LEAST` contra `archived_jobs` si la fila reabre dentro de la ventana oficial).
-  - En cuanto el portal oficial retira la vacante (2 ausencias completas o HTTP 404/410 individual) o vence `valid_through`, `syncProjections()` retira la proyección por el camino normal de archivo y lápida HTTP `410`.
+- **Reversión de §1 (2026-12-30):** La ventana extendida de 90/180 días para portales oficiales introdujo en producción vacantes permanentes/bancos de talento de hasta 176 días, contradiciendo el principio 5 de `PRODUCT.md`, `ADR 0005` y `/metodologia`. Por decisión del propietario, **ninguna vacante en BuscoTrabajo —sea de bolsa o de `Portal oficial`— supera `MAX_JOB_AGE_DAYS = 30` días** desde su `published_at` (o `first_seen_at` cuando el ATS no declara fecha) ni permanece activa tras `valid_through <= NOW()`.
+- **Integridad SEO / Google for Jobs:** `published_at` jamás se falsifica ni se refresca al re-leer la vacante; al cumplir 30 días o cerrarse en el ATS, `liveJobSql()` la oculta de inmediato, su URL responde HTTP `410` y `syncProjections()` / `purgeOldJobs()` la archiva en `archived_jobs` (180 días privados, ADR 0008).
 
 ### 2. Modo `partialBoard` sin cierres falsos para portales oficiales Magneto >20
 
@@ -37,10 +31,10 @@ Tras activar las fases F1–F8 con 571 tableros oficiales habilitados y el refue
   - Si `rows.length === totalRows` (o `/jobs/v1/vacancies/{slug}` coincide exactamente con `totalRows` e incluye las 20 filas SSR, como Grupo Éxito o Protección), el listado es completo (`partialBoard` ausente/falso) y aplica cierres normales.
   - Si el SSR es íntegro (`filtersApplied`, faceta `company_show_slug === totalHits` e `ItemList === rows.length`) pero `totalRows > 20` y el endpoint `/jobs/v1/vacancies/{slug}` devuelve un superconjunto/subconjunto válido que contiene los 20 IDs SSR (caso Seguros SURA y KPMG) o no está disponible, se ingieren todas las filas verificadas con `partialBoard: true`. Las vacantes de ese tablero expiran de forma determinista por su `expirationDate` (`valid_through`) o al superar la ventana oficial.
 
-### 3. Workday multi-ubicación y lectura acotada de `30+`
+### 3. Workday multi-ubicación (`additionalLocations` y `COL-`)
 
 - `listWorkday()` lee `jobPostingInfo.additionalLocations`, normaliza el prefijo `COL-` a `Colombia - ` para ciudades colombianas ambiguas y solo aplica el código de país primario como veto cuando no existen ubicaciones adicionales (misma regla que Lever).
-- Las filas recientes (`< 30` días) consumen primero el `detailBudget`; con el presupuesto restante se consultan los detalles de filas `Posted 30+ Days Ago` para conservar aquellas cuyo `startDate` real cae dentro de la ventana oficial de 90/180 días.
+- Las filas con `Posted 30+ Days Ago` se descartan sin consumir `detailBudget`, respetando el tope uniforme de 30 días.
 
 ## Rollback
 

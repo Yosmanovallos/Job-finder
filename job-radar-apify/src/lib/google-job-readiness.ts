@@ -16,7 +16,7 @@ import { assessDescription, type DescriptionReason, type DescriptionSignals } fr
 import { toCountryCode, toCountryCodes } from "./country-codes.js";
 import { coDepartmentFor, isCoDepartment } from "./co-departments.js";
 import { getGoogleJobSourcePolicy } from "./google-job-source-policy.js";
-import { isOfficialJobLike, jobStaleReason, liveJobSql } from "./job-freshness.js";
+import { jobStaleReason, liveJobSql } from "./job-freshness.js";
 
 export type ReadinessReason =
   | DescriptionReason
@@ -216,18 +216,15 @@ export interface StoredReadiness {
   isActive?: boolean | null;
   validThrough?: string | Date | null;
   publishedAt?: string | Date | null;
-  directJobId?: string | null;
-  direct_job_id?: string | null;
-  source?: string | null;
 }
 
 // Since 2026-10-04 the time-dependent part is the shared freshness rule
-// (src/lib/job-freshness.ts, updated in ADR 0018 for verified official ATS
-// vacancies). A posting that is no longer shown is never "ready" for Google
+// (src/lib/job-freshness.ts): past validThrough OR published more than 30
+// days ago. A posting that is no longer shown is never "ready" for Google
 // either, so nothing re-queues or sends a URL_UPDATED for it.
 export function isGoogleReadyNow(row: StoredReadiness, now: Date = new Date()): boolean {
   if (row.seoReady !== true || row.isActive === false) return false;
-  return jobStaleReason(row.publishedAt, row.validThrough, now, { official: isOfficialJobLike(row) }) === null;
+  return jobStaleReason(row.publishedAt, row.validThrough, now) === null;
 }
 
 /** SQL twin of isGoogleReadyNow(). `alias` is the jobs table alias in the calling query. */

@@ -72,15 +72,14 @@ function galdermaHttp(robots = GAL_ROBOTS, detailStatus = 200) {
   });
 }
 
-test("Workday: a big board is read through its Colombia facet; <30d rows read first; retired 30+ 404s skipped cleanly", async () => {
+test("Workday: a big board is read through its Colombia facet; date and country from the detail; 30+ never fetched", async () => {
   const http = galdermaHttp();
   const listing = await listBoard({ atsType: WD, atsRef: "galderma/wd3/External" }, http, { detailBudget: 25 });
   assert.equal(listing.kind, "complete");
   if (listing.kind !== "complete") return;
   assert.equal(listing.boardTotal, 7, "the facet's total");
   assert.ok(http.calls.some((call) => call.includes('"alocationCountry":["e8106cd6a3534f2dba6fdee2d41db89d"]')), "facet name as the tenant spells it");
-  assert.equal(listing.postings.length, 1, "the <30d posting is kept and the six 404 '30+' tiles are skipped without deferring");
-  assert.equal(listing.deferred ?? 0, 0);
+  assert.equal(listing.postings.length, 1, "the six '30+' postings are skipped");
   const [posting] = listing.postings;
   assert.equal(posting.externalId, GERENTE);
   assert.equal(posting.publishedAt, "2026-10-15T00:00:00.000Z");
@@ -89,9 +88,7 @@ test("Workday: a big board is read through its Colombia facet; <30d rows read fi
   assert.equal(posting.companyName, "Galderma Colombia SA");
   assert.equal(posting.applyUrl, `${GAL}/External/job/Bogot/${GERENTE}`);
   assert.ok(posting.descriptionText && !posting.descriptionText.includes("<span>"));
-  const jobCalls = http.calls.filter((call) => call.includes("/job/"));
-  assert.equal(jobCalls.length, 7);
-  assert.ok(jobCalls[0].endsWith(GERENTE), "<30d posting gets detailBudget priority before 30+ rows");
+  assert.equal(http.calls.filter((call) => call.includes("/job/")).length, 1);
   const { postings } = selectColombianPostings(listing.postings, NOW);
   assert.equal(postings[0].city, "Bogotá");
 });
@@ -104,11 +101,7 @@ test("Workday: known postings go out partial without a detail request", async ()
   });
   assert.equal(listing.kind === "complete" && listing.postings.length, 2, "a known 30+ posting still counts as listed");
   assert.ok(listing.kind === "complete" && listing.postings.every((posting) => posting.partial && posting.publishedAt === null));
-  assert.equal(
-    http.calls.some((call) => call.endsWith(GERENTE) || call.endsWith("Key-Account-Manager-Medellin_JR015272-1")),
-    false,
-    "known postings never issue a detail request"
-  );
+  assert.equal(http.calls.some((call) => call.includes("/job/")), false);
 });
 
 test("Workday: robots, budget and failures never invent or close", async () => {
@@ -119,12 +112,9 @@ test("Workday: robots, budget and failures never invent or close", async () => {
     detail: "robots.txt solo abre otros sites de este tenant"
   });
   const noBudget = await listBoard(ref, galdermaHttp(), { detailBudget: 0 });
-  assert.ok(noBudget.kind === "complete" && noBudget.postings.length === 0 && noBudget.deferred === 7);
+  assert.ok(noBudget.kind === "complete" && noBudget.postings.length === 0 && noBudget.deferred === 1);
   const detailDown = await listBoard(ref, galdermaHttp(GAL_ROBOTS, 500), { detailBudget: 5 });
-  assert.ok(
-    detailDown.kind === "complete" && detailDown.postings.length === 0 && (detailDown.deferred ?? 0) >= 1,
-    "a failed detail defers, never stores undated"
-  );
+  assert.ok(detailDown.kind === "complete" && detailDown.postings.length === 0 && detailDown.deferred === 1, "a failed detail defers, never stores undated");
   const throttled = await listBoard(ref, fakeHttp({ [`${GAL}/robots.txt`]: { status: 200, body: GAL_ROBOTS }, [`${GAL_CXS}/jobs`]: { status: 429, body: "{}" } }), {});
   assert.deepEqual(throttled, { kind: "error", detail: "HTTP 429 en la página 1" });
 });
@@ -261,7 +251,7 @@ test("Workday: parses explicit jobPostingInfo.remoteType into workplace without 
   assert.equal(postings[0].workplace, "remote");
 });
 
-test("Workday: keeps 31-90d 'Posted 30+ Days Ago' Colombian roles and multi-location additionalLocations without primary-country veto", async () => {
+test("Workday: skips 'Posted 30+ Days Ago' rows upfront while keeping multi-location additionalLocations without primary-country veto", async () => {
   const RAPPI = "https://rappi.wd12.myworkdayjobs.com";
   const base = `${RAPPI}/wday/cxs/rappi/Rappi_jobs`;
   const listBody = {
@@ -281,16 +271,6 @@ test("Workday: keeps 31-90d 'Posted 30+ Days Ago' Colombian roles and multi-loca
       }
     ]
   };
-  const internDetail = {
-    jobPostingInfo: {
-      title: "Intern",
-      jobDescription: "<p>Práctica profesional en Bogotá.</p>",
-      location: "COL-Bogotá",
-      startDate: "2026-09-12",
-      jobRequisitionLocation: { descriptor: "COL-Bogotá", country: { alpha2Code: "CO" } }
-    },
-    hiringOrganization: { name: "Rappi" }
-  };
   const multiDetail = {
     jobPostingInfo: {
       title: "Senior Backend Engineer",
@@ -306,15 +286,14 @@ test("Workday: keeps 31-90d 'Posted 30+ Days Ago' Colombian roles and multi-loca
   const http = fakeHttp({
     [`${RAPPI}/robots.txt`]: { status: 404, body: "" },
     [`${base}/jobs`]: { status: 200, body: JSON.stringify(listBody) },
-    [`${base}/job/COL-Bogot/Intern_JR123113`]: { status: 200, body: JSON.stringify(internDetail) },
     [`${base}/job/BRA-So-Paulo/Senior-Backend-Engineer_JR123999`]: { status: 200, body: JSON.stringify(multiDetail) }
   });
   const listing = await listBoard({ atsType: WD, atsRef: "rappi/wd12/Rappi_jobs" }, http, { detailBudget: 5 });
   assert.equal(listing.kind, "complete");
   if (listing.kind !== "complete") return;
+  assert.equal(http.calls.some((call) => call.includes("Intern_JR123113")), false, "Posted 30+ Days Ago is skipped without detail request");
   const { postings } = selectColombianPostings(listing.postings, NOW);
-  assert.equal(postings.length, 2);
-  assert.equal(postings.find((p) => p.externalId === "Intern_JR123113")?.city, "Bogotá");
+  assert.equal(postings.length, 1);
   const multi = postings.find((p) => p.externalId === "Senior-Backend-Engineer_JR123999");
   assert.equal(multi?.city, "Cartagena", "COL-Cartagena normalized to Colombia - Cartagena and not vetoed by BR primary country");
   assert.equal(multi?.workplace, "hybrid");
