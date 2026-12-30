@@ -821,7 +821,10 @@ export const GUARDED_CITY_HUBS: ReadonlyArray<{ label: string; country: "CO" | "
   { label: "Floridablanca", country: "CO" },
   { label: "Mosquera", country: "CO" },
   { label: "Funza", country: "CO" },
-  { label: "Dosquebradas", country: "CO" }
+  { label: "Dosquebradas", country: "CO" },
+  { label: "Sogamoso", country: "CO" },
+  { label: "Duitama", country: "CO" },
+  { label: "Tuluá", country: "CO" }
 ];
 
 export function isGuardedCityHub(category: Pick<ResolvedCategory, "kind" | "label" | "country">): boolean {

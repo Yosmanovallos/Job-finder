@@ -42,6 +42,19 @@ import {
 
 const guardedSlugs = GUARDED_CITY_HUBS.map((hub) => slugify(hub.label));
 
+test("Boyacá and Valle city links follow each city's own inventory", () => {
+  for (const [slug, label] of [["sogamoso", "Sogamoso"], ["duitama", "Duitama"], ["tulua", "Tuluá"]] as const) {
+    const city = resolveCategorySlug(slug, "CO");
+    assert.ok(city && isGuardedCityHub(city));
+    assert.deepEqual(cityHubFilters(city), { country: "CO", cities: [label] });
+    const path = "/empleos/" + slug;
+    for (const total of [9, 10]) {
+      const index = buildEmpleosIndexSections("CO", category => buildCategoryPath(category) === path ? total : 12);
+      assert.equal(index.cities.filter(link => link.href === path).length, total === 10 ? 1 : 0);
+    }
+  }
+});
+
 test("SEC-001 every guarded city resolves as a city hub with the city template", () => {
   for (const hub of GUARDED_CITY_HUBS) {
     const resolved = resolveCategorySlug(slugify(hub.label), "CO");
