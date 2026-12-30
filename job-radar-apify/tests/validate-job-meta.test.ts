@@ -259,7 +259,7 @@ test("Same-grade roles keep their specialty when city and closing date coincide"
   for (const specialty of ["Análisis de Márgenes de Negocio", "Mesa de Distribución"]) {
     const job = { ...base, title: "Profesional Universitario (a) de " + specialty };
     const tag = buildJobTitleTag(job);
-    assert.ok(tag.includes(specialty.split(" ")[0]));
+    assert.ok(tag.includes(specialty.split(" de Negocio")[0]));
     assert.ok(tag.endsWith(" en Bogotá") && length(tag) <= JOB_TITLE_TAG_MAX);
     assert.ok(buildJobPageBody(job).includes(job.title));
   }

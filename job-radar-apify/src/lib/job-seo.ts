@@ -533,8 +533,11 @@ export function buildJobTitleTag(job: SeoJob): string {
     const role = title.replace(/\s*\(a\) de /iu, " de ");
     const room = JOB_TITLE_TAG_MAX - codePoints(" en " + city);
     if (room > 30) {
-      const compact = clipAtWord(role, room).replace(/ de…$/iu, "…");
-      if (/ de \p{L}/u.test(compact)) return compact + " en " + city;
+      // Keep a whole word ending immediately before the ellipsis budget.
+      const head = Array.from(role).slice(0, room - 1).join("");
+      const clipped = codePoints(role) > room && role.startsWith(head + " ") ? head + "…" : clipAtWord(role, room);
+      const compact = clipped.replace(/ de…$/iu, "…");
+      if (/ de \p{L}/iu.test(compact)) return compact + " en " + city;
     }
   }
 
