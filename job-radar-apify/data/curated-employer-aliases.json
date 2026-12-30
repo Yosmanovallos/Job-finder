@@ -452,6 +452,16 @@
     },
     {
       "atsType": "magneto",
+      "atsRef": "banrep",
+      "aliases": ["Banco de la República", "Talento BanRep"]
+    },
+    {
+      "atsType": "magneto",
+      "atsRef": "viva1a",
+      "aliases": ["VIVA1A", "VIVA1A Carrera 16 - Costa - Norte"]
+    },
+    {
+      "atsType": "magneto",
       "atsRef": "banco-agrario",
       "aliases": ["Banco Agrario de Colombia", "Banco Agrario"]
     },
