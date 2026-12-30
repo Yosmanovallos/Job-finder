@@ -163,7 +163,7 @@ export function parseWorkdayWorkplace(value: string | null | undefined): RawAtsP
   return null;
 }
 
-/** "Posted 30+ Days Ago" — deprioritized behind <30d rows so fresh postings take detailBudget first (ADR 0018). */
+/** "Posted 30+ Days Ago" is already outside the 30-day window (ADR 0005). */
 export function postedOver30Days(postedOn: string | null | undefined): boolean {
   return /30\+/.test(postedOn ?? "");
 }
@@ -283,12 +283,7 @@ export async function listWorkday(
   let budget = options.detailBudget ?? 0;
   let deferred = 0;
   const postings: RawAtsPosting[] = [];
-  // Inspect <30d rows before "Posted 30+ Days Ago" rows so limited budgets prioritize newest openings,
-  // while still reading 31-90d official postings (e.g. Rappi COL-Bogotá) with remaining budget (ADR 0018).
-  const orderedRows = [...listing.rows].sort(
-    (a, b) => Number(postedOver30Days(a.postedOn)) - Number(postedOver30Days(b.postedOn))
-  );
-  for (const row of orderedRows) {
+  for (const row of listing.rows) {
     const externalId = workdayExternalId(row.externalPath);
     if (!externalId || !row.externalPath.startsWith("/job/"))
       return { kind: "error", detail: "externalPath inesperado" };
@@ -314,6 +309,7 @@ export async function listWorkday(
       });
       continue;
     }
+    if (postedOver30Days(row.postedOn)) continue;
     // Tenants that prefix a single location with the ISO-3 country ("PER-Lima",
     // "BRA-São Paulo", "COL-Bogotá") say it is not Colombian without a detail
     // request; multi-location tiles ("2 Locations", "36 Locations") carry no
@@ -345,10 +341,6 @@ export async function listWorkday(
     budget--;
     await pause();
     const response = await http(`${base}${row.externalPath}`).catch(() => null);
-    if (response?.status === 404 && postedOver30Days(row.postedOn)) {
-      // A retired 30+ listing tile already answering 404 need not block probe completion as deferred.
-      continue;
-    }
     const detail = response?.status === 200 ? Detail.safeParse(safeJson(response.body)) : null;
     if (!detail?.success) {
       deferred++;

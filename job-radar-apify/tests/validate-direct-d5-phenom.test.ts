@@ -75,11 +75,12 @@ test("Phenom: complete listing through the site's Colombia facet; a foreign prim
   assert.ok(http.calls.some((call) => call.includes('"selected_fields":{"country":["Colombia"]}') && call.includes('"lang":"es_amer"') && call.includes('"pageId":"page17-ds"')));
   const { postings, stats } = selectColombianPostings(listing.postings, NOW);
   assert.equal(stats.colombia, 3, "the Chile-primary posting lists Bogotá");
-  assert.equal(stats.stale, 1, "postedDate 2026-06-25 is past 90 days while 2026-09-10 (40d) stays live");
-  assert.equal(postings.length, 2);
+  assert.equal(stats.stale, 2, "postedDate 2026-06-25 and 2026-09-10 are past 30 days");
+  assert.equal(postings.length, 1);
   assert.ok(postings.every((posting) => posting.applyUrl.startsWith(`${DHL}/amer/es/job/`)));
   assert.ok(postings.every((posting) => posting.descriptionText), "description from the posting's JSON-LD");
-  const chile = postings.find((posting) => posting.externalId === "DPDHGLOBALAV365967ENGLOBALEXTERNAL");
+  const inSeptember = selectColombianPostings(listing.postings, new Date("2026-09-20T00:00:00Z")).postings;
+  const chile = inSeptember.find((posting) => posting.externalId === "DPDHGLOBALAV365967ENGLOBALEXTERNAL");
   assert.equal(chile?.city, "Bogotá", "city from the Colombian segment, not the primary (Santiago)");
 });
 
