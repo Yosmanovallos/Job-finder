@@ -254,6 +254,24 @@ test("Truncated titles distinguish dates, places and public remote references", 
   assert.match(JSON.stringify(jobApplicationAnswers({ ...fullJob, url: "https://jobs.lenovo.com/", description: "Req #\n\nWD12345678" })), /WD12345678/);
 });
 
+test("Same-grade roles keep their specialty when city and closing date coincide", () => {
+  const base = { ...fullJob, location: "Bogotá, Colombia", validThrough: "2027-02-27T05:00:00Z" };
+  for (const specialty of ["Análisis de Márgenes de Negocio", "Mesa de Distribución"]) {
+    const job = { ...base, title: "Profesional Universitario (a) de " + specialty };
+    const tag = buildJobTitleTag(job);
+    assert.ok(tag.includes(specialty.split(" ")[0]));
+    assert.ok(tag.endsWith(" en Bogotá") && length(tag) <= JOB_TITLE_TAG_MAX);
+    assert.ok(buildJobPageBody(job).includes(job.title));
+  }
+});
+
+test("Short anonymous titles only add a known deadline", () => {
+  const job = { ...confidentialJob, title: "Cajero Ipiales", location: "Ipiales", validThrough: "2027-02-28" };
+  assert.match(buildJobTitleTag(job), /^Cajero Ipiales · vence 28\/0?2 \| BuscoTrabajo$/);
+  assert.equal(buildJobTitleTag({ ...job, validThrough: undefined }), "Cajero Ipiales | BuscoTrabajo");
+  assert.doesNotMatch(buildJobTitleTag({ ...job, isLocked: true }), /vence/);
+});
+
 test("Job answers expose only the public host and a source-stated deadline", () => {
   const job = { ...fullJob, url: "https://example.invalid/path?test=hidden", validThrough: "2026-12-08T02:30:00Z" };
   const answers = jobApplicationAnswers(job);

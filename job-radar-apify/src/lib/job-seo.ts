@@ -487,6 +487,13 @@ function realCompany(job: SeoJob): string | null {
   return company && !isPlaceholderEmployer(company) ? company : null;
 }
 
+function titleDeadline(job: SeoJob): string {
+  const deadline = sourceDeadline(job);
+  return deadline
+    ? " · vence " + deadline.end.toLocaleDateString("es-CO", { day: "numeric", month: "numeric", timeZone: deadline.timeZone })
+    : "";
+}
+
 /** Compact only the search snippet. The H1 and JobPosting keep the entire source title. */
 export function buildJobTitleTag(job: SeoJob): string {
   const title = collapseSpaces(job.title);
@@ -514,17 +521,30 @@ export function buildJobTitleTag(job: SeoJob): string {
     `${where}${BRAND_SUFFIX}`
   ].filter((candidate): candidate is string => Boolean(candidate));
   const fitted = candidates.find((candidate) => codePoints(candidate) <= JOB_TITLE_TAG_MAX);
+  if (fitted && !company && codePoints(fitted) < 30) {
+    const detail = titleDeadline(job);
+    if (detail) return where + detail + BRAND_SUFFIX;
+  }
   if (fitted || codePoints(where) <= JOB_TITLE_TAG_MAX) return fitted ?? where;
+
+  // Public-sector roles often share a grade and closing date. Keep the
+  // specialty that follows the grade before spending space on the date.
+  if (city && /^profesional universitario(?:\s*\(a\))? de \p{L}/iu.test(title)) {
+    const role = title.replace(/\s*\(a\) de /iu, " de ");
+    const room = JOB_TITLE_TAG_MAX - codePoints(" en " + city);
+    if (room > 30) {
+      const compact = clipAtWord(role, room).replace(/ de…$/iu, "…");
+      if (/ de \p{L}/u.test(compact)) return compact + " en " + city;
+    }
+  }
 
   // Preserve a locality even when it was at the end of the source title.
   const resolved = resolveGoogleLocation(job).location;
   const locality = resolved?.kind === "physical" ? collapseSpaces(resolved.locality) : "";
-  const deadline = sourceDeadline(job);
+  const deadline = titleDeadline(job);
   const ref = !locality && applicationReference(job);
   if (deadline || ref) {
-    const detail = deadline
-      ? " · vence " + deadline.end.toLocaleDateString("es-CO", { day: "numeric", month: "numeric", timeZone: deadline.timeZone })
-      : " · ref. " + ref;
+    const detail = deadline || " · ref. " + ref;
     const place = locality.replace(/^(.+) Metropolitan Area$/i, "el área de $1");
     const tail = (place ? " en " + place : "") + detail;
     const available = JOB_TITLE_TAG_MAX - codePoints(tail);
