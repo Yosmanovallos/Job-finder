@@ -50,6 +50,8 @@ const Opiniones = lazy(() => import("./sections/Opiniones.js"));
 const ParaEmpresas = lazy(() => import("./sections/ParaEmpresas.js"));
 // Owner-only panel (server answers 404 unless ADMIN_USER_ID is set).
 const AdminPanel = lazy(() => import("./sections/AdminPanel.js"));
+// /adaptar-cv: the server answers 404 unless CV_STUDIO_ENABLED is set.
+const CvStudio = lazy(() => import("./sections/CvStudio.js"));
 // /guias (adsense-readiness F3): only routed while GUIDES_ENABLED is on.
 const GuidesIndex = lazy(() => import("./sections/Guides.js").then((module) => ({ default: module.GuidesIndex })));
 const GuidePage = lazy(() => import("./sections/Guides.js").then((module) => ({ default: module.GuidePage })));
@@ -169,6 +171,7 @@ function AppRoutes() {
       <Route path="/privacy" element={<PublicInfoPage />} />
       {GUIDES_ENABLED ? <Route path="/guias" element={<GuidesIndex />} /> : null}
       {GUIDES_ENABLED ? <Route path="/guias/:slug" element={<GuidePage />} /> : null}
+      <Route path="/adaptar-cv" element={<><PageMeta {...ROUTE_META["/adaptar-cv"]!} /><CvStudio /></>} />
       <Route path="/admin/*" element={<AdminPanel />} />
       <Route path="/herramientas" element={<ToolsIndex />} />
       <Route path="/herramientas/salario-minimo-2027" element={<MinimumWageToolPage />} />
@@ -238,12 +241,12 @@ function AppRoutes() {
 }
 
 // Scroll-driven section reveal (index.css `.scroll-reveal`) for every page
-// except the dashboard, whose first-entry latency and sticky split pane are
+// except the CV studio (its own motion) and the dashboard, whose first-entry latency and sticky split pane are
 // protected (docs/DASHBOARD-PERFORMANCE-RUNBOOK.md).
 function RevealMain({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  const isDashboard = /^\/(ve\/)?dashboard/.test(pathname);
-  return <main className={isDashboard ? undefined : "scroll-reveal"}>{children}</main>;
+  const still = /^\/((ve\/)?dashboard|adaptar-cv)/.test(pathname);
+  return <main className={still ? undefined : "scroll-reveal"}>{children}</main>;
 }
 
 function RouteFallback() {
@@ -276,9 +279,9 @@ export default function App() {
 // and the server's home render (src/server/home-ssr.tsx, StaticRouter) so
 // both produce the same tree for hydrateRoot.
 export function AppBody() {
-  // The owner's panel has its own header: no site chrome around it.
+  // The owner's panel and the CV studio have their own header: no site chrome around them.
   const { pathname } = useLocation();
-  const panel = pathname === "/admin" || pathname.startsWith("/admin/");
+  const panel = pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/adaptar-cv";
   return (
         <SavedJobsProvider>
         <ScrollToTop />
