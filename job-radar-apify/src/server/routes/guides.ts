@@ -4,6 +4,7 @@ import {
   NOT_FOUND_MARKDOWN,
   SITE_ORIGIN,
   injectPublicContent,
+  insertMarkdownAlternate,
   renderContentHtml,
   wantsMarkdown,
   type PublicContent
@@ -94,7 +95,7 @@ export function renderGuidePageHtml(indexHtml: string, guide: Guide): string {
     `  <script type="application/ld+json">${escapeJsonForScriptTag(guideBreadcrumbJsonLd(guide, SITE_ORIGIN))}</script>\n` +
     `  <script>window.__SSR_GUIDE__=${escapeJsonForScriptTag(guidePayload(guide))};</script>\n`);
   // Original, reviewed publisher content: the one place in /guias with ads.
-  return markAdEligible(html);
+  return insertMarkdownAlternate(markAdEligible(html), `${SITE_ORIGIN}${guidePath(meta.slug)}`);
 }
 
 export function renderGuidesIndexHtml(indexHtml: string, guides: Guide[]): string {
@@ -110,10 +111,10 @@ export function renderGuidesIndexHtml(indexHtml: string, guides: Guide[]): strin
     `</ul></nav></article>`;
   const html = withApp(indexHtml, content, appHtml);
   // A list of links is a navigation screen (PP-3): no ad marker here.
-  return appendToHead(html,
+  return insertMarkdownAlternate(appendToHead(html,
     `  <script type="application/ld+json">${escapeJsonForScriptTag(guidesItemListJsonLd(guides, SITE_ORIGIN))}</script>\n` +
     `  <script type="application/ld+json">${escapeJsonForScriptTag(guideBreadcrumbJsonLd(null, SITE_ORIGIN))}</script>\n` +
-    `  <script>window.__SSR_GUIDES__=${escapeJsonForScriptTag(guides.map(guideSummary))};</script>\n`);
+    `  <script>window.__SSR_GUIDES__=${escapeJsonForScriptTag(guides.map(guideSummary))};</script>\n`), `${SITE_ORIGIN}${GUIDES_BASE_PATH}`);
 }
 
 export function buildGuidesSitemapXml(guides: Guide[]): string {

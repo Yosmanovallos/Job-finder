@@ -344,6 +344,21 @@ export function injectPublicContent(indexHtml: string, content: PublicContent): 
     : result.replace("</head>", () => `  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />\n</head>`);
 }
 
+/** Discoverable Markdown twin of a page that already negotiates Accept. */
+export function markdownAlternateLink(canonicalUrl: string): string {
+  return `<link rel="alternate" type="text/markdown" href="${escapeHtml(canonicalUrl)}" />`;
+}
+
+/** Inserts the Markdown alternate beside the canonical link. Idempotent. */
+export function insertMarkdownAlternate(html: string, canonicalUrl: string): string {
+  if (/type=["']text\/markdown["']/.test(html)) return html;
+  const tag = `    ${markdownAlternateLink(canonicalUrl)}`;
+  if (/<link[^>]*rel=["']canonical["'][^>]*>/.test(html)) {
+    return html.replace(/<link[^>]*rel=["']canonical["'][^>]*>/, (canonical) => `${canonical}\n${tag}`);
+  }
+  return html.replace("</head>", () => `${tag}\n</head>`);
+}
+
 // Head (+ an H1/intro body when the route has one) for the client-rendered
 // routes in page-meta.ts's ROUTE_META — same injector as the public pages,
 // so they get the same og/twitter/canonical treatment.

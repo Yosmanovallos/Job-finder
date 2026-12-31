@@ -100,6 +100,19 @@ export function sanitizeAnalyticsPath(pathname: string): string {
   return withoutQuery.startsWith("/") ? withoutQuery : "/";
 }
 
+/** Hosts allowed to send hits. The same check is inlined in index.html. */
+export const GA4_PRODUCTION_HOSTS = ["buscotrabajo.co", "www.buscotrabajo.co"] as const;
+
+export function isGa4ProductionHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase().replace(/\.$/, "");
+  return (GA4_PRODUCTION_HOSTS as readonly string[]).includes(host);
+}
+
+/** /auth/callback redirects before the deferred gtag.js loader can run. */
+export function shouldLoadGa4Immediately(pathname: string): boolean {
+  return sanitizeAnalyticsPath(pathname) === "/auth/callback";
+}
+
 // ---- First-party employer counters (B2B M2, src/lib/employer-stats.ts) ----
 // A same-origin beacon with the posting id only (or a company slug); the
 // server counts it only when EMPLOYER_STATS_ENABLED is on and stores
@@ -246,7 +259,9 @@ export function trackEvent<Name extends keyof AnalyticsEventMap>(
     ...captureAcquisition(),
     page_path: pagePath,
     ...(searchId ? { search_id: searchId } : {}),
-    ...params
+    ...params,
+    // beacon survives the redirect that follows a confirmed signup or login.
+    ...(shouldLoadGa4Immediately(pagePath) ? { transport_type: "beacon" } : {})
   });
   const beacon = statsBeaconFor(name, params as Record<string, unknown>);
   if (beacon) sendStatsBeacon(beacon);

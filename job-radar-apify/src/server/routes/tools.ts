@@ -4,6 +4,7 @@ import {
   NOT_FOUND_MARKDOWN,
   SITE_ORIGIN,
   injectPublicContent,
+  insertMarkdownAlternate,
   renderContentMarkdown,
   wantsMarkdown
 } from "../../lib/agent-readiness.js";
@@ -60,15 +61,15 @@ export function renderToolPageHtml(indexHtml: string, tool: ToolPage, guides: Gu
     `  <script type="application/ld+json">${escapeJsonForScriptTag(toolFaqJsonLd(tool))}</script>\n` +
     related.head);
   // Original publisher content with a working tool: ads allowed (PP-1…PP-5).
-  return markAdEligible(html);
+  return insertMarkdownAlternate(markAdEligible(html), `${SITE_ORIGIN}${tool.path}`);
 }
 
 export function renderToolsIndexHtml(indexHtml: string): string {
   const html = injectPublicContent(indexHtml, toolsIndexPublicContent());
   // A list of links is a navigation screen (PP-3): no ad marker here.
-  return appendToHead(html,
+  return insertMarkdownAlternate(appendToHead(html,
     `  <script type="application/ld+json">${escapeJsonForScriptTag(toolsItemListJsonLd(SITE_ORIGIN))}</script>\n` +
-    `  <script type="application/ld+json">${escapeJsonForScriptTag(toolsBreadcrumbJsonLd(null, SITE_ORIGIN))}</script>\n`);
+    `  <script type="application/ld+json">${escapeJsonForScriptTag(toolsBreadcrumbJsonLd(null, SITE_ORIGIN))}</script>\n`), `${SITE_ORIGIN}${TOOLS_BASE_PATH}`);
 }
 
 /** Handles every /herramientas path. Returns false only for non-matching paths. */

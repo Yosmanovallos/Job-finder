@@ -27,29 +27,51 @@
          se carga diferido más abajo, junto con gtag.js. -->
     <meta name="google-adsense-account" content="ca-pub-2247075733653451" />
 
-    <!-- Google tag (gtag.js). gtag() and the config call below run right
-         away and queue in dataLayer, so the page view and every later event
-         are kept; only the library itself loads late (see the loader). -->
+    <!-- Google tag (gtag.js). On buscotrabajo.co / www.buscotrabajo.co the
+         stub below runs immediately and queues in dataLayer. The library
+         itself stays deferred on content pages (see the loader). Other
+         hostnames — localhost, 127.0.0.1, preview — set ga-disable and
+         never load gtag.js. /auth/callback loads the library immediately
+         and sends with beacon: that page redirects as soon as the session
+         resolves, so a deferred script drops sign_up and login. -->
     <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() {
-        dataLayer.push(arguments);
-      }
-      gtag("js", new Date());
-      const campaign = new URLSearchParams();
-      for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
-        const value = new URLSearchParams(window.location.search).get(key);
-        if (value) campaign.set(key, value.slice(0, 100));
-      }
-      const safeLocation =
-        window.location.origin +
-        window.location.pathname +
-        (campaign.size ? "?" + campaign.toString() : "");
-      gtag("config", "G-QV1E0K4KZF", {
-        page_location: safeLocation,
-        page_path: window.location.pathname,
-        page_title: document.title
-      });
+      (function () {
+        var host = String(window.location.hostname || "").toLowerCase().replace(/\.$/, "");
+        if (host !== "buscotrabajo.co" && host !== "www.buscotrabajo.co") {
+          window["ga-disable-G-QV1E0K4KZF"] = true;
+          return;
+        }
+        window.dataLayer = window.dataLayer || [];
+        function gtag() {
+          dataLayer.push(arguments);
+        }
+        window.gtag = gtag;
+        gtag("js", new Date());
+        var campaign = new URLSearchParams();
+        var search = new URLSearchParams(window.location.search);
+        var keys = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
+        for (var i = 0; i < keys.length; i++) {
+          var value = search.get(keys[i]);
+          if (value) campaign.set(keys[i], value.slice(0, 100));
+        }
+        var safeLocation =
+          window.location.origin +
+          window.location.pathname +
+          (campaign.size ? "?" + campaign.toString() : "");
+        var authCallback = window.location.pathname === "/auth/callback";
+        var config = {
+          page_location: safeLocation,
+          page_path: window.location.pathname,
+          page_title: document.title
+        };
+        if (authCallback) config.transport_type = "beacon";
+        gtag("config", "G-QV1E0K4KZF", config);
+        if (!authCallback) return;
+        var script = document.createElement("script");
+        script.async = true;
+        script.src = "https://www.googletagmanager.com/gtag/js?id=G-QV1E0K4KZF";
+        document.head.appendChild(script);
+      })();
     </script>
     <!-- Deferred third parties (approved 2026-11-08): gtag.js (~180 KB) and
          AdSense Auto ads (~230 KB with show_ads_impl) used to download and
@@ -59,9 +81,12 @@
          loading, whichever comes first. Events queued in dataLayer before
          then are sent when gtag.js arrives; a visit that leaves within
          those first seconds without interacting is the only one not
-         counted. -->
+         counted. /auth/callback does not use this loader. -->
     <script>
       (function () {
+        var host = String(window.location.hostname || "").toLowerCase().replace(/\.$/, "");
+        if (host !== "buscotrabajo.co" && host !== "www.buscotrabajo.co") return;
+        if (window.location.pathname === "/auth/callback") return;
         var loaded = false;
         var scheduled = false;
         var events = ["pointerdown", "keydown", "scroll", "touchstart"];

@@ -15,6 +15,7 @@ import {
   PUBLIC_PAGES,
   SITE_ORIGIN,
   injectPublicContent,
+  insertMarkdownAlternate,
   renderContentMarkdown,
   wantsMarkdown
 } from "../../lib/agent-readiness.js";
@@ -399,7 +400,7 @@ async function handleAdmittedAgentRoute(
     if (wantsMarkdown(req.headers.accept)) {
       await sendBody(req, res, 200, { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "private, no-store", Vary: "Accept" }, renderContentMarkdown(content));
     } else {
-      const indexHtml = injectPublicContent(await context.loadIndexHtml(), content);
+      const indexHtml = insertMarkdownAlternate(injectPublicContent(await context.loadIndexHtml(), content), `${SITE_ORIGIN}${content.pathname}`);
       await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", Vary: "Accept" }, indexHtml);
     }
     return true;
