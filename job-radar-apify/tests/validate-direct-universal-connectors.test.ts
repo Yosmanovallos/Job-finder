@@ -390,7 +390,7 @@ test("JazzHR, Zoho Recruit, Comeet, Aira, and HiringRoom parse Colombian posting
     "https://alsea.hiringroom.com/portal/get_vacancy/6b2bc7a33f5ff6e1d3999925": {
       status: 200,
       body: `<html><head><title>Nuevas oportunidades de empleo: Analista Inteligencia Operativa en Alsea</title></head>
-        <body><div class="job-description-content"><p>Control presupuestal CAPEX/OPEX en Bogotá.</p></div></body></html>`
+        <body><div class="job-description-content"><p>Control presupuestal CAPEX/OPEX en Bogot&aacute;.</p></div></body></html>`
     }
   });
   const hrRes = await listBoard({ atsType: "hiringroom", atsRef: "alsea" }, hrHttp, { detailBudget: 2 });
@@ -398,6 +398,7 @@ test("JazzHR, Zoho Recruit, Comeet, Aira, and HiringRoom parse Colombian posting
   if (hrRes.kind === "complete") {
     assert.equal(hrRes.boardTotal, 1, "spontaneous CV link must not be ingested");
     assert.equal(hrRes.postings[0].companyName, "Alsea");
+    assert.equal(hrRes.postings[0].descriptionText, "Control presupuestal CAPEX/OPEX en Bogotá.");
     const co = selectColombianPostings(hrRes.postings, NOW).postings;
     assert.equal(co.length, 1);
     assert.equal(co[0].city, "Bogotá");

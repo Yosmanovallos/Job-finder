@@ -1,3 +1,4 @@
+import { decodeSpanishEntities } from "../../lib/spanish-entities.js";
 import { matchColombia, workplaceFromText } from "../colombia-location.js";
 import { decodeEntities, htmlToText, text } from "../text.js";
 import type { BoardListing, HttpGet, ListOptions, RawAtsPosting } from "../types.js";
@@ -208,6 +209,7 @@ export async function listHiringRoom(ref: string, http: HttpGet, options: ListOp
         }
       }
     }
+    if (posting.descriptionText) posting.descriptionText = decodeSpanishEntities(posting.descriptionText);
     postings.push(posting);
   }
 

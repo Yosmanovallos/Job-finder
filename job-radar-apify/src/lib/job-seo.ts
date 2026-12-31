@@ -1,3 +1,4 @@
+import { decodeSpanishEntities } from "./spanish-entities.js";
 import type { Job } from "../sources/types.js";
 import { roleTitleMatcher, CITY_OPTIONS } from "./job-filters.js";
 import { classifyModality, modalityLabel } from "./job-modality.js";
@@ -157,13 +158,13 @@ export function isPubliclyDescribable(
 // source HTML is ever echoed, so there is nothing for a hostile source to inject.
 
 export function renderJobDescriptionHtml(job: Pick<Job, "description" | "requirements">): string {
-  const paragraphs = (job.description || "")
+  const paragraphs = decodeSpanishEntities(job.description || "")
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
     .map((line) => `<p>${escapeHtml(line)}</p>`);
   const items = (job.requirements || [])
-    .map((item) => (item || "").trim())
+    .map((item) => decodeSpanishEntities(item || "").trim())
     .filter(Boolean)
     .map((item) => `<li>${escapeHtml(item)}</li>`);
   return [...paragraphs, ...(items.length > 0 ? [`<ul>${items.join("")}</ul>`] : [])].join("");
@@ -578,7 +579,7 @@ export function buildJobMetaDescription(job: SeoJob): string {
   if (employmentType && codePoints(`${text} ${endSentence(employmentType)}`) <= JOB_META_DESCRIPTION_MAX) {
     text = `${text} ${endSentence(employmentType)}`;
   }
-  const sentence = firstSourceSentence(job.description, job.title);
+  const sentence = firstSourceSentence(decodeSpanishEntities(job.description || ""), job.title);
   const room = JOB_META_DESCRIPTION_MAX - codePoints(text) - 1;
   // Below ~40 characters a clipped sentence is a fragment, not information.
   const clipped = sentence && room >= 40 ? clipAtWord(sentence, room) : "";
