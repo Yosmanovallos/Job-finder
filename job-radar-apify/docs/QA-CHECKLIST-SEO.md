@@ -111,8 +111,10 @@ exactamente lo que Googlebot lee antes de ejecutar JavaScript.
 ## 4. Sitemap (Fase 2)
 
 - [ ] `https://buscotrabajo.co/sitemap.xml` abre y es un `<sitemapindex>`
-      con dos entradas (`sitemap-pages.xml`, `sitemap-jobs.xml`) — no una
-      lista plana de URLs como antes.
+      que enlaza `sitemap-pages.xml`, `sitemap-jobs.xml`,
+      `sitemap-jobs-recent.xml`, `sitemap-categories.xml`,
+      `sitemap-companies.xml` (salvo `COMPANY_SITEMAP_ENABLED=false`) y los de
+      guías publicadas — no una lista plana de URLs como antes.
 - [ ] `https://buscotrabajo.co/sitemap-jobs.xml` abre, tiene miles de
       `<url>` con `/empleos/...` reales, y el navegador no marca error de
       XML mal formado.
@@ -193,12 +195,11 @@ por ser o no un UUID, ver `isUuid()`/`resolveCategorySlug()`.
       real sigue funcionando exactamente igual que antes de la Fase 4 (el
       dispatcher `EmpleosRoute.tsx` no debe cambiar su comportamiento).
 - [ ] `https://buscotrabajo.co/sitemap-categories.xml` abre, es un
-      `<urlset>` válido, con tantas `<url>` como
-      `CITY_OPTIONS.length + COUNTRIES.VE.cities.length + DEFAULT_ROLES_200.length * 2`
-      (79 al momento de escribir esto — 9 ciudades CO + 6 ciudades VE + 32
-      roles CO + 32 roles VE — ver sección 8, Fase 6).
-- [ ] `https://buscotrabajo.co/sitemap.xml` (índice) ahora lista 3 entradas:
-      `sitemap-pages.xml`, `sitemap-jobs.xml`, `sitemap-categories.xml`. En
+      `<urlset>` válido con los hubs de ciudad y rol de CO y VE. No hay un
+      número fijo: salen los hubs que no llegan al mínimo de vacantes y se
+      suman las páginas de intención y `/empleos` cuando están activas.
+- [ ] `https://buscotrabajo.co/sitemap.xml` (índice) incluye
+      `sitemap-categories.xml` (lista completa en la sección 4). En
       Search Console → Sitemaps: no hace falta reenviar nada aparte (el
       índice ya apunta a la nueva URL automáticamente en el próximo rastreo).
 
@@ -253,8 +254,7 @@ rama `/ve/empleos/` en `src/server.ts`, o `countries/index.ts`'s
       `buildJobPath` en `job-seo.ts`, sin cambios por esta fase).
 - [ ] `https://buscotrabajo.co/sitemap-categories.xml` lista tanto ciudades
       venezolanas (sin prefijo) como roles venezolanos (con `/ve`) junto a
-      sus equivalentes de Colombia — 79 URLs en total al momento de
-      escribir esto.
+      sus equivalentes de Colombia, salvo los hubs bajo el mínimo de vacantes.
 - [ ] En Search Console, después de que pase suficiente tiempo de rastreo:
       revisar si `/ve` aparece indexada por separado de `/` o si Google la
       está consolidando como duplicada (riesgo conocido, ver
@@ -269,7 +269,8 @@ comentario de `clearRepository()` en `job-repository.ts`). Por eso:
 - `npm run test:seo` **no usa esa base**: crea una PostgreSQL desechable en
   Docker, escribe solo en ella y la borra al terminar
   (`scripts/run-isolated-tests.ts`). Es seguro correrlo en cualquier momento.
-- Otros tests de este proyecto (`test:paywall`, `test:payment-flow`) **sí**
-  usan `clearRepository()` y **borran vacantes reales** — requieren
-  `ALLOW_TEST_DB_WIPE=true` a propósito para que nadie los corra sin
-  querer. No correr esos como parte de la verificación de SEO.
+- Otros tests antiguos sí usan esa base. `test:paywall` llama a
+  `clearRepository()` y **borra vacantes reales** (requiere
+  `ALLOW_TEST_DB_WIPE=true` a propósito); `test:payment-flow` crea y borra
+  usuarios y transacciones de prueba. No correr esos como parte de la
+  verificación de SEO.
