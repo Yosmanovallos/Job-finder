@@ -283,7 +283,7 @@ let activeSitemapStreams = 0;
 // failed fetch as "couldn't read", and before this existed the timeout path
 // even leaked a truncated 200 that Cloudflare cached (parse error, 0 URLs).
 // ~200 B per URL, so ≤ ~10 MB at the 50k cap.
-let lastGoodJobsSitemap: string | null = null;
+let lastGoodJobsSitemap: Buffer | null = null;
 let lastGoodJobsSitemapAt = 0;
 const MAX_STALE_SITEMAP_AGE_MS = 60 * 60_000;
 const STALE_SITEMAP_CACHE_CONTROL = "public, max-age=60, s-maxage=60";
@@ -3189,9 +3189,18 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const timeout = setTimeout(abort, SITEMAP_MAX_DURATION_MS);
     req.once("aborted", abort);
     res.once("close", abort);
-    const body: string[] = [];
+    // Compact the fallback copy without retaining up to 50,000 XML string
+    // trees. The client still receives each entry with backpressure.
+    const blocks: Buffer[] = [];
+    const pending: string[] = [];
+    const flushBlock = () => {
+      if (!pending.length) return;
+      blocks.push(Buffer.from(pending.join(""), "utf8"));
+      pending.length = 0;
+    };
     const write = async (chunk: string) => {
-      body.push(chunk);
+      pending.push(chunk);
+      if (pending.length >= 250) flushBlock();
       await writeWithBackpressure(res, chunk, controller.signal);
     };
     try {
@@ -3224,7 +3233,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       });
       await write(JOBS_SITEMAP_FOOTER);
       res.end();
-      lastGoodJobsSitemap = body.join("");
+      flushBlock();
+      lastGoodJobsSitemap = Buffer.concat(blocks);
       lastGoodJobsSitemapAt = Date.now();
     } catch (error) {
       if (error instanceof SitemapStreamAbortedError || controller.signal.aborted) {
