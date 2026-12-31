@@ -8,6 +8,7 @@ import {
   wantsMarkdown
 } from "../../lib/agent-readiness.js";
 import { markAdEligible } from "../../lib/ad-eligibility.js";
+import { renderDirectAnswerHtml } from "../../lib/aeo-direct-answer.js";
 import { escapeJsonForScriptTag } from "../../lib/job-seo.js";
 import type { Guide } from "../../lib/guides.js";
 import {
@@ -52,6 +53,7 @@ export function renderToolPageHtml(indexHtml: string, tool: ToolPage, guides: Gu
   const content = toolPublicContent(tool);
   const related = relatedGuidesSnippet(guides, tool.guideTags, tool.path);
   let html = injectPublicContent(indexHtml, content);
+  html = html.replace(/(<article data-public-content="[^"]*"><h1>[\s\S]*?<\/h1>\n)/, (match) => `${match}${renderDirectAnswerHtml(tool.directAnswer)}\n`);
   // The noscript note and «Guías relacionadas» go inside the article, after the explanation.
   html = html.replace(/<\/article><\/div>/, () => `${NOSCRIPT_NOTE}${related.html}</article></div>`);
   html = appendToHead(html,

@@ -153,6 +153,14 @@ export const TAX_REFORM_TOOL: ToolPage = {
   ],
   sections,
   collapsedSections: [HOW_HEADING, LIMITS_HEADING, SOURCES_HEADING],
+  directAnswer: {
+    question: "¿Cómo cambia el salario neto con la reforma tributaria 2027?",
+    answer: "La calculadora compara cuánto te queda del sueldo en Colombia en 2026 y en 2027. Resta salud y pensión y, cuando el ingreso lo alcanza, el impuesto de renta. Sirve para empleados, independientes y salario integral. El resultado es una estimación con las reglas publicadas, no una liquidación de la DIAN ni una asesoría tributaria.",
+    facts: [
+      { label: "Salario mínimo 2027", value: P(RULES_2027.minimumWage) },
+      { label: "Salario mínimo 2026", value: P(RULES_2026.minimumWage) }
+    ]
+  },
   faqs: [
     {
       question: "¿Desde qué sueldo pagaría impuesto de renta en 2027?",

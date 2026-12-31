@@ -36,7 +36,14 @@ import {
   peekRecentSeoReadyJobs
 } from "./db/job-repository.js";
 import { buildNewTodayBlock, type RecentReadyJob } from "./lib/recent-jobs.js";
+import {
+  buildLiveFactRows,
+  faqPageJsonLd,
+  latestPublishedLabel,
+  salaryRangeFromJobs
+} from "./lib/aeo-direct-answer.js";
 import { buildFaqPageJsonLd } from "./lib/faq-content.js";
+import { hubEnrichmentFor, hubVisibleFaqs, renderHubEnrichmentHtml } from "./lib/hub-enrichment.js";
 import {
   buildCompanyBreadcrumbList,
   buildCompanyInsights,
@@ -44,7 +51,12 @@ import {
   renderCompanyInsightsHtml,
   renderCompanyNotFoundHtml
 } from "./lib/company-insights.js";
-import { COMPANY_SITEMAP_MIN_JOBS, buildCompaniesSitemapXml, companySitemapEnabled, companySitemapUrls } from "./lib/company-sitemap.js";
+import {
+  COMPANY_SITEMAP_MIN_JOBS,
+  buildCompaniesSitemapXml,
+  companySitemapEnabled,
+  companySitemapUrls
+} from "./lib/company-sitemap.js";
 import {
   buildHubIntentLinks,
   buildIntentAnswer,
@@ -57,6 +69,7 @@ import {
   isIntentIndexable,
   listIntentCategories,
   collectIndexableIntents,
+  intentFaqItems,
   renderHubIntentLinksHtml,
   renderIntentAnswerHtml,
   siblingIntent,
@@ -96,11 +109,34 @@ import {
   STATS_RATE_WINDOW_MS,
   StatsBuffer
 } from "./lib/employer-stats.js";
-import { EmployerLeadsUnavailableError, insertEmployerLead } from "./db/employer-leads-repository.js";
+import {
+  EmployerLeadsUnavailableError,
+  insertEmployerLead
+} from "./db/employer-leads-repository.js";
 import { publicJobsMaxDepth } from "./lib/public-job-paging.js";
-import { employerLeadsEnabled, LEAD_BODY_MAX_BYTES, LEAD_RATE_LIMIT, LEAD_RATE_WINDOW_MS, validateLead } from "./lib/employers-page.js";
-import { getOpinionsSummary, insertFeedback, listAnsweredQuestions, listOwnFeedback, listPublishedOpinions, SiteFeedbackUnavailableError } from "./db/site-feedback-repository.js";
-import { FEEDBACK_BODY_MAX_BYTES, FEEDBACK_LIMITS, formatRating, opinionCategoryLabel, publicDisplayName, validateFeedback } from "./lib/site-feedback.js";
+import {
+  employerLeadsEnabled,
+  LEAD_BODY_MAX_BYTES,
+  LEAD_RATE_LIMIT,
+  LEAD_RATE_WINDOW_MS,
+  validateLead
+} from "./lib/employers-page.js";
+import {
+  getOpinionsSummary,
+  insertFeedback,
+  listAnsweredQuestions,
+  listOwnFeedback,
+  listPublishedOpinions,
+  SiteFeedbackUnavailableError
+} from "./db/site-feedback-repository.js";
+import {
+  FEEDBACK_BODY_MAX_BYTES,
+  FEEDBACK_LIMITS,
+  formatRating,
+  opinionCategoryLabel,
+  publicDisplayName,
+  validateFeedback
+} from "./lib/site-feedback.js";
 import type { AnsweredQuestion, OpinionsSummary, PublishedOpinion } from "./lib/site-feedback.js";
 import { SITE_CHANGELOG, formatChangelogDate } from "./lib/site-changelog.js";
 import { wasJobPurged } from "./db/indexing-repository.js";
@@ -175,7 +211,11 @@ import {
   type CompanyJobsScope,
   type CompanyJobsSnapshot
 } from "./lib/job-company-links.js";
-import { reputationLabel, reputationReviewText, reputationScoreText } from "./lib/reputation-labels.js";
+import {
+  reputationLabel,
+  reputationReviewText,
+  reputationScoreText
+} from "./lib/reputation-labels.js";
 import { verifyAuthUserId, verifySession } from "./auth/verify-session.js";
 import { isNewAccount, parseFirstTouch, TIKTOK_SHORT_LINK_TARGET } from "./lib/first-touch.js";
 import { startPaymentCheckout } from "./payments/checkout.js";
@@ -201,7 +241,12 @@ import {
   renderContentMarkdown,
   wantsMarkdown
 } from "./lib/agent-readiness.js";
-import { ROUTE_META, companiesDirectoryMeta, dashboardDescription, officialCompaniesDirectoryMeta } from "./lib/page-meta.js";
+import {
+  ROUTE_META,
+  companiesDirectoryMeta,
+  dashboardDescription,
+  officialCompaniesDirectoryMeta
+} from "./lib/page-meta.js";
 import {
   SOURCE_DIRECTORY_SLUGS,
   SOURCES_PAGE_DESCRIPTION,
@@ -233,7 +278,12 @@ import { renderJobPageHtml } from "./lib/job-page-render.js";
 import { isExcludedFromGoogleIndex, thirdPartyExcerptEnabled } from "./lib/third-party-excerpt.js";
 import { getPublishedGuides } from "./server/guides-store.js";
 import { renderToolLinksHtml } from "./lib/tool-links.js";
-import { guidesSitemapEntries, handleGuidesRoute, isGuidesRoute, relatedGuidesSnippet } from "./server/routes/guides.js";
+import {
+  guidesSitemapEntries,
+  handleGuidesRoute,
+  isGuidesRoute,
+  relatedGuidesSnippet
+} from "./server/routes/guides.js";
 import { guideCountryOf, guideTagsForHub, guideTagsForJob } from "./lib/guides.js";
 import { handleToolsRoute, isToolsRoute } from "./server/routes/tools.js";
 import { classifyModality } from "./lib/job-modality.js";
@@ -263,8 +313,18 @@ import {
   staticHubRobots,
   MARKET_REPORT_INDEX_PATH
 } from "./lib/market-report.js";
-import { companyProgramFor, companyProgramSlug, FEATURED_LABEL, VERIFIED_LABEL, withFeaturedFirst } from "./lib/employer-programs.js";
-import { getMarketCityFiles, getMarketEditions, latestMarketSnapshot } from "./server/market-reports.js";
+import {
+  companyProgramFor,
+  companyProgramSlug,
+  FEATURED_LABEL,
+  VERIFIED_LABEL,
+  withFeaturedFirst
+} from "./lib/employer-programs.js";
+import {
+  getMarketCityFiles,
+  getMarketEditions,
+  latestMarketSnapshot
+} from "./server/market-reports.js";
 import { HOME_POPULAR_ROLES } from "./lib/home-stats.js";
 import type { PublicContent } from "./lib/agent-readiness.js";
 
@@ -310,17 +370,30 @@ const SPA_ROUTES = new Set([
 const FEEDBACK_RATE_LIMIT = 5;
 const FEEDBACK_RATE_WINDOW_MS = 10 * 60 * 1000;
 const OPINIONS_CACHE_TTL_MS = 5 * 60 * 1000;
-type OpinionsPayload = { opinions: PublishedOpinion[]; summary: OpinionsSummary; questions: AnsweredQuestion[] };
-const EMPTY_OPINIONS: OpinionsPayload = { opinions: [], summary: { count: 0, average: null, distribution: [0, 0, 0, 0, 0] }, questions: [] };
+type OpinionsPayload = {
+  opinions: PublishedOpinion[];
+  summary: OpinionsSummary;
+  questions: AnsweredQuestion[];
+};
+const EMPTY_OPINIONS: OpinionsPayload = {
+  opinions: [],
+  summary: { count: 0, average: null, distribution: [0, 0, 0, 0, 0] },
+  questions: []
+};
 let opinionsCache: { at: number; value: OpinionsPayload } | null = null;
 
 // Published opinions change only when someone publishes one by hand, so a
 // 5-minute copy serves both /api/opinions and the /opiniones server HTML.
 // Before the migration (or on a DB error) the page renders with none.
 async function getPublishedOpinionsCached(): Promise<OpinionsPayload> {
-  if (opinionsCache && Date.now() - opinionsCache.at < OPINIONS_CACHE_TTL_MS) return opinionsCache.value;
+  if (opinionsCache && Date.now() - opinionsCache.at < OPINIONS_CACHE_TTL_MS)
+    return opinionsCache.value;
   try {
-    const [opinions, summary, questions] = await Promise.all([listPublishedOpinions(), getOpinionsSummary(), listAnsweredQuestions()]);
+    const [opinions, summary, questions] = await Promise.all([
+      listPublishedOpinions(),
+      getOpinionsSummary(),
+      listAnsweredQuestions()
+    ]);
     const value = { opinions, summary, questions };
     opinionsCache = { at: Date.now(), value };
     return value;
@@ -352,7 +425,9 @@ async function opinionsPageSections(): Promise<Array<{ heading: string; paragrap
       paragraphs: opinions.length
         ? [
             ...(summary.average !== null
-              ? [`Calificación promedio: ${formatRating(summary.average)} de 5, con ${summary.count} ${summary.count === 1 ? "opinión" : "opiniones"} publicadas.`]
+              ? [
+                  `Calificación promedio: ${formatRating(summary.average)} de 5, con ${summary.count} ${summary.count === 1 ? "opinión" : "opiniones"} publicadas.`
+                ]
               : []),
             ...opinions.map(
               (o) =>
@@ -381,7 +456,9 @@ async function opinionsPageSections(): Promise<Array<{ heading: string; paragrap
       : []),
     {
       heading: "Lo que mejoramos",
-      paragraphs: SITE_CHANGELOG.slice(0, 6).map((entry) => `${formatChangelogDate(entry.date)}: ${entry.text}`)
+      paragraphs: SITE_CHANGELOG.slice(0, 6).map(
+        (entry) => `${formatChangelogDate(entry.date)}: ${entry.text}`
+      )
     }
   ];
 }
@@ -547,7 +624,10 @@ type CompanyPageResult =
 // neither is unknown — never a guessed/invented page. Scoping the fallback
 // by country means a slug that only exists in the other country's jobs
 // never resolves here.
-async function queryCompanyPage(slug: string, country: string | undefined): Promise<CompanyPageResult> {
+async function queryCompanyPage(
+  slug: string,
+  country: string | undefined
+): Promise<CompanyPageResult> {
   const resolvedName =
     (await resolveCompanyBySlug(slug)) ||
     resolveCompanyNameFromJobs(
@@ -593,7 +673,9 @@ const companyPageCache = new StaleWhileRevalidateCache<string, CompanyPageResult
 });
 
 function loadCompanyPage(slug: string, country: string | undefined): Promise<CompanyPageResult> {
-  return companyPageCache.get(`${country?.toUpperCase() ?? ""}|${slug}`, () => queryCompanyPage(slug, country));
+  return companyPageCache.get(`${country?.toUpperCase() ?? ""}|${slug}`, () =>
+    queryCompanyPage(slug, country)
+  );
 }
 
 // Block B1 of a job page (openspec/changes/job-page-differentiation): the
@@ -611,7 +693,9 @@ const companyJobsCache = new StaleWhileRevalidateCache<string, CompanyJobsSnapsh
   onBackgroundRefreshError: (error) => {
     if (error === COMPANY_JOBS_BUSY) return;
     // The key holds an employer name; keep it out of the log.
-    console.warn("[company-jobs-cache] Background load failed; the job page shows only the company link.");
+    console.warn(
+      "[company-jobs-cache] Background load failed; the job page shows only the company link."
+    );
   }
 });
 
@@ -646,9 +730,13 @@ async function loadCompanyJobs(scope: CompanyJobsScope): Promise<CompanyJobsSnap
 // A cold load waits until this response is sent, so it never competes with
 // the response's own queries for a connection (measured: the first request
 // of a cold process got slower when both ran together).
-function peekCompanyJobs(scope: CompanyJobsScope, res: http.ServerResponse): CompanyJobsSnapshot | undefined {
+function peekCompanyJobs(
+  scope: CompanyJobsScope,
+  res: http.ServerResponse
+): CompanyJobsSnapshot | undefined {
   return companyJobsCache.peek(scope.key, async () => {
-    if (!res.writableFinished && !res.destroyed) await new Promise((resolve) => res.once("close", resolve));
+    if (!res.writableFinished && !res.destroyed)
+      await new Promise((resolve) => res.once("close", resolve));
     return loadCompanyJobs(scope);
   });
 }
@@ -774,7 +862,10 @@ function isMobileRequest(req: http.IncomingMessage): boolean {
   return /Mobi|iPhone|iPod|Opera Mini|IEMobile/i.test(req.headers["user-agent"] || "");
 }
 
-async function renderHomeSsr(country: "CO" | "VE", desktop: boolean): Promise<HomeSsrResult | null> {
+async function renderHomeSsr(
+  country: "CO" | "VE",
+  desktop: boolean
+): Promise<HomeSsrResult | null> {
   const key = `${country}:${desktop ? "d" : "m"}`;
   const cached = homeSsrCache.get(key);
   if (cached && Date.now() < cached.expiresAt) return cached;
@@ -807,7 +898,11 @@ async function buildHomeSsr(country: "CO" | "VE", desktop: boolean): Promise<Hom
       now: new Date().toISOString()
     };
     const html = renderHomeAppHtml(country === "VE" ? "/ve" : "/", seed);
-    return { html, seed, expiresAt: Date.now() + (stats?.complete ? HOME_SSR_HTML_TTL_MS : HOME_SSR_PARTIAL_TTL_MS) };
+    return {
+      html,
+      seed,
+      expiresAt: Date.now() + (stats?.complete ? HOME_SSR_HTML_TTL_MS : HOME_SSR_PARTIAL_TTL_MS)
+    };
   } catch (error) {
     console.error(
       JSON.stringify({
@@ -857,7 +952,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   // Partner API (docs/adr/0017-partner-api.md): before the public cache
   // headers, the request log that can block an IP, and the site's limits.
   // Off (PARTNER_API_ENABLED unset) = falls through to the ordinary 404.
-  if (isPartnerPath(pathname) && (await handlePartnerRequest(req, res, parsedUrl, clientIp))) return;
+  if (isPartnerPath(pathname) && (await handlePartnerRequest(req, res, parsedUrl, clientIp)))
+    return;
 
   // Production is behind Render's edge. Hashed Vite assets are immutable,
   // while public HTML can be shared briefly without making vacancies stale.
@@ -947,7 +1043,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const sameSite = String(req.headers["sec-fetch-site"] || "same-origin") === "same-origin";
     // navigator.sendBeacon(url, string) sends text/plain; JSON also accepted.
     const contentType = String(req.headers["content-type"] || "").toLowerCase();
-    const isJson = contentType.startsWith("text/plain") || contentType.startsWith("application/json");
+    const isJson =
+      contentType.startsWith("text/plain") || contentType.startsWith("application/json");
     if (
       employerStatsEnabled() &&
       sameSite &&
@@ -1017,7 +1114,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       pathname,
       method,
       guides: getPublishedGuides(),
-      loadIndexHtml: async () => (await readStaticFile(path.join(PUBLIC_DIR, "index.html"))).toString("utf8"),
+      loadIndexHtml: async () =>
+        (await readStaticFile(path.join(PUBLIC_DIR, "index.html"))).toString("utf8"),
       sendBody
     });
     return;
@@ -1030,7 +1128,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       pathname,
       method,
       guides: getPublishedGuides(),
-      loadIndexHtml: async () => (await readStaticFile(path.join(PUBLIC_DIR, "index.html"))).toString("utf8"),
+      loadIndexHtml: async () =>
+        (await readStaticFile(path.join(PUBLIC_DIR, "index.html"))).toString("utf8"),
       sendBody
     });
     return;
@@ -1087,7 +1186,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       pathname,
       method,
       parsedUrl,
-      loadIndexHtml: async () => (await readStaticFile(path.join(PUBLIC_DIR, "index.html"))).toString("utf8"),
+      loadIndexHtml: async () =>
+        (await readStaticFile(path.join(PUBLIC_DIR, "index.html"))).toString("utf8"),
       verifyAuthUserId
     }))
   ) {
@@ -1115,8 +1215,9 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       200,
       {
         "Content-Type": "application/json",
-        "Cache-Control":
-          complete ? "public, max-age=60, s-maxage=300, stale-while-revalidate=600" : "private, no-store"
+        "Cache-Control": complete
+          ? "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+          : "private, no-store"
       },
       JSON.stringify(body)
     );
@@ -1137,7 +1238,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       req,
       res,
       200,
-      { "Content-Type": "application/json", "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600" },
+      {
+        "Content-Type": "application/json",
+        "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+      },
       JSON.stringify(await loadEmpleosIndexPayload(requested))
     );
     return;
@@ -1149,21 +1253,30 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   //     paths are accepted, so it can never run an arbitrary filter
   //     (ADR 0012 §6). Same public, anonymous view as the SSR page.
   if (pathname === "/api/intent-page" && method === "GET") {
-    const intent = intentPagesEnabled() ? intentCategoryForPath(parsedUrl.searchParams.get("path") || "") : null;
+    const intent = intentPagesEnabled()
+      ? intentCategoryForPath(parsedUrl.searchParams.get("path") || "")
+      : null;
     if (!intent) {
       res.writeHead(404, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "Página de intención desconocida" }));
       return;
     }
     const result = await getIntentPage(intentFilters(intent), CITY_HUB_PAGE_LIMIT);
-    const jobs = liveListingJobs(maskLockedFields(result.jobs, "free").filter(isPubliclyDescribable));
-    const answer = isLegacyRemoteCopy(intent) ? null : buildIntentAnswer(intent, result.total, jobs);
+    const jobs = liveListingJobs(
+      maskLockedFields(result.jobs, "free").filter(isPubliclyDescribable)
+    );
+    const answer = isLegacyRemoteCopy(intent)
+      ? null
+      : buildIntentAnswer(intent, result.total, jobs);
     const newToday = buildNewTodayBlock(intent, jobs.map(toRecentReadyJob));
     await sendBody(
       req,
       res,
       200,
-      { "Content-Type": "application/json", "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600" },
+      {
+        "Content-Type": "application/json",
+        "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+      },
       JSON.stringify({
         country: intent.country,
         intent: intent.intent,
@@ -1202,7 +1315,13 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // Past the bound the list simply ends; no query runs.
     const maxDepth = publicJobsMaxDepth();
     if (offset >= maxDepth) {
-      await sendBody(req, res, 200, { "Content-Type": "application/json" }, JSON.stringify({ jobs: [], count: 0, hasMore: false }));
+      await sendBody(
+        req,
+        res,
+        200,
+        { "Content-Type": "application/json" },
+        JSON.stringify({ jobs: [], count: 0, hasMore: false })
+      );
       return;
     }
     const result = await getJobsPage({
@@ -1283,17 +1402,24 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const limit = Math.min(Math.max(parseInt(params.get("limit") || "20", 10) || 20, 1), 100);
     const offset = Math.max(parseInt(params.get("offset") || "0", 10) || 0, 0);
     const country = params.get("country") || undefined;
-    const onlyOfficial = params.get("onlyOfficial") === "true" || params.get("onlyOfficial") === "1";
+    const onlyOfficial =
+      params.get("onlyOfficial") === "true" || params.get("onlyOfficial") === "1";
     const includeVerifiedCatalog =
       onlyOfficial &&
       (country === "CO" || !country) &&
-      (params.get("includeVerifiedCatalog") === "true" || params.get("includeVerifiedCatalog") === "1");
+      (params.get("includeVerifiedCatalog") === "true" ||
+        params.get("includeVerifiedCatalog") === "1");
     const prioritized = Object.keys(COMPANY_LOGO_DOMAINS);
     if (includeVerifiedCatalog) {
       const liveOfficialCompanies = await collectAllOfficialCompanyPages((pageLimit, pageOffset) =>
         searchOfficialCompanies("", "CO", pageLimit, pageOffset, prioritized)
       );
-      const mergedPage = mergeOfficialCompaniesWithVerifiedCatalog(liveOfficialCompanies, q, limit, offset);
+      const mergedPage = mergeOfficialCompaniesWithVerifiedCatalog(
+        liveOfficialCompanies,
+        q,
+        limit,
+        offset
+      );
       const companies = mergedPage.companies.map((item) => ({
         ...item,
         logoUrl: getCompanyLogoUrl(item.company)
@@ -1347,7 +1473,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       res.end(JSON.stringify({ error: "Empresa no encontrada" }));
       return;
     }
-    const [session, companyPage] = await Promise.all([verifySession(req), loadCompanyPage(slug, country)]);
+    const [session, companyPage] = await Promise.all([
+      verifySession(req),
+      loadCompanyPage(slug, country)
+    ]);
     const tier = session?.tier || "free";
     // resolveCompanyBySlug() (the curated Merco/GPTW alias table) is
     // country-agnostic, so it can resolve a real companyName that simply
@@ -1373,7 +1502,9 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         ? companyProgramFor(
             companyProgramSlug(companyName, country),
             country,
-            liveListingJobs(maskLockedFields(matched.jobs, "free").filter(isPubliclyDescribable)).map((job) => job.jobId)
+            liveListingJobs(
+              maskLockedFields(matched.jobs, "free").filter(isPubliclyDescribable)
+            ).map((job) => job.jobId)
           )
         : null;
     const page = withFeaturedFirst(listed, program?.featuredJobId);
@@ -1422,18 +1553,23 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   // client hides the feature.
   if (pathname === "/api/me/saved-jobs" || pathname.startsWith("/api/me/saved-jobs/")) {
     const json = (status: number, body?: unknown) => {
-      res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "private, no-store" });
+      res.writeHead(status, {
+        "Content-Type": "application/json",
+        "Cache-Control": "private, no-store"
+      });
       res.end(body === undefined ? undefined : JSON.stringify(body));
     };
     const session = await verifySession(req);
     if (!session) return json(401, { error: "No autenticado" });
-    const jobId = pathname === "/api/me/saved-jobs" ? null : pathname.slice("/api/me/saved-jobs/".length);
+    const jobId =
+      pathname === "/api/me/saved-jobs" ? null : pathname.slice("/api/me/saved-jobs/".length);
 
     try {
       if (jobId === null && method === "GET") {
         return json(200, { savedJobs: await listSavedJobs(session.id), limit: SAVED_JOBS_LIMIT });
       }
-      if (jobId === null || !isUuid(jobId)) return json(jobId === null ? 405 : 400, { error: "Vacante no válida" });
+      if (jobId === null || !isUuid(jobId))
+        return json(jobId === null ? 405 : 400, { error: "Vacante no válida" });
 
       if (method === "DELETE") {
         await removeSavedJob(session.id, jobId);
@@ -1458,9 +1594,16 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       if (!saved) return json(404, { error: "Vacante no encontrada" });
       return json(200, { savedJob: saved });
     } catch (e) {
-      if (e instanceof SavedJobsUnavailableError) return json(503, { error: "Las vacantes guardadas aún no están disponibles." });
-      if (e instanceof SavedJobsLimitError) return json(409, { error: `Puedes guardar hasta ${SAVED_JOBS_LIMIT} vacantes.` });
-      respondToUnexpectedError(res, e, "/api/me/saved-jobs", "No se pudieron actualizar tus vacantes guardadas.");
+      if (e instanceof SavedJobsUnavailableError)
+        return json(503, { error: "Las vacantes guardadas aún no están disponibles." });
+      if (e instanceof SavedJobsLimitError)
+        return json(409, { error: `Puedes guardar hasta ${SAVED_JOBS_LIMIT} vacantes.` });
+      respondToUnexpectedError(
+        res,
+        e,
+        "/api/me/saved-jobs",
+        "No se pudieron actualizar tus vacantes guardadas."
+      );
       return;
     }
   }
@@ -1481,7 +1624,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   // honeypot, allowlists (validateLead).
   if (pathname === "/api/employer-leads") {
     const json = (status: number, body: unknown) => {
-      res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "private, no-store" });
+      res.writeHead(status, {
+        "Content-Type": "application/json",
+        "Cache-Control": "private, no-store"
+      });
       res.end(JSON.stringify(body));
     };
     try {
@@ -1491,10 +1637,18 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       if (!checkRateLimit(clientIp, LEAD_RATE_LIMIT, LEAD_RATE_WINDOW_MS, "employer-leads")) {
         recordSuspiciousEvent(clientIp, "rate-limit POST /api/employer-leads");
         res.writeHead(429, { "Content-Type": "application/json", "Retry-After": "600" });
-        res.end(JSON.stringify({ error: "Recibimos varios mensajes seguidos. Intenta de nuevo en unos minutos." }));
+        res.end(
+          JSON.stringify({
+            error: "Recibimos varios mensajes seguidos. Intenta de nuevo en unos minutos."
+          })
+        );
         return;
       }
-      if (!String(req.headers["content-type"] || "").toLowerCase().startsWith("application/json")) {
+      if (
+        !String(req.headers["content-type"] || "")
+          .toLowerCase()
+          .startsWith("application/json")
+      ) {
         return json(415, { error: "Formato no soportado" });
       }
       const bodyText = await readSmallBody(req, LEAD_BODY_MAX_BYTES);
@@ -1511,8 +1665,14 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       await insertEmployerLead(result.value);
       return json(201, { ok: true });
     } catch (error) {
-      if (error instanceof EmployerLeadsUnavailableError) return json(503, { error: "No disponible por ahora" });
-      return respondToUnexpectedError(res, error, "/api/employer-leads", "No se pudo enviar tu mensaje.");
+      if (error instanceof EmployerLeadsUnavailableError)
+        return json(503, { error: "No disponible por ahora" });
+      return respondToUnexpectedError(
+        res,
+        error,
+        "/api/employer-leads",
+        "No se pudo enviar tu mensaje."
+      );
     }
   }
 
@@ -1530,10 +1690,18 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       if (!checkRateLimit(clientIp, FEEDBACK_RATE_LIMIT, FEEDBACK_RATE_WINDOW_MS, "feedback")) {
         recordSuspiciousEvent(clientIp, "rate-limit POST /api/feedback");
         res.writeHead(429, { "Content-Type": "application/json", "Retry-After": "600" });
-        res.end(JSON.stringify({ error: "Recibimos varios mensajes seguidos. Intenta de nuevo en unos minutos." }));
+        res.end(
+          JSON.stringify({
+            error: "Recibimos varios mensajes seguidos. Intenta de nuevo en unos minutos."
+          })
+        );
         return;
       }
-      if (!String(req.headers["content-type"] || "").toLowerCase().startsWith("application/json")) {
+      if (
+        !String(req.headers["content-type"] || "")
+          .toLowerCase()
+          .startsWith("application/json")
+      ) {
         return json(415, { error: "Formato no soportado" });
       }
       const bodyText = await readSmallBody(req, FEEDBACK_BODY_MAX_BYTES);
@@ -1554,16 +1722,23 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       // their stars are kept only when signed in.
       const session = await verifySession(req);
       if (result.value.kind === "opinion" && !session) {
-        return json(401, { error: "Inicia sesión o crea tu cuenta gratis para calificar y dejar tu opinión." });
+        return json(401, {
+          error: "Inicia sesión o crea tu cuenta gratis para calificar y dejar tu opinión."
+        });
       }
       const value =
-        result.value.kind === "opinion" ? { ...result.value, displayName: publicDisplayName(session!.name) } : result.value;
+        result.value.kind === "opinion"
+          ? { ...result.value, displayName: publicDisplayName(session!.name) }
+          : result.value;
       const userAgent =
-        value.pagePath || value.search ? String(req.headers["user-agent"] || "").slice(0, FEEDBACK_LIMITS.userAgent) || null : null;
+        value.pagePath || value.search
+          ? String(req.headers["user-agent"] || "").slice(0, FEEDBACK_LIMITS.userAgent) || null
+          : null;
       await insertFeedback(value, userAgent, session?.id ?? null);
       return json(201, { ok: true });
     } catch (e) {
-      if (e instanceof SiteFeedbackUnavailableError) return json(503, { error: "Aún no podemos recibir mensajes aquí." });
+      if (e instanceof SiteFeedbackUnavailableError)
+        return json(503, { error: "Aún no podemos recibir mensajes aquí." });
       respondToUnexpectedError(res, e, pathname, "No se pudo enviar tu mensaje.");
       return;
     }
@@ -1575,7 +1750,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   if (pathname === "/api/me/feedback" && method === "GET") {
     const session = await verifySession(req);
     const json = (status: number, body: unknown) => {
-      res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "private, no-store" });
+      res.writeHead(status, {
+        "Content-Type": "application/json",
+        "Cache-Control": "private, no-store"
+      });
       res.end(JSON.stringify(body));
     };
     if (!session) return json(401, { error: "No autenticado" });
@@ -1588,7 +1766,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   }
 
   // The signed-in user's own access to the partner API (/cuenta#api).
-  if (pathname === MY_API_PATH) return handleMyApiRoute(req, res, { clientIp, verifySession, readSmallBody });
+  if (pathname === MY_API_PATH)
+    return handleMyApiRoute(req, res, { clientIp, verifySession, readSmallBody });
 
   // 4c. PATCH /api/me — lets a user edit their own display name. The id
   // updated is always the one verifySession resolved from the JWT, never
@@ -1753,7 +1932,9 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
 
     const body = await readJsonBodyCapped(req, RUN_SCRAPER_BODY_MAX_BYTES);
     {
-      const requested = body.ok ? (body.value as { keywords?: unknown } | null)?.keywords : undefined;
+      const requested = body.ok
+        ? (body.value as { keywords?: unknown } | null)?.keywords
+        : undefined;
       // Only short strings, deduplicated, and a bounded count: each one is a
       // database write.
       const keywords: string[] = Array.isArray(requested)
@@ -1852,7 +2033,9 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     }
     {
       try {
-        const result = await handleWompiWebhook(body.value as Parameters<typeof handleWompiWebhook>[0]);
+        const result = await handleWompiWebhook(
+          body.value as Parameters<typeof handleWompiWebhook>[0]
+        );
         if (!result.verified) {
           res.writeHead(401, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ error: "Firma inválida" }));
@@ -1891,7 +2074,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     (method === "GET" || method === "HEAD") &&
     empleosCoverageEnabled()
   ) {
-    res.writeHead(301, { Location: pathname.slice(0, -1), "Cache-Control": "public, max-age=3600" });
+    res.writeHead(301, {
+      Location: pathname.slice(0, -1),
+      "Cache-Control": "public, max-age=3600"
+    });
     res.end();
     return;
   }
@@ -1909,7 +2095,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const meta = buildEmpleosIndexMeta(empleosIndexCountry, payload.total);
     const itemList = buildEmpleosIndexItemList(payload);
     indexHtml = indexHtml
-      .replace('<div id="app"></div>', () => `<div id="app">${renderEmpleosIndexHtml(payload)}</div>`)
+      .replace(
+        '<div id="app"></div>',
+        () => `<div id="app">${renderEmpleosIndexHtml(payload)}</div>`
+      )
       .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escapeHtml(meta.title)}</title>`)
       .replace(
         /<meta[^>]*name=["']description["'][^>]*>/,
@@ -1917,7 +2106,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       )
       .replace(
         /<link[^>]*rel=["']canonical["'][^>]*>/,
-        () => `<link rel="canonical" href="${escapeHtml(meta.canonicalUrl)}" />\n${buildEmpleosIndexHreflangTags()}`
+        () =>
+          `<link rel="canonical" href="${escapeHtml(meta.canonicalUrl)}" />\n${buildEmpleosIndexHreflangTags()}`
       )
       .replace(
         /<meta[^>]*property=["']og:title["'][^>]*>/,
@@ -1944,7 +2134,9 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         () =>
           `  <script>window.__SSR_EMPLEOS__=${escapeJsonForScriptTag(payload)};</script>\n` +
           `  <script type="application/ld+json">${escapeJsonForScriptTag(buildEmpleosIndexBreadcrumbList(empleosIndexCountry))}</script>\n` +
-          (itemList ? `  <script type="application/ld+json">${escapeJsonForScriptTag(itemList)}</script>\n` : "") +
+          (itemList
+            ? `  <script type="application/ld+json">${escapeJsonForScriptTag(itemList)}</script>\n`
+            : "") +
           `</head>`
       );
     if (isAdEligibleListing(payload.total, null)) indexHtml = markAdEligible(indexHtml);
@@ -2007,7 +2199,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         if (resolved.intent === "remoto" && !resolved.city) {
           category = { kind: "ciudad", label: "Remoto", country: "CO" };
         } else {
-          res.writeHead(410, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" });
+          res.writeHead(410, {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "private, no-store"
+          });
           res.end(
             '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Categoría ya no disponible | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Esta categoría ya no está disponible</h1><p><a href="/dashboard">Ver todas las vacantes</a></p></body></html>'
           );
@@ -2020,13 +2215,19 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         // real "no longer here", not the same as a slug that never existed
         // — same distinction wasJobPurged() already makes for job URLs.
         if (RETIRED_ROLE_SLUGS.has(id.toLowerCase())) {
-          res.writeHead(410, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" });
+          res.writeHead(410, {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "private, no-store"
+          });
           res.end(
             '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Categoría ya no disponible | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Esta categoría ya no está disponible</h1><p>El rol fue retirado de la lista de búsqueda activa.</p><p><a href="/dashboard">Ver todas las vacantes</a></p></body></html>'
           );
           return;
         }
-        res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" });
+        res.writeHead(404, {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "private, no-store"
+        });
         res.end(
           '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Categoría no encontrada | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Categoría no encontrada</h1><p><a href="/dashboard">Ver todas las vacantes</a></p></body></html>'
         );
@@ -2045,24 +2246,32 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       // only from 10 jobs. With the rollback flag off they answer 410.
       const isGuardedCity = isGuardedCityHub(category);
       if (isGuardedCity && !empleosCoverageEnabled()) {
-        res.writeHead(410, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" });
+        res.writeHead(410, {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "private, no-store"
+        });
         res.end(
           '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Categoría ya no disponible | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Esta categoría ya no está disponible</h1><p><a href="/dashboard">Ver todas las vacantes</a></p></body></html>'
         );
         return;
       }
-      const filterParams: JobFilterParams = isIntent ? intentFilters(category) : staticHubPageOptions(category).filters;
+      const filterParams: JobFilterParams = isIntent
+        ? intentFilters(category)
+        : staticHubPageOptions(category).filters;
       // isPubliclyDescribable filters out any locked job the same way
       // buildJobsSitemapXml/the job-detail branch already do — a category
       // page must never list a job it can't also link a working page for.
       // Job pages peek this same cache entry for their related links.
       // Intent pages read their own small cache (ADR 0012 §6), never the
       // dashboard's 64-entry LRU.
-      const matched = isIntent || isGuardedCity
-        ? await getIntentPage(filterParams, CITY_HUB_PAGE_LIMIT)
-        : await getCategoryHubPage({ ...staticHubPageOptions(category), offset: 0 });
+      const matched =
+        isIntent || isGuardedCity
+          ? await getIntentPage(filterParams, CITY_HUB_PAGE_LIMIT)
+          : await getCategoryHubPage({ ...staticHubPageOptions(category), offset: 0 });
       // CX-9: a cached page never links a row already past the freshness rule.
-      const page = liveListingJobs(maskLockedFields(matched.jobs, "free").filter(isPubliclyDescribable));
+      const page = liveListingJobs(
+        maskLockedFields(matched.jobs, "free").filter(isPubliclyDescribable)
+      );
       const total = matched.total;
       // Intent pages only: the guard (total = Google-ready rows), the answer
       // block from the rows already loaded, and the sibling country's total
@@ -2084,7 +2293,9 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       // no link yet, never a guess.
       const hubIntentLinks =
         (category.kind === "ciudad" || isIntent) && intentPagesEnabled()
-          ? buildHubIntentLinks(category, (intent) => knownIntentTotal(intentFilters(intent), CITY_HUB_PAGE_LIMIT))
+          ? buildHubIntentLinks(category, (intent) =>
+              knownIntentTotal(intentFilters(intent), CITY_HUB_PAGE_LIMIT)
+            )
           : [];
 
       let indexHtml: string;
@@ -2146,10 +2357,18 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         : "";
       // adsense-readiness F4 (CX-6, SP-2): a paragraph of this hub against
       // the country, from the newest frozen edition (in memory, never a query).
-      const hubComparison = buildHubComparison({ category, total, jobs: page, national: latestMarketSnapshot(category.country) });
+      const hubComparison = buildHubComparison({
+        category,
+        total,
+        jobs: page,
+        national: latestMarketSnapshot(category.country)
+      });
       // A city with its own report links to it from the comparison block.
       const hubCityReport = hubComparison ? cityReportLink(category) : null;
-      const hubReportLink = hubCityReport ?? { href: MARKET_REPORT_INDEX_PATH, label: "Informe del mercado laboral" };
+      const hubReportLink = hubCityReport ?? {
+        href: MARKET_REPORT_INDEX_PATH,
+        label: "Informe del mercado laboral"
+      };
       const hubComparisonHtml = hubComparison
         ? `<section data-hub-comparison aria-label="Comparación con el país"><h2>Comparación con el país</h2><p>${escapeHtml(hubComparison)}</p><p><a href="${escapeHtml(hubReportLink.href)}">${escapeHtml(hubReportLink.label)}</a></p></section>\n`
         : "";
@@ -2178,12 +2397,25 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       const intentAnswerHtml = intentAnswer
         ? `<section data-intent-answer aria-label="${escapeHtml(intentAnswer.heading)}">${renderIntentAnswerHtml(intentAnswer)}</section>\n`
         : "";
+      const hubEnrichment = hubEnrichmentFor(pathname);
+      const hubEnrichmentHtml = hubEnrichment
+        ? `${renderHubEnrichmentHtml(hubEnrichment, buildLiveFactRows({ total, companyCount: insights.companyCount, salaryRange: insights.salaryRange, updatedLabel: insights.latestPublishedLabel }))}\n`
+        : "";
       const hubIntentLinksHtml = renderHubIntentLinksHtml(hubIntentLinks);
       // adsense-readiness F3: 2–3 related guides (static tag mapping, no query).
-      const hubGuides = relatedGuidesSnippet(getPublishedGuides(), guideTagsForHub(category), pathname, guideCountryOf(category.country));
-      const ssrSnippet = `<h1>${escapeHtml(meta.heading)}</h1>\n${intentAnswerHtml}${emptyNotice}${overviewHtml}${newTodayHtml}${statsHtml}${hubComparisonHtml}${jobsHeading}<nav aria-label="Vacantes"><ul>\n${items}\n</ul></nav>${relatedCitiesHtml}${hubIntentLinksHtml}${hubGuides.html}${renderToolLinksHtml(category.country)}`;
-      indexHtml = indexHtml.replace('<div id="app"></div>', () => `<div id="app">${ssrSnippet}</div>`);
-      if (hubGuides.head) indexHtml = indexHtml.replace("</head>", () => `${hubGuides.head}</head>`);
+      const hubGuides = relatedGuidesSnippet(
+        getPublishedGuides(),
+        guideTagsForHub(category),
+        pathname,
+        guideCountryOf(category.country)
+      );
+      const ssrSnippet = `<h1>${escapeHtml(meta.heading)}</h1>\n${intentAnswerHtml}${hubEnrichmentHtml}${emptyNotice}${overviewHtml}${newTodayHtml}${statsHtml}${hubComparisonHtml}${jobsHeading}<nav aria-label="Vacantes"><ul>\n${items}\n</ul></nav>${relatedCitiesHtml}${hubIntentLinksHtml}${hubGuides.html}${renderToolLinksHtml(category.country)}`;
+      indexHtml = indexHtml.replace(
+        '<div id="app"></div>',
+        () => `<div id="app">${ssrSnippet}</div>`
+      );
+      if (hubGuides.head)
+        indexHtml = indexHtml.replace("</head>", () => `${hubGuides.head}</head>`);
 
       // Same fix /dashboard already had (Fase 1, §5.4) applied here too —
       // CategoryLanding.tsx previously always re-fetched /api/jobs on
@@ -2210,13 +2442,18 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         ...(newToday ? { newToday } : {}),
         ...(hubComparison ? { comparison: hubComparison } : {}),
         ...(hubCityReport ? { comparisonReport: hubCityReport } : {}),
-        ...(isIntent ? { intent: category.intent, indexable: isIntentIndexable(total), ...(intentAnswer ? { answer: intentAnswer } : {}) } : {}),
+        ...(isIntent
+          ? {
+              intent: category.intent,
+              indexable: isIntentIndexable(total),
+              ...(intentAnswer ? { answer: intentAnswer } : {})
+            }
+          : {}),
         ...(hubIntentLinks.length > 0 ? { intentLinks: hubIntentLinks } : {})
       });
       indexHtml = indexHtml.replace(
         "</head>",
-        () =>
-          `  <script>window.__SSR_CATEGORY__=${ssrCategoryPayload};</script>\n</head>`
+        () => `  <script>window.__SSR_CATEGORY__=${ssrCategoryPayload};</script>\n</head>`
       );
 
       // BreadcrumbList + ItemList (SEO Fase 6, seo-technical §1.7's flagged
@@ -2226,24 +2463,30 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       // drift from what a visitor/crawler actually sees on the page.
       const categoryBreadcrumb = buildCategoryBreadcrumbList(meta, category);
       const categoryItemList = buildCategoryItemList(meta, page);
+      const categoryFaqItems = [
+        ...(intentAnswer ? intentFaqItems(intentAnswer) : []),
+        ...(hubEnrichment ? hubVisibleFaqs(hubEnrichment) : [])
+      ];
       indexHtml = indexHtml.replace(
         "</head>",
         () =>
           `  <script type="application/ld+json">${escapeJsonForScriptTag(categoryBreadcrumb)}</script>\n` +
-          `  <script type="application/ld+json">${escapeJsonForScriptTag(categoryItemList)}</script>\n</head>`
+          `  <script type="application/ld+json">${escapeJsonForScriptTag(categoryItemList)}</script>\n` +
+          (categoryFaqItems.length > 0
+            ? `  <script type="application/ld+json">${escapeJsonForScriptTag(faqPageJsonLd(categoryFaqItems))}</script>\n`
+            : "") +
+          `</head>`
       );
 
       indexHtml = indexHtml
         .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escapeHtml(meta.title)}</title>`)
         .replace(
           /<meta[^>]*name=["']description["'][^>]*>/,
-          () =>
-            `<meta name="description" content="${escapeHtml(meta.description)}" />`
+          () => `<meta name="description" content="${escapeHtml(meta.description)}" />`
         )
         .replace(
           /<link[^>]*rel=["']canonical["'][^>]*>/,
-          () =>
-            `<link rel="canonical" href="${escapeHtml(meta.canonicalUrl)}" />`
+          () => `<link rel="canonical" href="${escapeHtml(meta.canonicalUrl)}" />`
         );
 
       // Hreflang: role pages only ("rol"), never city pages. A role label
@@ -2260,7 +2503,9 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       if (isIntent) {
         const intentHreflangTags = buildIntentHreflangTags(
           category,
-          category.country === "VE" ? { CO: siblingTotal, VE: total } : { CO: total, VE: siblingTotal }
+          category.country === "VE"
+            ? { CO: siblingTotal, VE: total }
+            : { CO: total, VE: siblingTotal }
         );
         if (intentHreflangTags) {
           indexHtml = indexHtml.replace(
@@ -2285,23 +2530,19 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       indexHtml = indexHtml
         .replace(
           /<meta[^>]*property=["']og:title["'][^>]*>/,
-          () =>
-            `<meta property="og:title" content="${escapeHtml(meta.title)}" />`
+          () => `<meta property="og:title" content="${escapeHtml(meta.title)}" />`
         )
         .replace(
           /<meta[^>]*property=["']og:description["'][^>]*>/,
-          () =>
-            `<meta property="og:description" content="${escapeHtml(meta.description)}" />`
+          () => `<meta property="og:description" content="${escapeHtml(meta.description)}" />`
         )
         .replace(
           /<meta[^>]*name=["']twitter:title["'][^>]*>/,
-          () =>
-            `<meta name="twitter:title" content="${escapeHtml(meta.title)}" />`
+          () => `<meta name="twitter:title" content="${escapeHtml(meta.title)}" />`
         )
         .replace(
           /<meta[^>]*name=["']twitter:description["'][^>]*>/,
-          () =>
-            `<meta name="twitter:description" content="${escapeHtml(meta.description)}" />`
+          () => `<meta name="twitter:description" content="${escapeHtml(meta.description)}" />`
         );
 
       // Empty category (0 real matches today): a valid 200, honest copy,
@@ -2312,7 +2553,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       // jobs, a 200 with noindex,follow, out of the sitemap and unlinked.
       // adsense-readiness F4 (SP-2): plain city/role hubs follow the same
       // inventory guard as intent pages (below 10 jobs: noindex,follow).
-      const categoryRobots = isIntent || isGuardedCity ? intentRobots(total) : staticHubRobots(total);
+      const categoryRobots =
+        isIntent || isGuardedCity ? intentRobots(total) : staticHubRobots(total);
       if (categoryRobots) {
         indexHtml = indexHtml
           .replace(/<meta[^>]*name=["']robots["'][^>]*>/i, "")
@@ -2356,7 +2598,13 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         res.end();
         return;
       }
-      if (id && (superseded || (await wasJobArchived(id)) || (await wasJobPurged(id)) || (await isJobExpiredInPlace(id)))) {
+      if (
+        id &&
+        (superseded ||
+          (await wasJobArchived(id)) ||
+          (await wasJobPurged(id)) ||
+          (await isJobExpiredInPlace(id)))
+      ) {
         res.writeHead(410, { "Content-Type": "text/html; charset=utf-8" });
         res.end(
           '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Vacante ya no disponible | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Esta vacante ya no está disponible</h1><p>Consulta otras ofertas activas.</p><p><a href="/dashboard">Ver vacantes activas</a></p></body></html>'
@@ -2411,7 +2659,11 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // job (CX-5) and never past the freshness rule (CX-9).
     const cityHub = resolveJobCityHub(visible);
     const hubPage = cityHub
-      ? peekCategoryHubPage({ filters: cityHubFilters(cityHub), limit: CITY_HUB_PAGE_LIMIT, includeDetails: false })
+      ? peekCategoryHubPage({
+          filters: cityHubFilters(cityHub),
+          limit: CITY_HUB_PAGE_LIMIT,
+          includeDetails: false
+        })
       : undefined;
     const related = hubPage
       ? pickRelatedJobs(
@@ -2440,7 +2692,9 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // only for anonymous visitors — a session's page is rebuilt by the API;
     // optional enrichment may fail without making an otherwise healthy
     // vacancy unavailable.
-    const publicJob = session ? null : (await attachReputation([visible]).catch(() => [visible]))[0];
+    const publicJob = session
+      ? null
+      : (await attachReputation([visible]).catch(() => [visible]))[0];
     // Ads only on the employer's own vacancy; a copy from another job
     // board is replicated content (adsense-readiness PP-4).
     // adsense-readiness F3: 2–3 related guides (static tag mapping, no query).
@@ -2495,35 +2749,33 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       `<section><h2>${escapeHtml(SOURCES_PAGE_PROBLEMS_HEADING)}</h2>${SOURCES_PAGE_PROBLEMS.map((item) => `<h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p>`).join("")}</section>` +
       `<nav aria-label="Explorar BuscoTrabajo"><ul>${links}</ul></nav>` +
       `</article>`;
-    indexHtml = indexHtml.replace('<div id="app"></div>', () => `<div id="app">${ssrSnippet}</div>`);
+    indexHtml = indexHtml.replace(
+      '<div id="app"></div>',
+      () => `<div id="app">${ssrSnippet}</div>`
+    );
 
     const canonicalUrl = `${SITE_URL}${SOURCES_PAGE_PATH}`;
     indexHtml = indexHtml
       .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escapeHtml(SOURCES_PAGE_TITLE)}</title>`)
       .replace(
         /<meta[^>]*name=["']description["'][^>]*>/,
-        () =>
-          `<meta name="description" content="${escapeHtml(SOURCES_PAGE_DESCRIPTION)}" />`
+        () => `<meta name="description" content="${escapeHtml(SOURCES_PAGE_DESCRIPTION)}" />`
       )
       .replace(
         /<link[^>]*rel=["']canonical["'][^>]*>/,
-        () =>
-          `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`
+        () => `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`
       )
       .replace(
         /<meta[^>]*property=["']og:title["'][^>]*>/,
-        () =>
-          `<meta property="og:title" content="${escapeHtml(SOURCES_PAGE_TITLE)}" />`
+        () => `<meta property="og:title" content="${escapeHtml(SOURCES_PAGE_TITLE)}" />`
       )
       .replace(
         /<meta[^>]*property=["']og:description["'][^>]*>/,
-        () =>
-          `<meta property="og:description" content="${escapeHtml(SOURCES_PAGE_DESCRIPTION)}" />`
+        () => `<meta property="og:description" content="${escapeHtml(SOURCES_PAGE_DESCRIPTION)}" />`
       )
       .replace(
         /<meta[^>]*name=["']twitter:title["'][^>]*>/,
-        () =>
-          `<meta name="twitter:title" content="${escapeHtml(SOURCES_PAGE_TITLE)}" />`
+        () => `<meta name="twitter:title" content="${escapeHtml(SOURCES_PAGE_TITLE)}" />`
       )
       .replace(
         /<meta[^>]*name=["']twitter:description["'][^>]*>/,
@@ -2532,8 +2784,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       )
       .replace(
         "</head>",
-        () =>
-          `  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />\n</head>`
+        () => `  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />\n</head>`
       );
 
     await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8" }, indexHtml);
@@ -2563,7 +2814,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       .join("\n");
     const navLabel = options.onlyOfficial ? "Empresas con portal oficial" : "Empresas";
     const ssrSnippet = `<h1>${escapeHtml(options.heading)}</h1>\n<nav aria-label="${navLabel}"><ul>\n${items}\n</ul></nav>`;
-    let html = templateHtml.replace('<div id="app"></div>', () => `<div id="app">${ssrSnippet}</div>`);
+    let html = templateHtml.replace(
+      '<div id="app"></div>',
+      () => `<div id="app">${ssrSnippet}</div>`
+    );
 
     const ssrCompaniesPayload = escapeJsonForScriptTag({
       companies: options.companies,
@@ -2577,10 +2831,15 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       () => `  <script>window.__SSR_COMPANIES__=${ssrCompaniesPayload};</script>\n</head>`
     );
 
-    const companiesItemList = buildCompaniesItemList(options.heading, options.companies, options.requestCountry);
+    const companiesItemList = buildCompaniesItemList(
+      options.heading,
+      options.companies,
+      options.requestCountry
+    );
     html = html.replace(
       "</head>",
-      () => `  <script type="application/ld+json">${escapeJsonForScriptTag(companiesItemList)}</script>\n</head>`
+      () =>
+        `  <script type="application/ld+json">${escapeJsonForScriptTag(companiesItemList)}</script>\n</head>`
     );
 
     html = html
@@ -2752,7 +3011,9 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // noindex, decided before any query (same contract as RETIRED_ROLE_SLUGS).
     if (isPlaceholderEmployer(slug.replace(/-/g, " "))) {
       res.writeHead(410, { "Content-Type": "text/html; charset=utf-8" });
-      res.end('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Empresa no disponible | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Esta empresa no está disponible</h1><p>La fuente no publicó el nombre del empleador, así que no existe una página de empresa para estas vacantes.</p><p><a href="/dashboard">Ver todas las vacantes</a></p></body></html>');
+      res.end(
+        '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Empresa no disponible | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Esta empresa no está disponible</h1><p>La fuente no publicó el nombre del empleador, así que no existe una página de empresa para estas vacantes.</p><p><a href="/dashboard">Ver todas las vacantes</a></p></body></html>'
+      );
       return;
     }
 
@@ -2773,7 +3034,9 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     }
     if (companyPage.kind === "placeholder") {
       res.writeHead(410, { "Content-Type": "text/html; charset=utf-8" });
-      res.end('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Empresa no disponible | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Esta empresa no está disponible</h1><p>La fuente no publicó el nombre del empleador, así que no existe una página de empresa para estas vacantes.</p><p><a href="/dashboard">Ver todas las vacantes</a></p></body></html>');
+      res.end(
+        '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Empresa no disponible | BuscoTrabajo</title><meta name="robots" content="noindex"></head><body><h1>Esta empresa no está disponible</h1><p>La fuente no publicó el nombre del empleador, así que no existe una página de empresa para estas vacantes.</p><p><a href="/dashboard">Ver todas las vacantes</a></p></body></html>'
+      );
       return;
     }
     // Every spelling of the employer ("accenture" and "accenture-colombia")
@@ -2799,7 +3062,9 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // Never link a job in the visible SSR list that wouldn't also render
     // for the same anonymous visitor — same filter the sitemap/category
     // branches already apply.
-    const listed = liveListingJobs(maskLockedFields(matched.jobs, "free").filter(isPubliclyDescribable));
+    const listed = liveListingJobs(
+      maskLockedFields(matched.jobs, "free").filter(isPubliclyDescribable)
+    );
     // B2B M4 (dormant): same rule as the API handler; null changes nothing.
     const program = companyProgramFor(
       companyProgramSlug(companyName, requestCountry),
@@ -2821,14 +3086,20 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const jobItems = page
       .map((job) => {
         const href = buildJobPath(job);
-        const featured = program?.featuredJobId === job.jobId ? ` (${escapeHtml(FEATURED_LABEL)})` : "";
+        const featured =
+          program?.featuredJobId === job.jobId ? ` (${escapeHtml(FEATURED_LABEL)})` : "";
         return `<li><a href="${href}">${escapeHtml(job.title)}</a> — ${escapeHtml(job.location || countryConfig.name)}${featured}</li>`;
       })
       .join("\n");
+    const companyEnrichment = hubEnrichmentFor(pathname);
+    const companyEnrichmentHtml = companyEnrichment
+      ? `${renderHubEnrichmentHtml(companyEnrichment, buildLiveFactRows({ total: matched.total, salaryRange: salaryRangeFromJobs(page), updatedLabel: latestPublishedLabel(page) }))}\n`
+      : "";
     const insights = buildCompanyInsights(companyName, matched.total, page, requestCountry);
     const ssrSnippet =
       `<nav aria-label="Ruta"><a href="${companyDirectoryPath(requestCountry)}">Empresas</a></nav>\n` +
       `<h1>${escapeHtml(companyName)}</h1>\n` +
+      companyEnrichmentHtml +
       (program?.verified ? `<p>${escapeHtml(VERIFIED_LABEL)}</p>\n` : "") +
       (reputationItems
         ? `<h2>Reputación de ${escapeHtml(companyName)}</h2>\n<ul aria-label="Reputación">\n${reputationItems}\n</ul>`
@@ -2838,7 +3109,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         : "") +
       `<h2>Vacantes activas de ${escapeHtml(companyName)}</h2>\n<nav aria-label="Vacantes"><ul>\n${jobItems}\n</ul></nav>` +
       renderCompanyInsightsHtml(insights);
-    indexHtml = indexHtml.replace('<div id="app"></div>', () => `<div id="app">${ssrSnippet}</div>`);
+    indexHtml = indexHtml.replace(
+      '<div id="app"></div>',
+      () => `<div id="app">${ssrSnippet}</div>`
+    );
 
     const ssrCompanyPayload = escapeJsonForScriptTag({
       slug,
@@ -2853,8 +3127,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     });
     indexHtml = indexHtml.replace(
       "</head>",
-      () =>
-        `  <script>window.__SSR_COMPANY__=${ssrCompanyPayload};</script>\n</head>`
+      () => `  <script>window.__SSR_COMPANY__=${ssrCompanyPayload};</script>\n</head>`
     );
 
     const organizationSchema = buildCompanyOrganizationSchema(companyName, meta, reputation);
@@ -2862,6 +3135,9 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       "</head>",
       () =>
         `  <script type="application/ld+json">${escapeJsonForScriptTag(organizationSchema)}</script>\n` +
+        (companyEnrichment
+          ? `  <script type="application/ld+json">${escapeJsonForScriptTag(faqPageJsonLd(hubVisibleFaqs(companyEnrichment)))}</script>\n`
+          : "") +
         `  <script type="application/ld+json">${escapeJsonForScriptTag(buildCompanyBreadcrumbList(companyName, requestCountry))}</script>\n</head>`
     );
 
@@ -2869,33 +3145,27 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escapeHtml(meta.title)}</title>`)
       .replace(
         /<meta[^>]*name=["']description["'][^>]*>/,
-        () =>
-          `<meta name="description" content="${escapeHtml(meta.description)}" />`
+        () => `<meta name="description" content="${escapeHtml(meta.description)}" />`
       )
       .replace(
         /<link[^>]*rel=["']canonical["'][^>]*>/,
-        () =>
-          `<link rel="canonical" href="${escapeHtml(meta.canonicalUrl)}" />`
+        () => `<link rel="canonical" href="${escapeHtml(meta.canonicalUrl)}" />`
       )
       .replace(
         /<meta[^>]*property=["']og:title["'][^>]*>/,
-        () =>
-          `<meta property="og:title" content="${escapeHtml(meta.title)}" />`
+        () => `<meta property="og:title" content="${escapeHtml(meta.title)}" />`
       )
       .replace(
         /<meta[^>]*property=["']og:description["'][^>]*>/,
-        () =>
-          `<meta property="og:description" content="${escapeHtml(meta.description)}" />`
+        () => `<meta property="og:description" content="${escapeHtml(meta.description)}" />`
       )
       .replace(
         /<meta[^>]*name=["']twitter:title["'][^>]*>/,
-        () =>
-          `<meta name="twitter:title" content="${escapeHtml(meta.title)}" />`
+        () => `<meta name="twitter:title" content="${escapeHtml(meta.title)}" />`
       )
       .replace(
         /<meta[^>]*name=["']twitter:description["'][^>]*>/,
-        () =>
-          `<meta name="twitter:description" content="${escapeHtml(meta.description)}" />`
+        () => `<meta name="twitter:description" content="${escapeHtml(meta.description)}" />`
       );
     if (isAdEligibleListing(matched.total, null)) indexHtml = markAdEligible(indexHtml);
 
@@ -2998,7 +3268,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // disagrees with itself once React replaces this markup.
     const dashboardHeading = `Vacantes de Empleo en ${countryConfig.name}`;
     const ssrSnippet = `<h1>${escapeHtml(dashboardHeading)}</h1>\n<nav aria-label="Vacantes recientes"><ul>\n${items}\n</ul></nav>`;
-    indexHtml = indexHtml.replace('<div id="app"></div>', () => `<div id="app">${ssrSnippet}</div>`);
+    indexHtml = indexHtml.replace(
+      '<div id="app"></div>',
+      () => `<div id="app">${ssrSnippet}</div>`
+    );
 
     // Head tags: same real facts Dashboard.tsx's usePageMeta() already
     // computes and applies client-side post-hydration (src/lib/use-page-
@@ -3011,13 +3284,11 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escapeHtml(dashboardTitle)}</title>`)
       .replace(
         /<meta[^>]*name=["']description["'][^>]*>/,
-        () =>
-          `<meta name="description" content="${escapeHtml(dashboardDescriptionText)}" />`
+        () => `<meta name="description" content="${escapeHtml(dashboardDescriptionText)}" />`
       )
       .replace(
         /<link[^>]*rel=["']canonical["'][^>]*>/,
-        () =>
-          `<link rel="canonical" href="${escapeHtml(dashboardCanonical)}" />`
+        () => `<link rel="canonical" href="${escapeHtml(dashboardCanonical)}" />`
       );
 
     // Self + reciprocal + x-default hreflang — same trio "/" and "/ve"
@@ -3040,23 +3311,19 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     indexHtml = indexHtml
       .replace(
         /<meta property="og:locale" content="[^"]*" \/>/,
-        () =>
-          `<meta property="og:locale" content="${country === "VE" ? "es_VE" : "es_CO"}" />`
+        () => `<meta property="og:locale" content="${country === "VE" ? "es_VE" : "es_CO"}" />`
       )
       .replace(
         /<meta[^>]*property=["']og:title["'][^>]*>/,
-        () =>
-          `<meta property="og:title" content="${escapeHtml(dashboardTitle)}" />`
+        () => `<meta property="og:title" content="${escapeHtml(dashboardTitle)}" />`
       )
       .replace(
         /<meta[^>]*property=["']og:description["'][^>]*>/,
-        () =>
-          `<meta property="og:description" content="${escapeHtml(dashboardDescriptionText)}" />`
+        () => `<meta property="og:description" content="${escapeHtml(dashboardDescriptionText)}" />`
       )
       .replace(
         /<meta[^>]*name=["']twitter:title["'][^>]*>/,
-        () =>
-          `<meta name="twitter:title" content="${escapeHtml(dashboardTitle)}" />`
+        () => `<meta name="twitter:title" content="${escapeHtml(dashboardTitle)}" />`
       )
       .replace(
         /<meta[^>]*name=["']twitter:description["'][^>]*>/,
@@ -3080,8 +3347,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const ssrJobsPayload = escapeJsonForScriptTag({ jobs: firstPage, total, hasMore, country });
     indexHtml = indexHtml.replace(
       "</head>",
-      () =>
-        `  <script>window.__SSR_JOBS__=${ssrJobsPayload};</script>\n</head>`
+      () => `  <script>window.__SSR_JOBS__=${ssrJobsPayload};</script>\n</head>`
     );
 
     await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8" }, indexHtml);
@@ -3134,7 +3400,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     if (extraEntries.length > 0) {
       staticSitemap = staticSitemap.replace(
         "</urlset>",
-        () => `${extraEntries.map((entry) => `  <url>\n    <loc>${SITE_URL}${entry}</loc>\n  </url>`).join("\n")}\n</urlset>`
+        () =>
+          `${extraEntries.map((entry) => `  <url>\n    <loc>${SITE_URL}${entry}</loc>\n  </url>`).join("\n")}\n</urlset>`
       );
     }
     await sendBody(
@@ -3271,7 +3538,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     try {
       recent = await getRecentSeoReadyJobs();
     } catch (error) {
-      console.error("[sitemap-jobs-recent] No se pudo leer:", error instanceof Error ? error.message : "error");
+      console.error(
+        "[sitemap-jobs-recent] No se pudo leer:",
+        error instanceof Error ? error.message : "error"
+      );
       res.writeHead(503, {
         "Content-Type": "text/plain; charset=utf-8",
         "Retry-After": "60",
@@ -3332,7 +3602,11 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
           knownTotal: knownHubTotalFromEditions
         });
       } catch {
-        res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "60" });
+        res.writeHead(503, {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-store",
+          "Retry-After": "60"
+        });
         res.end("Sitemap temporalmente no disponible");
         return;
       }
@@ -3351,9 +3625,19 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       const prioritized = Object.keys(COMPANY_LOGO_DOMAINS);
       const CO = await getSitemapCompanies("CO", COMPANY_SITEMAP_MIN_JOBS, prioritized);
       const VE = await getSitemapCompanies("VE", COMPANY_SITEMAP_MIN_JOBS, prioritized);
-      await sendBody(req, res, 200, { "Content-Type": "application/xml; charset=utf-8" }, buildCompaniesSitemapXml(companySitemapUrls({ CO, VE })));
+      await sendBody(
+        req,
+        res,
+        200,
+        { "Content-Type": "application/xml; charset=utf-8" },
+        buildCompaniesSitemapXml(companySitemapUrls({ CO, VE }))
+      );
     } catch {
-      res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "60" });
+      res.writeHead(503, {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Retry-After": "60"
+      });
       res.end("Sitemap temporalmente no disponible");
     }
     return;
@@ -3419,11 +3703,18 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
           // The page is already painted from this HTML; the app bundle only
           // hydrates it. Low fetch priority keeps it out of the way of the
           // CSS and the first paint on slow phones.
-          .replace(/<script type="module" crossorigin src="/g, '<script type="module" fetchpriority="low" crossorigin src="')
-          .replace(/<link rel="modulepreload" crossorigin href="/g, '<link rel="modulepreload" fetchpriority="low" crossorigin href="')
+          .replace(
+            /<script type="module" crossorigin src="/g,
+            '<script type="module" fetchpriority="low" crossorigin src="'
+          )
+          .replace(
+            /<link rel="modulepreload" crossorigin href="/g,
+            '<link rel="modulepreload" fetchpriority="low" crossorigin href="'
+          )
           .replace(
             "</head>",
-            () => `  <script>window.__SSR_HOME__=${escapeJsonForScriptTag(ssr.seed)};</script>\n</head>`
+            () =>
+              `  <script>window.__SSR_HOME__=${escapeJsonForScriptTag(ssr.seed)};</script>\n</head>`
           );
       }
     }
@@ -3431,8 +3722,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const selfUrl = isVe ? `${SITE_URL}/ve` : `${SITE_URL}/`;
     indexHtml = indexHtml.replace(
       /<link[^>]*rel=["']canonical["'][^>]*>/,
-      () =>
-        `<link rel="canonical" href="${escapeHtml(selfUrl)}" />`
+      () => `<link rel="canonical" href="${escapeHtml(selfUrl)}" />`
     );
 
     // Self + reciprocal + x-default — the three checks seo-hreflang (the
@@ -3471,8 +3761,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       // keeping one content model prevents SSR and React from drifting.
       indexHtml = indexHtml.replace(
         /<meta property="og:locale" content="[^"]*" \/>/,
-        () =>
-          `<meta property="og:locale" content="es_VE" />`
+        () => `<meta property="og:locale" content="es_VE" />`
       );
     }
     // The home is our own copy (intro, how it works, city discovery).
@@ -3548,12 +3837,18 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   const routeMeta = !hasFileExtension ? ROUTE_META[pathname] : undefined;
   if (routeMeta && (method === "GET" || method === "HEAD")) {
     try {
-      const indexHtml = (await readStaticFile(path.join(PUBLIC_DIR, "index.html"))).toString("utf-8");
+      const indexHtml = (await readStaticFile(path.join(PUBLIC_DIR, "index.html"))).toString(
+        "utf-8"
+      );
       await sendBody(
         req,
         res,
         200,
-        { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", Vary: "Accept" },
+        {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "private, no-store",
+          Vary: "Accept"
+        },
         injectRouteMeta(
           indexHtml,
           pathname,
@@ -3676,7 +3971,9 @@ if (!process.env.JOB_RADAR_TEST_MODE) {
   if (outcome === "ready") {
     const recentStartedAt = Date.now();
     const recentOutcome = await Promise.race([
-      getRecentSeoReadyJobs().then((jobs) => jobs.length).catch(() => "failed" as const),
+      getRecentSeoReadyJobs()
+        .then((jobs) => jobs.length)
+        .catch(() => "failed" as const),
       new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), 5_000).unref())
     ]);
     console.log(
@@ -3701,7 +3998,12 @@ async function loadEmpleosIndexPayload(country: EmpleosIndexCountry): Promise<Em
   let total: number | null = null;
   let jobs: EmpleosIndexPayload["jobs"] = [];
   try {
-    const firstPage = await getJobsPage({ filters: { country }, limit: 24, offset: 0, includeDetails: true });
+    const firstPage = await getJobsPage({
+      filters: { country },
+      limit: 24,
+      offset: 0,
+      includeDetails: true
+    });
     total = firstPage.total;
     jobs = liveListingJobs(maskLockedFields(firstPage.jobs, "free"))
       .filter(isPubliclyDescribable)
@@ -3750,7 +4052,9 @@ async function refreshIntentTotals(): Promise<void> {
     try {
       await getIntentPage(cityHubFilters(hub), CITY_HUB_PAGE_LIMIT);
     } catch {
-      console.warn("[intent-totals] Guarded city refresh failed; /empleos keeps its last known links.");
+      console.warn(
+        "[intent-totals] Guarded city refresh failed; /empleos keeps its last known links."
+      );
       return;
     }
   }
@@ -3769,8 +4073,10 @@ const employerStatsFlusher = createStatsFlusher({
 function startEmployerStatsFlusher(): void {
   if (!employerStatsEnabled()) return;
   // Only the isolated test suite may shorten the interval.
-  const testInterval = process.env.NODE_ENV === "test" ? Number(process.env.EMPLOYER_STATS_FLUSH_MS) : NaN;
-  const interval = Number.isFinite(testInterval) && testInterval >= 500 ? testInterval : STATS_FLUSH_INTERVAL_MS;
+  const testInterval =
+    process.env.NODE_ENV === "test" ? Number(process.env.EMPLOYER_STATS_FLUSH_MS) : NaN;
+  const interval =
+    Number.isFinite(testInterval) && testInterval >= 500 ? testInterval : STATS_FLUSH_INTERVAL_MS;
   setInterval(() => void employerStatsFlusher.flush(), interval).unref();
 }
 
@@ -3788,7 +4094,10 @@ function staticHubsWithoutSnapshot(): ResolvedCategory[] {
   for (const country of ["CO", "VE"] as const) {
     const snapshot = latestMarketSnapshot(country);
     if (snapshot && Date.now() - Date.parse(snapshot.cutoff) <= MARKET_SITEMAP_MAX_AGE_MS) continue;
-    const cities = country === "CO" ? CITY_OPTIONS.filter((label) => label !== "Remoto") : getCountryConfig("VE").cities;
+    const cities =
+      country === "CO"
+        ? CITY_OPTIONS.filter((label) => label !== "Remoto")
+        : getCountryConfig("VE").cities;
     hubs.push(...cities.map((label) => ({ kind: "ciudad" as const, label, country })));
     hubs.push(...DEFAULT_ROLES_200.map((label) => ({ kind: "rol" as const, label, country })));
   }
@@ -3832,9 +4141,15 @@ const MARKET_SITEMAP_MAX_AGE_MS = 45 * 24 * 60 * 60_000;
  * hub route and the sitemap's known-total lookup: the cache key is built
  * from these exact filters, so any drift would silently never match.
  */
-function staticHubPageOptions(category: ResolvedCategory): { filters: JobFilterParams; limit: number; includeDetails: false } {
+function staticHubPageOptions(category: ResolvedCategory): {
+  filters: JobFilterParams;
+  limit: number;
+  includeDetails: false;
+} {
   const filters: JobFilterParams =
-    category.kind === "ciudad" ? cityHubFilters(category) : { roles: [category.label], country: category.country };
+    category.kind === "ciudad"
+      ? cityHubFilters(category)
+      : { roles: [category.label], country: category.country };
   return { filters, limit: CITY_HUB_PAGE_LIMIT, includeDetails: false };
 }
 
@@ -3859,12 +4174,16 @@ function knownHubTotalFromEditions(category: ResolvedCategory): number | undefin
 
 /** The newest city report of a Colombian city hub, when that city has one. */
 function cityReportLink(category: ResolvedCategory): { href: string; label: string } | null {
-  if (category.kind !== "ciudad" || category.country !== "CO" || !marketReportsEnabled()) return null;
+  if (category.kind !== "ciudad" || category.country !== "CO" || !marketReportsEnabled())
+    return null;
   const latest = getMarketCityFiles()[0];
   const slug = marketCitySlug(category.label);
   const city = latest?.cities.find((entry) => entry.slug === slug);
   if (!latest || !city) return null;
-  return { href: marketCityEditionPath(city.slug, latest.period), label: `Informe de ${city.label} de ${marketPeriodLabel(latest.period)}` };
+  return {
+    href: marketCityEditionPath(city.slug, latest.period),
+    label: `Informe de ${city.label} de ${marketPeriodLabel(latest.period)}`
+  };
 }
 
 // F4 market report pages. Only the Colombia report exists. Everything comes
@@ -3901,30 +4220,56 @@ async function handleMarketReportRoute(
       await notFound();
       return true;
     }
-    res.writeHead(302, { Location: marketEditionPath(editions[0].period), "Cache-Control": "public, max-age=300" });
+    res.writeHead(302, {
+      Location: marketEditionPath(editions[0].period),
+      "Cache-Control": "public, max-age=300"
+    });
     res.end();
     return true;
   }
   if (route.kind === "index") {
-    content = buildMarketReportIndexContent(editions[0] ?? null, periods, getMarketCityFiles()[0] ?? null);
+    content = buildMarketReportIndexContent(
+      editions[0] ?? null,
+      periods,
+      getMarketCityFiles()[0] ?? null
+    );
     // An index with no edition yet is a 200 for the footer link, but thin:
     // noindex and out of the sitemap until the first edition exists.
     noindex = editions.length === 0;
     // Structured data only once the index is indexable (first edition exists).
-    if (!noindex) jsonLd = [marketReportIndexJsonLd(periods, SITE_ORIGIN), marketReportBreadcrumbJsonLd(null, SITE_ORIGIN)];
+    if (!noindex)
+      jsonLd = [
+        marketReportIndexJsonLd(periods, SITE_ORIGIN),
+        marketReportBreadcrumbJsonLd(null, SITE_ORIGIN)
+      ];
   } else if (route.kind === "city") {
     const cityFiles = getMarketCityFiles();
     const file = cityFiles.find((entry) => entry.period === route.period);
     const city = file?.cities.find((entry) => entry.slug === route.slug);
     if (file && city) {
-      content = buildMarketCityReportContent(file, city, previousCityReport(cityFiles, city.slug, file.period), periods);
-      jsonLd = [...marketCityReportJsonLd(file, city, SITE_ORIGIN), marketCityBreadcrumbJsonLd(file, city, SITE_ORIGIN)];
+      content = buildMarketCityReportContent(
+        file,
+        city,
+        previousCityReport(cityFiles, city.slug, file.period),
+        periods
+      );
+      jsonLd = [
+        ...marketCityReportJsonLd(file, city, SITE_ORIGIN),
+        marketCityBreadcrumbJsonLd(file, city, SITE_ORIGIN)
+      ];
     }
   } else {
     const snapshot = editions.find((edition) => edition.period === route.period);
     if (snapshot) {
-      content = buildMarketReportContent(snapshot, previousEdition(editions, snapshot.period), periods);
-      jsonLd = [...marketReportJsonLd(snapshot, SITE_ORIGIN), marketReportBreadcrumbJsonLd(snapshot.period, SITE_ORIGIN)];
+      content = buildMarketReportContent(
+        snapshot,
+        previousEdition(editions, snapshot.period),
+        periods
+      );
+      jsonLd = [
+        ...marketReportJsonLd(snapshot, SITE_ORIGIN),
+        marketReportBreadcrumbJsonLd(snapshot.period, SITE_ORIGIN)
+      ];
     }
   }
   if (!content) {
@@ -3932,7 +4277,13 @@ async function handleMarketReportRoute(
     return true;
   }
   if (isApi) {
-    await sendBody(req, res, 200, { "Content-Type": "application/json; charset=utf-8" }, JSON.stringify({ content, noindex }));
+    await sendBody(
+      req,
+      res,
+      200,
+      { "Content-Type": "application/json; charset=utf-8" },
+      JSON.stringify({ content, noindex })
+    );
     return true;
   }
   if (wantsMarkdown(req.headers.accept)) {
@@ -3942,14 +4293,22 @@ async function handleMarketReportRoute(
       req,
       res,
       200,
-      { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "private, no-store", Vary: "Accept", Link: DISCOVERY_LINKS },
+      {
+        "Content-Type": "text/markdown; charset=utf-8",
+        "Cache-Control": "private, no-store",
+        Vary: "Accept",
+        Link: DISCOVERY_LINKS
+      },
       renderContentMarkdown(content)
     );
     return true;
   }
   let html: string;
   try {
-    html = injectPublicContent((await readStaticFile(path.join(PUBLIC_DIR, "index.html"))).toString("utf8"), content);
+    html = injectPublicContent(
+      (await readStaticFile(path.join(PUBLIC_DIR, "index.html"))).toString("utf8"),
+      content
+    );
   } catch {
     res.writeHead(500, { "Content-Type": "text/plain" });
     res.end("Server Error: build not found");
@@ -3959,7 +4318,12 @@ async function handleMarketReportRoute(
     "</head>",
     () =>
       (noindex ? `  <meta name="robots" content="noindex,follow">\n` : "") +
-      jsonLd.map((data) => `  <script type="application/ld+json">${escapeJsonForScriptTag(data)}</script>\n`).join("") +
+      jsonLd
+        .map(
+          (data) =>
+            `  <script type="application/ld+json">${escapeJsonForScriptTag(data)}</script>\n`
+        )
+        .join("") +
       `  <script>window.__SSR_REPORT__=${escapeJsonForScriptTag({ pathname, content, noindex })};</script>\n</head>`
   );
   await sendBody(req, res, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", Vary: "Accept" }, html);
@@ -3971,7 +4335,11 @@ server.listen(PORT, () => {
   // After the dashboard warmup and before the keepers: "sin experiencia"
   // searches (job-repository.ts entryLevelCache). A failure only means the
   // first such search loads it.
-  setTimeout(() => void warmEntryLevelSnapshot().catch(() => console.warn("[entry-level-cache] Warmup failed.")), ENTRY_LEVEL_WARMUP_MS).unref();
+  setTimeout(
+    () =>
+      void warmEntryLevelSnapshot().catch(() => console.warn("[entry-level-cache] Warmup failed.")),
+    ENTRY_LEVEL_WARMUP_MS
+  ).unref();
   startHubTotalsKeeper();
   startEmployerStatsFlusher();
   startPartnerApi();

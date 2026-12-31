@@ -72,8 +72,8 @@ const suites: Record<string, string[]> = {
     "validate-direct-tp.test.ts",
     "validate-direct-frisby.test.ts",
     "validate-direct-altipal.test.ts",
-      "validate-direct-workeando.test.ts",
-      "validate-direct-workable.test.ts",
+    "validate-direct-workeando.test.ts",
+    "validate-direct-workable.test.ts",
     "validate-employer-census.test.ts",
     "validate-employer-identity.test.ts",
     "validate-connector-recovery.test.ts",
@@ -103,6 +103,7 @@ const suites: Record<string, string[]> = {
     "validate-phase1-seo-hygiene.test.ts",
     "validate-phase2-seo-growth.test.ts",
     "validate-seo-growth-wave3.test.ts",
+    "validate-aeo-direct-answers.test.ts",
     "validate-partner-api.test.ts",
     "validate-company-page-content.test.ts",
     "validate-newsletter.test.ts"
@@ -140,16 +141,64 @@ const suites: Record<string, string[]> = {
     "validate-search-narrowing.ts",
     "validate-partner-api-http.ts"
   ],
-  "partner-api": ["validate-partner-api.test.ts", "validate-partner-api-http.ts", "validate-partner-api-account.ts", "validate-partner-api-plans.ts", "validate-partner-api-attacks.ts"],
+  "partner-api": [
+    "validate-partner-api.test.ts",
+    "validate-partner-api-http.ts",
+    "validate-partner-api-account.ts",
+    "validate-partner-api-plans.ts",
+    "validate-partner-api-attacks.ts"
+  ],
   "partner-api-bench": ["bench-partner-api.ts"],
-    direct: ["validate-employer-census.test.ts", "validate-employer-identity.test.ts", "validate-connector-recovery.test.ts", "validate-direct-f5-connectors.test.ts", "validate-independent-discovery.test.ts", "validate-direct-jsonld-site.test.ts", "validate-direct-universal-connectors.test.ts", "validate-coverage-directory-f8.test.ts", "validate-direct-employers.test.ts", "validate-direct-discovery.test.ts", "validate-direct-d5.test.ts", "validate-direct-d5-workday.test.ts", "validate-direct-d5-phenom.test.ts", "validate-direct-d5-eightfold.test.ts", "validate-direct-d5-magneto.test.ts", "validate-direct-d5-google.test.ts", "validate-direct-tp.test.ts", "validate-direct-frisby.test.ts", "validate-direct-altipal.test.ts", "validate-direct-workeando.test.ts", "validate-direct-workable.test.ts", "validate-direct-inventory.test.ts", "validate-direct-inventory-probe.test.ts", "validate-computrabajo-backlog.test.ts", "validate-source-focus.test.ts", "validate-direct-employers.ts", "validate-direct-discovery.ts", "validate-direct-projection.ts", "validate-direct-inventory.ts", "validate-direct-inventory-probe.ts", "validate-employer-census.ts"],
+  direct: [
+    "validate-employer-census.test.ts",
+    "validate-employer-identity.test.ts",
+    "validate-connector-recovery.test.ts",
+    "validate-direct-f5-connectors.test.ts",
+    "validate-independent-discovery.test.ts",
+    "validate-direct-jsonld-site.test.ts",
+    "validate-direct-universal-connectors.test.ts",
+    "validate-coverage-directory-f8.test.ts",
+    "validate-direct-employers.test.ts",
+    "validate-direct-discovery.test.ts",
+    "validate-direct-d5.test.ts",
+    "validate-direct-d5-workday.test.ts",
+    "validate-direct-d5-phenom.test.ts",
+    "validate-direct-d5-eightfold.test.ts",
+    "validate-direct-d5-magneto.test.ts",
+    "validate-direct-d5-google.test.ts",
+    "validate-direct-tp.test.ts",
+    "validate-direct-frisby.test.ts",
+    "validate-direct-altipal.test.ts",
+    "validate-direct-workeando.test.ts",
+    "validate-direct-workable.test.ts",
+    "validate-direct-inventory.test.ts",
+    "validate-direct-inventory-probe.test.ts",
+    "validate-computrabajo-backlog.test.ts",
+    "validate-source-focus.test.ts",
+    "validate-direct-employers.ts",
+    "validate-direct-discovery.ts",
+    "validate-direct-projection.ts",
+    "validate-direct-inventory.ts",
+    "validate-direct-inventory-probe.ts",
+    "validate-employer-census.ts"
+  ],
   "source-closure": ["validate-source-closure.test.ts", "validate-source-closure.ts"],
   "job-freshness": ["validate-job-freshness.test.ts", "validate-job-freshness.ts"],
   sitemap: ["validate-sitemap-streaming.ts"],
   observability: ["validate-run-observability.ts"],
   pagination: ["validate-job-pagination.ts", "validate-search-narrowing.ts"],
-  modality: ["validate-job-modality.test.ts", "validate-job-modality.ts", "validate-backfill-false-remote.ts"],
-  seo: ["validate-seo-job-pages.ts", "validate-job-page-blocks.ts", "validate-intent-pages.ts", "validate-guides-http.ts", "validate-market-report.ts"],
+  modality: [
+    "validate-job-modality.test.ts",
+    "validate-job-modality.ts",
+    "validate-backfill-false-remote.ts"
+  ],
+  seo: [
+    "validate-seo-job-pages.ts",
+    "validate-job-page-blocks.ts",
+    "validate-intent-pages.ts",
+    "validate-guides-http.ts",
+    "validate-market-report.ts"
+  ],
   "intent-bench": ["bench-intent-pages.ts"],
   "home-cold": ["bench-home-cold.ts"],
   "intent-drift": ["drift-intent-pages.ts"],
@@ -258,7 +307,10 @@ async function executeSuite(file: string, env: NodeJS.ProcessEnv, cwd: string): 
     }
   };
   // The AdSense audit loads ~20 pages in Chromium plus a paced live profile.
-  const timer = setTimeout(kill, file === "validate-adsense-audit.ts" || file === "run-adsense-audit.ts" ? 300000 : 120000);
+  const timer = setTimeout(
+    kill,
+    file === "validate-adsense-audit.ts" || file === "run-adsense-audit.ts" ? 300000 : 120000
+  );
   const interrupt = () => kill();
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", interrupt);
@@ -315,7 +367,11 @@ async function main(): Promise<void> {
   const results: { suite: string; status: string; durationMs: number }[] = [];
   console.log(`[P0] Entorno temporal: ${directory}`);
   try {
-    if (selection === "baseline" || selection === "job-render" || selection.startsWith("adsense-audit")) {
+    if (
+      selection === "baseline" ||
+      selection === "job-render" ||
+      selection.startsWith("adsense-audit")
+    ) {
       const buildOptions = {
         root,
         envDir: false,
@@ -404,7 +460,9 @@ async function main(): Promise<void> {
       // gets the same post-migration schema. Its own suite re-applies it to
       // prove idempotency.
       const schema = await readFile(path.join(root, "src/db/schema.sql"), "utf8");
-      const archiveBlock = /-- BEGIN job-archive\r?\n([\s\S]*?)-- END job-archive/.exec(schema)?.[1];
+      const archiveBlock = /-- BEGIN job-archive\r?\n([\s\S]*?)-- END job-archive/.exec(
+        schema
+      )?.[1];
       if (!archiveBlock) throw new Error("[P0] Missing job-archive schema block.");
       await pool.query(archiveBlock);
       const seoBlock = /-- BEGIN job-seo-v2\r?\n([\s\S]*?)-- END job-seo-v2/.exec(schema)?.[1];
@@ -412,20 +470,29 @@ async function main(): Promise<void> {
       await pool.query(seoBlock);
       // Company identity keys: same rule — production gets this block (via
       // scripts/migrate-company-identity.ts) before the code reading it ships.
-      const identityBlock = /-- BEGIN company-identity\r?\n([\s\S]*?)-- END company-identity/.exec(schema)?.[1];
-      if (!identityBlock) throw new Error("[P0] schema.sql no contiene el bloque company-identity.");
+      const identityBlock = /-- BEGIN company-identity\r?\n([\s\S]*?)-- END company-identity/.exec(
+        schema
+      )?.[1];
+      if (!identityBlock)
+        throw new Error("[P0] schema.sql no contiene el bloque company-identity.");
       await pool.query(identityBlock);
       // Official-vacancy projection columns (ADR 0006 §10): migrated before
       // the code that reads them ships, like the two blocks above.
-      const projectionBlock = /-- BEGIN direct-projection\r?\n([\s\S]*?)-- END direct-projection/.exec(schema)?.[1];
-      if (!projectionBlock) throw new Error("[P0] schema.sql no contiene el bloque direct-projection.");
+      const projectionBlock =
+        /-- BEGIN direct-projection\r?\n([\s\S]*?)-- END direct-projection/.exec(schema)?.[1];
+      if (!projectionBlock)
+        throw new Error("[P0] schema.sql no contiene el bloque direct-projection.");
       await pool.query(projectionBlock);
       // 410 tombstone lookup by job_id: backfilled before the code ships.
-      const purgedBlock = /-- BEGIN purged-lookup\r?\n([\s\S]*?)-- END purged-lookup/.exec(schema)?.[1];
+      const purgedBlock = /-- BEGIN purged-lookup\r?\n([\s\S]*?)-- END purged-lookup/.exec(
+        schema
+      )?.[1];
       if (!purgedBlock) throw new Error("[P0] schema.sql no contiene el bloque purged-lookup.");
       await pool.query(purgedBlock);
       // Word index of the vacancy search: the suites cover the indexed path.
-      const searchBlock = /-- BEGIN search-words\r?\n([\s\S]*?)-- END search-words/.exec(schema)?.[1];
+      const searchBlock = /-- BEGIN search-words\r?\n([\s\S]*?)-- END search-words/.exec(
+        schema
+      )?.[1];
       if (!searchBlock) throw new Error("[P0] schema.sql no contiene el bloque search-words.");
       await pool.query(searchBlock);
       await pool.query("INSERT INTO test_sandbox (run_id) VALUES ($1)", [runId]);

@@ -156,7 +156,8 @@ test("salario mínimo 2027: official figures, tables and discovery", () => {
   for (const text of ["$1.927.746", "$294.254", "$2.222.000", "$2.067.780", "$64.258", "$9.180", "$11.475", "$16.065", "$3.855.492", "$1.111.000", "Decreto 1985", "Decreto 1986", "10,1 %", "18,13 %"]) {
     assert.ok(body.includes(text), text);
   }
-  assert.equal(body.match(/<table>/g)?.length, 4);
+  // Four content tables plus the direct-answer facts table.
+  assert.equal(body.match(/<table>/g)?.length, 5);
   assert.ok(read("static/sitemap.xml").includes(`<loc>https://buscotrabajo.co${MINIMUM_WAGE_TOOL.path}</loc>`));
   for (const tool of TOOL_PAGES) assert.ok(read("src/App.tsx").includes(`path="${tool.path}"`), tool.path);
 });

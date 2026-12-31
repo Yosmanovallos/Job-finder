@@ -10,7 +10,7 @@ import { fileURLToPath } from "url";
 import dotenv from "dotenv";
 import { pool } from "../src/db/client.js";
 import { sqlSinExperiencia } from "../src/lib/job-experience.js";
-import { renderIntentAnswerHtml } from "../src/lib/intent-pages.js";
+import { renderIntentAnswerHtml, type IntentAnswer } from "../src/lib/intent-pages.js";
 import { SITE_URL } from "../src/lib/job-seo.js";
 import { sqlSchedule, type ScheduleIntent } from "../src/lib/job-schedule.js";
 import { EXPERIENCE_CASES } from "./fixtures/experience-cases.js";
@@ -165,7 +165,7 @@ function stop(server: ChildProcess): Promise<void> {
 interface Page {
   status: number;
   html: string;
-  payload: { country?: string; total?: number; jobs?: Array<{ title: string; country?: string | null; location?: string }>; answer?: { heading: string; items: Array<{ question: string; answer: string }> }; intentLinks?: Array<{ href: string }> } | null;
+  payload: { country?: string; total?: number; jobs?: Array<{ title: string; country?: string | null; location?: string }>; answer?: IntentAnswer; intentLinks?: Array<{ href: string }> } | null;
 }
 
 async function get(base: string, route: string): Promise<Page> {

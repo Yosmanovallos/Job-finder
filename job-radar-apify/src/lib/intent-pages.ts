@@ -8,6 +8,7 @@
  * from these functions.
  */
 import { getCountryConfig } from "../countries/index.js";
+import { buildLiveFactRows, renderDirectAnswerHtml, type FactRow, type FaqItem } from "./aeo-direct-answer.js";
 import { isPlaceholderEmployer } from "./company-key.js";
 import type { JobFilterParams } from "./job-filters.js";
 import {
@@ -161,13 +162,19 @@ export function buildIntentHreflangTags(
 // ---- Answer block (design D4, AEO) -----------------------------------------
 
 export interface IntentAnswer {
+  /** Question-format H2, also the first FAQPage question. */
   heading: string;
+  /** 40–60 word paragraph shown directly under the question. */
+  lead: string;
+  /** Live rows only. Salary is never included (SIP-032). */
+  facts: FactRow[];
   items: Array<{ question: string; answer: string }>;
 }
 
 interface AnswerJob {
   company?: string | null;
   location?: string | null;
+  publishedAt?: string | Date | null;
 }
 
 const TOP_LIMIT = 5;
@@ -231,7 +238,63 @@ export function buildIntentAnswer(
   if (topCities.length > 0) items.push({ question: "¿En qué ciudades?", answer: `${sample}${listOf(topCities)}.` });
   const topCompanies = top(companies, MIN_COMPANY_JOBS);
   if (topCompanies.length > 0) items.push({ question: "¿Qué empresas publican?", answer: `${sample}${listOf(topCompanies)}.` });
-  return { heading: "Respuestas rápidas", items };
+  return {
+    heading: intentQuestion(category, place),
+    lead: intentLead(category, total, place),
+    facts: buildLiveFactRows({ total, companyCount: companies.size, includeSalary: false }),
+    items
+  };
+}
+
+function intentQuestion(category: ResolvedCategory, place: string): string {
+  const intent = category.intent as IntentId;
+  switch (intent) {
+    case "sin-experiencia":
+      return `¿Dónde buscar trabajo sin experiencia en ${place}?`;
+    case "remoto":
+      return category.city ? `¿Hay trabajo remoto en ${place}?` : `¿Dónde hay trabajo remoto en ${place}?`;
+    case "medio-tiempo":
+      return `¿Dónde hay trabajo de medio tiempo en ${place}?`;
+    case "fines-de-semana":
+      return `¿Dónde hay trabajo los fines de semana en ${place}?`;
+    case "temporada":
+      return `¿Dónde hay trabajo por temporada en ${place}?`;
+    default:
+      return assertNever(intent);
+  }
+}
+
+function intentLead(category: ResolvedCategory, total: number, place: string): string {
+  const count = String(total);
+  const vacantes = total === 1 ? "vacante activa" : "vacantes activas";
+  const intent = category.intent as IntentId;
+  const city = Boolean(category.city);
+  switch (intent) {
+    case "sin-experiencia":
+      return city
+        ? `En BuscoTrabajo hay ${count} ${vacantes} en ${place} cuyo aviso dice que no pide experiencia. Revisa el título y la descripción de cada oferta, porque esa condición la escribe la empresa que publica. Compara los avisos de esta página y postúlate en el sitio original de la empresa.`
+        : `En BuscoTrabajo hay ${count} ${vacantes} en ${place} cuyo aviso dice que no pide experiencia. Revisa el título y la descripción de cada oferta, porque esa condición la escribe la empresa que publica. Compara las ciudades y las empresas de esta página y postúlate en el aviso original.`;
+    case "remoto":
+      return city
+        ? `En BuscoTrabajo hay ${count} ${vacantes} de trabajo remoto en ${place}. Cada aviso de esta página trae la modalidad que publicó la fuente. Revisa si el empleo es remoto de verdad y postúlate en el aviso original, sin crear una cuenta en BuscoTrabajo.`
+        : `En BuscoTrabajo hay ${count} ${vacantes} de trabajo remoto en ${place}. Cada aviso de esta página trae la modalidad que publicó la fuente. Compara las ciudades y las empresas que aparecen y postúlate en el aviso original, sin crear una cuenta en BuscoTrabajo.`;
+    case "medio-tiempo":
+    case "fines-de-semana":
+    case "temporada": {
+      const phrase = intent === "medio-tiempo" ? "de medio tiempo" : intent === "fines-de-semana" ? "de fines de semana" : "por temporada";
+      const ending = city
+        ? "Revisa cada aviso de esta página y postúlate en el sitio original."
+        : "Compara las ciudades y las empresas de esta página y postúlate en el aviso original.";
+      return `En BuscoTrabajo hay ${count} ${vacantes} en ${place} cuyo título dice que son ${phrase}. Esa frase sale del título que publicó la empresa, no de una clasificación aparte. ${ending}`;
+    }
+    default:
+      return assertNever(intent);
+  }
+}
+
+/** Visible question/answer pairs, in page order, for FAQPage JSON-LD. */
+export function intentFaqItems(answer: IntentAnswer): FaqItem[] {
+  return [{ question: answer.heading, answer: answer.lead }, ...answer.items];
 }
 
 function countAnswer(category: ResolvedCategory, countText: string, place: string): string {
@@ -257,7 +320,8 @@ export function renderIntentAnswerHtml(answer: IntentAnswer): string {
   const items = answer.items
     .map((item) => `<div><dt>${escapeHtml(item.question)}</dt><dd>${escapeHtml(item.answer)}</dd></div>`)
     .join("");
-  return `<h2>${escapeHtml(answer.heading)}</h2><dl>${items}</dl>`;
+  const direct = renderDirectAnswerHtml({ question: answer.heading, answer: answer.lead, facts: answer.facts }, "div");
+  return `${direct}<dl>${items}</dl>`;
 }
 
 export function isIntentAnswer(value: unknown): value is IntentAnswer {
@@ -265,6 +329,9 @@ export function isIntentAnswer(value: unknown): value is IntentAnswer {
   return Boolean(
     answer &&
       typeof answer.heading === "string" &&
+      typeof answer.lead === "string" &&
+      Array.isArray(answer.facts) &&
+      answer.facts.every((row) => typeof row?.label === "string" && typeof row?.value === "string") &&
       Array.isArray(answer.items) &&
       answer.items.every((item) => typeof item?.question === "string" && typeof item?.answer === "string")
   );

@@ -109,7 +109,8 @@ test("page: status, tables, sources and links in the raw HTML; only the decreed 
   const html = renderToolPageHtml(indexHtml, TAX_REFORM_TOOL, []);
   assert.equal(html.match(/<h1[ >]/g)?.length, 1);
   for (const text of ["Falta la sanción del presidente", "proyección", "no reemplaza a un contador", "$5.420.059", "$55.673", "$1.927.746", "2027 (proyectado)", "no podrían aplicarse a 2027", "Decreto 1985"]) assert.ok(html.includes(text), text);
-  assert.equal(html.match(/<table>/g)?.length, 4);
+  // Four content tables plus the direct-answer facts table.
+  assert.equal(html.match(/<table>/g)?.length, 5);
   assert.match(html, /<th scope="row">\$6\.000\.000<\/th><td>\$5\.520\.000<\/td><td>\$5\.420\.059<\/td><td>−\$99\.941<\/td>/);
   for (const heading of TAX_REFORM_TOOL.collapsedSections!) assert.ok(TAX_REFORM_TOOL.sections.some((section) => section.heading === heading), heading);
   assert.match(renderContentMarkdown(toolPublicContent(TAX_REFORM_TOOL)), /\| Sueldo mensual \| Te queda en 2026 \|/);

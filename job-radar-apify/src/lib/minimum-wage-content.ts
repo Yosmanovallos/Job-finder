@@ -156,6 +156,16 @@ export const MINIMUM_WAGE_TOOL: ToolPage = {
       links: SOURCES.map((key) => ({ label: `${LABOR_SOURCES[key].label} (consultado el ${LABOR_SOURCES[key].consulted})`, href: LABOR_SOURCES[key].url }))
     }
   ],
+  directAnswer: {
+    question: "¿En cuánto quedó el salario mínimo 2027 en Colombia?",
+    answer: `Desde el 1 de enero de 2027 el salario mínimo es ${P(W27)} y el auxilio de transporte es ${P(T27)}, según los decretos 1985 y 1986 de 2026. Quien gana el mínimo cotiza salud y pensión sobre el salario, y el auxilio se suma después. Esta página muestra el neto, el día y la hora con esas cifras oficiales.`,
+    facts: [
+      { label: "Salario mínimo 2027", value: P(W27) },
+      { label: "Auxilio de transporte 2027", value: P(T27) },
+      { label: "Salario mínimo 2026", value: P(W26) },
+      { label: "Auxilio de transporte 2026", value: P(T26) }
+    ]
+  },
   faqs: [
     {
       question: "¿En cuánto quedó el salario mínimo 2027 en Colombia?",
