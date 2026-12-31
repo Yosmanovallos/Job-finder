@@ -6,6 +6,7 @@
  * the only difference in the re-pinned hashes (JobPosting, payload and
  * sitemap hashed separately were byte-identical before and after).
  */
+import { decodeSpanishEntities } from "../src/lib/spanish-entities.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -102,6 +103,22 @@ test("JMT-001 visible body, JobPosting, payload, canonical, robots verdict, site
     company: buildCompanyMeta("Accenture Colombia", 12, "CO")
   });
   assert.equal(other, OTHER_PAGES_UNCHANGED, "hub, dashboard and company titles are untouched");
+});
+
+test("Spanish accents agree across visible text, snippet and JobPosting without expanding markup", () => {
+  assert.equal(decodeSpanishEntities("&iquest;&Aacute;&Ntilde;&Uuml;? &amp; &lt;script&gt;"), "¿ÁÑÜ? &amp; &lt;script&gt;");
+  const job = {
+    ...fullJob,
+    description: "Buscamos Contador P&uacute;blico para el equipo de Revisor&iacute;a fiscal.\n<script> &lt;script&gt;",
+    requirements: ["Un a&ntilde;o de experiencia"]
+  };
+  const body = buildJobPageBody(job);
+  const description = buildJobPosting(job)?.description;
+  assert.ok(typeof description === "string" && body.includes(description));
+  assert.match(description, /Contador Público/);
+  assert.match(description, /Un año de experiencia/);
+  assert.match(description, /&lt;script&gt; &amp;lt;script&amp;gt;/);
+  assert.match(buildJobMeta(job).description, /Contador Público/);
 });
 
 test("JMT-002 full vacancy: title with city and company, description with type and the first real sentence", () => {

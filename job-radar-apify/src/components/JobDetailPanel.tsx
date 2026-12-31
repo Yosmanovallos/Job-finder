@@ -1,4 +1,5 @@
 import React from "react";
+import { decodeSpanishEntities } from "../lib/spanish-entities.js";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Search, Share2 } from "lucide-react";
 import { Job } from "../sources/types.js";
@@ -258,7 +259,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
               <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase mb-2">
                 Descripción
               </h3>
-              <p className="text-sm text-foreground/90 whitespace-pre-line">{job.description}</p>
+              <p className="text-sm text-foreground/90 whitespace-pre-line">{decodeSpanishEntities(job.description)}</p>
 
               {job.requirements && job.requirements.length > 0 && (
                 <>
@@ -267,7 +268,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                   </h3>
                   <ul className="list-disc list-outside pl-4 space-y-1 text-sm text-foreground/90">
                     {job.requirements.map((requirement, i) => (
-                      <li key={i}>{requirement}</li>
+                      <li key={i}>{decodeSpanishEntities(requirement)}</li>
                     ))}
                   </ul>
                 </>
